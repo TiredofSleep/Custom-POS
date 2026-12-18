@@ -70,13 +70,31 @@ const upstream = (prov.proofs || []).reduce(function (n, p) { return n + (p.pass
 const env = Object.assign({}, process.env); Object.keys(env).forEach(function (k) { if (/^CUSTOMPOS_(SHARD|SHARDS|SMOKE)/.test(k)) delete env[k]; });
 /* every imported proof file runs here at exactly the count that passed inside the export upstream (Unit 0.3: the engine laws and the
    shared files' own proofs, each its own file) */
-(prov.proofs || []).map(function (p) { return [p.file.replace(/^facts\//, ''), p.passed, 'the imported proofs, ' + p.file.replace(/^facts\/test\//, '') + ', as upstream']; }).concat([['test/wire.test.js', 14, 'the wire'], ['test/bundle.test.js', 3, 'the bundle'], ['test/modules.test.js', 5, 'the module contract'], ['test/staff.test.js', 10, 'the staff module and the PIN the hub checks'], ['test/timeclock-module.test.js', 6, 'the time clock module'], ['test/cli.test.js', 2, 'the hub as a shop starts it']]).forEach(function (t) {
+const runList = (prov.proofs || []).map(function (p) { return [p.file.replace(/^facts\//, ''), p.passed, 'the imported proofs, ' + p.file.replace(/^facts\/test\//, '') + ', as upstream']; }).concat([['test/wire.test.js', 14, 'the wire'], ['test/bundle.test.js', 3, 'the bundle'], ['test/modules.test.js', 5, 'the module contract'], ['test/staff.test.js', 10, 'the staff module and the PIN the hub checks'], ['test/timeclock-module.test.js', 6, 'the time clock module'], ['test/cli.test.js', 2, 'the hub as a shop starts it']]);
+runList.forEach(function (t) {
   const r = spawnSync(process.execPath, [path.join(FACTS, t[0])], { cwd: FACTS, encoding: 'utf8', env: env, timeout: 600000 });
   const m = /(\d+) passed, (\d+) failed\s*$/.exec(String(r.stdout || '').trim());
   const ok = r.status === 0 && m && +m[2] === 0 && +m[1] === t[1];
   check(ok, t[2] + ': ' + (m ? m[1] + ' passed, ' + m[2] + ' failed' : 'no summary (exit ' + r.status + ')') + ' — expected ' + t[1] + ' passed');
   if (!ok) console.log(String(r.stdout || '').split('\n').filter(function (l) { return /✗|FAIL|Error/.test(l); }).slice(0, 10).join('\n') + String(r.stderr || '').slice(0, 2000));
 });
+
+/* skip-guard: every *.test.js on disk under facts/test/ must appear in runList above. The imported proofs have a
+   drop guard (PROVENANCE, above); this covers a NEW facts/test proof authored here that nobody wired in — it
+   would otherwise run nowhere and read as a pass. A proof that cannot be skipped is the point. */
+(function () {
+  const run = new Set(runList.map(function (t) { return t[0].replace(/^\.\//, ''); }));
+  const found = [];
+  (function walk(d, base) {
+    fs.readdirSync(d, { withFileTypes: true }).forEach(function (e) {
+      const rel = base ? base + '/' + e.name : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), rel);
+      else if (e.name.endsWith('.test.js')) found.push('test/' + rel);
+    });
+  })(path.join(FACTS, 'test'), '');
+  const missing = found.filter(function (f) { return !run.has(f); });
+  check(!missing.length, 'every facts/test proof on disk is wired into this run' + (missing.length ? ' — NOT run: ' + missing.join(', ') : ''));
+})();
 
 console.log('\n' + (fail ? 'facts engine: ' + fail + ' failed' : 'facts engine: all checks passed'));
 process.exit(fail ? 1 : 0);
