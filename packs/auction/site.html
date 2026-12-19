@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridgeline Auction Co.</title>
+<!-- One auctioneer's OWN site, self-hosted (the "publish" half of the Open Auction Feed; see
+     docs/OPEN-AUCTION-FEED.md). It does two jobs:
+       1. shows this site's lots to bidders, with schema.org Product/Offer JSON-LD so Google indexes them free;
+       2. emits the tiny feed that the shared discovery page reads — the JSON you'd serve at
+          /.well-known/custompos-auction.json. Built with the same feed.js the aggregator uses.
+     The site owns its data and its bidders; the open network only *finds* its lots. -->
+<style>
+  :root{
+    --bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--accent-ink:#fff;
+    --ok:#1a7f45;--ok-bg:#e7f6ec;--chip:#eef1f5;--code:#0b1b2b;--code-ink:#cfe3ff;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;
+    --ok:#5fd394;--ok-bg:#12351f;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;
+    --ok:#5fd394;--ok-bg:#12351f;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:900px;margin:0 auto}
+  header{padding:28px 0 8px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px}
+  h1{font-size:26px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:2px 0 0}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0 4px}
+  .tabs button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
+  .lot{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:var(--panel)}
+  .lot .body{flex:1;min-width:0}
+  .lot h3{margin:0 0 2px;font-size:17px}
+  .lot .meta{color:var(--muted);font-size:13px;margin:0 0 6px}
+  .lot .desc{font-size:14px;margin:0 0 10px;overflow-wrap:anywhere}
+  .price{font-size:19px;font-weight:700;white-space:nowrap}
+  .bid{display:inline-block;background:var(--accent);color:var(--accent-ink);text-decoration:none;border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px}
+  .bid.closed{background:var(--chip);color:var(--muted);pointer-events:none}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-left:6px}
+  .feedwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+  .feedwrap p{margin:0 0 10px;color:var(--muted);font-size:14px}
+  .path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--chip);border-radius:6px;padding:2px 6px}
+  pre{background:var(--code);color:var(--code-ink);border-radius:10px;padding:14px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:460px}
+  .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;margin:0 8px 8px 0}
+  .ok{color:var(--ok);font-weight:600;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="siteName">Ridgeline Auction Co.</h1>
+      <p class="sub" id="siteSub"></p>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button id="tabBrowse" class="on">Current Lots</button>
+    <button id="tabFeed">Open Feed</button>
+  </div>
+
+  <div id="browse"></div>
+
+  <div id="feed" hidden>
+    <div class="feedwrap">
+      <p>This is the tiny public feed other sites can read. Serve exactly this JSON at
+        <span class="path" id="wellknown"></span> and any Open Auction Search page will find your lots —
+        bidding still happens here, on your site.</p>
+      <button class="btn" id="copyBtn">Copy JSON</button>
+      <button class="btn" id="dlBtn">Download file</button>
+      <span class="ok" id="copied" hidden>copied</span>
+      <pre id="feedJson"></pre>
+    </div>
+  </div>
+</div>
+
+<script src="feed.js"></script>
+<script>
+"use strict";
+/* This site's own configuration and lots. In a real deployment these come from the POS; here they are seeded so
+   the page stands alone. verified is false until the site boards its processing under the hub. */
+var SITE = { name: "Ridgeline Auction Co.", url: "https://ridgeline.example", verified: false };
+var LOTS = [
+  { lotNo:"101", title:"Antique Oak Dresser", description:"Solid quarter-sawn oak, c. 1910. Minor wear to top.", photos:[], currentBidCents:12500, currency:"USD", closeAt:"2026-12-28T19:00:00Z", status:"open", bidUrl:"https://ridgeline.example/lot/101", category:"furniture", upd:40 },
+  { lotNo:"102", title:"John Deere Pedal Tractor", description:"Pressed-steel, 1960s, repainted.", photos:[], currentBidCents:8000, currency:"USD", closeAt:"2026-12-28T19:05:00Z", status:"open", bidUrl:"https://ridgeline.example/lot/102", category:"toys", upd:41 },
+  { lotNo:"103", title:"Winchester Model 94 (.30-30)", description:"Lever action, 1974, good bore. Transfer through FFL.", photos:[], currentBidCents:65000, currency:"USD", closeAt:"2026-12-28T19:10:00Z", status:"open", bidUrl:"https://ridgeline.example/lot/103", category:"firearms", upd:42 },
+  { lotNo:"104", title:"Set of 6 Pressed-Back Chairs", description:"Oak, matched set, sturdy.", photos:[], currentBidCents:9000, currency:"USD", closeAt:"2026-12-21T18:00:00Z", status:"sold", bidUrl:"https://ridgeline.example/lot/104", category:"furniture", upd:38 }
+];
+
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+function money(cents, currency){
+  try { return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format((cents||0)/100); }
+  catch(e){ return "$" + ((cents||0)/100).toFixed(2); }
+}
+
+/* Build this site's feed with the shared library (strict: a malformed lot would throw here, not ship). */
+var FEED = AuctionFeed.buildFeed(SITE, LOTS, { generated: "2026-12-19T15:00:00Z" });
+
+$("siteName").textContent = SITE.name;
+$("siteSub").textContent = FEED.lots.length + " lots \u00b7 publishing the Open Auction Feed";
+$("wellknown").textContent = SITE.url + "/.well-known/custompos-auction.json";
+
+/* --- bidder-facing listing, with schema.org JSON-LD injected per lot (free Google indexing) --- */
+function renderBrowse(){
+  var b = $("browse"); b.innerHTML = "";
+  FEED.lots.forEach(function(l){
+    var div = document.createElement("div"); div.className = "lot";
+    var closed = l.status !== "open";
+    div.innerHTML =
+      '<div class="body">' +
+        '<h3>' + esc(l.title) + '<span class="badge">' + esc(l.status) + '</span></h3>' +
+        '<p class="meta">Lot ' + esc(l.lotNo) + (l.category ? ' \u00b7 ' + esc(l.category) : '') + '</p>' +
+        (l.description ? '<p class="desc">' + esc(l.description) + '</p>' : '') +
+        '<a class="bid' + (closed ? ' closed' : '') + '" href="' + esc(l.bidUrl) + '"' + (closed ? '' : ' target="_blank" rel="noopener"') + '>' +
+          (closed ? esc(l.status) : 'Place bid') + '</a>' +
+      '</div>' +
+      '<div class="price">' + esc(money(l.currentBidCents, l.currency)) + '</div>';
+    b.appendChild(div);
+    // schema.org structured data for this lot
+    var s = document.createElement("script"); s.type = "application/ld+json"; s.className = "ld";
+    s.textContent = JSON.stringify(AuctionFeed.toJsonLd(l));
+    document.head.appendChild(s);
+  });
+}
+
+/* --- the feed view: the exact JSON to serve at the well-known path --- */
+function renderFeed(){
+  $("feedJson").textContent = JSON.stringify(FEED, null, 2);
+}
+
+function show(which){
+  var browse = which === "browse";
+  $("browse").hidden = !browse; $("feed").hidden = browse;
+  $("tabBrowse").className = browse ? "on" : ""; $("tabFeed").className = browse ? "" : "on";
+}
+$("tabBrowse").addEventListener("click", function(){ show("browse"); });
+$("tabFeed").addEventListener("click", function(){ show("feed"); });
+$("copyBtn").addEventListener("click", function(){
+  var t = JSON.stringify(FEED, null, 2);
+  try { navigator.clipboard.writeText(t); } catch(e){}
+  $("copied").hidden = false; setTimeout(function(){ $("copied").hidden = true; }, 1500);
+});
+$("dlBtn").addEventListener("click", function(){
+  var blob = new Blob([JSON.stringify(FEED, null, 2)], { type: "application/json" });
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "custompos-auction.json";
+  document.body.appendChild(a); a.click(); a.remove();
+});
+
+renderBrowse();
+renderFeed();
+</script>
+</body>
+</html>

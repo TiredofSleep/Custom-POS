@@ -133,8 +133,25 @@
     return out;
   }
 
+  /* @jsonld — one lot as schema.org Product + Offer, so a site's HTML can carry the same data in <script
+     type="application/ld+json"> and be indexed by Google for free. The feed stays compact; the HTML carries this.
+     availability maps: open -> InStock, sold -> SoldOut, closed -> OutOfStock. Price is dollars as a string. */
+  var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/SoldOut", closed: "https://schema.org/OutOfStock" };
+  function toJsonLd(lot) {
+    if (!lot || typeof lot !== "object") throw new FeedError("a lot is required", "lot");
+    if (!isInt(lot.currentBidCents) || lot.currentBidCents < 0) throw new FeedError("currentBidCents must be whole cents", "currentBidCents");
+    var o = { "@context": "https://schema.org", "@type": "Product", name: String(lot.title || ""),
+      description: String(lot.description || ""), sku: String(lot.id || lot.lotNo || ""),
+      offers: { "@type": "Offer", price: (lot.currentBidCents / 100).toFixed(2), priceCurrency: lot.currency || "USD",
+        url: lot.bidUrl || "", availability: AVAIL[lot.status] || "https://schema.org/InStock" } };
+    if (Array.isArray(lot.photos) && lot.photos.length) o.image = lot.photos.slice();
+    if (lot.closeAt) o.offers.priceValidUntil = lot.closeAt;
+    if (lot.category) o.category = String(lot.category);
+    return o;
+  }
+
   var api = { FEED: FEED, VERSION: VERSION, MAX_CENTS: MAX_CENTS, FeedError: FeedError,
-    hostOf: hostOf, buildFeed: buildFeed, validateFeed: validateFeed, deltaSince: deltaSince, mergeFeeds: mergeFeeds, search: search };
+    hostOf: hostOf, buildFeed: buildFeed, validateFeed: validateFeed, deltaSince: deltaSince, mergeFeeds: mergeFeeds, search: search, toJsonLd: toJsonLd };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
   if (root) { root.AuctionFeed = api; }
 })(typeof window !== "undefined" ? window : null);

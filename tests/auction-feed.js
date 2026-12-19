@@ -247,6 +247,28 @@ proof(7, 'search filters by verifiedOnly and by status',
     { why: 'the status filter is ignored', find: 'if (opts.status && l.status !== opts.status) return false;', repl: 'if (false) return false;' }
   ]);
 
+/* P8 — toJsonLd renders a lot as schema.org Product+Offer: dollars (not cents), the right availability, image+url. */
+proof(8, 'toJsonLd maps a lot to schema.org Product/Offer (dollars, availability, url, image)',
+  'a wrong price (cents shown as dollars) or availability getting indexed by Google against a real listing',
+  (F) => {
+    const open = F.toJsonLd({ id: 'a.example:1', title: 'Oak Dresser', description: 'nice', currentBidCents: 12500, currency: 'USD', status: 'open', bidUrl: 'https://a.example/1', photos: ['https://a.example/1.jpg'], closeAt: '2026-12-28T19:00:00Z', category: 'furniture' });
+    const sold = F.toJsonLd({ id: 'a.example:2', title: 'x', currentBidCents: 9000, currency: 'USD', status: 'sold', bidUrl: 'https://a.example/2' });
+    return expectAll([
+      ['type is Product', open['@type'], 'Product'],
+      ['price is dollars with cents, as a string', open.offers.price, '125.00'],
+      ['currency carried', open.offers.priceCurrency, 'USD'],
+      ['offer url is the bid url', open.offers.url, 'https://a.example/1'],
+      ['open maps to InStock', open.offers.availability, 'https://schema.org/InStock'],
+      ['sold maps to SoldOut', sold.offers.availability, 'https://schema.org/SoldOut'],
+      ['image carried from photos', open.image, ['https://a.example/1.jpg']],
+      ['closeAt becomes priceValidUntil', open.offers.priceValidUntil, '2026-12-28T19:00:00Z']
+    ]);
+  },
+  [
+    { why: 'cents are shown as dollars (100x overprice)', find: 'price: (lot.currentBidCents / 100).toFixed(2),', repl: 'price: (lot.currentBidCents).toFixed(2),' },
+    { why: 'a sold lot is advertised as in stock', find: 'var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/SoldOut", closed: "https://schema.org/OutOfStock" };', repl: 'var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/InStock", closed: "https://schema.org/OutOfStock" };' }
+  ]);
+
 /* ---------- verdict ---------- */
 console.log('\n' + proofs + ' proofs, ' + controls + ' negative controls' + (failed ? ': ' + failed + ' FAILED' : ', every control seen failing'));
 console.log(failed ? 'FAIL' : 'ALL PASS');
