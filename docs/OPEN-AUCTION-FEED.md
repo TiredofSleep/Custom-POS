@@ -1,0 +1,121 @@
+# The Open Auction Feed — a small, frozen interface for an owned network
+
+*Draft v0.1, 2026-12-19. The shared surface is deliberately tiny; it is meant to be explainable on one page and
+to stay stable. Everything else is the site's own business, self-hosted and owned.*
+
+## Why
+Big auction marketplaces (HiBid, Proxibid, Invaluable/AuctionZip) are walled gardens, each tied to its own
+software. The value an auctioneer rents is the **bidder audience**, not the software. The open-network bet is:
+don't out-build the garden, make it unnecessary — let every auctioneer **own their own site** (their customPOS
+file) and **publish one tiny feed** so that *anyone* can run a search/discovery site over all of them. No company
+owns the marketplace; the only cost is the **card processing we host**, which is also the trust anchor (below).
+
+This file defines that tiny feed. It reuses what customPOS already has: an **append-only log with delta sync**
+(`deltaSince`). The feed is that log, turned read-only and outward.
+
+## The discipline (why it stays small)
+Federated networks die when the shared surface is big or keeps changing — nobody can join and moderation
+fragments (see the research in JOURNAL for 2026-12-19). So:
+- **Smallest possible fields.** A lot is the handful below, no more. Extensions are additive and optional.
+- **Frozen early.** Once published, a field's meaning never changes (the same law as the engine's validators:
+  widen only, never narrow).
+- **No center required.** A site serves a static JSON file. A search site just reads many of them. Anyone can run
+  either. There is nothing central to capture or shut down.
+
+## Discovery
+A site publishes its feed at a well-known path so an aggregator can find it from the site's domain alone:
+
+```
+https://<site>/.well-known/custompos-auction.json              (the whole catalogue)
+https://<site>/.well-known/custompos-auction.json?since=<cursor> (only what changed — the delta)
+```
+
+## The feed (JSON)
+```json
+{
+  "feed": "custompos-auction",
+  "version": "0.1",
+  "site": { "name": "Ridgeline Auction Co.", "url": "https://ridgeline.example", "verified": false },
+  "generated": "2026-12-19T15:00:00Z",
+  "cursor": 42,
+  "lots": [ /* Lot objects */ ]
+}
+```
+- **`site.verified`** — the trust anchor, and the top layer of security. `true` only when the site's card
+  processing is **boarded through the network's processor** — CardConnect / CardPointe, via the registered ISO
+  office (Lakeland, Little Rock) — which means the merchant has been **underwritten by a real processor** and is a
+  payable, traceable business, not an anonymous poster. A buyer paying through the network is therefore protected,
+  and a scammer cannot buy reach without first passing a processor's merchant underwriting. An aggregator ranks
+  verified sites first and may hide unverified ones. This is the anti-spam web-of-trust: it costs nothing to
+  publish a feed, so publishing alone earns no trust; *being a boarded, underwritten merchant* does. A site can
+  **never** mark itself verified — the flag is set only from the processor's boarding + settlement record, and is
+  meaningless (ignored) in a self-hosted feed an aggregator has not confirmed against that record.
+- **`cursor`** — the max `upd` in the feed. A client that holds cursor N requests `?since=N` and receives only
+  lots with `upd > N`. This is `deltaSince`, exactly as the engine already does it.
+
+### A Lot
+```json
+{
+  "id": "ridgeline.example:101",
+  "lotNo": "101",
+  "title": "Antique Oak Dresser",
+  "description": "Solid quarter-sawn oak, c. 1910. Minor wear.",
+  "photos": ["https://ridgeline.example/img/101-1.jpg"],
+  "currentBidCents": 12500,
+  "currency": "USD",
+  "closeAt": "2026-12-28T19:00:00Z",
+  "status": "open",
+  "bidUrl": "https://ridgeline.example/lot/101",
+  "category": "furniture",
+  "upd": 42
+}
+```
+| Field | Meaning |
+|---|---|
+| `id` | Globally unique. **Site host + `:` + lot id**, so two sites never collide. The aggregator keys on this. |
+| `lotNo` | The auctioneer's own lot number, as shown to bidders. |
+| `title`, `description`, `category` | What it is. Plain text; an aggregator escapes it (never trusts it as HTML). |
+| `photos` | Absolute image URLs (never image bytes — the engine's blob rule). |
+| `currentBidCents`, `currency` | Current price, whole cents + ISO currency. |
+| `closeAt` | ISO 8601 UTC close time, or null for an in-room/absentee lot. |
+| `status` | `open` · `closed` · `sold`. |
+| `bidUrl` | Absolute link **back to the owning site** to place a bid. Bidding and money stay on the owner's site / the hosted layer; the aggregator only *finds* lots. |
+| `upd` | The delta stamp (the log position). Monotonic. Drives `?since=`. |
+
+### schema.org correspondence (free Google indexing)
+A lot maps one-to-one onto schema.org `Product` + `Offer`, so an owning site's HTML can carry the same data as
+JSON-LD and be indexed by Google with no extra work: `title→name`, `description→description`, `photos→image`,
+`currentBidCents/currency→offers.price/priceCurrency`, `bidUrl→offers.url`, `status→offers.availability`,
+`closeAt→offers.priceValidUntil`. The feed stays compact; the HTML carries the structured data.
+
+## What this is NOT (kept out on purpose)
+- **No bidding protocol.** Bids happen on the owning site. The feed is read-only discovery.
+- **No accounts/identity in the feed.** Bidder identity lives in the hosted payment layer, shared across sites.
+- **No money movement.** Settlement is `packs/auction/feemath.js` + the hosted card layer.
+- **No central registry.** A directory of sites can exist and anyone can run one, but it is not part of this spec.
+
+## Reference pieces in this repo
+- `packs/auction/feed.js` — build a valid feed from a site's lots, validate a feed, merge many feeds, search,
+  and apply `?since` deltas. A library with proofs (`tests/auction-feed.js`), negative controls and all.
+- `packs/auction/discover.html` — a self-hostable search page that reads several feeds and finds lots across
+  every site, verified ones first, linking back to each to bid.
+- Sample feeds: `packs/auction/samples/*.feed.json` — two example sites, so discovery works the moment you open it.
+
+## Who moves the money (and who does compliance)
+The network is the **connection hub**: to be `verified`, a site boards its card processing **under the network's
+transaction hood** — a separate-party processor, **CardConnect / CardPointe**, through a **registered ISO** (the
+Lakeland office in Little Rock). The network does **not** become a money-services business and does **not** hold
+funds; the processor does the underwriting, KYC and AML as part of boarding every merchant. Because every verified
+site settles under the one hub, the network has CardPointe **reporting visibility** across all of them — which is
+exactly what lets it set `verified` honestly ("settles under our hood") and reconcile each site's transactions,
+without ever touching the money or taking on the processor's compliance duties.
+
+The revenue is the **processing residual**. The hub posts a **flat 2.5% per transaction across the board** while
+its cost is roughly the **2.1% buy rate**; the ~0.4% spread is the residual, and it funds the free, open feed.
+Framing matters and stays honest: 2.5% is the network's **own posted rate**, not "2.1% plus our fee" — the
+processor's wholesale cost is never presented as a pass-through. Even at a flat 2.5% this undercuts the big
+marketplaces, whose per-bidder-per-lot fees plus a 15–18% buyer's premium stack up far higher.
+
+## Next (not in this first brick)
+A site that *keeps* a catalogue and serves the live feed at the well-known path; the hosted directory; the
+bidder identity layer; and the reconciliation job that reads CardPointe settlement and writes `verified`.

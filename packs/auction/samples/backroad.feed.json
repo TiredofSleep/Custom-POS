@@ -1,0 +1,55 @@
+{
+  "feed": "custompos-auction",
+  "version": "0.1",
+  "site": {
+    "name": "Backroad Estate Sales",
+    "url": "https://backroad.example",
+    "verified": false
+  },
+  "generated": "2026-12-19T15:00:00Z",
+  "cursor": 14,
+  "lots": [
+    {
+      "id": "backroad.example:7",
+      "lotNo": "7",
+      "title": "Vintage Steel Office Desk",
+      "description": "Tanker desk, olive green, heavy.",
+      "photos": [],
+      "currentBidCents": 4500,
+      "currency": "USD",
+      "closeAt": "2026-12-27T23:00:00Z",
+      "status": "open",
+      "bidUrl": "https://backroad.example/item/7",
+      "category": "furniture",
+      "upd": 12
+    },
+    {
+      "id": "backroad.example:8",
+      "lotNo": "8",
+      "title": "Box Lot: Assorted Hand Tools",
+      "description": "Wrenches, pliers, hammers. As-is.",
+      "photos": [],
+      "currentBidCents": 1500,
+      "currency": "USD",
+      "closeAt": "2026-12-27T23:05:00Z",
+      "status": "open",
+      "bidUrl": "https://backroad.example/item/8",
+      "category": "tools",
+      "upd": 13
+    },
+    {
+      "id": "backroad.example:9",
+      "lotNo": "9",
+      "title": "Cast Iron Dinner Bell",
+      "description": "Mounted on post bracket. Good tone.",
+      "photos": [],
+      "currentBidCents": 3000,
+      "currency": "USD",
+      "closeAt": "2026-12-27T23:10:00Z",
+      "status": "open",
+      "bidUrl": "https://backroad.example/item/9",
+      "category": "primitives",
+      "upd": 14
+    }
+  ]
+}

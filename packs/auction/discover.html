@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Auction Search</title>
+<!-- A self-hostable discovery page for the Open Auction Feed (docs/OPEN-AUCTION-FEED.md).
+     It reads several sites' tiny JSON feeds, merges them by global id, and searches across all of them —
+     verified (boarded-merchant) sites first. Bidding stays on each owning site; this page only FINDS lots.
+     No server, no build, no dependency but feed.js next to it. Anyone can host this file. -->
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#fff; --ink:#1a1d21; --muted:#5b6672; --line:#e3e7ec;
+    --accent:#1f6feb; --accent-ink:#fff; --ok:#1a7f45; --ok-bg:#e7f6ec; --warn:#8a5a00; --warn-bg:#fdf3e2; --chip:#eef1f5;
+  }
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){
+    --bg:#0f1216; --panel:#161b22; --ink:#e6edf3; --muted:#9aa7b4; --line:#2a313a;
+    --accent:#4c8dff; --accent-ink:#06101f; --ok:#5fd394; --ok-bg:#12351f; --warn:#e3b341; --warn-bg:#3a2d05; --chip:#222a33;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0f1216; --panel:#161b22; --ink:#e6edf3; --muted:#9aa7b4; --line:#2a313a;
+    --accent:#4c8dff; --accent-ink:#06101f; --ok:#5fd394; --ok-bg:#12351f; --warn:#e3b341; --warn-bg:#3a2d05; --chip:#222a33;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:960px;margin:0 auto}
+  header{padding:28px 0 12px}
+  h1{font-size:24px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
+  input[type=text],textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}
+  textarea{min-height:64px;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{flex:1 1 180px;min-width:0}
+  button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .controls{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .controls label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px}
+  select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+  .sources{font-size:13px;color:var(--muted);margin-top:10px}
+  .sources .s{display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .dot.ok{background:var(--ok)} .dot.bad{background:var(--warn)}
+  .count{color:var(--muted);font-size:13px;margin:8px 2px}
+  .lot{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;background:var(--panel)}
+  .lot .body{flex:1;min-width:0}
+  .lot h3{margin:0 0 2px;font-size:16px}
+  .lot .meta{color:var(--muted);font-size:13px;margin:0 0 6px}
+  .lot .desc{font-size:14px;margin:0 0 10px;color:var(--ink);overflow-wrap:anywhere}
+  .price{font-size:18px;font-weight:700;white-space:nowrap}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle}
+  .badge.v{background:var(--ok-bg);color:var(--ok)}
+  .badge.u{background:var(--chip);color:var(--muted)}
+  .badge.st{background:var(--chip);color:var(--muted);margin-left:6px;text-transform:uppercase;letter-spacing:.03em}
+  .bid{display:inline-block;margin-top:2px;color:var(--accent);text-decoration:none;font-weight:600}
+  .bid:hover{text-decoration:underline}
+  .empty{color:var(--muted);text-align:center;padding:30px}
+  .note{font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:8px 10px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Open Auction Search</h1>
+    <p class="sub">One search across many independent auction sites. Verified (boarded-merchant) sites first. Bidding happens on each site.</p>
+  </header>
+
+  <div class="panel">
+    <div class="row">
+      <div style="flex:3 1 260px">
+        <label for="q">Search lots</label>
+        <input type="text" id="q" placeholder="e.g. oak dresser, winchester, tractor" autocomplete="off">
+      </div>
+    </div>
+    <div class="controls">
+      <label><input type="checkbox" id="verifiedOnly"> Verified sites only</label>
+      <label>Status
+        <select id="status"><option value="">any</option><option value="open">open</option><option value="closed">closed</option><option value="sold">sold</option></select>
+      </label>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:13px">Feed sources (add a site's <code>/.well-known/custompos-auction.json</code>)</summary>
+      <label style="margin-top:10px" for="urls">One feed URL per line. Served over http(s) these are fetched live and merged with the built-in demo.</label>
+      <textarea id="urls" spellcheck="false"></textarea>
+      <div style="margin-top:8px"><button id="load">Load feeds</button></div>
+      <div class="sources" id="sources"></div>
+      <div class="note" id="fileNote" hidden>Opened from a file, so live fetching is off — showing the two built-in demo sites. Host this page over http(s) to pull real feeds.</div>
+    </details>
+  </div>
+
+  <div class="count" id="count"></div>
+  <div id="results"></div>
+</div>
+
+<script src="feed.js"></script>
+<script>
+"use strict";
+/* Two built-in demo sites, so the page shows cross-site search the moment it opens (no server needed).
+   One is verified (a boarded merchant), one is not — to show how verified ranks first. */
+var DEMO_FEEDS = [
+  {feed:"custompos-auction",version:"0.1",site:{name:"Ridgeline Auction Co.",url:"https://ridgeline.example",verified:true},cursor:42,lots:[
+    {id:"ridgeline.example:101",lotNo:"101",title:"Antique Oak Dresser",description:"Solid quarter-sawn oak, c. 1910. Minor wear to top.",photos:[],currentBidCents:12500,currency:"USD",closeAt:"2026-12-28T19:00:00Z",status:"open",bidUrl:"https://ridgeline.example/lot/101",category:"furniture",upd:40},
+    {id:"ridgeline.example:102",lotNo:"102",title:"John Deere Pedal Tractor",description:"Pressed-steel, 1960s, repainted.",photos:[],currentBidCents:8000,currency:"USD",closeAt:"2026-12-28T19:05:00Z",status:"open",bidUrl:"https://ridgeline.example/lot/102",category:"toys",upd:41},
+    {id:"ridgeline.example:103",lotNo:"103",title:"Winchester Model 94 (.30-30)",description:"Lever action, 1974, good bore. Transfer through FFL.",photos:[],currentBidCents:65000,currency:"USD",closeAt:"2026-12-28T19:10:00Z",status:"open",bidUrl:"https://ridgeline.example/lot/103",category:"firearms",upd:42},
+    {id:"ridgeline.example:104",lotNo:"104",title:"Set of 6 Pressed-Back Chairs",description:"Oak, matched set, sturdy.",photos:[],currentBidCents:9000,currency:"USD",closeAt:"2026-12-21T18:00:00Z",status:"sold",bidUrl:"https://ridgeline.example/lot/104",category:"furniture",upd:38}
+  ]},
+  {feed:"custompos-auction",version:"0.1",site:{name:"Backroad Estate Sales",url:"https://backroad.example",verified:false},cursor:14,lots:[
+    {id:"backroad.example:7",lotNo:"7",title:"Vintage Steel Office Desk",description:"Tanker desk, olive green, heavy.",photos:[],currentBidCents:4500,currency:"USD",closeAt:"2026-12-27T23:00:00Z",status:"open",bidUrl:"https://backroad.example/item/7",category:"furniture",upd:12},
+    {id:"backroad.example:8",lotNo:"8",title:"Box Lot: Assorted Hand Tools",description:"Wrenches, pliers, hammers. As-is.",photos:[],currentBidCents:1500,currency:"USD",closeAt:"2026-12-27T23:05:00Z",status:"open",bidUrl:"https://backroad.example/item/8",category:"tools",upd:13},
+    {id:"backroad.example:9",lotNo:"9",title:"Cast Iron Dinner Bell",description:"Mounted on post bracket. Good tone.",photos:[],currentBidCents:3000,currency:"USD",closeAt:"2026-12-27T23:10:00Z",status:"open",bidUrl:"https://backroad.example/item/9",category:"primitives",upd:14}
+  ]}
+];
+
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+function money(cents, currency){
+  try { return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format((cents||0)/100); }
+  catch(e){ return "$" + ((cents||0)/100).toFixed(2); }
+}
+function closeText(iso){
+  if(!iso) return "";
+  var t = Date.parse(iso); if(isNaN(t)) return "";
+  return "closes " + new Date(t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+}
+
+var ALL = [];          /* merged, tagged lots currently loaded */
+var SOURCES = [];       /* [{name, host, verified, count, ok, note}] for the sources line */
+
+/* @discover — validate each feed with the shared library, remember what loaded/dropped, and merge. */
+function ingest(feeds){
+  var validated = [];
+  SOURCES = [];
+  feeds.forEach(function(entry){
+    var feed = entry.feed, from = entry.from;
+    var v = AuctionFeed.validateFeed(feed);
+    validated.push(v);
+    SOURCES.push({
+      name: (v.site && v.site.name) || from || "unknown feed",
+      host: v.site && v.site.host, verified: !!(v.site && v.site.verified),
+      count: v.lots.length, dropped: v.problems.length, ok: v.ok, from: from
+    });
+  });
+  ALL = AuctionFeed.mergeFeeds(validated);
+  renderSources(); render();
+}
+
+function renderSources(){
+  var el = $("sources"); el.innerHTML = "";
+  SOURCES.forEach(function(s){
+    var span = document.createElement("span"); span.className = "s";
+    span.innerHTML = '<span class="dot ' + (s.ok ? "ok" : "bad") + '"></span>' +
+      esc(s.name) + (s.verified ? ' <span class="badge v">verified</span>' : ' <span class="badge u">unverified</span>') +
+      ' <span style="color:var(--muted)">(' + s.count + ' lots' + (s.dropped ? ", " + s.dropped + " dropped" : "") + ')</span>';
+    el.appendChild(span);
+  });
+}
+
+/* @discover — search + rank with the shared library, then paint. Every field is escaped; links open the owning site. */
+function render(){
+  var lots = AuctionFeed.search(ALL, $("q").value, { verifiedOnly: $("verifiedOnly").checked, status: $("status").value || undefined });
+  $("count").textContent = lots.length + " lot" + (lots.length===1?"":"s") + " from " + SOURCES.length + " site" + (SOURCES.length===1?"":"s");
+  var r = $("results"); r.innerHTML = "";
+  if(!lots.length){ r.innerHTML = '<div class="empty">No lots match.</div>'; return; }
+  lots.forEach(function(l){
+    var div = document.createElement("div"); div.className = "lot";
+    div.innerHTML =
+      '<div class="body">' +
+        '<h3>' + esc(l.title) +
+          (l.verified ? ' <span class="badge v">verified</span>' : ' <span class="badge u">unverified</span>') +
+          '<span class="badge st">' + esc(l.status) + '</span></h3>' +
+        '<p class="meta">' + esc(l.siteName) + ' · lot ' + esc(l.lotNo) +
+          (l.category ? ' · ' + esc(l.category) : '') +
+          (closeText(l.closeAt) ? ' · ' + esc(closeText(l.closeAt)) : '') + '</p>' +
+        (l.description ? '<p class="desc">' + esc(l.description) + '</p>' : '') +
+        '<a class="bid" href="' + esc(l.bidUrl) + '" target="_blank" rel="noopener noreferrer">Place bid on ' + esc(l.siteName) + ' \u2197</a>' +
+      '</div>' +
+      '<div class="price">' + esc(money(l.currentBidCents, l.currency)) + '</div>';
+    r.appendChild(div);
+  });
+}
+
+/* @discover — fetch the listed feed URLs (http only), merge with the demo set. A failed URL is shown, not fatal. */
+function loadFromUrls(){
+  var urls = $("urls").value.split(/\s+/).map(function(s){return s.trim();}).filter(Boolean);
+  var fromFile = location.protocol === "file:";
+  $("fileNote").hidden = !(fromFile && urls.length);
+  var base = DEMO_FEEDS.map(function(f){ return { feed: f, from: "(demo) " + f.site.name }; });
+  if(!urls.length || fromFile){ ingest(base); return; }
+  Promise.all(urls.map(function(u){
+    return fetch(u).then(function(r){ return r.json(); }).then(function(j){ return { feed: j, from: u }; })
+      .catch(function(){ return { feed: { feed:"custompos-auction", site:null, lots:[] }, from: u + " (failed to load)" }; });
+  })).then(function(fetched){ ingest(base.concat(fetched)); });
+}
+
+/* default sources box shows the well-known path shape; demo loads immediately */
+$("urls").value = "https://ridgeline.example/.well-known/custompos-auction.json\nhttps://backroad.example/.well-known/custompos-auction.json";
+$("q").addEventListener("input", render);
+$("verifiedOnly").addEventListener("change", render);
+$("status").addEventListener("change", render);
+$("load").addEventListener("click", loadFromUrls);
+if(location.protocol === "file:") $("fileNote").hidden = false;
+ingest(DEMO_FEEDS.map(function(f){ return { feed: f, from: "(demo) " + f.site.name }; }));
+</script>
+</body>
+</html>

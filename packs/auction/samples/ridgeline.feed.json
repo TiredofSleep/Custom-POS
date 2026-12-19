@@ -1,0 +1,69 @@
+{
+  "feed": "custompos-auction",
+  "version": "0.1",
+  "site": {
+    "name": "Ridgeline Auction Co.",
+    "url": "https://ridgeline.example",
+    "verified": true
+  },
+  "generated": "2026-12-19T15:00:00Z",
+  "cursor": 42,
+  "lots": [
+    {
+      "id": "ridgeline.example:101",
+      "lotNo": "101",
+      "title": "Antique Oak Dresser",
+      "description": "Solid quarter-sawn oak, c. 1910. Minor wear to top.",
+      "photos": [],
+      "currentBidCents": 12500,
+      "currency": "USD",
+      "closeAt": "2026-12-28T19:00:00Z",
+      "status": "open",
+      "bidUrl": "https://ridgeline.example/lot/101",
+      "category": "furniture",
+      "upd": 40
+    },
+    {
+      "id": "ridgeline.example:102",
+      "lotNo": "102",
+      "title": "John Deere Pedal Tractor",
+      "description": "Pressed-steel, 1960s, repainted.",
+      "photos": [],
+      "currentBidCents": 8000,
+      "currency": "USD",
+      "closeAt": "2026-12-28T19:05:00Z",
+      "status": "open",
+      "bidUrl": "https://ridgeline.example/lot/102",
+      "category": "toys",
+      "upd": 41
+    },
+    {
+      "id": "ridgeline.example:103",
+      "lotNo": "103",
+      "title": "Winchester Model 94 (.30-30)",
+      "description": "Lever action, 1974, good bore. Transfer through FFL.",
+      "photos": [],
+      "currentBidCents": 65000,
+      "currency": "USD",
+      "closeAt": "2026-12-28T19:10:00Z",
+      "status": "open",
+      "bidUrl": "https://ridgeline.example/lot/103",
+      "category": "firearms",
+      "upd": 42
+    },
+    {
+      "id": "ridgeline.example:104",
+      "lotNo": "104",
+      "title": "Set of 6 Pressed-Back Chairs",
+      "description": "Oak, matched set, sturdy.",
+      "photos": [],
+      "currentBidCents": 9000,
+      "currency": "USD",
+      "closeAt": "2026-12-21T18:00:00Z",
+      "status": "sold",
+      "bidUrl": "https://ridgeline.example/lot/104",
+      "category": "furniture",
+      "upd": 38
+    }
+  ]
+}
