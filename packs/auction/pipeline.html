@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Processing pipeline (DEMO)</title>
+<!-- The attribution / deal-flow dashboard (docs/OPEN-PROCESSING-HUB.md). The processing partner keeps their paper
+     forms; WE keep the pipeline. This is the view we present to them: how many merchants are in each stage, the
+     card volume that represents, where they came from (so ad spend is measurable), and the list of new referrals
+     ready to hand over. Built on pipeline.js over the referrals lead.js produces. -->
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--ok:#1a7f45;--ok-bg:#e7f6ec;--bar:#4c8dff;--bar2:#5fb98a;--chip:#eef1f5}
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--bar:#4c8dff;--bar2:#5fd394;--chip:#222a33} }
+  :root[data-theme="dark"]{--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--bar:#4c8dff;--bar2:#5fd394;--chip:#222a33}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:900px;margin:0 auto}
+  .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
+  .demobar span{font-weight:400;opacity:.9}
+  header{padding:26px 0 6px}
+  h1{font-size:23px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+  h2{font-size:14px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .v{font-size:22px;font-weight:800}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.win .v{color:var(--ok)}
+  .funnel .row{display:grid;grid-template-columns:90px 1fr 150px;gap:10px;align-items:center;margin:7px 0}
+  .funnel .name{font-size:13px;text-transform:capitalize}
+  .track{background:var(--chip);border-radius:6px;height:22px;overflow:hidden}
+  .fill{height:100%;background:var(--bar);border-radius:6px}
+  .fill.won{background:var(--bar2)}
+  .amt{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px}
+  th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pill.won{background:var(--ok-bg);color:var(--ok)}
+  @media(max-width:680px){ .kpis{grid-template-columns:repeat(2,1fr)} .funnel .row{grid-template-columns:70px 1fr 110px} }
+</style>
+</head>
+<body>
+<div class="demobar">DEMO <span>— example deal flow, not real merchants. Shows the pipeline we'd present to the processing office.</span></div>
+<div class="wrap">
+  <header>
+    <h1>Processing pipeline</h1>
+    <p class="sub">The deal flow we feed the processing office — they keep their paper forms, we keep the pipeline.</p>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="panel">
+    <h2>Pipeline by stage</h2>
+    <div class="funnel" id="funnel"></div>
+  </div>
+
+  <div class="panel">
+    <h2>By source (is the advertising paying off?)</h2>
+    <table><thead><tr><th>Source</th><th class="n">Referrals</th><th class="n">Boarded</th><th class="n">Volume / mo</th></tr></thead><tbody id="sourceBody"></tbody></table>
+  </div>
+
+  <div class="panel">
+    <h2>Ready to send to the office</h2>
+    <p class="sub" style="margin-top:-6px">New referrals not yet handed over, biggest volume first.</p>
+    <table><thead><tr><th>Business</th><th>Type</th><th>Source</th><th class="n">Est. volume / mo</th></tr></thead><tbody id="sendBody"></tbody></table>
+  </div>
+</div>
+
+<script src="pipeline.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+function money(c){ var n=Math.abs(c||0); return "$"+(Math.floor(n/100)).toLocaleString("en-US")+"."+("0"+(n%100)).slice(-2); }
+
+/* A demo book of referrals (the shape lead.js produces). Not real merchants. */
+function lead(name, vertical, status, monthly, source){
+  return { leadVersion:"0.1", status:status, business:{ name:name, vertical:vertical, email:"x@y.example", siteUrl:"https://"+vertical+".example" },
+    volume:{ monthlyCardVolumeCents:monthly, annualCardVolumeCents:monthly*12, cardSharePct:85 },
+    attribution:{ source:source } };
+}
+var DEMO = [
+  lead("Ridgeline Auction Co.","auction","live",   480000,"spring-campaign"),
+  lead("Delta Estate Sales","estate","boarded",    320000,"spring-campaign"),
+  lead("Hillside Auctions","auction","submitted",  260000,"open-network"),
+  lead("Market Street Vintage","retail","new",     410000,"spring-campaign"),
+  lead("Backroad Estate Sales","estate","new",     150000,"open-network"),
+  lead("County Line Consignment","retail","new",    90000,"open-network"),
+  lead("Old Mill Auction","auction","declined",    200000,"open-network")
+];
+window.DEMO = DEMO;
+
+var S = AuctionPipeline.summarize(DEMO);
+
+/* KPI tiles */
+(function(){
+  var tiles = [
+    ["Pipeline / mo", money(S.totalMonthlyCents), ""],
+    ["Won / mo", money(S.wonMonthlyCents), "win"],
+    ["Conversion", S.conversionPct + "%", ""],
+    ["In flight", (S.byStage.new.count + S.byStage.submitted.count) + "", ""]
+  ];
+  $("kpis").innerHTML = tiles.map(function(t){
+    return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>';
+  }).join("");
+})();
+
+/* Funnel: one bar per stage, width by volume, plus count + $ */
+(function(){
+  var max = 1; S.stages.forEach(function(st){ if (S.byStage[st].monthlyCents > max) max = S.byStage[st].monthlyCents; });
+  var won = AuctionPipeline.WON;
+  $("funnel").innerHTML = S.stages.map(function(st){
+    var b = S.byStage[st], w = Math.round((b.monthlyCents / max) * 100);
+    return '<div class="row"><div class="name">'+esc(st)+' <span style="color:var(--muted)">('+b.count+')</span></div>' +
+      '<div class="track"><div class="fill'+(won[st]?' won':'')+'" style="width:'+w+'%"></div></div>' +
+      '<div class="amt">'+money(b.monthlyCents)+'/mo</div></div>';
+  }).join("");
+})();
+
+/* By source */
+(function(){
+  var rows = Object.keys(S.bySource).sort(function(a,b){ return S.bySource[b].monthlyCents - S.bySource[a].monthlyCents; });
+  $("sourceBody").innerHTML = rows.map(function(k){
+    var s = S.bySource[k];
+    return '<tr><td>'+esc(k)+'</td><td class="n">'+s.count+'</td><td class="n">'+s.wonCount+'</td><td class="n">'+money(s.monthlyCents)+'</td></tr>';
+  }).join("");
+})();
+
+/* Ready to send */
+(function(){
+  var send = AuctionPipeline.toSend(DEMO);
+  $("sendBody").innerHTML = send.length ? send.map(function(l){
+    return '<tr><td>'+esc(l.business.name)+'</td><td>'+esc(l.business.vertical)+'</td><td>'+esc(l.attribution.source)+'</td><td class="n">'+money(l.volume.monthlyCardVolumeCents)+'</td></tr>';
+  }).join("") : '<tr><td colspan="4" style="color:var(--muted)">Nothing waiting — all caught up.</td></tr>';
+})();
+</script>
+</body>
+</html>
