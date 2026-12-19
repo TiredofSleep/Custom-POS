@@ -15,7 +15,7 @@ the liability boundary) and [`docs/OPEN-PROCESSING-HUB.md`](../../docs/OPEN-PROC
 Every file here is one link in that chain. Each library is a single file, no dependencies, pure, whole-cents, and
 ships with **negative-control proofs** (a copy of the source with one rule broken that the test must fail — "a test
 that cannot fail is not evidence"). In Node, `require('./packs/auction/<file>.js')`; in a browser, a `<script>` tag
-sets a global (`AuctionFeed`, `AuctionVolume`, `AuctionLead`, `AuctionPipeline`, `AuctionReconcile`, `AuctionFeeMath`).
+sets a global (`AuctionFeed`, `AuctionVolume`, `AuctionLead`, `AuctionSubmit`, `AuctionPipeline`, `AuctionReconcile`, `AuctionFeeMath`).
 
 | File | Role | Proof |
 |---|---|---|
@@ -23,7 +23,8 @@ sets a global (`AuctionFeed`, `AuctionVolume`, `AuctionLead`, `AuctionPipeline`,
 | `site.html` | What an auctioneer self-hosts: lists lots, emits the `.well-known` feed | `tests/auction-site.js` |
 | `discover.html` | Cross-site search over many feeds, verified-first | `tests/auction-discover.js` |
 | `volume.js` | A site's sales → estimated monthly/annual card volume | `tests/auction-volume.js` |
-| `lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever) | `tests/auction-lead.js`, `tests/auction-board.js` |
+| `lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever); `markSubmitted` stakes the dated claim | `tests/auction-lead.js`, `tests/auction-board.js` |
+| `submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic; no sensitive data) | `tests/auction-submit.js` |
 | `pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution) | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
 | `reconcile.js` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume | `tests/auction-reconcile.js` |
 | `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
@@ -42,8 +43,8 @@ hosted iframe + tokenization does), never holds funds, and never collects a merc
 only on the processor's own secure application). `verified` is set only from a real, recent settlement record.
 
 ### Adding another vertical
-Only `feemath.js` and the auction pages are auction-specific. `feed.js`, `volume.js`, `lead.js`, `pipeline.js` and
-`reconcile.js` are already vertical-blind. A new vertical writes a *listing adapter* (its data → the generic feed)
+Only `feemath.js` and the auction pages are auction-specific. `feed.js`, `volume.js`, `lead.js`, `submit.js`,
+`pipeline.js` and `reconcile.js` are already vertical-blind. A new vertical writes a *listing adapter* (its data → the generic feed)
 and *its own pricing math if any* — then inherits the whole forecast → referral → pipeline → reconcile → verified →
 residual back half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
 

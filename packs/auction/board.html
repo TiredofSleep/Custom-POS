@@ -86,10 +86,28 @@
     <div class="err" id="err" hidden></div>
     <pre id="out" hidden></pre>
   </div>
+
+  <div class="panel">
+    <h2>Register with the processing office &amp; stake the claim</h2>
+    <p class="sub" style="margin-top:-6px">This step is what earns the referral: a dated, written registration submitted <b>up front</b>. We produce the document; you deliver it however the office takes it, and the claim is staked and dated. We never set or quote the processor's rate.</p>
+    <div style="max-width:260px"><label>How the office takes it</label>
+      <select id="channel"><option value="email" selected>Email</option><option value="portal">Partner portal (paste)</option><option value="form">Printed / handed form</option></select></div>
+    <div style="margin-top:12px">
+      <button class="btn" id="register">Register &amp; stake the claim</button>
+      <button class="btn ghost" id="copyReg">Copy document</button>
+      <button class="btn ghost" id="downloadReg">Download</button>
+      <button class="btn ghost" id="printReg">Print</button>
+      <span class="ok" id="regStaked" hidden></span>
+      <span class="ok" id="regCopied" hidden>copied</span>
+    </div>
+    <div class="err" id="regErr" hidden></div>
+    <pre id="regOut" hidden></pre>
+  </div>
 </div>
 
 <script src="volume.js"></script>
 <script src="lead.js"></script>
+<script src="submit.js"></script>
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
@@ -132,7 +150,7 @@ function business(){
   return { name: $("name").value, contact: $("contact").value, email: $("email").value, phone: $("phone").value,
            location: $("location").value, vertical: $("vertical").value, siteUrl: $("siteUrl").value };
 }
-var lastLead = null;
+var lastLead = null, lastReg = null, stakedLead = null;
 function create(){
   $("err").hidden = true; $("out").hidden = true;
   try {
@@ -153,6 +171,29 @@ $("addRow").addEventListener("click", function(){ addRow("",""); });
 $("create").addEventListener("click", create);
 $("copy").addEventListener("click", function(){ if(!lastLead) return; try{ navigator.clipboard.writeText(JSON.stringify(lastLead,null,2)); }catch(e){} $("copied").hidden=false; setTimeout(function(){$("copied").hidden=true;},1500); });
 $("download").addEventListener("click", function(){ if(!lastLead) return; var b=new Blob([JSON.stringify(lastLead,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="boarding-referral.json"; document.body.appendChild(a); a.click(); a.remove(); });
+
+/* --- register: build the written registration + stake the dated referral claim --- */
+function register(){
+  $("regErr").hidden = true; $("regOut").hidden = true; $("regStaked").hidden = true; $("regCopied").hidden = true;
+  try {
+    if(!lastLead) create();
+    if(!lastLead) throw new Error("create the referral first");
+    var channel = $("channel").value;
+    lastReg = AuctionSubmit.buildRegistration(lastLead, { channel: channel });
+    stakedLead = AuctionLead.markSubmitted(lastLead, { at: lastReg.submittedAt, ref: lastReg.ref, via: lastReg.channel });
+    $("regOut").textContent = lastReg.document; $("regOut").hidden = false;
+    $("regStaked").textContent = "claim staked \u2014 " + stakedLead.status + " \u00b7 ref " + lastReg.ref; $("regStaked").hidden = false;
+    $("out").textContent = JSON.stringify(stakedLead, null, 2); $("out").hidden = false;   /* the referral JSON now shows the staked claim */
+  } catch(err){
+    lastReg = null; stakedLead = null;
+    $("regErr").textContent = "Can't register yet: " + err.message + (err.path ? "  (" + err.path + ")" : "");
+    $("regErr").hidden = false;
+  }
+}
+$("register").addEventListener("click", register);
+$("copyReg").addEventListener("click", function(){ if(!lastReg) return; try{ navigator.clipboard.writeText(lastReg.document); }catch(e){} $("regCopied").hidden=false; setTimeout(function(){ $("regCopied").hidden=true; },1500); });
+$("downloadReg").addEventListener("click", function(){ if(!lastReg) return; var b=new Blob([lastReg.document],{type:"text/plain"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=lastReg.filename||"registration.txt"; document.body.appendChild(a); a.click(); a.remove(); });
+$("printReg").addEventListener("click", function(){ if(!lastReg) return; var w=window.open("","_blank"); if(!w) return; var esc=lastReg.document.replace(/[&<>]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); w.document.write("<pre style=\"font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;padding:24px\">"+esc+"</pre>"); w.document.close(); w.focus(); w.print(); });
 recompute();
 </script>
 </body>

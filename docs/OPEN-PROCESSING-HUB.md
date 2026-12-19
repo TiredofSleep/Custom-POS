@@ -20,7 +20,8 @@ a volume number attached.
 | `packs/auction/site.html` + `feed.js` | **The hook** — a site lists its items and publishes a tiny feed. |
 | `packs/auction/discover.html` | **The hook** — cross-site search makes listings findable (verified first). |
 | `packs/auction/volume.js` | **Qualify** — turns the merchant's own sales into a card-volume forecast. |
-| `packs/auction/board.html` + `lead.js` | **Convert** — opt-in capture → an underwriting-ready referral (light fields + the forecast; no sensitive data), which the operator registers with the partner **up front, in writing** (`markSubmitted` stakes a dated, attributed claim). |
+| `packs/auction/board.html` + `lead.js` | **Convert** — opt-in capture → an underwriting-ready referral (light fields + the forecast; no sensitive data); `markSubmitted` stakes a dated, attributed claim. |
+| `packs/auction/submit.js` | **Register (the claim)** — turns a lead into the dated, **written registration** delivered to the partner up front (channel-agnostic: email / portal / printed form). This is what makes "in writing" real. |
 | the processing rail (partner) | **The product + the money** — the merchant boards, swipes, and the network earns the residual on the volume. |
 | `packs/auction/pipeline.js` + `pipeline.html` | **Track** — the deal-flow board we keep for the partner (stage, volume, attribution). |
 | `packs/auction/reconcile.js` | **Close the loop** — reads the partner's monthly statement (keyed by merchant / MID), sets `verified` from it (never self-declared), turns the estimate into measured actual, reports variance, and flags boarded merchants missing from the statement (a residual owed and unseen). |

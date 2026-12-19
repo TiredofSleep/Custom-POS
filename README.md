@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and a
-> payments seam are all live and tested (**122 test suites, zero console errors**). Star/watch to follow along.
+> payments seam are all live and tested (**123 test suites, zero console errors**). Star/watch to follow along.
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
 > How the origin shop still changes its live POS by asking Claude: [**Built with Claude**](#built-with-claude--a-live-shop-changed-by-asking).
 
@@ -171,7 +171,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   search page, with the business model being the card-processing residual, not the software. Start at
   [`packs/auction/index.html`](packs/auction/index.html); the model is in
   [`docs/OPEN-PROCESSING-HUB.md`](docs/OPEN-PROCESSING-HUB.md).
-- ✅ **Tested** — 102 browser test suites (plus 20 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 102 browser test suites (plus 21 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.

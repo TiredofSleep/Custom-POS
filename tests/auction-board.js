@@ -50,6 +50,23 @@ function assert(name, cond){ console.log((cond ? '✓ ' : '✗ ') + name); if (!
   const boundaryShown = await p.evaluate(() => /ssn|bank/i.test(document.getElementById('boundary').textContent));
   assert('the page states it never asks for SSN/EIN/bank', boundaryShown);
 
+  // register with the processing office: produces the written document AND stakes the dated claim
+  await p.selectOption('#channel', 'portal');
+  await p.click('#register');
+  await p.waitForTimeout(100);
+  const regDoc = await p.evaluate(() => { const o = document.getElementById('regOut'); return o.hidden ? '' : o.textContent; });
+  assert('a written registration document is produced', /MERCHANT REFERRAL/.test(regDoc) && /Submitted in writing on \d{4}-\d{2}-\d{2}/.test(regDoc));
+  assert('the registration names the merchant', regDoc.indexOf('Ridgeline Auction Co.') >= 0);
+  assert('the registration states the chosen channel', /Channel: portal/.test(regDoc));
+  const staked = await p.evaluate(() => document.getElementById('regStaked').textContent);
+  assert('the claim is shown as staked', /claim staked/.test(staked));
+  // the referral JSON now reflects the staked claim (status submitted, a dated submission)
+  const stakedLead = await p.evaluate(() => { try { return JSON.parse(document.getElementById('out').textContent); } catch (e) { return null; } });
+  assert('the staked lead advanced to submitted', stakedLead && stakedLead.status === 'submitted');
+  assert('the staked lead carries a dated written submission', stakedLead && stakedLead.submission && typeof stakedLead.submission.submittedAt === 'string' && stakedLead.submission.submittedAt.length > 0 && stakedLead.submission.via === 'portal');
+  // the boundary holds at the document layer too: no sensitive value in the registration
+  assert('the registration document contains no sensitive value', ['000-00-0000', '123456789'].every(v => regDoc.indexOf(v) < 0));
+
   // a bad input is reported, not silently accepted
   await p.fill('#email', 'not-an-email');
   await p.click('#create');
