@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open Auction Search</title>
+<title>Open Auction Search (DEMO)</title>
 <!-- A self-hostable discovery page for the Open Auction Feed (docs/OPEN-AUCTION-FEED.md).
      It reads several sites' tiny JSON feeds, merges them by global id, and searches across all of them —
      verified (boarded-merchant) sites first. Bidding stays on each owning site; this page only FINDS lots.
@@ -56,9 +56,12 @@
   .bid:hover{text-decoration:underline}
   .empty{color:var(--muted);text-align:center;padding:30px}
   .note{font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:8px 10px;margin-top:10px}
+  .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
+  .demobar span{font-weight:400;opacity:.9}
 </style>
 </head>
 <body>
+<div class="demobar">DEMO <span>— example sites and data, for showing how cross-site auction search works.</span></div>
 <div class="wrap">
   <header>
     <h1>Open Auction Search</h1>
