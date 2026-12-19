@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board under the hub (DEMO)</title>
+<!-- The opt-in boarding capture (the "publish the lead" half of docs/OPEN-PROCESSING-HUB.md). Deliberately simple:
+     a short page of light questions + a quick volume estimate. It produces a referral the processing partner can
+     act on. It does NOT collect sensitive underwriting data (EIN, SSN, bank) — that is entered only on the
+     partner's own secure one-page application. Built on lead.js (referral) + volume.js (forecast). -->
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--accent-ink:#fff;--ok:#1a7f45;--ok-bg:#e7f6ec;--chip:#eef1f5;--code:#0b1b2b;--code-ink:#cfe3ff;--warn:#8a5a00;--warn-bg:#fdf3e2}
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;--ok:#5fd394;--ok-bg:#12351f;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff;--warn:#e3b341;--warn-bg:#3a2d05} }
+  :root[data-theme="dark"]{--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;--ok:#5fd394;--ok-bg:#12351f;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff;--warn:#e3b341;--warn-bg:#3a2d05}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:720px;margin:0 auto}
+  .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
+  .demobar span{font-weight:400;opacity:.9}
+  header{padding:26px 0 6px}
+  h1{font-size:23px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  h2{font-size:15px;margin:0 0 12px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid .full{grid-column:1 / -1}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
+  input,select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+  table{width:100%;border-collapse:collapse;margin-top:4px}
+  th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:2px 6px}
+  td{padding:3px 6px}
+  td input{padding:7px}
+  .mini{background:none;border:1px dashed var(--line);color:var(--muted);border-radius:8px;padding:7px 10px;font:inherit;cursor:pointer;margin-top:8px}
+  .forecast{background:var(--ok-bg);border-radius:10px;padding:12px 14px;margin-top:12px}
+  .forecast b{font-size:20px}
+  .forecast .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--muted);white-space:pre-line;margin-top:6px}
+  .note{font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:10px 12px;margin-top:4px}
+  .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);font-weight:600;margin-left:8px}
+  pre{background:var(--code);color:var(--code-ink);border-radius:10px;padding:14px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:340px}
+  .err{color:#b42318;font-size:13px;margin-top:8px}
+  .ok{color:var(--ok);font-weight:600;font-size:13px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="demobar">DEMO <span>— example data. A real signup collects sensitive details only on the processor's own secure form, never here.</span></div>
+<div class="wrap">
+  <header>
+    <h1>Board under the hub &amp; get verified</h1>
+    <p class="sub">A few quick questions. We pass the processing office a referral with an estimated card volume attached — they handle the rest on their own one-page application.</p>
+  </header>
+
+  <div class="panel">
+    <h2>Your business</h2>
+    <div class="grid">
+      <div><label>Legal business name</label><input id="name" value="Ridgeline Auction Co."></div>
+      <div><label>Doing-business-as (optional)</label><input id="dba" value=""></div>
+      <div><label>Contact name</label><input id="contact" value="A. Owner"></div>
+      <div><label>Email</label><input id="email" value="owner@ridgeline.example"></div>
+      <div><label>Phone</label><input id="phone" value="555-0100"></div>
+      <div><label>City / location</label><input id="location" value="Anytown, AR"></div>
+      <div><label>Type of business</label>
+        <select id="vertical"><option value="auction" selected>Auction</option><option value="retail">Retail</option><option value="services">Services</option><option value="estate">Estate sales</option><option value="other">Other</option></select></div>
+      <div><label>Your website</label><input id="siteUrl" value="https://ridgeline.example"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Recent sales (for a quick volume estimate)</h2>
+    <p class="sub" style="margin-top:-6px">Enter a few recent sale dates and buyer-side totals. We use these only to estimate monthly card volume — it is an estimate, not a commitment.</p>
+    <table><thead><tr><th>Sale date</th><th>Buyer-side total ($)</th></tr></thead><tbody id="salesBody"></tbody></table>
+    <button class="mini" id="addRow">+ add a sale</button>
+    <div style="margin-top:12px;max-width:240px"><label>Est. share paid by card (%)</label><input id="cardShare" value="85"></div>
+    <div class="forecast" id="forecast"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Create the referral</h2>
+    <p class="note" id="boundary">Heads up: this form never asks for your SSN, EIN, or bank details. Those are entered only on the processing partner's own secure application — we never see or store them.</p>
+    <div style="margin-top:12px">
+      <button class="btn" id="create">Create referral</button>
+      <button class="btn ghost" id="copy">Copy</button>
+      <button class="btn ghost" id="download">Download</button>
+      <span class="ok" id="copied" hidden>copied</span>
+    </div>
+    <div class="err" id="err" hidden></div>
+    <pre id="out" hidden></pre>
+  </div>
+</div>
+
+<script src="volume.js"></script>
+<script src="lead.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var SEED = [["2026-10-04","18500"],["2026-11-01","21000"],["2026-12-06","17250"]];
+
+function addRow(date, amt){
+  var tr = document.createElement("tr");
+  tr.innerHTML = '<td><input class="d" value="'+(date||"")+'" placeholder="YYYY-MM-DD"></td>' +
+                 '<td><input class="a" value="'+(amt||"")+'" placeholder="0.00" inputmode="decimal"></td>';
+  $("salesBody").appendChild(tr);
+  tr.querySelectorAll("input").forEach(function(i){ i.addEventListener("input", recompute); });
+}
+function readSales(){
+  return [].slice.call(document.querySelectorAll("#salesBody tr")).map(function(tr){
+    return { saleDate: tr.querySelector(".d").value.trim(), grossCents: Math.round(parseFloat(tr.querySelector(".a").value.replace(/[$,]/g,"")) * 100) };
+  }).filter(function(s){ return s.saleDate && isFinite(s.grossCents); });
+}
+function currentEstimate(){
+  var sales = readSales();
+  var share = parseFloat($("cardShare").value);
+  return AuctionVolume.estimate(sales, { cardSharePct: isFinite(share) ? share : 85 });
+}
+function money(c){ return AuctionVolume.formatCents(c); }
+
+function recompute(){
+  var f = $("forecast");
+  try {
+    var e = currentEstimate();
+    f.innerHTML = 'Estimated card volume: <b>' + money(e.monthlyCardVolumeCents) + '/mo</b> \u00b7 ' + money(e.annualCardVolumeCents) + '/yr' +
+      '<div class="mono">' + e.mathText.replace(/</g,"&lt;") + '</div>';
+  } catch (err) {
+    f.innerHTML = '<span style="color:var(--muted)">Add at least two dated sales (or one with a cadence) for an estimate. ' + String(err.message) + '</span>';
+  }
+}
+
+function business(){
+  return { name: $("name").value, contact: $("contact").value, email: $("email").value, phone: $("phone").value,
+           location: $("location").value, vertical: $("vertical").value, siteUrl: $("siteUrl").value };
+}
+var lastLead = null;
+function create(){
+  $("err").hidden = true; $("out").hidden = true;
+  try {
+    var est = currentEstimate();
+    lastLead = AuctionLead.buildLead(business(), est, { source: "open-network" });
+    $("out").textContent = JSON.stringify(lastLead, null, 2);
+    $("out").hidden = false;
+  } catch (err) {
+    lastLead = null;
+    $("err").textContent = "Can't create the referral yet: " + err.message + (err.path ? "  (" + err.path + ")" : "");
+    $("err").hidden = false;
+  }
+}
+
+SEED.forEach(function(r){ addRow(r[0], r[1]); });
+$("cardShare").addEventListener("input", recompute);
+$("addRow").addEventListener("click", function(){ addRow("",""); });
+$("create").addEventListener("click", create);
+$("copy").addEventListener("click", function(){ if(!lastLead) return; try{ navigator.clipboard.writeText(JSON.stringify(lastLead,null,2)); }catch(e){} $("copied").hidden=false; setTimeout(function(){$("copied").hidden=true;},1500); });
+$("download").addEventListener("click", function(){ if(!lastLead) return; var b=new Blob([JSON.stringify(lastLead,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="boarding-referral.json"; document.body.appendChild(a); a.click(); a.remove(); });
+recompute();
+</script>
+</body>
+</html>

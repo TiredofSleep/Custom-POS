@@ -9,6 +9,22 @@ Give small businesses genuinely useful, free, self-hosted software; the one thin
 **card-processing rail**; the business is the **processing residual** on the volume that flows through it. The
 open software and the discovery feed are not the product — they are the reasons a merchant signs up to process.
 
+## The chain (how the pieces connect)
+**Software is distribution → listings/discovery are the hook → processing is the product → the residual is the
+money.** Every piece in this repo is plumbing along that chain: it turns a free user into a boarded merchant with
+a volume number attached.
+
+| Piece | Role in the chain |
+|---|---|
+| `Custom-POS.html` (the app) | **Distribution** — free, self-hosted software a business actually wants. |
+| `packs/auction/site.html` + `feed.js` | **The hook** — a site lists its items and publishes a tiny feed. |
+| `packs/auction/discover.html` | **The hook** — cross-site search makes listings findable (verified first). |
+| `packs/auction/volume.js` | **Qualify** — turns the merchant's own sales into a card-volume forecast. |
+| `packs/auction/board.html` + `lead.js` | **Convert** — opt-in capture → an underwriting-ready referral (light fields + the forecast; no sensitive data). |
+| the processing rail (partner) | **The product + the money** — the merchant boards, swipes, and the network earns the residual on the volume. |
+
+Auctions are only the first source; the same chain runs for any business that lists things and takes cards.
+
 ## The three layers
 1. **The open app (distribution).** customPOS is free, MIT-licensed, single-file, self-hosted. A cleaner, an
    auctioneer, a repair shop, a market vendor can each run their own. Open-source *is* the growth engine: it
