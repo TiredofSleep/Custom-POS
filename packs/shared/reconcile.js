@@ -14,7 +14,7 @@
    terms are confidential and live only in the statement itself.
 
    Forgiving (statement data is external): skip + count bad records, never throw. Whole cents.
-   CommonJS + browser global AuctionReconcile.
+   CommonJS + browser global HubReconcile.
    ============================================================================================ */
 (function (root) {
   "use strict";
@@ -130,5 +130,5 @@
 
   var api = { VERSION: VERSION, DAYS_PER_MONTH: DAYS_PER_MONTH, hostOf: hostOf, nameKey: nameKey, reconcile: reconcile, isVerified: isVerified };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionReconcile = api; }
+  if (root) { root.HubReconcile = api; }
 })(typeof window !== "undefined" ? window : null);

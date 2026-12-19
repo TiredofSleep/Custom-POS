@@ -7,12 +7,12 @@
    CHANNEL-AGNOSTIC on purpose. The same registration text works as an email body, a paste into a partner portal, or
    a printed/handed form — because the real partner intake channel is a per-deployment detail we don't hardcode.
    buildRegistration() produces the document + a stable reference + the normalized channel + the submission time;
-   the caller then stakes the claim with AuctionLead.markSubmitted({ at, ref, via }) and DELIVERS the document by
+   the caller then stakes the claim with HubLead.markSubmitted({ at, ref, via }) and DELIVERS the document by
    whatever channel the partner uses (deliver() here is a thin, explicit seam — it does NOT send anything itself).
 
    Dependency-free and pure: no network, no storage, no cross-module require. STRICT on build (an incomplete lead
    can't be registered) but it NEVER collects or emits sensitive underwriting data — the document carries only the
-   light fields, same boundary as lead.js. CommonJS + browser global AuctionSubmit.
+   light fields, same boundary as lead.js. CommonJS + browser global HubSubmit.
    ============================================================================================ */
 (function (root) {
   "use strict";
@@ -85,7 +85,7 @@
   }
 
   /* @buildRegistration — STRICT. lead -> { channel, ref, submittedAt, document, filename }. Does NOT mutate the lead
-     and does NOT stamp it (the caller stakes the claim with AuctionLead.markSubmitted using these fields) and does
+     and does NOT stamp it (the caller stakes the claim with HubLead.markSubmitted using these fields) and does
      NOT deliver (that is deliver(), the per-deployment seam). opts: { channel, ref, at (ISO, default now) }. */
   function buildRegistration(lead, opts) {
     opts = opts || {};
@@ -115,5 +115,5 @@
   var api = { VERSION: VERSION, CHANNELS: CHANNELS, DEFAULT_CHANNEL: DEFAULT_CHANNEL, SubmitError: SubmitError,
     normalizeChannel: normalizeChannel, makeRef: makeRef, buildRegistration: buildRegistration, deliver: deliver };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionSubmit = api; }
+  if (root) { root.HubSubmit = api; }
 })(typeof window !== "undefined" ? window : null);

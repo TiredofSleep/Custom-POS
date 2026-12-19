@@ -3,7 +3,7 @@
    Spec: docs/OPEN-AUCTION-FEED.md. A site publishes a tiny JSON feed of its lots; anyone can run a search site
    over many feeds. No center. The only cost is the hosted card layer, which is also the trust anchor (verified).
 
-   Loads as CommonJS (module.exports) and, in a browser, as the global AuctionFeed.
+   Loads as CommonJS (module.exports) and, in a browser, as the global HubFeed.
 
    Two postures, on purpose (the engine's "guards at the door" rule):
      - buildFeed() is STRICT: it makes OUR OWN output, so a malformed lot throws (caught early, never shipped).
@@ -153,5 +153,5 @@
   var api = { FEED: FEED, VERSION: VERSION, MAX_CENTS: MAX_CENTS, FeedError: FeedError,
     hostOf: hostOf, buildFeed: buildFeed, validateFeed: validateFeed, deltaSince: deltaSince, mergeFeeds: mergeFeeds, search: search, toJsonLd: toJsonLd };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionFeed = api; }
+  if (root) { root.HubFeed = api; }
 })(typeof window !== "undefined" ? window : null);

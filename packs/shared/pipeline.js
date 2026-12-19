@@ -6,7 +6,7 @@
 
    Dependency-free and FORGIVING: it reads a bag of (possibly messy) referral records, skips the ones it can't
    read and reports how many, and never throws on garbage — a dashboard must not crash on one bad record.
-   Whole cents throughout. CommonJS + browser global AuctionPipeline.
+   Whole cents throughout. CommonJS + browser global HubPipeline.
    ============================================================================================ */
 (function (root) {
   "use strict";
@@ -65,5 +65,5 @@
 
   var api = { VERSION: VERSION, STAGES: STAGES, WON: WON, ACTIVE: ACTIVE, summarize: summarize, toSend: toSend };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionPipeline = api; }
+  if (root) { root.HubPipeline = api; }
 })(typeof window !== "undefined" ? window : null);

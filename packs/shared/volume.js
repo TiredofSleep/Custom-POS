@@ -5,7 +5,7 @@
 
    It is honest by construction: every figure is derived from the site's real sales, every ASSUMPTION (what
    fraction of gross is paid by card, the cadence it infers) is named in the output and in mathText, and nothing
-   assumed is presented as measured. Whole cents throughout. Pure, no deps; CommonJS + browser global AuctionVolume.
+   assumed is presented as measured. Whole cents throughout. Pure, no deps; CommonJS + browser global HubVolume.
 
    Not auction-specific in spirit: feed it any vertical's per-period gross and it forecasts card volume. For
    auctions the per-sale "gross" is the buyer-side total (hammer + premium + tax), which feemath.js computes.
@@ -92,5 +92,5 @@
 
   var api = { VERSION: VERSION, MAX_CENTS: MAX_CENTS, DAYS_PER_MONTH: DAYS_PER_MONTH, VolumeError: VolumeError, formatCents: fmt, estimate: estimate };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionVolume = api; }
+  if (root) { root.HubVolume = api; }
 })(typeof window !== "undefined" ? window : null);

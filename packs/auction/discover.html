@@ -135,7 +135,7 @@ function ingest(feeds){
   SOURCES = [];
   feeds.forEach(function(entry){
     var feed = entry.feed, from = entry.from;
-    var v = AuctionFeed.validateFeed(feed);
+    var v = HubFeed.validateFeed(feed);
     validated.push(v);
     SOURCES.push({
       name: (v.site && v.site.name) || from || "unknown feed",
@@ -143,7 +143,7 @@ function ingest(feeds){
       count: v.lots.length, dropped: v.problems.length, ok: v.ok, from: from
     });
   });
-  ALL = AuctionFeed.mergeFeeds(validated);
+  ALL = HubFeed.mergeFeeds(validated);
   renderSources(); render();
 }
 
@@ -160,7 +160,7 @@ function renderSources(){
 
 /* @discover — search + rank with the shared library, then paint. Every field is escaped; links open the owning site. */
 function render(){
-  var lots = AuctionFeed.search(ALL, $("q").value, { verifiedOnly: $("verifiedOnly").checked, status: $("status").value || undefined });
+  var lots = HubFeed.search(ALL, $("q").value, { verifiedOnly: $("verifiedOnly").checked, status: $("status").value || undefined });
   $("count").textContent = lots.length + " lot" + (lots.length===1?"":"s") + " from " + SOURCES.length + " site" + (SOURCES.length===1?"":"s");
   var r = $("results"); r.innerHTML = "";
   if(!lots.length){ r.innerHTML = '<div class="empty">No lots match.</div>'; return; }

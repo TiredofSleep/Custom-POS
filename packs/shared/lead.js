@@ -14,11 +14,11 @@
    The real submission channel (how "in writing" is delivered) is configurable per deployment; this library only
    records it.
 
-   Dependency-free on purpose: the caller runs AuctionVolume.estimate() and passes the result in, so this library
+   Dependency-free on purpose: the caller runs HubVolume.estimate() and passes the result in, so this library
    stays pure and independently testable (no cross-module require). Two postures, same as feed.js:
      - buildLead() is STRICT: it makes a lead we will route, so an incomplete/garbage lead throws.
      - validateLead() is FORGIVING: it reads a lead at the partner-intake side without crashing.
-   CommonJS + browser global AuctionLead.
+   CommonJS + browser global HubLead.
    ============================================================================================ */
 (function (root) {
   "use strict";
@@ -34,9 +34,9 @@
   function isEmail(v) { return isStr(v) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
 
-  /* a value is a volume estimate (an AuctionVolume.estimate result) if it carries the whole-cents forecast. */
+  /* a value is a volume estimate (an HubVolume.estimate result) if it carries the whole-cents forecast. */
   function volumeProblem(vol) {
-    if (!vol || typeof vol !== "object") return "a volume estimate is required (run AuctionVolume.estimate first)";
+    if (!vol || typeof vol !== "object") return "a volume estimate is required (run HubVolume.estimate first)";
     if (!isInt(vol.monthlyCardVolumeCents) || vol.monthlyCardVolumeCents < 0) return "volume.monthlyCardVolumeCents must be whole cents >= 0";
     if (!isInt(vol.annualCardVolumeCents) || vol.annualCardVolumeCents < 0) return "volume.annualCardVolumeCents must be whole cents >= 0";
     if (typeof vol.cardSharePct !== "number") return "volume.cardSharePct must be present (the surfaced assumption)";
@@ -135,5 +135,5 @@
 
   var api = { VERSION: VERSION, VERTICALS: VERTICALS, LeadError: LeadError, buildLead: buildLead, markSubmitted: markSubmitted, validateLead: validateLead };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
-  if (root) { root.AuctionLead = api; }
+  if (root) { root.HubLead = api; }
 })(typeof window !== "undefined" ? window : null);

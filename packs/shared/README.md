@@ -8,12 +8,12 @@ fail; "a test that cannot fail is not evidence").
 
 | File | What it does | Global | Proof |
 |---|---|---|---|
-| `feed.js` | Build / validate / merge / search a tiny listing feed; map an item to schema.org | `AuctionFeed` | `tests/auction-feed.js` |
-| `volume.js` | A merchant's sales → estimated monthly / annual card volume | `AuctionVolume` | `tests/auction-volume.js` |
-| `lead.js` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank); `markSubmitted` stakes the dated claim | `AuctionLead` | `tests/auction-lead.js` |
-| `submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic) | `AuctionSubmit` | `tests/auction-submit.js` |
-| `pipeline.js` | Roll referrals into the deal-flow board (stage, volume, attribution by source) | `AuctionPipeline` | `tests/auction-pipeline.js` |
-| `reconcile.js` | Read the partner's monthly statement; set `verified` from it (never self-declared); measure actual volume | `AuctionReconcile` | `tests/auction-reconcile.js` |
+| `feed.js` | Build / validate / merge / search a tiny listing feed; map an item to schema.org | `HubFeed` | `tests/auction-feed.js` |
+| `volume.js` | A merchant's sales → estimated monthly / annual card volume | `HubVolume` | `tests/auction-volume.js` |
+| `lead.js` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank); `markSubmitted` stakes the dated claim | `HubLead` | `tests/auction-lead.js` |
+| `submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic) | `HubSubmit` | `tests/auction-submit.js` |
+| `pipeline.js` | Roll referrals into the deal-flow board (stage, volume, attribution by source) | `HubPipeline` | `tests/auction-pipeline.js` |
+| `reconcile.js` | Read the partner's monthly statement; set `verified` from it (never self-declared); measure actual volume | `HubReconcile` | `tests/auction-reconcile.js` |
 
 **Use.** In Node, `require('../shared/<lib>.js')` (relative to a sibling pack) or `require('./packs/shared/<lib>.js')`
 from the repo root; in a browser, a `<script src="../shared/<lib>.js">` tag sets the matching global.
@@ -21,6 +21,3 @@ from the repo root; in a browser, a `<script src="../shared/<lib>.js">` tag sets
 **Adding a vertical.** Write a *listing adapter* (your data → the generic `feed.js` shape) and *your own pricing math
 if any* — then inherit the whole **forecast → referral → register → pipeline → reconcile → verified → residual** back
 half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
-
-> Note: the browser globals still carry the `Auction*` prefix from where these libraries started. The code is
-> vertical-blind; only the names lag. Renaming them to a neutral namespace is a safe, separate follow-up.

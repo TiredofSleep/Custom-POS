@@ -102,7 +102,7 @@ function money(cents, currency){
 }
 
 /* Build this site's feed with the shared library (strict: a malformed lot would throw here, not ship). */
-var FEED = AuctionFeed.buildFeed(SITE, LOTS, { generated: "2026-12-19T15:00:00Z" });
+var FEED = HubFeed.buildFeed(SITE, LOTS, { generated: "2026-12-19T15:00:00Z" });
 
 $("siteName").textContent = SITE.name;
 $("siteSub").textContent = FEED.lots.length + " lots \u00b7 publishing the Open Auction Feed";
@@ -126,7 +126,7 @@ function renderBrowse(){
     b.appendChild(div);
     // schema.org structured data for this lot
     var s = document.createElement("script"); s.type = "application/ld+json"; s.className = "ld";
-    s.textContent = JSON.stringify(AuctionFeed.toJsonLd(l));
+    s.textContent = JSON.stringify(HubFeed.toJsonLd(l));
     document.head.appendChild(s);
   });
 }

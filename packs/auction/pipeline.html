@@ -93,7 +93,7 @@ var DEMO = [
 ];
 window.DEMO = DEMO;
 
-var S = AuctionPipeline.summarize(DEMO);
+var S = HubPipeline.summarize(DEMO);
 
 /* KPI tiles */
 (function(){
@@ -111,7 +111,7 @@ var S = AuctionPipeline.summarize(DEMO);
 /* Funnel: one bar per stage, width by volume, plus count + $ */
 (function(){
   var max = 1; S.stages.forEach(function(st){ if (S.byStage[st].monthlyCents > max) max = S.byStage[st].monthlyCents; });
-  var won = AuctionPipeline.WON;
+  var won = HubPipeline.WON;
   $("funnel").innerHTML = S.stages.map(function(st){
     var b = S.byStage[st], w = Math.round((b.monthlyCents / max) * 100);
     return '<div class="row"><div class="name">'+esc(st)+' <span style="color:var(--muted)">('+b.count+')</span></div>' +
@@ -131,7 +131,7 @@ var S = AuctionPipeline.summarize(DEMO);
 
 /* Ready to send */
 (function(){
-  var send = AuctionPipeline.toSend(DEMO);
+  var send = HubPipeline.toSend(DEMO);
   $("sendBody").innerHTML = send.length ? send.map(function(l){
     return '<tr><td>'+esc(l.business.name)+'</td><td>'+esc(l.business.vertical)+'</td><td>'+esc(l.attribution.source)+'</td><td class="n">'+money(l.volume.monthlyCardVolumeCents)+'</td></tr>';
   }).join("") : '<tr><td colspan="4" style="color:var(--muted)">Nothing waiting — all caught up.</td></tr>';

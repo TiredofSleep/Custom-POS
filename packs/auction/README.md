@@ -17,8 +17,8 @@ vertical — while the **auction-specific pieces live here** in `packs/auction/`
 library is a single file, no dependencies, pure, whole-cents, and ships with **negative-control proofs** (a copy of
 the source with one rule broken that the test must fail — "a test that cannot fail is not evidence"). In Node,
 `require('../shared/<lib>.js')` for a shared library or `require('./feemath.js')` for the auction math; in a browser,
-a `<script>` tag sets a global (`AuctionFeed`, `AuctionVolume`, `AuctionLead`, `AuctionSubmit`, `AuctionPipeline`,
-`AuctionReconcile`, `AuctionFeeMath`).
+a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, `HubPipeline`,
+`HubReconcile`, `AuctionFeeMath`).
 
 | File | Role | Proof |
 |---|---|---|

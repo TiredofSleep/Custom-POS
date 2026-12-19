@@ -131,9 +131,9 @@ function readSales(){
 function currentEstimate(){
   var sales = readSales();
   var share = parseFloat($("cardShare").value);
-  return AuctionVolume.estimate(sales, { cardSharePct: isFinite(share) ? share : 85 });
+  return HubVolume.estimate(sales, { cardSharePct: isFinite(share) ? share : 85 });
 }
-function money(c){ return AuctionVolume.formatCents(c); }
+function money(c){ return HubVolume.formatCents(c); }
 
 function recompute(){
   var f = $("forecast");
@@ -155,7 +155,7 @@ function create(){
   $("err").hidden = true; $("out").hidden = true;
   try {
     var est = currentEstimate();
-    lastLead = AuctionLead.buildLead(business(), est, { source: "open-network", partner: PARTNER });
+    lastLead = HubLead.buildLead(business(), est, { source: "open-network", partner: PARTNER });
     $("out").textContent = JSON.stringify(lastLead, null, 2);
     $("out").hidden = false;
   } catch (err) {
@@ -179,8 +179,8 @@ function register(){
     if(!lastLead) create();
     if(!lastLead) throw new Error("create the referral first");
     var channel = $("channel").value;
-    lastReg = AuctionSubmit.buildRegistration(lastLead, { channel: channel });
-    stakedLead = AuctionLead.markSubmitted(lastLead, { at: lastReg.submittedAt, ref: lastReg.ref, via: lastReg.channel });
+    lastReg = HubSubmit.buildRegistration(lastLead, { channel: channel });
+    stakedLead = HubLead.markSubmitted(lastLead, { at: lastReg.submittedAt, ref: lastReg.ref, via: lastReg.channel });
     $("regOut").textContent = lastReg.document; $("regOut").hidden = false;
     $("regStaked").textContent = "claim staked \u2014 " + stakedLead.status + " \u00b7 ref " + lastReg.ref; $("regStaked").hidden = false;
     $("out").textContent = JSON.stringify(stakedLead, null, 2); $("out").hidden = false;   /* the referral JSON now shows the staked claim */
