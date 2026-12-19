@@ -94,6 +94,16 @@ JSON-LD and be indexed by Google with no extra work: `title→name`, `descriptio
 - **No money movement.** Settlement is `packs/auction/feemath.js` + the hosted card layer.
 - **No central registry.** A directory of sites can exist and anyone can run one, but it is not part of this spec.
 
+## The liability boundary (what `verified` promises — and what it does NOT)
+This must be written the same way in the feed, the UI copy, and the terms of service: **`verified` is a
+payment-security assurance only.** It means the site's card processing is boarded and secured under the hub's
+processor — that a buyer's *payment* is handled safely by a real, underwritten merchant. It is **not** a
+guarantee of the seller's integrity, the accuracy of a listing, the condition or authenticity of any item, or
+that a sale will be honored. The network guarantees the **security of the payment system**, never **vendor
+integrity**. The discovery page shows the badge as "payments secured through [hub]," not "trusted seller," and
+disputes about goods are between buyer and the owning site. Keeping this line bright is what limits the network's
+liability to the payment rail it actually controls.
+
 ## Reference pieces in this repo
 - `packs/auction/feed.js` — build a valid feed from a site's lots, validate a feed, merge many feeds, search,
   and apply `?since` deltas. A library with proofs (`tests/auction-feed.js`), negative controls and all.

@@ -149,7 +149,7 @@ function renderSources(){
   SOURCES.forEach(function(s){
     var span = document.createElement("span"); span.className = "s";
     span.innerHTML = '<span class="dot ' + (s.ok ? "ok" : "bad") + '"></span>' +
-      esc(s.name) + (s.verified ? ' <span class="badge v">verified</span>' : ' <span class="badge u">unverified</span>') +
+      esc(s.name) + (s.verified ? ' <span class="badge v" title="Card processing is boarded and secured through the hub. Not a guarantee of the seller or the goods.">payments secured</span>' : ' <span class="badge u" title="Not boarded through the hub; payment is not secured by the network.">unverified</span>') +
       ' <span style="color:var(--muted)">(' + s.count + ' lots' + (s.dropped ? ", " + s.dropped + " dropped" : "") + ')</span>';
     el.appendChild(span);
   });
@@ -166,7 +166,7 @@ function render(){
     div.innerHTML =
       '<div class="body">' +
         '<h3>' + esc(l.title) +
-          (l.verified ? ' <span class="badge v">verified</span>' : ' <span class="badge u">unverified</span>') +
+          (l.verified ? ' <span class="badge v" title="Card processing is boarded and secured through the hub. Not a guarantee of the seller or the goods.">payments secured</span>' : ' <span class="badge u" title="Not boarded through the hub; payment is not secured by the network.">unverified</span>') +
           '<span class="badge st">' + esc(l.status) + '</span></h3>' +
         '<p class="meta">' + esc(l.siteName) + ' · lot ' + esc(l.lotNo) +
           (l.category ? ' · ' + esc(l.category) : '') +
