@@ -41,15 +41,17 @@ https://<site>/.well-known/custompos-auction.json?since=<cursor> (only what chan
   "lots": [ /* Lot objects */ ]
 }
 ```
-- **`site.verified`** — the trust anchor, and the top layer of security. `true` only when the site's card
-  processing is **boarded through the network's processor** — CardConnect / CardPointe, via the registered ISO
-  office (Lakeland, Little Rock) — which means the merchant has been **underwritten by a real processor** and is a
-  payable, traceable business, not an anonymous poster. A buyer paying through the network is therefore protected,
-  and a scammer cannot buy reach without first passing a processor's merchant underwriting. An aggregator ranks
-  verified sites first and may hide unverified ones. This is the anti-spam web-of-trust: it costs nothing to
-  publish a feed, so publishing alone earns no trust; *being a boarded, underwritten merchant* does. A site can
-  **never** mark itself verified — the flag is set only from the processor's boarding + settlement record, and is
-  meaningless (ignored) in a self-hosted feed an aggregator has not confirmed against that record.
+- **`site.verified`** — the trust anchor, and the top layer of security. `true` only when the site is a
+  **boarded merchant on the hub's card-processing account** (a registered ISO processing partner; see
+  [OPEN-PROCESSING-HUB.md](OPEN-PROCESSING-HUB.md)), which means it has been **underwritten by a real processor**
+  and is a payable, traceable business, not an anonymous poster. Card data itself is handled entirely by the
+  processor's hosted iframe/tokenization — the network never touches it. A buyer paying through the network is
+  therefore protected, and a scammer cannot buy reach without first passing a processor's merchant underwriting.
+  An aggregator ranks verified sites first and may hide unverified ones. This is the anti-spam web-of-trust: it
+  costs nothing to publish a feed, so publishing alone earns no trust; *being a boarded, underwritten merchant*
+  does. A site can **never** mark itself verified — the flag is set only from the processor's boarding +
+  settlement record, and is meaningless (ignored) in a self-hosted feed an aggregator has not confirmed against
+  that record.
 - **`cursor`** — the max `upd` in the feed. A client that holds cursor N requests `?since=N` and receives only
   lots with `upd > N`. This is `deltaSince`, exactly as the engine already does it.
 
@@ -112,20 +114,24 @@ liability to the payment rail it actually controls.
 - Sample feeds: `packs/auction/samples/*.feed.json` — two example sites, so discovery works the moment you open it.
 
 ## Who moves the money (and who does compliance)
-The network is the **connection hub**: to be `verified`, a site boards its card processing **under the network's
-transaction hood** — a separate-party processor, **CardConnect / CardPointe**, through a **registered ISO** (the
-Lakeland office in Little Rock). The network does **not** become a money-services business and does **not** hold
-funds; the processor does the underwriting, KYC and AML as part of boarding every merchant. Because every verified
-site settles under the one hub, the network has CardPointe **reporting visibility** across all of them — which is
-exactly what lets it set `verified` honestly ("settles under our hood") and reconcile each site's transactions,
-without ever touching the money or taking on the processor's compliance duties.
+The money model is **not** auction-specific — it is the general thing, written up in
+[OPEN-PROCESSING-HUB.md](OPEN-PROCESSING-HUB.md). In short: to be `verified`, a site boards its card processing
+under the hub's merchant account with a **registered ISO processing partner**; the processor does the
+underwriting, KYC/AML and holds/secures the card data (hosted iframe + tokenization — the network never touches
+a card number). The network does **not** become a money-services business and does **not** hold funds. It earns a
+**processing residual** on volume and gets the processor's reporting visibility across every boarded site, which
+is what lets it set `verified` honestly and reconcile. Even a single flat posted rate undercuts the big auction
+marketplaces, whose per-bidder-per-lot fees plus a 15–18% buyer's premium stack up far higher — so a site saves
+money *and* the network earns the residual. (Exact rates and partner terms are business specifics, kept out of
+this public spec.)
 
-The revenue is the **processing residual**. The hub posts a **flat 2.5% per transaction across the board** while
-its cost is roughly the **2.1% buy rate**; the ~0.4% spread is the residual, and it funds the free, open feed.
-Framing matters and stays honest: 2.5% is the network's **own posted rate**, not "2.1% plus our fee" — the
-processor's wholesale cost is never presented as a pass-through. Even at a flat 2.5% this undercuts the big
-marketplaces, whose per-bidder-per-lot fees plus a 15–18% buyer's premium stack up far higher.
+## Auctions are one source
+The feed shape, the `verified`/trust mechanic and the whole money model generalize: any small business that
+**lists things and takes cards** is a potential source. Auction lots are the first source type; the same tiny
+interface fits retail catalogues, estate/classified listings and more. That is the argument for keeping the
+shared interface small and vertical-agnostic — see [OPEN-PROCESSING-HUB.md](OPEN-PROCESSING-HUB.md).
 
 ## Next (not in this first brick)
 A site that *keeps* a catalogue and serves the live feed at the well-known path; the hosted directory; the
-bidder identity layer; and the reconciliation job that reads CardPointe settlement and writes `verified`.
+bidder identity layer; and the reconciliation job that reads the processor's settlement record and writes
+`verified`.
