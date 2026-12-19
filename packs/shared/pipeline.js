@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Pipeline roll-up (pack: auction, unit A5) — aggregate boarding referrals (from lead.js) into the deal-flow
+   Pipeline roll-up (shared lib, unit A5) — aggregate boarding referrals (from lead.js) into the deal-flow
    picture the processing partner never builds for themselves: how many merchants are in each stage, how much
    card volume that represents, and where they came from (attribution). This is what we present to the partner —
    they keep their paper forms; we keep the pipeline (see docs/OPEN-PROCESSING-HUB.md).

@@ -8,7 +8,7 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright-core');
-const F = require('../packs/auction/feed.js');
+const F = require('../packs/shared/feed.js');
 const url = 'file://' + path.resolve(__dirname, '..', 'packs', 'auction', 'site.html');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 

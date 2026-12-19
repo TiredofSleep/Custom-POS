@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Volume estimator (pack: auction, unit A3) — turn a site's own sales into an estimated monthly/annual
+   Volume estimator (shared lib, unit A3) — turn a site's own sales into an estimated monthly/annual
    CARD-PROCESSING VOLUME. This is the number a processing partner underwrites and prices on, so handing them a
    lead with this attached is the hook in the acquisition pipeline (see docs/OPEN-PROCESSING-HUB.md).
 

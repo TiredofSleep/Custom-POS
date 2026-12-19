@@ -1,5 +1,5 @@
 /* Open Auction Feed (pack: auction, unit A2): the proofs. Pure Node, no browser.
-   The library is packs/auction/feed.js: build a valid feed from a site's lots, validate an UNTRUSTED feed without
+   The library is packs/shared/feed.js: build a valid feed from a site's lots, validate an UNTRUSTED feed without
    crashing, apply ?since deltas, merge many feeds by global id, and search/rank them (verified first).
 
    Same discipline as tests/auction-feemath.js. Every proof names the failure it prevents and carries NEGATIVE
@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'feed.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'feed.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

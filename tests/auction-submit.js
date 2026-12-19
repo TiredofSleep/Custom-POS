@@ -1,5 +1,5 @@
 /* Submission (pack: auction, unit A7): the proofs. Pure Node, no browser.
-   The library is packs/auction/submit.js: turn a lead into the WRITTEN REGISTRATION the operator delivers to the
+   The library is packs/shared/submit.js: turn a lead into the WRITTEN REGISTRATION the operator delivers to the
    processing partner to stake the referral claim — channel-agnostic, dated, attributed, and carrying ONLY light
    fields (never sensitive underwriting data). The headline guards: P2 (an incomplete lead can't be registered) and
    P5 (the document never leaks SSN/EIN/bank).
@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'submit.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'submit.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

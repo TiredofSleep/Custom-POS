@@ -107,7 +107,7 @@ disputes about goods are between buyer and the owning site. Keeping this line br
 liability to the payment rail it actually controls.
 
 ## Reference pieces in this repo
-- `packs/auction/feed.js` — build a valid feed from a site's lots, validate a feed, merge many feeds, search,
+- `packs/shared/feed.js` — build a valid feed from a site's lots, validate a feed, merge many feeds, search,
   and apply `?since` deltas. A library with proofs (`tests/auction-feed.js`), negative controls and all.
 - `packs/auction/discover.html` — a self-hostable search page that reads several feeds and finds lots across
   every site, verified ones first, linking back to each to bid.

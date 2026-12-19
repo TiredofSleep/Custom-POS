@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Reconciliation (pack: auction, unit A6) — read the processor's monthly RESIDUAL STATEMENT and make `verified`
+   Reconciliation (shared lib, unit A6) — read the processor's monthly RESIDUAL STATEMENT and make `verified`
    REAL. This is the job that closes the loop (docs/OPEN-PROCESSING-HUB.md): a merchant is verified ONLY because the
    statement shows it is a boarded account currently settling under the rail — never self-declared. It also turns
    the estimated card volume into MEASURED actual volume, advances the stage, reports the estimate-vs-actual

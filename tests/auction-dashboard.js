@@ -6,7 +6,7 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright-core');
-const P = require('../packs/auction/pipeline.js');
+const P = require('../packs/shared/pipeline.js');
 const url = 'file://' + path.resolve(__dirname, '..', 'packs', 'auction', 'pipeline.html');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 

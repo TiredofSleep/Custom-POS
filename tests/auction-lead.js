@@ -1,5 +1,5 @@
 /* Boarding lead (pack: auction, unit A4): the proofs. Pure Node, no browser.
-   The library is packs/auction/lead.js: assemble a LIGHT referral (business identity + a volume forecast +
+   The library is packs/shared/lead.js: assemble a LIGHT referral (business identity + a volume forecast +
    attribution) for the processing partner. The sensitive underwriting data (EIN, SSN, bank) is NOT collected here
    — it is entered on the partner's own secure application. One proof enforces exactly that boundary.
 
@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'lead.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'lead.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

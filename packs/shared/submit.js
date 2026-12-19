@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Submission (pack: auction, unit A7) — turn a lead into the WRITTEN REGISTRATION the operator delivers to the
+   Submission (shared lib, unit A7) — turn a lead into the WRITTEN REGISTRATION the operator delivers to the
    processing partner, up front, to stake the referral claim (see docs/OPEN-PROCESSING-HUB.md). The residual is only
    earned on a merchant the operator registered IN WRITING before the processor had its own relationship with them,
    so this is the artifact that makes "in writing" real: a dated, attributed registration document.

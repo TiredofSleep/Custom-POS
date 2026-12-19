@@ -1,5 +1,5 @@
 /* Pipeline roll-up (pack: auction, unit A5): the proofs. Pure Node, no browser.
-   The library is packs/auction/pipeline.js: aggregate boarding referrals into stage counts, volume by stage,
+   The library is packs/shared/pipeline.js: aggregate boarding referrals into stage counts, volume by stage,
    attribution by source, the won total and conversion rate — forgivingly (skip + count bad records, never throw).
 
    Same discipline: every proof names the failure it prevents and carries NEGATIVE CONTROLS. */
@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'pipeline.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'pipeline.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

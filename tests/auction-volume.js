@@ -1,5 +1,5 @@
 /* Volume estimator (pack: auction, unit A3): the proofs. Pure Node, no browser.
-   The library is packs/auction/volume.js: a site's sales -> estimated monthly/annual CARD-PROCESSING VOLUME, the
+   The library is packs/shared/volume.js: a site's sales -> estimated monthly/annual CARD-PROCESSING VOLUME, the
    number a processing partner underwrites on.
 
    Same discipline as tests/auction-feemath.js and tests/auction-feed.js: every proof names the failure it
@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'volume.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'volume.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

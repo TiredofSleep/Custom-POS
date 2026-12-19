@@ -1,5 +1,5 @@
 /* Reconciliation (pack: auction, unit A6): the proofs. Pure Node, no browser.
-   The library is packs/auction/reconcile.js: read settlement records, set `verified` STRICTLY from them, record
+   The library is packs/shared/reconcile.js: read settlement records, set `verified` STRICTLY from them, record
    measured volume, advance the stage, and report variance.
 
    Same discipline: every proof names the failure it prevents and carries NEGATIVE CONTROLS. The headline guard is
@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const FILE = path.join(__dirname, '..', 'packs', 'auction', 'reconcile.js');
+const FILE = path.join(__dirname, '..', 'packs', 'shared', 'reconcile.js');
 const SRC = fs.readFileSync(FILE, 'utf8');
 const LIB = require(FILE);
 

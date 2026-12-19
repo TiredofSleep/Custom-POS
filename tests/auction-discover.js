@@ -12,7 +12,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright-core');
-const F = require('../packs/auction/feed.js');
+const F = require('../packs/shared/feed.js');
 
 const DIR = path.resolve(__dirname, '..', 'packs', 'auction');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
@@ -89,11 +89,12 @@ const TRUTH = F.mergeFeeds(SAMPLES);
 
   /* ---------- (B) served over http, fetching two real feed files ---------- */
   {
+    const ROOT = path.resolve(__dirname, '..', 'packs');   // serve the whole packs/ tree so the page's ../shared/ resolves
     const server = http.createServer((req, res) => {
-      let f = req.url.split('?')[0]; if (f === '/' ) f = '/discover.html';
+      let f = req.url.split('?')[0]; if (f === '/' ) f = '/auction/discover.html';
       if (f === '/favicon.ico') { res.statusCode = 204; return res.end(); }
-      const fp = path.join(DIR, decodeURIComponent(f));
-      if (!fp.startsWith(DIR) || !fs.existsSync(fp)) { res.statusCode = 404; return res.end('no'); }
+      const fp = path.join(ROOT, decodeURIComponent(f));
+      if (!fp.startsWith(ROOT) || !fs.existsSync(fp)) { res.statusCode = 404; return res.end('no'); }
       res.setHeader('content-type', f.endsWith('.json') ? 'application/json' : f.endsWith('.js') ? 'text/javascript' : 'text/html');
       res.end(fs.readFileSync(fp));
     });
@@ -105,12 +106,12 @@ const TRUTH = F.mergeFeeds(SAMPLES);
     const p = await (await b.newContext()).newPage();
     p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     p.on('pageerror', e => errors.push('pageerror: ' + e.message));
-    await p.goto(base + '/discover.html');
+    await p.goto(base + '/auction/discover.html');
     await p.waitForTimeout(120);
 
     // list the two sample feeds (served by this server) and load them
     await p.evaluate(() => { const d = document.querySelector('details'); if (d) d.open = true; });
-    await p.fill('#urls', base + '/samples/ridgeline.feed.json\n' + base + '/samples/backroad.feed.json');
+    await p.fill('#urls', base + '/auction/samples/ridgeline.feed.json\n' + base + '/auction/samples/backroad.feed.json');
     await p.click('#load');
     await p.waitForTimeout(250);
 

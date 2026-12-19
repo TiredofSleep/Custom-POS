@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Boarding lead (pack: auction, unit A4) — assemble a merchant's opt-in into an underwriting-ready LEAD for the
+   Boarding lead (shared lib, unit A4) — assemble a merchant's opt-in into an underwriting-ready LEAD for the
    processing partner: business identity + the volume forecast (from volume.js) + the referral-partner identity +
    attribution. This is what the acquisition pipeline hands the partner (see docs/OPEN-PROCESSING-HUB.md); handing
    them a lead with a volume number already attached is the hook.

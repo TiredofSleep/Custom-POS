@@ -1,5 +1,5 @@
 /* ============================================================================================
-   Open Auction Feed (pack: auction) — the small, frozen interface for an owned network.
+   Open Auction Feed (shared lib) — the small, frozen interface for an owned network.
    Spec: docs/OPEN-AUCTION-FEED.md. A site publishes a tiny JSON feed of its lots; anyone can run a search site
    over many feeds. No center. The only cost is the hosted card layer, which is also the trust anchor (verified).
 
