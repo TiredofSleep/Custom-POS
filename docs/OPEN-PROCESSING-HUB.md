@@ -22,6 +22,8 @@ a volume number attached.
 | `packs/auction/volume.js` | **Qualify** — turns the merchant's own sales into a card-volume forecast. |
 | `packs/auction/board.html` + `lead.js` | **Convert** — opt-in capture → an underwriting-ready referral (light fields + the forecast; no sensitive data). |
 | the processing rail (partner) | **The product + the money** — the merchant boards, swipes, and the network earns the residual on the volume. |
+| `packs/auction/pipeline.js` + `pipeline.html` | **Track** — the deal-flow board we keep for the partner (stage, volume, attribution). |
+| `packs/auction/reconcile.js` | **Close the loop** — reads settlement, sets `verified` from it (never self-declared), turns the estimate into measured actual, reports variance. |
 
 Auctions are only the first source; the same chain runs for any business that lists things and takes cards.
 
@@ -76,7 +78,9 @@ the rates, the residual split and the pitch deck are business specifics kept in 
   "any source" property is lost. Keep feeds small and frozen; put vertical specifics in optional extensions.
 
 ## Status
-The auction vertical is built and proven (feed library, publisher site, cross-site discovery; see the auction
-spec). The general rail — opt-in boarding, the volume forecast, the partner attribution view, and the
-reconciliation job that reads the processor's settlement record and writes `verified` — is the next work, and the
-partner-specific pitch lives in a private doc, not here.
+The whole chain is built and proven as a reference implementation (each piece a small, pure library with negative-
+control proofs + a page): feed/publisher/discovery (auction vertical), the volume estimator, the boarding-referral
+capture, the partner attribution dashboard, and the reconciliation job that reads the processor's settlement record
+and writes `verified` (from settlement only, never self-declared) while turning the estimate into measured actual.
+What remains is the real-world wiring: a hosted directory, bidder identity, and plugging the reconciliation job
+into the actual processor settlement export. The partner-specific pitch lives in a private doc, not here.
