@@ -1,7 +1,58 @@
-# Auction fee math (`packs/auction/feemath.js`)
+# The auction pack — an open auction network on an open processing hub
+
+This pack is two things stacked. On top: a **free, self-hosted way for auctioneers to list items, be found across
+many independent sites, and settle a sale** — with no marketplace in the middle. Underneath: the **open processing
+hub** that pays for it — the real asset is card processing, and the open software + discovery are how a merchant
+ends up signing up for it. Auctions are simply the first *source*; the same pieces fit any business that lists
+things and takes cards. The why is in [`docs/OPEN-AUCTION-FEED.md`](../../docs/OPEN-AUCTION-FEED.md) (the feed spec +
+the liability boundary) and [`docs/OPEN-PROCESSING-HUB.md`](../../docs/OPEN-PROCESSING-HUB.md) (the general model).
+
+> **Start here:** open [`index.html`](index.html) — a guided walkthrough of the whole chain with demo data.
+
+## The chain
+
+**Software is distribution → listings are the hook → card processing is the product → the residual is the money.**
+Every file here is one link in that chain. Each library is a single file, no dependencies, pure, whole-cents, and
+ships with **negative-control proofs** (a copy of the source with one rule broken that the test must fail — "a test
+that cannot fail is not evidence"). In Node, `require('./packs/auction/<file>.js')`; in a browser, a `<script>` tag
+sets a global (`AuctionFeed`, `AuctionVolume`, `AuctionLead`, `AuctionPipeline`, `AuctionReconcile`, `AuctionFeeMath`).
+
+| File | Role | Proof |
+|---|---|---|
+| `feed.js` | Build / validate / merge / search a tiny site feed; map a lot to schema.org | `tests/auction-feed.js` |
+| `site.html` | What an auctioneer self-hosts: lists lots, emits the `.well-known` feed | `tests/auction-site.js` |
+| `discover.html` | Cross-site search over many feeds, verified-first | `tests/auction-discover.js` |
+| `volume.js` | A site's sales → estimated monthly/annual card volume | `tests/auction-volume.js` |
+| `lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever) | `tests/auction-lead.js`, `tests/auction-board.js` |
+| `pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution) | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
+| `reconcile.js` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume | `tests/auction-reconcile.js` |
+| `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
+| `index.html` | The guided demo front door | `tests/auction-index.js` |
+
+### Running the demo
+Open [`index.html`](index.html) (or any page) straight from disk. One exception: `discover.html` fetches live feeds,
+which browsers block over `file://`, so it falls back to a built-in demo — to see real cross-site fetching, serve the
+folder over http (e.g. `python3 -m http.server`) and open `discover.html` there. Run every proof with
+`node run-tests.js` from the repo root.
+
+### Trust & safety, in one place
+`verified` means only that a site's payments are secured through the processing rail — **never** a vouch for the
+seller or the goods. The network is not a money-services business: it never touches card data (the processor's
+hosted iframe + tokenization does), never holds funds, and never collects a merchant's SSN/EIN/bank (that lives
+only on the processor's own secure application). `verified` is set only from a real, recent settlement record.
+
+### Adding another vertical
+Only `feemath.js` and the auction pages are auction-specific. `feed.js`, `volume.js`, `lead.js`, `pipeline.js` and
+`reconcile.js` are already vertical-blind. A new vertical writes a *listing adapter* (its data → the generic feed)
+and *its own pricing math if any* — then inherits the whole forecast → referral → pipeline → reconcile → verified →
+residual back half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
+
+---
+
+## The money math (`feemath.js`)
 
 This is the money math an auction company settles a sale with: what a consignor pays in commission and fees, what a
-buyer pays in premium and tax, the buyer's invoice, and the consignor's settlement statement. It is the first piece of
+buyer pays in premium and tax, the buyer's invoice, and the consignor's settlement statement. It was the first piece of
 the auction pack, written for an auction customer and kept generic so any auction company can use it.
 
 It is a library with no screens and no storage. It never moves money: it works out the numbers and shows its working,

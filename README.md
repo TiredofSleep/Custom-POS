@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and a
-> payments seam are all live and tested (**104 test suites, zero console errors**). Star/watch to follow along.
+> payments seam are all live and tested (**122 test suites, zero console errors**). Star/watch to follow along.
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
 > How the origin shop still changes its live POS by asking Claude: [**Built with Claude**](#built-with-claude--a-live-shop-changed-by-asking).
 
@@ -166,8 +166,13 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   different station) share one live POS. Sync is opt-in (`?hub=…`); the downloaded POS is fully local otherwise.
 - ✅ **One-click build** — `node build.js` → `dist/custompos.html`, a single self-contained file that runs the
   whole builder with **no server** (host it anywhere as customPOS.com).
-- ✅ **Tested** — 58 browser test suites in [`tests/`](tests), each driving the real app, all green with zero
-  console errors.
+- ✅ **Open auction network + processing hub** — [`packs/auction/`](packs/auction): a demo of a different idea on
+  the same free-software base — auctioneers self-host a site, publish a tiny feed, and are found by a cross-site
+  search page, with the business model being the card-processing residual, not the software. Start at
+  [`packs/auction/index.html`](packs/auction/index.html); the model is in
+  [`docs/OPEN-PROCESSING-HUB.md`](docs/OPEN-PROCESSING-HUB.md).
+- ✅ **Tested** — 102 browser test suites (plus 20 pure-Node proof suites) in [`tests/`](tests), each driving the
+  real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.
 The whole build story is in [JOURNAL.md](JOURNAL.md).
@@ -177,6 +182,8 @@ The whole build story is in [JOURNAL.md](JOURNAL.md).
 - **Just the builder, no server:** `node build.js` then open `dist/custompos.html`.
 - **Builder + engine over http:** `python3 -m http.server 8000` → visit `http://localhost:8000/builder.html`.
 - **The demo engine:** open [`pos.html`](pos.html) directly to play with the demo trades.
+- **The open auction network:** open [`packs/auction/index.html`](packs/auction/index.html) for a guided walkthrough
+  (publish a site → cross-site search → board → pipeline → settlement).
 - **The Single-PC Edition:** open [`single-pc/ozark-pos-single-pc.html`](single-pc/ozark-pos-single-pc.html) directly
   (Chrome or Edge) — a real dry cleaner's POS, one file, one computer.
 - **Share a POS across devices:** `node hub.js` then open `http://<host>:8090/pos.html?hub=http://<host>:8090`
