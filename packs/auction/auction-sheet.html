@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auction Settlement Sheet — customPOS</title>
+<meta name="description" content="Enter a sale's lots and get each buyer's invoice and each consignor's settlement statement, with the math shown. Part of the customPOS auction pack.">
+<style>
+  :root{ --brand:#7a1fa0; --brand-ink:#fff; --brand-tint:rgba(122,31,160,.12);
+    --bg:#0e0f13; --surface:#16181f; --surface-2:#1e212b; --line:#2a2e39; --ink:#eceef3; --dim:#98a1b0; --good:#2ea043; --bad:#e5484d;
+    --shadow:0 1px 2px rgba(0,0,0,.35),0 6px 20px rgba(0,0,0,.20); --radius:12px; }
+  @media (prefers-color-scheme: light){ :root{ --bg:#f4f6fa; --surface:#fff; --surface-2:#f1f3f8; --line:#e4e8ef; --ink:#1a2230; --dim:#5c6675; --shadow:0 1px 2px rgba(16,24,40,.05),0 6px 20px rgba(16,24,40,.07); } }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; background:var(--bg); color:var(--ink); }
+  header{ display:flex; align-items:center; gap:11px; padding:13px 18px; background:var(--surface); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  header .mark{ width:24px; height:24px; border-radius:7px; background:var(--brand); color:var(--brand-ink); display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; }
+  header b{ font-size:16px; letter-spacing:-.01em; } header .dim{ color:var(--dim); font-size:13px; }
+  main{ max-width:1040px; margin:0 auto; padding:20px 16px 80px; }
+  h2{ font-size:12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:26px 0 10px; font-weight:700; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:12px 0; box-shadow:var(--shadow); }
+  .row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .spacer{ flex:1; }
+  label.f{ display:inline-flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--dim); }
+  input,select{ font:inherit; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:9px; padding:8px 10px; }
+  input:focus-visible,select:focus-visible,button:focus-visible{ outline:2px solid var(--brand); outline-offset:2px; }
+  button{ font:inherit; font-weight:600; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 14px; cursor:pointer; transition:filter .12s,border-color .12s; }
+  button:hover{ border-color:var(--brand); }
+  button.primary{ background:var(--brand); border-color:var(--brand); color:var(--brand-ink); }
+  button.primary:hover{ filter:brightness(1.08); }
+  button.mini{ padding:4px 9px; font-size:12.5px; font-weight:500; }
+  table{ width:100%; border-collapse:collapse; }
+  th,td{ text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px; vertical-align:middle; }
+  th{ color:var(--dim); font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; font-weight:700; }
+  td input,td select{ width:100%; padding:6px 8px; }
+  td.num input{ text-align:right; }
+  .wide{ overflow-x:auto; }
+  .line{ display:flex; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); } .line:last-child{ border-bottom:0; }
+  .line b{ margin-left:auto; } .tot{ font-weight:700; border-top:2px solid var(--line); margin-top:4px; padding-top:8px; }
+  .pos{ color:var(--good); } .neg{ color:var(--bad); }
+  pre.math{ white-space:pre-wrap; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; color:var(--dim); background:var(--surface-2); border:1px solid var(--line); border-radius:9px; padding:10px; margin:8px 0 0; }
+  .muted{ color:var(--dim); } .err{ color:var(--bad); font-weight:600; }
+  .pill{ font-size:11.5px; padding:2px 8px; border-radius:20px; border:1px solid var(--line); color:var(--dim); }
+  details summary{ cursor:pointer; color:var(--brand); font-size:13px; font-weight:600; margin-top:8px; }
+  .grid2{ display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+  .kpi{ display:flex; gap:22px; flex-wrap:wrap; }
+  .kpi div b{ display:block; font-size:20px; } .kpi div span{ color:var(--dim); font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="mark">⚖</span>
+  <b>Auction Settlement Sheet</b>
+  <span class="dim">· customPOS auction pack</span>
+  <span class="spacer"></span>
+  <span class="dim" id="mathver"></span>
+</header>
+<main>
+  <p class="muted" style="margin-top:4px">Enter the sale's lots, then compute each buyer's invoice and each consignor's settlement statement — every figure in whole cents, with the arithmetic shown. The math is <code>packs/auction/feemath.js</code>; this page never moves money, it only works out the numbers.</p>
+
+  <h2>Sale setup</h2>
+  <div class="card">
+    <div class="row" style="gap:16px">
+      <label class="f">Sale date<input id="saleDate" type="date"></label>
+      <label class="f">Buyer premium — floor %<input id="floorPct" type="number" step="0.01" value="10" style="width:100px"></label>
+      <label class="f">Buyer premium — online %<input id="onlinePct" type="number" step="0.01" value="15" style="width:100px"></label>
+      <label class="f">Sales tax %<input id="taxPct" type="number" step="0.001" value="9.875" style="width:110px"></label>
+      <label class="f">Consignor commission %<input id="commPct" type="number" step="0.01" value="20" style="width:120px"></label>
+      <label class="f">Lot fee $ (per sold lot)<input id="lotFee" type="number" step="0.01" value="0" style="width:120px"></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px;align-self:end">
+        <input id="premiumTaxed" type="checkbox" checked style="width:auto"> premium is taxed</label>
+    </div>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">Phone and absentee bids pay the floor premium. Tax classes <b>farm</b> and <b>titled</b> are treated as exempt; <b>general</b> and <b>other</b> are taxable. The consignor statement assumes the buyer has paid (no payments entered here yet).</p>
+  </div>
+
+  <h2>Lots</h2>
+  <div class="card">
+    <div class="wide"><table id="lotsTbl"><thead><tr>
+      <th style="width:70px">Lot #</th><th>Consignor</th><th>Bidder</th>
+      <th style="width:110px">Hammer $</th><th style="width:60px">Qty</th>
+      <th style="width:110px">Tax class</th><th style="width:110px">Channel</th><th style="width:40px"></th>
+    </tr></thead><tbody id="lotsBody"></tbody></table></div>
+    <div class="row" style="margin-top:12px">
+      <button class="mini" id="addLot">+ Add lot</button>
+      <span class="spacer"></span>
+      <button class="primary" id="compute">Compute settlement</button>
+    </div>
+    <div id="computeErr" class="err" style="margin-top:10px"></div>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<script src="feemath.js"></script>
+<script>
+(function(){
+  "use strict";
+  var F = window.AuctionFeeMath;
+  var $ = function(id){ return document.getElementById(id); };
+  $("mathver").textContent = "fee math v" + F.MATH_VERSION;
+  $("saleDate").value = new Date().toISOString().slice(0,10);
+  var fmt = F.formatCents;
+
+  // ---------- lot rows ----------
+  var CLASSES = ["general","farm","titled","other"], CHANNELS = ["floor","online","phone","absentee"];
+  function opt(list, sel){ return list.map(function(v){ return '<option'+(v===sel?' selected':'')+'>'+v+'</option>'; }).join(''); }
+  function addRow(d){ d = d || {};
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><input class="lotNo" value="'+(d.lotNo||'')+'"></td>'+
+      '<td><input class="consignor" value="'+(d.consignor||'')+'"></td>'+
+      '<td><input class="bidder" value="'+(d.bidder||'')+'"></td>'+
+      '<td class="num"><input class="hammer" type="number" step="0.01" value="'+(d.hammer!=null?d.hammer:'')+'"></td>'+
+      '<td class="num"><input class="qty" type="number" step="1" value="'+(d.qty||1)+'"></td>'+
+      '<td><select class="taxClass">'+opt(CLASSES,d.taxClass||"general")+'</select></td>'+
+      '<td><select class="channel">'+opt(CHANNELS,d.channel||"floor")+'</select></td>'+
+      '<td><button class="mini rm" title="Remove">✕</button></td>';
+    tr.querySelector(".rm").onclick = function(){ tr.remove(); };
+    $("lotsBody").appendChild(tr);
+  }
+  $("addLot").onclick = function(){ addRow(); };
+
+  // a small, realistic example sale so the page is useful the moment it opens
+  [ {lotNo:"101", consignor:"Hill Estate", bidder:"B-204", hammer:250, qty:1, taxClass:"general", channel:"floor"},
+    {lotNo:"102", consignor:"Hill Estate", bidder:"B-118", hammer:40,  qty:2, taxClass:"general", channel:"online"},
+    {lotNo:"103", consignor:"Hill Estate", bidder:"B-204", hammer:900, qty:1, taxClass:"titled", channel:"floor"},
+    {lotNo:"201", consignor:"Vega Farm",   bidder:"B-118", hammer:1500,qty:1, taxClass:"farm",   channel:"online"},
+    {lotNo:"202", consignor:"Vega Farm",   bidder:"B-204", hammer:75,  qty:1, taxClass:"general", channel:"floor"}
+  ].forEach(addRow);
+
+  // ---------- read the form ----------
+  function dollarsToCents(v, path){ var n = Number(v); if(!(n===n) || !isFinite(n)) throw new F.FeeMathError("not a number", path); return Math.round(n*100); }
+  function pctToBp(v, path){ var n = Number(v); if(!(n===n)) throw new F.FeeMathError("not a number", path); return Math.round(n*100); }
+  function pctToMilli(v, path){ var n = Number(v); if(!(n===n)) throw new F.FeeMathError("not a number", path); return Math.round(n*1000); }
+
+  function readLots(){
+    var rows = [].slice.call($("lotsBody").children), out = [];
+    rows.forEach(function(tr, i){
+      var g = function(c){ return tr.querySelector("."+c); };
+      var lotNo = g("lotNo").value.trim();
+      if(!lotNo && g("hammer").value==="") return;            // skip a blank row
+      out.push({
+        idx: i,
+        lotNo: lotNo || ("row"+(i+1)),
+        consignor: g("consignor").value.trim() || "(unassigned)",
+        bidder: g("bidder").value.trim() || "(unassigned)",
+        hammerCents: dollarsToCents(g("hammer").value, "lot "+lotNo+" hammer"),
+        qty: Math.round(Number(g("qty").value)||1),
+        taxClass: g("taxClass").value,
+        channel: g("channel").value
+      });
+    });
+    return out;
+  }
+  function setup(){
+    return {
+      saleDate: $("saleDate").value || new Date().toISOString().slice(0,10),
+      floorBp: pctToBp($("floorPct").value, "floor %"),
+      onlineBp: pctToBp($("onlinePct").value, "online %"),
+      taxMilli: pctToMilli($("taxPct").value, "tax %"),
+      commBp: pctToBp($("commPct").value, "commission %"),
+      lotFeeCents: dollarsToCents($("lotFee").value||0, "lot fee"),
+      premiumTaxed: $("premiumTaxed").checked
+    };
+  }
+  function termsFor(s){
+    return { v:1,
+      premium:{ floor:{ brackets:[{uptoCents:null, bp:s.floorBp}] }, online:{ brackets:[{uptoCents:null, bp:s.onlineBp}] } },
+      tax:{ rateMilliPct:s.taxMilli, premiumTaxed:s.premiumTaxed, classes:{ general:"taxable", other:"taxable", farm:"exempt", titled:"exempt" } },
+      rounding:{ premium:"line", tax:"invoice" } };
+  }
+
+  // ---------- compute ----------
+  function groupBy(arr, key){ var m={}; arr.forEach(function(x){ (m[x[key]] = m[x[key]] || []).push(x); }); return m; }
+
+  function compute(){
+    $("computeErr").textContent = ""; $("results").innerHTML = "";
+    var s, lots, terms;
+    try { s = setup(); lots = readLots(); terms = termsFor(s); }
+    catch(e){ $("computeErr").textContent = "Check your inputs: " + e.message + (e.path?" ("+e.path+")":""); return; }
+    if(!lots.length){ $("computeErr").textContent = "Add at least one lot."; return; }
+
+    var invoices = {}, statements = {};
+    try {
+      // buyer invoices
+      var byBidder = groupBy(lots, "bidder");
+      Object.keys(byBidder).forEach(function(bidder){
+        var lines = byBidder[bidder].map(function(l){ return { lotNo:l.lotNo, unitCents:l.hammerCents, qty:l.qty, mode:"each", channel:l.channel, taxClass:l.taxClass }; });
+        invoices[bidder] = F.invoice(terms, lines, [], [], [], { saleDate:s.saleDate, cert:null });
+      });
+      // consignor statements (assume buyers paid: buyerBalanceCents 0)
+      var byConsignor = groupBy(lots, "consignor");
+      Object.keys(byConsignor).forEach(function(cons){
+        var contract = { contractId:cons, schedule:{ kind:"flat", basis:"line", brackets:[{uptoCents:null, bp:s.commBp}], lotFeeCents:s.lotFeeCents||undefined } };
+        var lines = byConsignor[cons].map(function(l){ return { lotNo:l.lotNo, unitCents:l.hammerCents, qty:l.qty, mode:"each", hammerId:"h"+l.idx, buyerBalanceCents:0, buyerForgivenCents:0 }; });
+        statements[cons] = F.statement(contract, lines, [], [], "consignor");
+      });
+    } catch(e){ $("computeErr").textContent = "Could not settle: " + e.message + (e.path?" ("+e.path+")":""); return; }
+
+    render(invoices, statements);
+  }
+
+  function line(label, cents, cls){ return '<div class="line"><span>'+label+'</span><b class="'+(cls||'')+'">'+fmt(cents)+'</b></div>'; }
+  function money(el, cents){ return cents; }
+
+  function render(invoices, statements){
+    var out = [], H = 0, P = 0, T = 0, GT = 0, HC = 0, NET = 0;
+    Object.keys(invoices).forEach(function(b){ var iv=invoices[b]; H+=iv.hammerCents; P+=iv.premiumCents; T+=iv.taxCents; GT+=iv.totalCents; });
+    Object.keys(statements).forEach(function(c){ var st=statements[c]; HC+=st.commission.cents+st.feesCents; NET+=st.netCents; });
+
+    out.push('<h2>Sale summary</h2><div class="card"><div class="kpi">'+
+      '<div><b>'+fmt(H)+'</b><span>Hammer</span></div>'+
+      '<div><b>'+fmt(P)+'</b><span>Buyer premium</span></div>'+
+      '<div><b>'+fmt(T)+'</b><span>Sales tax</span></div>'+
+      '<div><b>'+fmt(GT)+'</b><span>Buyers owe</span></div>'+
+      '<div><b class="pos">'+fmt(HC)+'</b><span>House earns (commission + fees)</span></div>'+
+      '<div><b>'+fmt(NET)+'</b><span>Consignors are owed</span></div>'+
+      '</div></div>');
+
+    out.push('<h2>Buyer invoices</h2><div class="grid2">');
+    Object.keys(invoices).sort().forEach(function(b){
+      var iv = invoices[b];
+      out.push('<div class="card"><div class="row"><b>Bidder '+esc(b)+'</b><span class="spacer"></span><span class="pill">'+iv.lines.length+' lot(s)</span></div>'+
+        line("Hammer", iv.hammerCents)+ line("Buyer premium", iv.premiumCents)+ line("Sales tax", iv.taxCents)+
+        '<div class="line tot"><span>Total due</span><b>'+fmt(iv.totalCents)+'</b></div>'+
+        '<details><summary>Show the math</summary><pre class="math">'+esc(iv.mathText)+'</pre></details></div>');
+    });
+    out.push('</div>');
+
+    out.push('<h2>Consignor statements</h2><div class="grid2">');
+    Object.keys(statements).sort().forEach(function(c){
+      var st = statements[c], netCls = st.netCents>=0 ? "pos" : "neg";
+      out.push('<div class="card"><div class="row"><b>'+esc(c)+'</b></div>'+
+        line("Gross (sold)", st.grossCents)+ line("− Commission", -st.commission.cents)+ line("− Schedule fees", -st.feesCents)+
+        (st.holdbackCents?line("− Held back (unpaid/uncertain)", -st.holdbackCents):"")+
+        '<div class="line tot"><span>Net to consignor</span><b class="'+netCls+'">'+fmt(st.netCents)+'</b></div>'+
+        '<details><summary>Show the math</summary><pre class="math">'+esc(st.mathText)+'</pre></details></div>');
+    });
+    out.push('</div>');
+
+    $("results").innerHTML = out.join("");
+  }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]; }); }
+
+  $("compute").onclick = compute;
+  window.__auctionCompute = compute;          // for the proof harness
+  window.__auctionResults = function(){ return { invoices:undefined }; };
+  compute();                                  // show the example sale immediately
+})();
+</script>
+</body>
+</html>
