@@ -1778,3 +1778,68 @@ the contract stricter: a warning with nothing to say, or one that crashes, is re
 refuses with something other than words still refuses.
 
 Undoing each piece turned a test red, every time: 10 here, 12 in the shop.
+
+### 2026-12-19 — Auctions, and the day the real product showed itself
+
+Picking the repo back up after a gap, the question was where to point it next. The owner's answer started narrow — an auctioneer
+on HiBid, where the fees add up — and ended somewhere much larger. The narrow version: could an auction site publish
+into HiBid, or undercut it? Research said HiBid is a closed garden (Sandhills' internet-bidding arm, no public post-in), so out-building
+the garden is the wrong game. The right game is to make it unnecessary: let every auctioneer **own their own site** and publish one
+tiny feed, and let anyone run a search page over all of them. No center to capture, nothing to shut down.
+
+So the first bricks were an **auction pack**: `feemath.js` (the money math — commission, premium, tax, invoice, statement, in whole
+cents) already existed; this session added the feed. `feed.js` builds a small frozen feed (a lot is `id/lotNo/title/price/photo/
+bidUrl/status/upd`, nothing more), validates an *untrusted* feed without crashing, merges many, searches them verified-first, and maps
+a lot to schema.org for free Google indexing. `site.html` is what an auctioneer self-hosts — bidders bid there, and an "Open Feed" tab
+emits the exact JSON to serve at `/.well-known/custompos-auction.json`. `discover.html` is what anyone hosts — one search across many
+sites. The proof literally takes the site's emitted feed and finds it in the aggregator: publish → discover, round-tripped.
+
+Then the conversation kept zooming out, and the real shape appeared. The trust anchor for the feed — `verified` — is "this site settles
+through our card-processing rail." But that mechanic isn't auction-specific at all. Neither is the money. The owner said it plainly:
+**this is a merchant-acquisition funnel for card processing**, and everything else is the reason a business signs up to swipe. The dots:
+**software is distribution → listings/discovery are the hook → processing is the product → the residual is the money.** The free,
+self-hosted software spreads; the one thing in the middle is the processing rail; the business is the residual on the volume. Auctions
+are simply the first *source*.
+
+A correction mattered here and is worth keeping honest: the network is **not** a money-services business and never touches card data or
+holds funds. Merchants board onto a real processor (CardPointe's hosted iframe + tokenization does the securing; the ISO does the
+underwriting, KYC and AML). The network is the referral/agent that earns a residual and gets the reporting visibility to set `verified`
+honestly. Two boundaries got written down and enforced, not just intended: `verified` is a **payment-security** assurance only, never a
+vouch for the seller or the goods (the liability line); and our side **never collects** sensitive underwriting data (SSN, EIN, bank) —
+that lives only on the processor's own one-page form. A proof plants an SSN in a referral and fails if it ever lands in our record.
+
+With the model clear, the rest of the chain built out, each piece a small pure library with negative-control proofs plus a page:
+`volume.js` turns a site's own sales into an estimated monthly/annual card volume (the number an underwriter prices on — honest about
+its one assumption, refusing to invent a cadence from a single sale); `lead.js` + `board.html` turn an opt-in into an underwriting-ready
+referral with that forecast attached; `pipeline.js` + `pipeline.html` are the deal-flow board we keep *for* the processing office (they
+keep their paper forms — they're laid back and don't want software — and we keep the pipeline, with attribution so advertising is
+measurable); and `reconcile.js` closes the loop: it reads settlement records and sets `verified` **only** from them (a present, recent
+settlement — never self-declared), turns the estimate into measured actual, advances the stage, and reports the variance. Its headline
+proof is the anti-fraud anchor: a site with no settlement is never verified, and a stale one isn't either.
+
+The public docs carry the design with no partner names or economics in them: `OPEN-AUCTION-FEED.md` (the feed spec + the liability
+boundary) and `OPEN-PROCESSING-HUB.md` (the general model, the chain table, the honest edges). The partner-specific material — who the
+ISO is, the rates, the residual split, the pitch — lives in a **private** doc in the shop's own private repo, never here. By day's end
+the gate was 121 suites green.
+
+### The path to more verticals
+
+The thing the build quietly proved: of the chain, **only two pieces are auction-specific.** `feemath.js` (auction commission/premium/
+tax) and the auction UIs (`site.html`, `discover.html`, the lot shape) know about auctions. Everything downstream does not. `volume.js`
+already takes any vertical's per-period gross. `lead.js` already carries a vertical enum. `pipeline.js` and `reconcile.js` never mention
+auctions at all — they operate on referrals and settlement records. `feed.js`'s envelope (`site`, `verified`, `cursor`, items with
+title/price/photo/link/status) is a generic "listing," and `verified`/the residual/the whole acquisition funnel are vertical-blind.
+
+So the path is not "rebuild per vertical." It is:
+
+1. **Lift the shared libraries out of `packs/auction/`.** `feed.js`, `volume.js`, `lead.js`, `pipeline.js`, `reconcile.js` were born in
+   the auction pack but belong in a shared home (a `packs/hub/` or `packs/_shared/`). They are the funnel; they are not auctions.
+2. **A new vertical writes only two small things:** a *listing adapter* that produces the generic feed from that vertical's data (a
+   retail catalogue, an estate-sale list, a classifieds board), and *its own pricing math if it has any* (auctions need premium/
+   commission; a flat retailer needs almost none). The frozen feed interface stays tiny — that is the whole discipline; the moment it
+   grows a per-vertical field in the shared shape, the "any source" property is lost. Vertical specifics ride in optional extensions.
+3. **Everything else is reuse.** Forecast → referral → pipeline → reconcile → `verified` → residual is the same for a dry cleaner, a
+   repair shop or a market vendor as for an auctioneer. A new vertical inherits the entire back half of the chain for free.
+
+In other words: the feed is the narrow waist. Keep it small and frozen, keep the money/trust libraries vertical-blind, and a new
+vertical is a listing adapter and maybe a little math — not a new system. Auctions were the proof that the waist is the right width.
