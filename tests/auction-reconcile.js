@@ -25,8 +25,9 @@ function mutant(find, repl) {
   return load(SRC.replace(find, () => repl), 'reconcile.mutant.js');
 }
 
-const lead = (host, est, status) => ({ status: status || 'submitted', business: { name: host, siteUrl: 'https://' + host, vertical: 'auction' }, volume: { monthlyCardVolumeCents: est, annualCardVolumeCents: est * 12, cardSharePct: 85 }, attribution: { source: 'open-network' } });
-const settle = (host, ps, pe, cents, txns) => ({ siteHost: host, periodStart: ps, periodEnd: pe, settledCents: cents, txnCount: txns });
+const lead = (name, est, status) => ({ status: status || 'submitted', referralPartner: { name: '7site, LLC', id: '' }, business: { name: name, siteUrl: 'https://' + name, vertical: 'auction' }, volume: { monthlyCardVolumeCents: est, annualCardVolumeCents: est * 12, cardSharePct: 85 }, attribution: { source: 'open-network' } });
+/* a §4 statement line, keyed by MERCHANT NAME (not a site host). extra carries mid / agencyRevenueCents / partnerShareCents / offsetCents. */
+const settle = (name, ps, pe, cents, txns, extra) => Object.assign({ merchantName: name, periodStart: ps, periodEnd: pe, settledCents: cents, txnCount: txns }, extra || {});
 const ASOF = { asOf: '2026-12-15', verifyWithinDays: 45 };
 
 /* sane() must rely only on behaviour NO mutation below touches: the estimated-volume total (summed before any
@@ -91,7 +92,7 @@ proof(1, 'a matching recent settlement verifies the lead, advances it to live, a
     ]);
   },
   [
-    { why: 'leads never match their settlement (no one gets verified)', find: 'var s = h ? idx[h] : null;', repl: 'var s = null;' },
+    { why: 'leads never match their statement (no one gets verified)', find: 'var s = idx[k] || null;', repl: 'var s = null;' },
     { why: 'measured volume is not normalised to a month', find: 'var actualMonthly = span > 0 ? Math.round(s.settledCents / span * DAYS_PER_MONTH) : s.settledCents;', repl: 'var actualMonthly = s.settledCents;' }
   ]);
 
@@ -119,7 +120,7 @@ proof(3, 'the estimate-vs-actual variance is reported',
     const r = F.reconcile([lead('a.example', 800000, 'submitted')], [settle('a.example', '2026-11-01', '2026-12-01', 1000000, 50)], ASOF);
     const v = r.report.variances[0];
     return expectAll([
-      ['variance site', v.site, 'a.example'],
+      ['variance merchant', v.merchant, 'a.example'],
       ['estimated carried', v.estimatedMonthlyCents, 800000],
       ['actual carried', v.actualMonthlyCents, 1014583],
       ['variance percent', v.variancePct, 26.8]
@@ -148,7 +149,7 @@ proof(4, 'a stale settlement does not verify — it must be recent',
   },
   [
     { why: 'the recency window is ignored (stale merchants stay verified)', find: 'var recent = (asOfDay - s.pe) <= within;', repl: 'var recent = true;' },
-    { why: 'isVerified ignores recency too', find: 'return (asOfDay - dayNo(settlement.periodEnd)) <= within;', repl: 'return true;' }
+    { why: 'isVerified ignores recency too', find: 'return (asOfDay - dayNo(statement.periodEnd)) <= within;', repl: 'return true;' }
   ]);
 
 /* P5 — forgiving: bad settlement/lead records are skipped and counted, never crash the job. */
@@ -161,14 +162,37 @@ proof(5, 'bad settlement and lead records are skipped and counted, never crash t
     return expectAll([
       ['usable leads counted', r.report.usable, 1],
       ['bad leads dropped', r.report.droppedLeads, 3],
-      ['bad settlements dropped', r.report.droppedSettlements, 3],
+      ['bad statements dropped', r.report.droppedStatements, 3],
       ['the good lead still verified', r.leads[0].verified, true],
       ['garbage inputs never throw', F.reconcile(null, null, ASOF).report.usable, 0]
     ]);
   },
   [
     { why: 'a malformed lead is processed instead of skipped', find: 'if (!leadOK(l)) { droppedLeads++; return; }', repl: 'if (!leadOK(l)) { droppedLeads++; }' },
-    { why: 'a malformed settlement is indexed instead of skipped', find: 'if (!settlementOK(s)) { droppedSettlements++; return; }', repl: 'if (!settlementOK(s)) { droppedSettlements++; }' }
+    { why: 'a malformed statement is indexed instead of skipped', find: 'if (!statementOK(s)) { droppedStatements++; return; }', repl: 'if (!statementOK(s)) { droppedStatements++; }' }
+  ]);
+
+/* P6 — the residual figures come STRAIGHT off the statement (we compute no split, bake in no rate), and a merchant
+   we think is boarded but which is ABSENT from the statement is flagged as a residual we should be seeing. */
+proof(6, 'residual is carried from the statement, and a boarded-but-absent merchant is flagged',
+  'silently losing a residual we are owed — a boarded account missing from the statement going unnoticed',
+  (F) => {
+    const stmts = [ settle('a.example', '2026-11-01', '2026-12-01', 1000000, 50, { mid: 'M-777', agencyRevenueCents: 30000, partnerShareCents: 9000, offsetCents: 500 }) ];
+    const leads = [ lead('a.example', 800000, 'submitted'), lead('b.example', 500000, 'boarded') ];
+    const r = F.reconcile(leads, stmts, ASOF);
+    const a = r.leads[0];
+    return expectAll([
+      ['MID recorded from the statement', a.mid, 'M-777'],
+      ['agency revenue carried from statement', a.residual.agencyRevenueCents, 30000],
+      ['our share carried from statement', a.residual.partnerShareCents, 9000],
+      ['offsets carried from statement', a.residual.offsetCents, 500],
+      ['report totals our share', r.report.totalPartnerShareCents, 9000],
+      ['boarded merchant absent from the statement is flagged', r.report.boardedButUnsettled.map((x) => x.merchant), ['b.example']]
+    ]);
+  },
+  [
+    { why: 'the statement money is not carried onto the lead', find: 'out.residual = { agencyRevenueCents: s.agencyRevenueCents, partnerShareCents: s.partnerShareCents, offsetCents: s.offsetCents };', repl: 'out.residual = { agencyRevenueCents: null, partnerShareCents: null, offsetCents: null };' },
+    { why: 'a boarded merchant missing from the statement is not flagged', find: '} else if (BOARDED[l.status]) {', repl: '} else if (false) {' }
   ]);
 
 /* ---------- verdict ---------- */

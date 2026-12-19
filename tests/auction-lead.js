@@ -28,10 +28,11 @@ function mutant(find, repl) {
 
 const BIZ = { name: 'Ridgeline Auction Co.', contact: 'A. Owner', email: 'owner@ridgeline.example', phone: '555-0100', location: 'Anytown', vertical: 'auction', siteUrl: 'https://ridgeline.example' };
 const VOL = { monthlyCardVolumeCents: 850000, annualCardVolumeCents: 10200000, cardSharePct: 85, salesCount: 2, assumptions: { note: 'cardSharePct is an assumption; figures are an estimate.' } };
+const PARTNER = '7site, LLC';   /* the referral partner / network operator who earns the residual (configurable per deployment) */
 
 /* a broken copy must still do plain work untouched by the mutations: build a valid lead with status "new". */
 function sane(F) {
-  try { const l = F.buildLead(BIZ, VOL, {}); return l.status === 'new' && l.business.name === 'Ridgeline Auction Co.'; }
+  try { const l = F.buildLead(BIZ, VOL, { partner: PARTNER }); return l.status === 'new' && l.business.name === 'Ridgeline Auction Co.'; }
   catch (e) { return false; }
 }
 function run(check, arg) {
@@ -84,7 +85,7 @@ function proof(id, title, prevents, check, mutations) {
 proof(1, 'buildLead assembles a referral: business + volume forecast + attribution + status',
   'a lead that reaches the partner without the volume number, or with no attribution to measure ad spend',
   (F) => {
-    const l = F.buildLead(BIZ, VOL, { source: 'spring-campaign' });
+    const l = F.buildLead(BIZ, VOL, { source: 'spring-campaign', partner: PARTNER });
     return expectAll([
       ['business name', l.business.name, 'Ridgeline Auction Co.'],
       ['business email', l.business.email, 'owner@ridgeline.example'],
@@ -94,6 +95,8 @@ proof(1, 'buildLead assembles a referral: business + volume forecast + attributi
       ['annual forecast carried', l.volume.annualCardVolumeCents, 10200000],
       ['the forecast carries its honesty note', /assumption|estimate/i.test(l.volume.basis), true],
       ['attribution source carried', l.attribution.source, 'spring-campaign'],
+      ['referral partner carried', l.referralPartner.name, '7site, LLC'],
+      ['not yet submitted: no claim staked at capture', l.submission.submittedAt, null],
       ['status is new', l.status, 'new']
     ]);
   },
@@ -106,13 +109,15 @@ proof(1, 'buildLead assembles a referral: business + volume forecast + attributi
 proof(2, 'buildLead refuses incomplete referrals (no name, bad email, non-http site, no forecast)',
   'a junk lead wasting the partner\'s time, or a lead with no volume to underwrite',
   (F) => {
+    /* each case passes a valid partner, so the ONLY thing wrong is the field under test — otherwise the
+       partner-required guard (P5) would mask these by refusing first on referralPartner. */
     const cases = [
-      ['no name', () => F.buildLead({ email: 'a@b.co', siteUrl: 'https://x.example', vertical: 'auction' }, VOL, {}), 'business.name'],
-      ['bad email', () => F.buildLead({ name: 'X', email: 'nope', siteUrl: 'https://x.example', vertical: 'auction' }, VOL, {}), 'business.email'],
-      ['non-http site', () => F.buildLead({ name: 'X', email: 'a@b.co', siteUrl: 'ftp://x', vertical: 'auction' }, VOL, {}), 'business.siteUrl'],
-      ['unknown vertical', () => F.buildLead({ name: 'X', email: 'a@b.co', siteUrl: 'https://x.example', vertical: 'spaceships' }, VOL, {}), 'business.vertical'],
-      ['no volume estimate', () => F.buildLead(BIZ, null, {}), 'volume'],
-      ['garbage volume', () => F.buildLead(BIZ, { monthlyCardVolumeCents: 1.5 }, {}), 'volume']
+      ['no name', () => F.buildLead({ email: 'a@b.co', siteUrl: 'https://x.example', vertical: 'auction' }, VOL, { partner: PARTNER }), 'business.name'],
+      ['bad email', () => F.buildLead({ name: 'X', email: 'nope', siteUrl: 'https://x.example', vertical: 'auction' }, VOL, { partner: PARTNER }), 'business.email'],
+      ['non-http site', () => F.buildLead({ name: 'X', email: 'a@b.co', siteUrl: 'ftp://x', vertical: 'auction' }, VOL, { partner: PARTNER }), 'business.siteUrl'],
+      ['unknown vertical', () => F.buildLead({ name: 'X', email: 'a@b.co', siteUrl: 'https://x.example', vertical: 'spaceships' }, VOL, { partner: PARTNER }), 'business.vertical'],
+      ['no volume estimate', () => F.buildLead(BIZ, null, { partner: PARTNER }), 'volume'],
+      ['garbage volume', () => F.buildLead(BIZ, { monthlyCardVolumeCents: 1.5 }, { partner: PARTNER }), 'volume']
     ];
     const broken = [];
     for (const [l, fn, p] of cases) { const r = refusal(l, fn, p); if (r !== true) broken.push(r); }
@@ -131,7 +136,7 @@ proof(3, 'the referral never carries sensitive underwriting data (SSN/EIN/bank/D
   'our system ever holding merchant SSNs, bank or tax numbers — that data belongs only on the processor\'s form',
   (F) => {
     const dirty = Object.assign({}, BIZ, { ssn: '000-00-0000', ein: '00-0000000', taxId: '00-0000000', bankAccount: '123456', routingNumber: '987654', dob: '1900-01-01', driversLicense: 'D123' });
-    const l = F.buildLead(dirty, VOL, {});
+    const l = F.buildLead(dirty, VOL, { partner: PARTNER });
     const SENSITIVE = ['ssn', 'ein', 'taxId', 'bankAccount', 'routingNumber', 'dob', 'driversLicense'];
     const leakedBiz = Object.keys(l.business).filter((k) => SENSITIVE.indexOf(k) >= 0);
     const blob = JSON.stringify(l).toLowerCase();
@@ -151,7 +156,7 @@ proof(3, 'the referral never carries sensitive underwriting data (SSN/EIN/bank/D
 proof(4, 'validateLead reports problems without crashing on a bad or garbage lead',
   'a malformed lead crashing the partner-intake step instead of being flagged',
   (F) => {
-    const good = F.validateLead(F.buildLead(BIZ, VOL, {}));
+    const good = F.validateLead(F.buildLead(BIZ, VOL, { partner: PARTNER }));
     const bad = F.validateLead({ business: { name: 'X', siteUrl: 'nope' }, volume: {} });
     return expectAll([
       ['a complete lead is ok', good.ok, true],
@@ -164,6 +169,45 @@ proof(4, 'validateLead reports problems without crashing on a bad or garbage lea
   [
     { why: 'a bad email passes intake unflagged', find: 'if (!isEmail(b.email)) problems.push({ path: "business.email", msg: "invalid" });', repl: 'if (false) problems.push({ path: "business.email", msg: "invalid" });' },
     { why: 'garbage input crashes intake', find: 'if (!lead || typeof lead !== "object") return { ok: false, problems: [{ path: "lead", msg: "not an object" }], lead: null };', repl: 'if (false) return { ok: false, problems: [], lead: null };' }
+  ]);
+
+/* P5 — the referral claim can't exist without a referral partner. buildLead refuses a lead with no partner (no one
+   to attribute the residual to), and markSubmitted refuses to stake a claim on a partner-less lead. */
+proof(5, 'buildLead and markSubmitted refuse a lead with no referral partner',
+  'an un-attributed submission — a merchant registered with the processor that earns us nothing',
+  (F) => {
+    const problems = [];
+    let r = refusal('no partner at all', () => F.buildLead(BIZ, VOL, {}), 'referralPartner'); if (r !== true) problems.push(r);
+    r = refusal('blank partner name', () => F.buildLead(BIZ, VOL, { partner: { name: '  ' } }), 'referralPartner'); if (r !== true) problems.push(r);
+    const stripped = Object.assign({}, F.buildLead(BIZ, VOL, { partner: PARTNER })); delete stripped.referralPartner;
+    r = refusal('submit a partner-less lead', () => F.markSubmitted(stripped, {}), 'referralPartner'); if (r !== true) problems.push(r);
+    return problems.length ? problems.join('; ') : true;
+  },
+  [
+    { why: 'a lead with no partner is accepted at build', find: 'if (!partner) throw new LeadError("opts.partner (the referral partner who earns the residual) is required", "referralPartner");', repl: 'if (false) throw new LeadError("x", "referralPartner");' },
+    { why: 'a partner-less lead can still be submitted', find: 'if (!lead.referralPartner || !nonEmpty(lead.referralPartner.name)) throw new LeadError("cannot submit a lead with no referral partner to attribute the residual to", "referralPartner");', repl: 'if (false) throw new LeadError("x", "referralPartner");' }
+  ]);
+
+/* P6 — markSubmitted stakes the claim: it stamps WHEN/HOW the merchant was registered and advances new -> submitted,
+   without mutating the original lead. That dated, attributed stamp is what earns the residual. */
+proof(6, 'markSubmitted stamps the dated submission and advances new -> submitted (immutably)',
+  'a merchant "sent to the processor" with no dated written record — no provable referral claim',
+  (F) => {
+    const l = F.buildLead(BIZ, VOL, { partner: PARTNER });
+    const sub = F.markSubmitted(l, { at: '2026-12-19T10:00:00Z', ref: 'REF-123', via: 'portal' });
+    return expectAll([
+      ['original lead not mutated (still new)', l.status, 'new'],
+      ['original submission still empty', l.submission.submittedAt, null],
+      ['advanced to submitted', sub.status, 'submitted'],
+      ['submittedAt stamped', sub.submission.submittedAt, '2026-12-19T10:00:00Z'],
+      ['submission reference carried', sub.submission.ref, 'REF-123'],
+      ['submission channel carried', sub.submission.via, 'portal'],
+      ['referral partner preserved', sub.referralPartner.name, '7site, LLC']
+    ]);
+  },
+  [
+    { why: 'the status is never advanced to submitted', find: 'if (out.status === "new") out.status = "submitted";', repl: 'if (false) out.status = "submitted";' },
+    { why: 'the submission timestamp is not stamped', find: 'submittedAt: nonEmpty(opts.at) ? String(opts.at).trim() : new Date().toISOString(),', repl: 'submittedAt: null,' }
   ]);
 
 /* ---------- verdict ---------- */
