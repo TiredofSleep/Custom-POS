@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch to customPOS</title>
+<meta name="description" content="Bring your catalog, customers, inventory and staff out of your old system and into customPOS. Paste a CSV, map the columns, download your data. Runs entirely in your browser.">
+<!-- The switch wizard: take a merchant's CSV export from ANY system, auto-map its columns, and produce clean
+     customPOS data (catalog / customers / inventory / staff). Pure front-end over packs/shared/import.js (HubImport);
+     nothing is uploaded. Produces (a) a JSON data bundle and (b) ready-to-import CSVs in customPOS format. -->
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--accent-ink:#fff;--ok:#1a7f45;--ok-bg:#e7f6ec;--warn:#8a5a00;--warn-bg:#fdf3e2;--chip:#eef1f5;--code:#0b1b2b;--code-ink:#cfe3ff}
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;--ok:#5fd394;--ok-bg:#12351f;--warn:#e3b341;--warn-bg:#3a2d05;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff} }
+  :root[data-theme="dark"]{--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--accent-ink:#06101f;--ok:#5fd394;--ok-bg:#12351f;--warn:#e3b341;--warn-bg:#3a2d05;--chip:#222a33;--code:#0a0f16;--code-ink:#bcd6ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 72px}
+  .wrap{max-width:860px;margin:0 auto}
+  header{padding:26px 0 6px}
+  h1{font-size:24px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+  .privacy{font-size:12.5px;color:var(--ok);background:var(--ok-bg);border-radius:8px;padding:7px 11px;margin:12px 0 0;display:inline-block}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+  .tab{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 13px;cursor:pointer;font:inherit;color:var(--ink);display:flex;gap:8px;align-items:center}
+  .tab.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  .tab .n{font-size:12px;color:var(--muted)}
+  .tab .dot{width:8px;height:8px;border-radius:50%;background:var(--line)}
+  .tab.done .dot{background:var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  h2{font-size:16px;margin:0 0 4px}
+  label{display:block;font-size:13px;color:var(--muted);margin:0 0 4px}
+  textarea{width:100%;min-height:120px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+  input[type=file]{font:inherit;margin-top:8px}
+  .maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+  .maps select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+  .maps .req{color:var(--accent)}
+  .report{margin-top:12px;font-size:14px}
+  .report b{font-weight:700}
+  .warns{margin-top:8px;font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:8px 11px;max-height:120px;overflow:auto}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px;display:block;overflow:auto}
+  th{text-align:left;color:var(--muted);font-weight:600;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  .muted{color:var(--muted)}
+  .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}
+  .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink);font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  pre{background:var(--code);color:var(--code-ink);border-radius:10px;padding:14px;overflow:auto;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:340px}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .steps{font-size:13.5px;color:var(--ink);background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:10px}
+  code{background:var(--chip);border-radius:4px;padding:1px 5px;font:12.5px ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Switch to customPOS</h1>
+    <p class="sub">Bring your <b>catalog, customers, inventory and staff</b> out of whatever you use now. Export a CSV from your current system, paste it in, check the columns we matched, and download your data ready for customPOS.</p>
+    <span class="privacy">🔒 Everything happens in your browser. Your data is never uploaded anywhere.</span>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel">
+    <h2 id="entityTitle"></h2>
+    <p class="sub" id="entityHint"></p>
+    <label for="csv">Paste your exported CSV here</label>
+    <textarea id="csv" placeholder="Paste the CSV you exported from your current system…"></textarea>
+    <input type="file" id="file" accept=".csv,.txt,text/csv">
+    <div class="maps" id="maps"></div>
+    <div class="report" id="report"></div>
+    <div class="warns" id="warns" hidden></div>
+    <div id="previewWrap"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Finish &amp; download</h2>
+    <p class="sub">When your imports look right, download everything. Then open the builder to create your POS, or load it into one you already have.</p>
+    <div class="row">
+      <button class="btn" id="finish">Build my data bundle</button>
+      <button class="btn ghost" id="dlJson" hidden>Download data (JSON)</button>
+      <button class="btn ghost" id="dlCsvs" hidden>Download customPOS CSVs</button>
+    </div>
+    <div class="steps" id="nextSteps" hidden>
+      <b>Next:</b> open <a href="builder.html">the builder</a>, pick your trade, and use <b>Import items</b> for your catalog.
+      In your POS, go to <b>Data &amp; backup → Import customers</b> for your customer list. The JSON bundle holds everything for a one-step load.
+    </div>
+    <pre id="bundle" hidden></pre>
+  </div>
+</div>
+
+<script src="packs/shared/import.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var ENT = HubImport.ENTITIES;
+var ORDER = ["catalog","customers","inventory","staff"];
+var TITLES = { catalog:"Catalog / price book", customers:"Customers", inventory:"Inventory on-hand", staff:"Employees / staff" };
+var HINTS = {
+  catalog:"Your items and prices. Export your item/product list as CSV from your current system.",
+  customers:"Your customer list — names, phones, loyalty points, gift/credit balances.",
+  inventory:"Current stock counts. These attach to your catalog items by barcode or name.",
+  staff:"Your employees — names, PINs, wages and roles for the time clock and permissions."
+};
+/* per-entity state: the pasted text, the detected headers, the chosen mapping, and the last result */
+var state = {}; ORDER.forEach(function(e){ state[e] = { text:"", headers:[], mapping:{}, result:null }; });
+var active = "catalog";
+
+function money(n){ return "$" + (Number(n)||0).toFixed(2); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
+
+function renderTabs(){
+  $("tabs").innerHTML = "";
+  ORDER.forEach(function(e){
+    var r = state[e].result, n = r ? r.records.length : 0;
+    var b = document.createElement("button");
+    b.className = "tab" + (e===active?" active":"") + (n>0?" done":"");
+    b.innerHTML = '<span class="dot"></span>' + TITLES[e] + ' <span class="n">' + (n>0?(n+" ready"):"not started") + '</span>';
+    b.addEventListener("click", function(){ switchEntity(e); });
+    $("tabs").appendChild(b);
+  });
+}
+
+function switchEntity(e){
+  active = e;
+  $("entityTitle").textContent = TITLES[e];
+  $("entityHint").textContent = HINTS[e];
+  $("csv").value = state[e].text;
+  recomputeFromText(false);   // keep stored mapping if present
+  renderTabs();
+}
+
+/* parse the current text, (re)build the mapping selects, and render preview. resetMapping=true re-suggests. */
+function recomputeFromText(resetMapping){
+  var e = active, text = $("csv").value;
+  state[e].text = text;
+  var parsed = HubImport.parseCSV(text);
+  state[e].headers = parsed.headers;
+  if(resetMapping || !state[e].mapping || !Object.keys(state[e].mapping).length){
+    state[e].mapping = HubImport.suggestMapping(parsed.headers, e);
+  }
+  buildMapSelects(e);
+  renderResult(e);
+}
+
+function buildMapSelects(e){
+  var maps = $("maps"); maps.innerHTML = "";
+  if(!state[e].headers.length) return;
+  ENT[e].forEach(function(f){
+    var wrap = document.createElement("div");
+    var lab = document.createElement("label");
+    lab.innerHTML = esc(f.label) + (f.required ? ' <span class="req">(required)</span>' : "");
+    var sel = document.createElement("select");
+    sel.id = "map-" + f.key;
+    var none = document.createElement("option"); none.value = "-1"; none.textContent = "— not imported —"; sel.appendChild(none);
+    state[e].headers.forEach(function(h, idx){
+      var o = document.createElement("option"); o.value = String(idx); o.textContent = h || ("column " + (idx+1)); sel.appendChild(o);
+    });
+    sel.value = String(state[e].mapping[f.key]!=null ? state[e].mapping[f.key] : -1);
+    sel.addEventListener("change", function(){
+      state[e].mapping[f.key] = parseInt(sel.value, 10);
+      renderResult(e);
+      renderTabs();
+    });
+    wrap.appendChild(lab); wrap.appendChild(sel); maps.appendChild(wrap);
+  });
+}
+
+function renderResult(e){
+  var parsed = HubImport.parseCSV(state[e].text);
+  var res = HubImport.applyMapping(parsed, e, state[e].mapping);
+  state[e].result = res;
+  var rep = res.report;
+  if(!state[e].text.trim()){ $("report").innerHTML = '<span class="muted">Paste or choose a CSV to begin.</span>'; $("warns").hidden = true; $("previewWrap").innerHTML = ""; return; }
+  $("report").innerHTML = '<b>' + rep.imported + '</b> ready · <b>' + rep.skipped + '</b> skipped · <b>' + rep.merged + '</b> merged (duplicates)';
+  if(rep.warnings.length){
+    $("warns").hidden = false;
+    $("warns").innerHTML = rep.warnings.slice(0,30).map(function(w){ return "row " + w.row + " — " + esc(w.field) + ": " + esc(w.msg); }).join("<br>") + (rep.warnings.length>30 ? "<br>… and " + (rep.warnings.length-30) + " more" : "");
+  } else $("warns").hidden = true;
+  // preview first 8
+  var fields = ENT[e];
+  var rows = res.records.slice(0,8);
+  var html = "<table><thead><tr>" + fields.map(function(f){ return "<th>" + esc(f.label) + "</th>"; }).join("") + "</tr></thead><tbody>";
+  html += rows.map(function(rec){
+    return "<tr>" + fields.map(function(f){
+      var v = rec[f.key];
+      if(v==null||v==="") return '<td class="muted">—</td>';
+      if(f.type==="money") v = money(v);
+      if(f.type==="bool") v = v ? "yes" : "no";
+      return "<td>" + esc(v) + "</td>";
+    }).join("") + "</tr>";
+  }).join("");
+  html += "</tbody></table>";
+  if(res.records.length>8) html += '<p class="hint">Showing 8 of ' + res.records.length + ' records.</p>';
+  $("previewWrap").innerHTML = html;
+}
+
+/* ---- customPOS-format CSV writers (match the engine's own export headers) ---- */
+function csvCell(v){ v=(v==null?"":String(v)); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+function toCsv(headerRow, recs, pick){ return [headerRow.join(",")].concat(recs.map(function(r){ return pick(r).map(csvCell).join(","); })).join("\n"); }
+var CSV_SHAPE = {
+  catalog: function(recs){ return toCsv(["name","price","category","barcode","taxable","on_hand","reorder_at"], recs, function(r){ return [r.name||"", r.price!=null?r.price:"", r.category||"", r.barcode||"", r.taxable!==false, r.onHand!=null?r.onHand:"", r.reorderAt!=null?r.reorderAt:""]; }); },
+  customers: function(recs){ return toCsv(["name","phone","points","gift","balance"], recs, function(r){ return [r.name||"", r.phone||"", r.points!=null?r.points:0, r.gift!=null?r.gift:0, r.balance!=null?r.balance:0]; }); },
+  inventory: function(recs){ return toCsv(["name","barcode","on_hand","reorder_at"], recs, function(r){ return [r.name||"", r.barcode||"", r.onHand!=null?r.onHand:"", r.reorderAt!=null?r.reorderAt:""]; }); },
+  staff: function(recs){ return toCsv(["name","pin","wage","role"], recs, function(r){ return [r.name||"", r.pin||"", r.wage!=null?r.wage:"", r.role||""]; }); }
+};
+
+function buildBundle(){
+  var bundle = { format:"custompos-migration", version:"1", generatedAt:new Date().toISOString() };
+  var any = false;
+  ORDER.forEach(function(e){ var recs = (state[e].result && state[e].result.records) || []; bundle[e] = recs; if(recs.length) any = true; });
+  return any ? bundle : null;
+}
+
+function download(name, text, type){ var b=new Blob([text],{type:type||"text/plain"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+
+$("csv").addEventListener("input", function(){ recomputeFromText(true); renderTabs(); });
+$("file").addEventListener("change", function(ev){
+  var f = ev.target.files && ev.target.files[0]; if(!f) return;
+  var rd = new FileReader(); rd.onload = function(){ $("csv").value = rd.result; recomputeFromText(true); renderTabs(); }; rd.readAsText(f);
+});
+$("finish").addEventListener("click", function(){
+  var bundle = buildBundle();
+  if(!bundle){ $("bundle").hidden=false; $("bundle").textContent = "Nothing imported yet — paste a CSV into at least one section above."; return; }
+  $("bundle").hidden=false; $("bundle").textContent = JSON.stringify(bundle, null, 2);
+  $("dlJson").hidden=false; $("dlCsvs").hidden=false; $("nextSteps").hidden=false;
+});
+$("dlJson").addEventListener("click", function(){ var b=buildBundle(); if(b) download("custompos-data.json", JSON.stringify(b,null,2), "application/json"); });
+$("dlCsvs").addEventListener("click", function(){
+  ORDER.forEach(function(e){ var recs=(state[e].result&&state[e].result.records)||[]; if(recs.length) download("custompos-"+e+".csv", CSV_SHAPE[e](recs), "text/csv"); });
+});
+
+switchEntity("catalog");
+renderTabs();
+</script>
+</body>
+</html>
