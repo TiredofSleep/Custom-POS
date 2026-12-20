@@ -74,10 +74,18 @@
 <header><b>customPOS</b><span class="tag">build your point-of-sale · download it · own the code</span></header>
 <main id="app"></main>
 
+<!-- the shared import/migration core (HubImport) powers the "Bring your data" step; build.js inlines it for the standalone file -->
+<script src="packs/shared/import.js"></script>
 <script>
 /* tiny DOM helper */
 function h(tag, attrs, kids){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.slice(0,2)==='on') e[k.toLowerCase()]=attrs[k]; else if(k==='style') e.style.cssText=attrs[k]; else if(e[k]!==undefined && k!=='list') e[k]=attrs[k]; else e.setAttribute(k,attrs[k]); } (kids||[]).forEach(c=>{ if(c==null) return; e.appendChild(typeof c==='string'?document.createTextNode(c):c); }); return e; }
 const uid = () => 'x'+Math.random().toString(36).slice(2,8);
+/* a styled "choose a CSV" button that reads the picked file as text and hands it to cb — used by the data step */
+function fileToText(label, id, cb){
+  const inp=h('input',{type:'file', id:id, accept:'.csv,.txt,text/csv', style:'display:none', onchange:function(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=function(){ cb(String(rd.result||'')); }; rd.readAsText(f); }});
+  const btn=h('button',{onclick:function(){ inp.click(); }},[label]);
+  return h('span',{}, [btn, inp]);
+}
 
 /* ---- starter trade templates (each a valid engine FLOW) ---- */
 const TEMPLATES = {
@@ -433,6 +441,11 @@ const PATH_TYPES = ["production","staging"];   // the station types an item can 
 /* ---- wizard state ---- */
 let step=1, tradeKey=null, cfg=null, selStation=-1, selItem=-1, showImport=false, selFloorTable=null;
 let gstep=1, guide={};   // guided-interview sub-wizard (Shape → Config → People → Pay → Deployment)
+/* "Bring your data" step: per-entity pasted text + column mapping, held while the owner tweaks it. Imported
+   customers are kept here (the engine seeds them from CUSTOMPOS_SEED); catalog/inventory/staff fold into cfg. */
+let dataState = { catalog:{text:"",mapping:null}, customers:{text:"",mapping:null}, inventory:{text:"",mapping:null}, staff:{text:"",mapping:null} };
+let importedCustomers = [];
+let dataFrom = 2;   // which step the data screen returns to (2 = editor, 'guide' = guided interview)
 function flashB(msg){ let t=document.getElementById('bToast'); if(!t){ t=document.createElement('div'); t.id='bToast'; t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600'; document.body.appendChild(t); } t.textContent=msg; t.style.display='block'; }
 // bulk item import: parse "name, price, category, barcode" rows (header auto-detected) into the catalog
 function importItemsCSV(text){
@@ -449,6 +462,105 @@ function importItemsCSV(text){
   return added;
 }
 function chooseTrade(k){ tradeKey=k; cfg=JSON.parse(JSON.stringify(TEMPLATES[k])); selStation=-1; selItem=-1; step=2; render(); }
+
+/* ====================================================================================================
+   "BRING YOUR DATA" — the switch step. Reuses the shared import core (HubImport) to take a CSV export from
+   WHATEVER the owner uses now (Square, Clover, SPOT/Xplor, a spreadsheet…), auto-map its columns, and fold the
+   result straight into this build: catalog/inventory/staff into cfg, customers into CUSTOMPOS_SEED (baked by
+   assemble). Same engine as the standalone migrate.html, applied in-place instead of downloaded. Everything is
+   in-browser; nothing is uploaded. This screen manages its own sub-DOM on input so textareas keep focus — it
+   never calls the builder's render() until Apply/Back switches steps. ==================================== */
+var DATA_ORDER = ["catalog","customers","inventory","staff"];
+var DATA_TITLE = { catalog:"Catalog / price book", customers:"Customers", inventory:"Inventory on-hand", staff:"Employees / staff" };
+var DATA_HINT = {
+  catalog:"Your items and prices. Export your product/menu list as CSV — we match the columns no matter what they're named.",
+  customers:"Your customer list — names, phones, loyalty points, gift/credit balances. Seeded into the POS on first open.",
+  inventory:"Current stock counts. These attach to your catalog items by barcode or name (unmatched rows become new items).",
+  staff:"Your employees — names, PINs, wages and roles for the time clock and permissions."
+};
+function HI(){ return (typeof window!=="undefined") ? window.HubImport : null; }
+function escD(s){ return String(s==null?"":s).replace(/[&<>]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
+
+/* parse the stored text for ONE entity, (re)build its mapping + report + preview — no full render() */
+function dataRecompute(e, resetMapping){
+  var hi=HI(); if(!hi) return;
+  var st=dataState[e];
+  var parsed=hi.parseCSV(st.text||"");
+  if(resetMapping || !st.mapping || !Object.keys(st.mapping).length) st.mapping=hi.suggestMapping(parsed.headers, e);
+  st.headers=parsed.headers;
+  dataBuildMaps(e); dataRenderResult(e); dataRefreshTabs();
+}
+function dataBuildMaps(e){
+  var hi=HI(); var wrap=document.getElementById('d-maps-'+e); if(!wrap) return; wrap.innerHTML="";
+  var st=dataState[e]; if(!st.headers || !st.headers.length) return;
+  hi.ENTITIES[e].forEach(function(f){
+    var box=h('div',{});
+    var lab=h('label',{class:'flab', style:'display:block;min-width:0;margin-bottom:3px', html:escD(f.label)+(f.required?' <span style="color:var(--brand)">(required)</span>':'')});
+    var sel=h('select',{id:'map-'+e+'-'+f.key, style:'width:100%', onchange:function(){ st.mapping[f.key]=parseInt(sel.value,10); dataRenderResult(e); dataRefreshTabs(); }},
+      [h('option',{value:'-1'},['— not imported —'])].concat(st.headers.map(function(hd,idx){ return h('option',{value:String(idx)},[hd||('column '+(idx+1))]); })));
+    sel.value=String(st.mapping[f.key]!=null?st.mapping[f.key]:-1);
+    box.appendChild(lab); box.appendChild(sel); wrap.appendChild(box);
+  });
+}
+function dataRenderResult(e){
+  var hi=HI(); var st=dataState[e];
+  var rep=document.getElementById('d-report-'+e), prev=document.getElementById('d-prev-'+e), warn=document.getElementById('d-warn-'+e);
+  var parsed=hi.parseCSV(st.text||"");
+  var res=hi.applyMapping(parsed, e, st.mapping||{});
+  st.result=res;
+  if(!(st.text||"").trim()){ if(rep) rep.innerHTML='<span class="muted">Paste or choose a CSV to begin.</span>'; if(warn) warn.style.display='none'; if(prev) prev.innerHTML=""; return; }
+  var r=res.report;
+  if(rep) rep.innerHTML='<b>'+r.imported+'</b> ready · <b>'+r.skipped+'</b> skipped · <b>'+r.merged+'</b> merged';
+  if(warn){ if(r.warnings.length){ warn.style.display='block'; warn.innerHTML=r.warnings.slice(0,20).map(function(w){ return 'row '+w.row+' — '+escD(w.field)+': '+escD(w.msg); }).join('<br>')+(r.warnings.length>20?'<br>… and '+(r.warnings.length-20)+' more':''); } else warn.style.display='none'; }
+  if(prev){
+    var fields=hi.ENTITIES[e], rows=res.records.slice(0,6);
+    var html='<table style="width:100%;border-collapse:collapse;font-size:12.5px;display:block;overflow:auto"><thead><tr>'+fields.map(function(f){ return '<th style="text-align:left;color:var(--dim);padding:3px 7px;border-bottom:1px solid var(--line);white-space:nowrap">'+escD(f.label)+'</th>'; }).join('')+'</tr></thead><tbody>';
+    html+=rows.map(function(rec){ return '<tr>'+fields.map(function(f){ var v=rec[f.key];
+        if(v==null||v==="") return '<td style="padding:3px 7px;border-bottom:1px solid var(--line);color:var(--dim)">—</td>';
+        if(f.type==="money") v="$"+(Number(v)||0).toFixed(2); if(f.type==="bool") v=v?"yes":"no";
+        return '<td style="padding:3px 7px;border-bottom:1px solid var(--line);white-space:nowrap">'+escD(v)+'</td>'; }).join('')+'</tr>'; }).join('');
+    html+='</tbody></table>'+(res.records.length>6?'<p class="hint">Showing 6 of '+res.records.length+' records.</p>':'');
+    prev.innerHTML=html;
+  }
+}
+function dataRefreshTabs(){ DATA_ORDER.forEach(function(e){ var c=document.getElementById('d-count-'+e); if(c){ var n=(dataState[e].result&&dataState[e].result.records.length)||0; c.textContent=n?(n+' ready'):'not started'; } }); }
+
+/* fold every non-empty import into the build, then go back to the editor */
+function applyImportedData(){
+  var changed=[];
+  var cat=(dataState.catalog.result&&dataState.catalog.result.records)||[];
+  if(cat.length){
+    cfg.catalog=cat.map(function(r){ var it={ id:uid(), name:r.name, price:(r.price!=null?r.price:0), category:r.category||'item', path:[] };
+      if(r.barcode) it.barcode=String(r.barcode); if(r.cost!=null) it.cost=r.cost; if(r.taxable===false) it.taxable=false;
+      if(r.onHand!=null){ it.stock=r.onHand; it.reorderAt=(r.reorderAt!=null?r.reorderAt:0); } else if(r.reorderAt!=null){ it.stock=0; it.reorderAt=r.reorderAt; }
+      return it; });
+    changed.push(cfg.catalog.length+' item'+(cfg.catalog.length!==1?'s':''));
+  }
+  var inv=(dataState.inventory.result&&dataState.inventory.result.records)||[];
+  if(inv.length){
+    var normK=function(s){ return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,''); };
+    var byB={}, byN={}; cfg.catalog.forEach(function(it){ if(it.barcode) byB[normK(it.barcode)]=it; if(it.name) byN[normK(it.name)]=it; });
+    var matched=0, added=0;
+    inv.forEach(function(r){ var it=(r.barcode&&byB[normK(r.barcode)]) || (r.name&&byN[normK(r.name)]);
+      if(it){ it.stock=(r.onHand!=null?r.onHand:0); if(r.reorderAt!=null) it.reorderAt=r.reorderAt; else if(it.reorderAt==null) it.reorderAt=0; matched++; }
+      else { var ni={ id:uid(), name:r.name||String(r.barcode||'Item'), price:0, category:'item', path:[], stock:(r.onHand!=null?r.onHand:0), reorderAt:(r.reorderAt!=null?r.reorderAt:0) }; if(r.barcode) ni.barcode=String(r.barcode); cfg.catalog.push(ni); if(ni.barcode) byB[normK(ni.barcode)]=ni; if(ni.name) byN[normK(ni.name)]=ni; added++; } });
+    changed.push('stock on '+matched+' item'+(matched!==1?'s':'')+(added?(' (+'+added+' new)'):''));
+  }
+  var stf=(dataState.staff.result&&dataState.staff.result.records)||[];
+  if(stf.length){
+    cfg.staff=stf.map(function(r){ var s={ id:uid(), name:r.name }; if(r.pin!=null&&r.pin!=="") s.pin=String(r.pin).replace(/\D/g,'').slice(0,8); if(r.wage!=null) s.wage=r.wage;
+      var role=String(r.role||'').toLowerCase(); if(role==='manager'||role==='owner') s.role=role; return s; });
+    if(cfg.staff.some(function(s){ return !s.pin; })) { /* leave blank PINs for the owner to set */ }
+    changed.push(cfg.staff.length+' staff');
+  }
+  var cus=(dataState.customers.result&&dataState.customers.result.records)||[];
+  if(cus.length){
+    importedCustomers=cus.map(function(r){ var c={ name:r.name||'', phone:r.phone||'' }; if(r.points!=null) c.points=r.points; if(r.gift!=null) c.gift=r.gift; if(r.balance!=null) c.balance=r.balance; return c; });
+    changed.push(importedCustomers.length+' customer'+(importedCustomers.length!==1?'s':''));
+  }
+  step=dataFrom; selStation=-1; selItem=-1; render();
+  flashB(changed.length?('Brought in '+changed.join(' · ')):'Nothing imported — paste a CSV into at least one section');
+}
 
 /* ---- guided interview: a plain-language path for non-technical owners (Shape → Config → People → Pay → Run) ---- */
 const DEPLOY_NOTE = {
@@ -746,6 +858,9 @@ async function assemble(cfg){
      as a hash, and every PIN screen checks the hub's hashes — the hub serves this file to anyone on its network */
   const flow = cfg.storage==='facts' ? Object.assign({}, cfg, { staff: (cfg.staff||[]).map(function(p){ const c=Object.assign({}, p); delete c.pin; return c; }) }) : cfg;
   let inject = "<script>window.CUSTOMPOS_FLOW = "+jsonInScript(flow)+"; window.CUSTOMPOS_BUILD = "+jsonInScript(build)+";<\/script>\n";
+  /* "Bring your data": a migrated customer list is seeded into the DB on first open (catalog/inventory/staff already
+     ride in the flow above). The engine's seedFirstRun() reads this once, into a brand-new empty shop only. */
+  if(importedCustomers && importedCustomers.length){ inject += "<script>window.CUSTOMPOS_SEED = "+jsonInScript({customers:importedCustomers})+";<\/script>\n"; }
   /* Stage 2: a 'several stations' download carries the v2 engine (facts/bundle.js, built by build.js) and points both the time clock
      (facts) and the records (blob sync) at the same hub — one hub answers both (facts/server.js --with-blob) */
   if(cfg.storage==='facts'){
@@ -801,6 +916,7 @@ function render(){
         irows,
         h('button',{onclick:()=>{ cfg.catalog.push({id:uid(), name:'New item', price:0, category:'item', path:[]}); render(); }},['+ Add item']),
         h('button',{style:'margin-left:8px', onclick:()=>{ guide.showPaste=!guide.showPaste; render(); }},[guide.showPaste?'Close paste':'⇪ Paste a list']),
+        h('button',{style:'margin-left:8px', onclick:()=>{ dataFrom='guide'; step='data'; render(); }},['⇪ Bring from another POS']),
         guide.showPaste ? h('div',{style:'margin-top:10px'},[
           h('div',{class:'hint'},['one per line: name, price, category — e.g. "Coffee, 3.50, drink"']),
           h('textarea',{id:'gPaste', class:'nm', style:'width:100%;min-height:88px', placeholder:'Coffee, 3.50, drink\nMuffin, 2.75, food'}, []),
@@ -869,6 +985,37 @@ function render(){
     }
     return;
   }
+  if(step==='data'){
+    app.appendChild(h('div',{class:'step'},['Bring your data — switch from your old system']));
+    app.appendChild(h('h2',{},['Move your data into this build']));
+    if(!HI()){
+      app.appendChild(h('p',{class:'hint'},['The import tool didn\'t load. Serve the builder over http (so packs/shared/import.js loads), or use the standalone build (node build.js).']));
+      app.appendChild(h('div',{style:'margin-top:12px'},[ h('button',{onclick:()=>{ step=dataFrom; render(); }},['← back']) ]));
+      return;
+    }
+    app.appendChild(h('p',{class:'hint'},['Export a CSV from whatever you use now (Square, Clover, SPOT/Xplor, a spreadsheet — anything). We match the columns no matter what they\'re named; check them, then apply. ',
+      h('b',{},['Everything stays in your browser — nothing is uploaded.'])]));
+    DATA_ORDER.forEach(function(e){
+      const panel=h('div',{class:'panel'},[
+        h('h2',{style:'text-transform:none;font-size:15px;color:var(--ink)'},[ DATA_TITLE[e], h('span',{class:'pill', id:'d-count-'+e, style:'margin-left:8px'},['not started']) ]),
+        h('p',{class:'hint', style:'margin:0 0 8px'},[DATA_HINT[e]]),
+        h('textarea',{id:'d-text-'+e, class:'nm', style:'width:100%;min-height:80px;font:12.5px ui-monospace,Menlo,Consolas,monospace', placeholder:'Paste your exported '+DATA_TITLE[e].toLowerCase()+' CSV here…',
+          oninput:function(ev){ dataState[e].text=ev.target.value; dataRecompute(e,true); }}, [dataState[e].text||'']),
+        h('div',{style:'margin-top:6px'},[ fileToText('Choose a CSV file…', 'd-file-'+e, function(txt){ dataState[e].text=txt; var ta=document.getElementById('d-text-'+e); if(ta) ta.value=txt; dataRecompute(e,true); }) ]),
+        h('div',{class:'maps', id:'d-maps-'+e, style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px'}),
+        h('div',{class:'hint', id:'d-report-'+e, style:'margin-top:8px'}),
+        h('div',{id:'d-warn-'+e, style:'display:none;margin-top:6px;font-size:12.5px;color:#e3b341;background:#2a2305;border-radius:8px;padding:7px 10px;max-height:110px;overflow:auto'}),
+        h('div',{id:'d-prev-'+e, style:'margin-top:8px'})
+      ]);
+      app.appendChild(panel);
+    });
+    app.appendChild(h('div',{style:'margin-top:16px'},[
+      h('button',{class:'primary big', onclick:applyImportedData},['✓ Bring this into my build']),
+      h('button',{onclick:()=>{ step=dataFrom; selStation=-1; selItem=-1; render(); }},['← back'])
+    ]));
+    DATA_ORDER.forEach(function(e){ dataRecompute(e,false); });   // restore maps/report/preview from any stored text
+    return;
+  }
   if(step===1){
     app.appendChild(h('div',{class:'step'},['Step 1 of 3']));
     app.appendChild(h('h2',{},['What kind of business do you run?']));
@@ -880,6 +1027,11 @@ function render(){
   }
   if(step===2){
     app.appendChild(h('div',{class:'step'},['Step 2 of 3 — customize (or just build it)']));
+    // Switch-from-another-POS entry point: import the owner's real catalog/customers/inventory/staff
+    app.appendChild(h('div',{style:'margin-bottom:12px'},[
+      h('button',{onclick:()=>{ dataFrom=2; step='data'; render(); }},['⇪ Bring data from another POS']),
+      h('span',{class:'hint', style:'margin-left:8px'},[ (importedCustomers.length?('✓ '+importedCustomers.length+' customers queued · '):'') , 'switching from Square, Clover, SPOT/Xplor or a spreadsheet? import your catalog, customers, inventory & staff' ])
+    ]));
     // Business + payments
     const biz=h('div',{class:'panel'},[
       h('h2',{},['Business']),

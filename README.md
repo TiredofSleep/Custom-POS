@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and a
-> payments seam are all live and tested (**125 test suites, zero console errors**). Star/watch to follow along.
+> payments seam are all live and tested (**126 test suites, zero console errors**). Star/watch to follow along.
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
 > How the origin shop still changes its live POS by asking Claude: [**Built with Claude**](#built-with-claude--a-live-shop-changed-by-asking).
 
@@ -150,12 +150,14 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   laundromat, tattoo studio, the real **Hamburger Barn**, a **full-service restaurant** with a floor plan, and
   more — each ships with its trade's features already on. Many were seeded by AI personas role-playing real
   owners; **contributing a new one is the easiest way to help.** Live preview.
-- ✅ **Switch wizard (bring your data)** — [`migrate.html`](migrate.html): a self-serve page to move off your
-  current POS. Paste or upload a CSV export (price book / catalog, customers, inventory on-hand, staff) from
-  **SPOT, Xplor, Square, Clover, or anything that exports CSV** — it auto-maps the columns no matter what they're
-  named, lets you fix any mapping, previews the result, and downloads a clean customPOS-format bundle (JSON + CSVs).
-  **Everything runs in your browser — nothing is uploaded.** No account, no AI needed. Reusable core:
-  [`packs/shared/import.js`](packs/shared/import.js).
+- ✅ **Switch wizard (bring your data)** — move off your current POS, self-serve. Paste or upload a CSV export
+  (price book / catalog, customers, inventory on-hand, staff) from **SPOT, Xplor, Square, Clover, or anything that
+  exports CSV** — it auto-maps the columns no matter what they're named, lets you fix any mapping, and previews the
+  result. **Everything runs in your browser — nothing is uploaded.** No account, no AI needed. Two front doors on
+  one reusable core ([`packs/shared/import.js`](packs/shared/import.js)): a **"Bring data from another POS" step
+  built right into the builder** (your catalog, inventory, staff and customers fold straight into the POS you're
+  building — migrated customers are even seeded into the downloaded app on first open), and a **standalone page**
+  [`migrate.html`](migrate.html) that downloads a clean customPOS bundle (JSON + CSVs) for an existing install.
 - ✅ **Payments** — a processor-agnostic interface. Out of the box, with no processor connected, a card sale is
   **recorded** on the order (books and drawer stay right) — it never fakes an approval or a card number. The
   certified CardConnect/CardPointe adapter ([docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md)) swaps in on your
@@ -177,7 +179,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   search page, with the business model being the card-processing residual, not the software. Start at
   [`packs/auction/index.html`](packs/auction/index.html); the model is in
   [`docs/OPEN-PROCESSING-HUB.md`](docs/OPEN-PROCESSING-HUB.md).
-- ✅ **Tested** — 103 browser test suites (plus 22 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 104 browser test suites (plus 22 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.

@@ -14,7 +14,16 @@ const path = require('path');
 const root = __dirname;
 
 const engine  = fs.readFileSync(path.join(root, 'pos.html'), 'utf8');
-const builder = fs.readFileSync(path.join(root, 'builder.html'), 'utf8');
+let   builder = fs.readFileSync(path.join(root, 'builder.html'), 'utf8');
+
+// The builder loads the shared import core (HubImport) for its "Bring your data" step via
+// <script src="packs/shared/import.js">. That external reference can't resolve in a standalone file, so inline
+// the library in place of the tag — one source of truth (packs/shared/import.js), no network needed offline.
+const importLib = fs.readFileSync(path.join(root, 'packs', 'shared', 'import.js'), 'utf8');
+const importTag = '<script src="packs/shared/import.js"></script>';
+const importInline = '<script>\n' + importLib.replace(/<\/script/gi, '<\\/script') + '\n</script>';
+if (builder.indexOf(importTag) < 0) throw new Error('builder.html is missing the expected import.js <script src> tag');
+builder = builder.replace(importTag, importInline);
 
 const b64 = Buffer.from(engine, 'utf8').toString('base64');
 // UTF-8-safe decode at runtime (pos.html has emoji/accents); base64 avoids any </script> breakage

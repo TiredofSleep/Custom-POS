@@ -484,6 +484,35 @@ function saveDB(db){
 }
 let DB = loadDB();
 
+/* FIRST-RUN SEED — a POS built with the builder's "Bring your data" step bakes window.CUSTOMPOS_SEED =
+   { customers:[…] } so a migrated customer list is already there on first open. Catalog, inventory (item.stock)
+   and staff ride in FLOW; customers live in the DB, so they are seeded here — exactly once per flow (a
+   localStorage flag) and ONLY into a brand-new empty shop, so it never overwrites real data or re-seeds after the
+   owner has started working. Deduped by phone (else name), mirroring importCustomersCSV's shape. It is a no-op
+   unless a build set CUSTOMPOS_SEED, so every demo/existing download behaves exactly as before. */
+function seedFirstRun(){
+  try{
+    if(typeof window==="undefined" || !window.CUSTOMPOS_SEED) return;
+    const flag="custompos_seeded_"+flowId();
+    if(localStorage.getItem(flag)==="1") return;
+    const custs=Array.isArray(window.CUSTOMPOS_SEED.customers)?window.CUSTOMPOS_SEED.customers:[];
+    if(DB.records.length===0 && (DB.customers||[]).length===0 && custs.length){   // only a genuinely fresh shop
+      const by=new Map();
+      custs.forEach(c=>{ if(!c || (!c.name && !c.phone)) return;
+        const rec={ phone:c.phone||"", name:c.name||"" };
+        if(c.points!=null && c.points!=="") rec.points=Number(c.points)||0;
+        if(c.gift!=null && c.gift!=="") rec.gift=Number(c.gift)||0;
+        if(c.balance!=null && c.balance!=="") rec.balance=Number(c.balance)||0;
+        const k=String(c.phone||"").replace(/[^0-9]/g,"") || ("n:"+String(c.name||"").toLowerCase());
+        if(!by.has(k)) by.set(k, rec);
+      });
+      if(by.size){ DB.customers=[...by.values()]; saveDB(DB); }
+    }
+    localStorage.setItem(flag,"1");
+  }catch(e){}
+}
+seedFirstRun();
+
 /* ADMIN SETTINGS — a shop can change its own tax, tips, name and labor target from the Office without editing
    config or re-downloading. Saved settings live in DB.settings and OVERLAY the flow's defaults at load (and
    after every save), so the money math and header just read FLOW as before — no per-call lookup, and a reload
