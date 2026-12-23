@@ -1843,3 +1843,38 @@ So the path is not "rebuild per vertical." It is:
 
 In other words: the feed is the narrow waist. Keep it small and frozen, keep the money/trust libraries vertical-blind, and a new
 vertical is a listing adapter and maybe a little math — not a new system. Auctions were the proof that the waist is the right width.
+
+---
+
+### 2026-12-23 — The HiBid bridge: meet the auctioneer where he already is
+
+The last auction entry ended on the long game — own your site, publish a tiny feed, no marketplace in the middle. True,
+but it asks an auctioneer to leave what works. The owner brought it back to the ground: an auctioneer already on **HiBid**
+may well stay there, and still want one specific thing. HiBid charges per upload account. The ask isn't to replace HiBid;
+it's to pay for **one** HiBid account and feed it from **as many workstations as you like, for free**, back and forth.
+
+That reframes the earlier research finding instead of contradicting it. HiBid is still a closed garden with no public
+post-in — but a catalog reaches it as a **CSV** (built in Auction Flex / Auction Flex 360, or dropped into a seller
+console), with photos in a **ZIP named by lot number**. So the bridge is file-based, and the one honest design call was
+to make it **format-flexible** rather than hard-code one brittle column spec: every auctioneer's template differs, and a
+web search couldn't pin an authoritative header list (the specifics live behind Auction Flex). So the exporter ships
+named presets (Auction Flex 360 / HiBid / generic) with **every header editable**, and the importer **auto-maps**
+whatever columns a file happens to have — the same column-matching idea as the migration core, tuned for lots.
+
+Two pieces landed. `packs/auction/hibid.js` (`HubHiBid`) is the pure, dependency-free interchange: `fromCSV` (import any
+system's lot export, auto-mapped), `toCSV` (write a configurable HiBid/Auction-Flex CSV), `mergeLots` (fold many
+stations' lists into one, deduped by lot number), `photoPlan` (the lot-numbered photo-filename convention), and
+`validateLots` (a lot needs a number and a title; numbers must be unique). Seven proofs, twelve negative controls — each
+a copy of the library with one rule broken whose own check must fail, so the proofs can't pass vacuously.
+
+`packs/auction/catalog.html` is the clerking front end, and this is where the "unlimited free workstations" promise gets
+real: it rides the **existing POS hub** unchanged. Lots are stored as ordinary hub records (`type:'lot'`), merged by id
+with the same newer-stamp-wins clock the registers use — so pointing several `catalog.html` tabs at one `node hub.js`
+gives one live catalog, and nothing new had to be built or secured on the server. The browser proof runs the real hub as
+a child process and watches two independent workstations (separate localStorage) converge: a lot entered on A appears on
+B and vice-versa, with a guard that a lot nobody entered never shows up — so it isn't trivially green.
+
+The honest limits, stated rather than faked: deletes aren't modelled across the hub yet (a removed lot is local-only
+until that's added); the photo ZIP itself is assembled by the auctioneer from the filename checklist, since the page
+holds lot data, not image bytes; and the exact Auction Flex column names still need a glance at a real template —
+which is exactly why the headers are editable. 126 suites became 128, all green, zero console errors.

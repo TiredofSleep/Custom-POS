@@ -31,6 +31,7 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 | `../shared/pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution) | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
 | `../shared/reconcile.js` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume | `tests/auction-reconcile.js` |
 | `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
+| `hibid.js` + `catalog.html` | **Feed HiBid without leaving it.** Clerk lots on unlimited free workstations (live hub sync), then export ONE configurable HiBid / Auction Flex upload (+ a lot-numbered photo plan); import an existing catalog back in | `tests/hibid.js`, `tests/auction-catalog.js` |
 | `index.html` | The guided demo front door | `tests/auction-index.js` |
 
 ### Running the demo
@@ -50,6 +51,47 @@ Only `feemath.js` and the auction pages are auction-specific. `feed.js`, `volume
 `pipeline.js` and `reconcile.js` are already vertical-blind and live in [`packs/shared/`](../shared/). A new vertical writes a *listing adapter* (its data → the generic feed)
 and *its own pricing math if any* — then inherits the whole forecast → referral → pipeline → reconcile → verified →
 residual back half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
+
+---
+
+## Feeding HiBid — keep your account, add free workstations (`hibid.js` + `catalog.html`)
+
+Most auctioneers already run on **HiBid** and pay for it. The open network above is the long game; this is the piece
+an auctioneer can use **today without leaving HiBid**. HiBid has no public post-in API — a catalog reaches it as a
+**CSV**, built in **Auction Flex / Auction Flex 360** (Sandhills' own software, which uploads to HiBid) or dropped into
+a seller console, with lot photos in a **ZIP named by lot number**. So the bridge is file-based and deliberately
+**format-flexible** in both directions.
+
+**The workflow it unlocks — one paid upload account, unlimited free clerking stations:**
+1. Open [`catalog.html`](catalog.html) on every data-entry computer. Point them all at one hub
+   (`node hub.js`, then `catalog.html?hub=<url>`), and they share **one live lot list** — the same sync protocol the
+   POS uses (records merged by id, newer-stamp-wins; absence never deletes).
+2. Clerks enter lots from anywhere — unlimited free stations.
+3. One person picks a column template (**Auction Flex 360 / HiBid / generic**, every header editable to match the
+   real template), downloads the **lots CSV** and the **lot-numbered photo checklist**, and uploads through the
+   **single paid HiBid account**.
+4. Coming the other way: paste or upload an existing HiBid/Auction Flex/spreadsheet export and it is **auto-mapped**
+   back into the catalog (columns match no matter what they're named).
+
+No hub? Each station still catalogs locally and you **merge** their exports (deduped by lot number) at the end.
+
+**The library** is one file, no dependencies. In Node: `const HB = require('./packs/auction/hibid.js')`; in a browser,
+`<script src="packs/auction/hibid.js">` sets the global `HubHiBid`. Money is in **dollars** (rounded to the cent),
+matching the lot entry and HiBid. It never throws on external data — bad rows are skipped and counted.
+
+| Function | What it does |
+|---|---|
+| `fromCSV(text, overrides?)` | Import a lot catalog from any system; auto-maps columns → `{ lots, report, headers, mapping }` |
+| `suggestMapping(headers)` / `applyMapping(parsed, mapping)` | The two halves of the auto-map, if you want to drive it yourself |
+| `toCSV(lots, opts)` | Export a HiBid/Auction-Flex-shaped CSV. `opts.preset` = `auctionflex`\|`hibid`\|`generic` (or `null` to use only `opts.columns`); `opts.columns` = `{ field: "Header" }` to match any exact template; `opts.money` to format money cells |
+| `COLUMN_PRESETS` | The named header templates (all overridable) |
+| `mergeLots(...sets)` | Fold many stations' lot lists into one, deduped by lot number (later non-empty fields win) |
+| `photoNames(lotNo, n, opts)` / `photoPlan(lots, opts)` | The lot-numbered photo filename convention (`<lot>.jpg`, `<lot>-2.jpg`, …) + which lots are missing photos |
+| `validateLots(lots)` | Pre-upload guards: every lot needs a number and a title; lot numbers must be unique |
+
+The lot model: `{ lotNo, title, description, category, qty, startBid, estLow, estHigh, reserve, consignor }`
+(`title` is Auction Flex's "lead"). **Proofs:** `node tests/hibid.js` (pure Node, 7 proofs / 12 negative controls)
+and `node tests/auction-catalog.js` (two workstations converging through a live `hub.js`).
 
 ---
 

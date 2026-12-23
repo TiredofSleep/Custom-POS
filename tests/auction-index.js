@@ -13,7 +13,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1243/chrome-l
 let ok = true;
 function assert(name, cond){ console.log((cond ? '✓ ' : '✗ ') + name); if (!cond) ok = false; }
 
-const REQUIRED = ['site.html', 'discover.html', 'board.html', 'pipeline.html', 'auction-sheet.html'];
+const REQUIRED = ['site.html', 'discover.html', 'board.html', 'pipeline.html', 'auction-sheet.html', 'catalog.html'];
 
 (async () => {
   const errors = [];
