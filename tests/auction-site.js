@@ -58,6 +58,18 @@ function assert(name, cond){ console.log((cond ? '✓ ' : '✗ ') + name); if (!
   assert('round-trip: the emitted feed is searchable by an aggregator', found.length >= 1);
   assert('round-trip: a found lot links back to the owning site', found.every(l => l.bidUrl.indexOf('ridgeline.example') >= 0));
 
+  // (4) the static-site generator (sitegen.js): real indexable pages + sitemap for this catalog
+  await p.click('#tabSeo');
+  await p.waitForTimeout(50);
+  const seo = await p.evaluate(() => window.__seo);
+  assert('static generator produced index + sitemap + robots', !!(seo && seo.files['index.html'] && seo.files['sitemap.xml'] && seo.files['robots.txt']));
+  const lotFiles = Object.keys(seo.files).filter(k => /^lot\/.+\.html$/.test(k));
+  assert('one static HTML page per lot', lotFiles.length === feed.lots.length && lotFiles.length > 0);
+  assert('sitemap lists the index + every lot (sold included)', (seo.files['sitemap.xml'].match(/<url>/g) || []).length === feed.lots.length + 1);
+  assert('a generated lot page carries a canonical link + JSON-LD Product', /rel="canonical"/.test(seo.files[lotFiles[0]]) && seo.files[lotFiles[0]].includes('"@type":"Product"'));
+  const framed = await p.evaluate(() => document.getElementById('seoFrame').getAttribute('srcdoc'));
+  assert('the Static site tab previews a generated lot page', !!framed && /rel="canonical"/.test(framed));
+
   assert('0 console errors', errors.length === 0);
   if (errors.length) console.log('   errors: ' + errors.join(' | '));
 

@@ -45,6 +45,7 @@
   .feedwrap p{margin:0 0 10px;color:var(--muted);font-size:14px}
   .path{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--chip);border-radius:6px;padding:2px 6px}
   pre{background:var(--code);color:var(--code-ink);border-radius:10px;padding:14px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:460px}
+  .frame{width:100%;height:360px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:4px 0 2px}
   .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;margin:0 8px 8px 0}
   .ok{color:var(--ok);font-weight:600;font-size:13px}
   .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
@@ -64,6 +65,7 @@
   <div class="tabs">
     <button id="tabBrowse" class="on">Current Lots</button>
     <button id="tabFeed">Open Feed</button>
+    <button id="tabSeo">Static site</button>
   </div>
 
   <div id="browse"></div>
@@ -79,9 +81,28 @@
       <pre id="feedJson"></pre>
     </div>
   </div>
+
+  <div id="seo" hidden>
+    <div class="feedwrap">
+      <p>Generate a <b>static, Google-indexable</b> version of this catalog: one real page per lot (canonical URL,
+        meta tags and schema.org JSON-LD baked into the HTML), an index, a <span class="path">sitemap.xml</span>
+        and <span class="path">robots.txt</span>. Sold lots become permanent <i>"sold for $X"</i> pages &mdash; durable
+        long-tail search traffic. Live preview of one generated lot page:</p>
+      <p class="ok" id="seoReport"></p>
+      <iframe class="frame" id="seoFrame" title="generated lot page preview"></iframe>
+      <p style="margin:12px 0 2px">Files to serve on your own domain:</p>
+      <button class="btn" id="dlIndex">Download index.html</button>
+      <button class="btn" id="dlSitemap">Download sitemap.xml</button>
+      <button class="btn" id="dlRobots">Download robots.txt</button>
+      <p class="sub" style="margin-top:8px">For the whole folder at once (every lot page), run
+        <span class="path">node packs/auction/sitegen.js feed.json out/ --base=https://yourdomain.com</span>.</p>
+      <pre id="seoSitemap"></pre>
+    </div>
+  </div>
 </div>
 
 <script src="../shared/feed.js"></script>
+<script src="sitegen.js"></script>
 <script>
 "use strict";
 /* This site's own configuration and lots. In a real deployment these come from the POS; here they are seeded so
@@ -137,12 +158,34 @@ function renderFeed(){
 }
 
 function show(which){
-  var browse = which === "browse";
-  $("browse").hidden = !browse; $("feed").hidden = browse;
-  $("tabBrowse").className = browse ? "on" : ""; $("tabFeed").className = browse ? "" : "on";
+  ["browse","feed","seo"].forEach(function(id){ $(id).hidden = id !== which; });
+  $("tabBrowse").className = which === "browse" ? "on" : "";
+  $("tabFeed").className = which === "feed" ? "on" : "";
+  $("tabSeo").className = which === "seo" ? "on" : "";
 }
 $("tabBrowse").addEventListener("click", function(){ show("browse"); });
 $("tabFeed").addEventListener("click", function(){ show("feed"); });
+$("tabSeo").addEventListener("click", function(){ show("seo"); });
+
+/* --- the static, Google-indexable site generated from this catalog (sitegen.js) --- */
+var STATIC = HubSiteGen.generate(FEED, { baseUrl: SITE.url, now: FEED.generated });
+window.__seo = STATIC;
+function dl(name, text, type){
+  var blob = new Blob([text], { type: type || "text/plain" });
+  var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function renderSeo(){
+  var lotFile = HubSiteGen.lotPath(FEED.lots[0].lotNo);
+  $("seoReport").textContent = STATIC.report.pages + " pages \u00b7 " + STATIC.report.lots +
+    " lots (" + STATIC.report.sold + " sold, kept as permanent pages)";
+  $("seoFrame").srcdoc = STATIC.files[lotFile];
+  $("seoSitemap").textContent = STATIC.files["sitemap.xml"];
+}
+$("dlIndex").addEventListener("click", function(){ dl("index.html", STATIC.files["index.html"], "text/html"); });
+$("dlSitemap").addEventListener("click", function(){ dl("sitemap.xml", STATIC.files["sitemap.xml"], "application/xml"); });
+$("dlRobots").addEventListener("click", function(){ dl("robots.txt", STATIC.files["robots.txt"]); });
+renderSeo();
 $("copyBtn").addEventListener("click", function(){
   var t = JSON.stringify(FEED, null, 2);
   try { navigator.clipboard.writeText(t); } catch(e){}

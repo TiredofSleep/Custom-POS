@@ -1878,3 +1878,35 @@ The honest limits, stated rather than faked: deletes aren't modelled across the 
 until that's added); the photo ZIP itself is assembled by the auctioneer from the filename checklist, since the page
 holds lot data, not image bytes; and the exact Auction Flex column names still need a glance at a real template —
 which is exactly why the headers are editable. 126 suites became 128, all green, zero console errors.
+
+---
+
+### 2026-12-23 — Static pages + a sitemap: making "every lot is a Google result" actually true
+
+The go-to-market plan's first build item, and the one the whole flywheel rests on. The earlier auction site
+(`site.html`) rendered its lots with JavaScript on a single URL and injected the schema.org JSON-LD after load. The
+honest problem with that, written into the plan: Google indexes *pages*, slowly renders JS, and auctions are
+time-bound — so a lot could close before it was ever seen, and there was only one URL to index, not one per lot.
+"Every auction item is an indexed Google result" was the strategy; the code didn't deliver it.
+
+`packs/auction/sitegen.js` (`HubSiteGen`) closes that gap. It takes the same feed the site already builds and emits
+real static files: one HTML page per lot at its own stable slug URL, each carrying a `<title>`, a meta description, a
+canonical link, OpenGraph tags, and **baked-in** JSON-LD (Product + Offer + BreadcrumbList) — in the markup, not run
+by a script. Plus an index that links every lot (the internal graph a crawler follows), a `sitemap.xml`, and a
+`robots.txt` pointing at it. The piece I like most is the one the plan called out: **sold lots become permanent
+"sold for $X" pages** (availability SoldOut) and stay in the sitemap — the durable long-tail that ranks for "what did
+a John Deere pedal tractor sell for" years later, and bootstraps a new domain's authority.
+
+It's pure and self-contained: `generate(feed)` returns a `{ path: contents }` map and writes nothing, so it proves in
+a bare sandbox; a bottom-of-file CLI (`node sitegen.js feed.json out/ --base=https://…`) is the thing that writes the
+folder. Six proofs with ten negative controls (`tests/auction-sitegen.js`): each is a copy of the library with one
+rule broken — canonical downgraded, slug separator changed, a sold lot not marked SoldOut, sold lots dropped from the
+sitemap, index links sent to `#`, HTML/JSON-LD escaping disabled — whose own check must fail, so no proof passes
+vacuously. The escaping proof matters: untrusted lot titles now land in static files, and a title like
+`A</title><script>…` must not break out of the element or the `<script type="application/ld+json">` block (it's
+escaped, and `<` becomes `\u003c` in the JSON-LD).
+
+Wired into `site.html` as a "Static site" tab: it previews a generated lot page in an iframe, shows the sitemap, and
+downloads the files — with the CLI noted for producing the whole folder. 128 suites became 129, all green, zero
+console errors. Next, per the plan: the network hub's read side (directory + the cross-link webring) — and the owner
+flagged the missing CRM layer, which is going into the plan.

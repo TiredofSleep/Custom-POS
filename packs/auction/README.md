@@ -23,7 +23,8 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 | File | Role | Proof |
 |---|---|---|
 | `../shared/feed.js` | Build / validate / merge / search a tiny site feed; map a lot to schema.org | `tests/auction-feed.js` |
-| `site.html` | What an auctioneer self-hosts: lists lots, emits the `.well-known` feed | `tests/auction-site.js` |
+| `site.html` | What an auctioneer self-hosts: lists lots, emits the `.well-known` feed, **generates a static indexable site** | `tests/auction-site.js` |
+| `sitegen.js` | Turns a feed into real static pages — one indexable HTML page per lot (canonical + JSON-LD), an index, `sitemap.xml`, `robots.txt`; sold lots become permanent "sold for $X" pages | `tests/auction-sitegen.js` |
 | `discover.html` | Cross-site search over many feeds, verified-first | `tests/auction-discover.js` |
 | `../shared/volume.js` | A site's sales → estimated monthly/annual card volume | `tests/auction-volume.js` |
 | `../shared/lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever); `markSubmitted` stakes the dated claim | `tests/auction-lead.js`, `tests/auction-board.js` |
