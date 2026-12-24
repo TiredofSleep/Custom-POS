@@ -70,6 +70,14 @@ function assert(name, cond){ console.log((cond ? '✓ ' : '✗ ') + name); if (!
   const framed = await p.evaluate(() => document.getElementById('seoFrame').getAttribute('srcdoc'));
   assert('the Static site tab previews a generated lot page', !!framed && /rel="canonical"/.test(framed));
 
+  // (5) the network directory -> the "Related auctions" cross-link webring (directory.js)
+  await p.click('#tabBrowse');
+  const related = await p.evaluate(() => window.__related);
+  assert('related auctions exclude this site', Array.isArray(related) && related.length > 0 && related.every(s => s.host !== 'ridgeline.example'));
+  const relHtml = await p.evaluate(() => document.getElementById('related').innerHTML);
+  assert('the related strip renders crawlable, dofollow links', /<a href="https?:\/\//.test(relHtml) && !/nofollow/.test(relHtml));
+  assert('cross-links are baked into the generated static pages', seo.files['index.html'].includes('related-auctions') && Object.keys(seo.files).some(k => /^lot\//.test(k) && seo.files[k].includes('related-auctions')));
+
   assert('0 console errors', errors.length === 0);
   if (errors.length) console.log('   errors: ' + errors.join(' | '));
 

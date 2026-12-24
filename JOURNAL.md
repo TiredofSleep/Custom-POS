@@ -1910,3 +1910,33 @@ Wired into `site.html` as a "Static site" tab: it previews a generated lot page 
 downloads the files — with the CLI noted for producing the whole folder. 128 suites became 129, all green, zero
 console errors. Next, per the plan: the network hub's read side (directory + the cross-link webring) — and the owner
 flagged the missing CRM layer, which is going into the plan.
+
+---
+
+### 2026-12-24 — The webring: a light hub that links the sites together
+
+Step 2 of the plan, and the piece that turns a pile of independent static sites into a network. The earlier
+reframing held: if each auctioneer's site and each lot is a strong Google result, Google is the discovery layer and
+the cross-site search page (`discover.html`) stops being load-bearing. But a brand-new site has no authority on its
+own. The fix is the oldest trick on the web — have the members link to each other. That inbound-link graph is what
+lifts the whole network's ranking, and it needs one small shared thing: a directory of who's in it.
+
+`packs/auction/directory.js` (`HubDirectory`) is that directory, and nothing more. `buildDirectory` makes our own
+list strictly (a bad site throws before we publish); `validateDirectory` reads an untrusted/fetched directory
+forgivingly (a broken or hostile hub can't crash a site that reads it); `relatedTo` picks the peers a given site
+should link to — excluding itself, ranking verified (boarded) sites first, then same category, then same region;
+`renderCrossLinks` emits the strip as crawlable, escaped, **dofollow** links (rel="noopener", never nofollow —
+passing link equity between members is the entire point); and `feedUrls` hands the same directory to the discovery
+page so one list drives both. Six proofs, eight negative controls. Two controls needed a second look: the first
+didn't trip because a *downstream* guard (the feed-URL check) caught the bad input anyway, so the mutated rule wasn't
+the only thing standing — fixed by giving each bad input a valid feed URL so it fails only the rule under test. (A
+quieter lesson, too: the vm sandbox has no `URL` global, so `hostOf` returned null for everything until the harness
+passed it in — the kind of thing a negative-control harness surfaces immediately.)
+
+The rule from the plan is wired in, not just written down: the directory **enriches, never carries load.**
+`site.html` seeds its "Related auctions" strip from a built-in sample (so it works offline and from `file://`) and
+only *upgrades* from a published `custompos-auction-directory.json` if one is reachable — a hub outage never breaks
+the page or its links. And the cross-links aren't just a live-page flourish: `sitegen.js` now bakes the same strip
+into every generated static page, so the link graph is in the crawlable HTML, where it does the SEO work. 129 suites
+became 130, all green, zero console errors. Next on the roadmap: verify-by-settlement (what actually sets a site's
+`verified`), and the CRM layer the owner flagged.

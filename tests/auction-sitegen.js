@@ -155,5 +155,20 @@ proof(6, 'untrusted lot text is escaped into the files — no HTML or script bre
   [{ find: '.replace(/</g, "&lt;")', repl: '.replace(/</g, "<")', why: 'HTML escaping disabled, lot text leaks into markup' },
    { find: 'JSON.stringify(obj).replace(/</g, "', repl: 'JSON.stringify(obj).replace(/ZZZ/g, "', why: 'JSON-LD no longer escapes < , so a title can close the script tag' }]);
 
+proof(7, 'cross-link ("related auctions") footer is baked into the pages when given',
+  'the webring links living only in client-side script, invisible to the crawler',
+  (F) => {
+    const related = [{ name: 'Delta Farm', url: 'https://deltafarm.example' }];
+    const withRel = F.renderLotPage(openLot({ lotNo: '1' }), SITE, { related: related });
+    const without = F.renderLotPage(openLot({ lotNo: '1' }), SITE, {});
+    const idx = F.renderIndexPage({ site: SITE, lots: [openLot({ lotNo: '1' })] }, { related: related });
+    return expectAll([
+      ['lot page links the peer (crawlable)', withRel.includes('href="https://deltafarm.example"'), true],
+      ['index page links the peer too', idx.includes('href="https://deltafarm.example"'), true],
+      ['no footer when none given', /related-auctions/.test(without), false],
+    ]);
+  },
+  [{ find: '<li><a href="\' + escHtml(s.url) + \'" rel="noopener">\' + escHtml(s.name) + "</a></li>', repl: '<li><a href="#" rel="noopener">\' + escHtml(s.name) + "</a></li>', why: 'cross-links in the static pages go nowhere' }]);
+
 console.log('\n' + (failed ? '\u2717 ' + failed + ' of ' + proofs : '\u2713 ' + proofs) + ' proofs, ' + controls + ' negative controls, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -79,6 +79,15 @@
     return { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items };
   }
 
+  /* @related — a crawlable "Related auctions" footer baked into each page (opts.related = [{name,url}], typically
+     from HubDirectory.relatedTo). DOFOLLOW links: the point is to pass link equity between network sites. */
+  function relatedFooter(opts) {
+    var items = ((opts && opts.related) || []).filter(function (s) { return s && isHttpUrl(s.url) && s.name; });
+    if (!items.length) return "";
+    var lis = items.map(function (s) { return '<li><a href="' + escHtml(s.url) + '" rel="noopener">' + escHtml(s.name) + "</a></li>"; }).join("");
+    return '<nav class="related-auctions" aria-label="Related auctions"><h2>Related auctions</h2><ul>' + lis + "</ul></nav>";
+  }
+
   /* @lotpage — the full static HTML for one lot. Everything a crawler needs is in the markup, not in a script run. */
   function renderLotPage(lot, site, opts) {
     opts = opts || {};
@@ -119,6 +128,7 @@
       priceLine, action,
       (lot.description ? '<p class="desc">' + escHtml(lot.description) + "</p>" : ""),
       '<p class="back"><a href="' + escHtml(absUrl(base, "")) + '">\u2190 All lots at ' + escHtml(siteName) + "</a></p>",
+      relatedFooter(opts),
       "</main>", "</body>", "</html>"
     ].filter(Boolean).join("\n");
     return head + "\n" + body + "\n";
@@ -151,6 +161,7 @@
       "<h1>" + escHtml(siteName) + "</h1>",
       '<p class="sub">' + escHtml(lots.length + " lots") + "</p>",
       '<ul class="lots">', rows, "</ul>",
+      relatedFooter(opts),
       "</body>", "</html>", ""
     ].join("\n");
   }

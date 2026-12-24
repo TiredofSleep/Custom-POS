@@ -1,0 +1,10 @@
+{
+  "directory": "custompos-auction-directory",
+  "version": "0.1",
+  "generated": "2026-12-24T00:00:00Z",
+  "sites": [
+    { "host": "ridgeline.example", "name": "Ridgeline Auction Co.", "url": "https://ridgeline.example", "feedUrl": "https://ridgeline.example/.well-known/custompos-auction.json", "category": "estate", "region": "AR", "verified": true },
+    { "host": "backroad.example", "name": "Backroad Estate Sales", "url": "https://backroad.example", "feedUrl": "https://backroad.example/.well-known/custompos-auction.json", "category": "estate", "region": "AR", "verified": false },
+    { "host": "deltafarm.example", "name": "Delta Farm & Equipment", "url": "https://deltafarm.example", "feedUrl": "https://deltafarm.example/.well-known/custompos-auction.json", "category": "equipment", "region": "AR", "verified": true }
+  ]
+}
