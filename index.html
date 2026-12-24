@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>customPOS — Free POS Builder for Any Business · Own the Code</title>
-<meta name="description" content="customPOS is a free, open-source point-of-sale builder for any business — restaurant, retail, salon, dry cleaner, repair shop and more. Answer a few questions, download one self-contained file, and own the code forever. No subscription, no lock-in, works offline.">
+<meta name="description" content="Free, open-source point-of-sale builder. Answer a few questions, download one file, and own it forever. No subscription, no lock-in, works offline.">
 <meta name="keywords" content="free POS, POS builder, open source POS, free point of sale software, point of sale system, custom POS, build your own POS, POS for small business, restaurant POS, retail POS, salon POS, dry cleaner POS, repair shop POS, no subscription POS, offline POS, self-hosted POS, own your POS, download POS software">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="author" content="customPOS">
@@ -144,10 +144,10 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": { "@type": "Answer", "text": "On your own device, in the browser — never on our servers. If you run several registers you can sync them through a small server that you own. We never see your customers or your sales." } },
-    { "@type": "Question", "name": "Is it backed up? What if my computer dies?", "acceptedAnswer": { "@type": "Answer", "text": "Your data is plain JSON you can export any time. Run the optional hub and you get rolling snapshots and an off-site copy. You are never one hard drive away from losing everything." } },
+    { "@type": "Question", "name": "Is it backed up? What if my computer dies?", "acceptedAnswer": { "@type": "Answer", "text": "Your data is plain JSON you can export any time, and you should: save a copy often and keep it somewhere else. If you run the optional hub, it keeps its own copies on that computer. Sending one off-site is a step you set up." } },
     { "@type": "Question", "name": "Does it work if the internet goes down?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. It runs entirely from local data and re-syncs when you are back online. An outage never stops you ringing up a sale — a real advantage over cloud-only systems." } },
     { "@type": "Question", "name": "Am I locked in? Can I get my data out?", "acceptedAnswer": { "@type": "Answer", "text": "No lock-in. It is one HTML file and plain-JSON data, both yours. Export whenever you like. There is nothing proprietary to trap you." } },
-    { "@type": "Question", "name": "What does it cost to run?", "acceptedAnswer": { "@type": "Answer", "text": "The software is $0 forever. A sync server, if you want one, is a few dollars a month. Texting customers costs only if you use it. Card processing is a fee you already pay — and the only place we earn." } },
+    { "@type": "Question", "name": "What does it cost to run?", "acceptedAnswer": { "@type": "Answer", "text": "The software is $0 forever. A sync server, if you want one, is a few dollars a month. Card processing is a fee you already pay — and the only place we earn." } },
     { "@type": "Question", "name": "How long until I am up and running?", "acceptedAnswer": { "@type": "Answer", "text": "Download the file and open it in Chrome — it works immediately. Configuring your prices and importing data are guided steps, not a multi-week consultant project." } },
     { "@type": "Question", "name": "Who helps me when I am stuck or want changes?", "acceptedAnswer": { "@type": "Answer", "text": "Every download ships with a CLAUDE.md guide. Open your file in Claude Code and change prices, receipts, or whole workflows in plain English — on your own machine." } },
     { "@type": "Question", "name": "What if customPOS disappears?", "acceptedAnswer": { "@type": "Answer", "text": "You own the code and it runs locally, so it keeps working with zero dependency on us. That is the strongest promise we can make." } }
@@ -180,7 +180,7 @@
       <a class="btn big" href="pos.html">See the live demo</a>
     </div>
     <div style="margin-top:22px">
-      <a class="pill" href="restaurant.html">Restaurant</a><a class="pill" href="retail.html">Retail</a><a class="pill" href="salon.html">Salon &amp; spa</a><a class="pill" href="dry-cleaner.html">Dry cleaner</a><a class="pill" href="repair-shop.html">Repair shop</a><a class="pill" href="jewelry.html">Jewelry</a>
+      <a class="pill" href="restaurant.html">Restaurant</a><a class="pill" href="retail.html">Retail</a><a class="pill" href="salon.html">Salon &amp; spa</a><a class="pill" href="dry-cleaner.html">Dry cleaner</a><a class="pill" href="laundromat.html">Laundromat</a><a class="pill" href="repair-shop.html">Repair shop</a><a class="pill" href="jewelry.html">Jewelry</a>
     </div>
   </div>
 </div>
@@ -250,7 +250,7 @@
     <div><b>Ring up &amp; record sales</b> — the universal core</div>
     <div><b>Cash, cards &amp; house accounts</b> with change &amp; A/R</div>
     <div><b>Sales tax &amp; printable receipts</b></div>
-    <div><b>Discounts &amp; coupon codes</b></div>
+    <div><b>Discounts</b> by percent or dollar</div>
     <div><b>Split the check</b> evenly, mixed tenders</div>
     <div><b>Refunds &amp; voids</b> to original tender</div>
     <div><b>End-of-day Z-report</b> + cash-drawer count</div>
@@ -263,10 +263,10 @@
     <div><b>Staff, roles, tips &amp; commission</b></div>
     <div><b>Customer profiles</b> &amp; "the usual"</div>
     <div><b>Loyalty points &amp; gift cards</b></div>
-    <div><b>Text customers</b> when it's ready</div>
+    <div><b>Ready messages</b> written for you to send</div>
     <div><b>Quotes &amp; estimates</b> to save for later</div>
     <div><b>Multi-device sync</b> across registers</div>
-    <div><b>Status board &amp; customer tracker</b></div>
+    <div><b>Status board</b> &amp; an in-store order screen</div>
   </div>
 </div></section>
 
@@ -274,12 +274,12 @@
   <h2>Built for the people behind the counter</h2>
   <p class="lede">Most point-of-sale software treats staff as a cost line. This one is on their side — and the protections are on by default, not something you have to know to ask for.</p>
   <div class="feat">
-    <div><b>Fair scheduling</b> — weekly grid, shifts texted to staff, overtime flagged before it's a surprise</div>
+    <div><b>Fair scheduling</b> — weekly grid, publish the week, overtime flagged before it's a surprise</div>
     <div><b>Breaks &amp; real-time earnings</b> — meal &amp; rest reminders, and pay that ticks up as you work</div>
     <div><b>Time-off &amp; shift coverage</b> — request a day, swap a shift; no double-booking, no hidden overtime</div>
     <div><b>A worker portal</b> — your schedule, hours, and a pay estimate with overtime shown at 1.5×, on your own phone</div>
     <div><b>Tips pooled fairly</b> — split by hours worked, transparent to everyone</div>
-    <div><b>A safety line</b> — file an incident or hit a panic button for an instant manager alert</div>
+    <div><b>A safety line</b> — file an incident on the record, where a manager has to acknowledge it</div>
     <div><b>Shout-outs</b> — teammates hand each other a kudos that greets them at clock-in</div>
   </div>
 </div></section>
@@ -293,7 +293,7 @@
     <div><b>Gross margin</b> — real profit, not just revenue</div>
     <div><b>Top items by margin</b> — push the winners, cut the losers</div>
     <div><b>Busy hours</b> — staff to the rush, trim the lulls</div>
-    <div><b>Win back regulars</b> — re-invite lapsed customers in one tap</div>
+    <div><b>Win back regulars</b> — see who has stopped coming in, with an invite written for you</div>
     <div><b>Round up for charity</b> — a little good at the register</div>
   </div>
 </div></section>
@@ -302,10 +302,10 @@
   <h2>The questions every owner asks</h2>
   <p class="lede">The honest answers — because trust is the whole point.</p>
   <details open><summary>Where is my data stored?</summary><p>On your own device, in the browser — never on our servers. If you run several registers you can sync them through a small server that <em>you</em> own. We never see your customers or your sales.</p></details>
-  <details><summary>Is it backed up? What if my computer dies?</summary><p>Your data is plain JSON you can export any time. Run the optional hub and you get rolling snapshots and an off-site copy. You're never one hard drive away from losing everything.</p></details>
+  <details><summary>Is it backed up? What if my computer dies?</summary><p>Your data is plain JSON you can export any time, and you should: save a copy often and keep it somewhere else. If you run the optional hub, it keeps its own copies on that computer. Sending one off-site is a step you set up.</p></details>
   <details><summary>Does it work if the internet goes down?</summary><p>Yes. It runs entirely from local data and re-syncs when you're back online. An outage never stops you ringing up a sale — a real advantage over cloud-only systems.</p></details>
   <details><summary>Am I locked in? Can I get my data out?</summary><p>No lock-in. It's one HTML file and plain-JSON data, both yours. Export whenever you like. There's nothing proprietary to trap you.</p></details>
-  <details><summary>What does it cost to run?</summary><p>The software is $0 forever. A sync server, if you want one, is a few dollars a month. Texting customers costs only if you use it. Card processing is a fee you already pay — and the only place we earn.</p></details>
+  <details><summary>What does it cost to run?</summary><p>The software is $0 forever. A sync server, if you want one, is a few dollars a month. Card processing is a fee you already pay — and the only place we earn.</p></details>
   <details><summary>How long until I'm up and running?</summary><p>Download the file and open it in Chrome — it works immediately. Configuring your prices and importing data are guided steps, not a multi-week consultant project.</p></details>
   <details><summary>Who helps me when I'm stuck or want changes?</summary><p>Every download ships with a CLAUDE.md guide. Open your file in <a href="https://claude.com/claude-code">Claude Code</a> and change prices, receipts, or whole workflows in plain English — on your own machine.</p></details>
   <details><summary>What if customPOS disappears?</summary><p>You own the code and it runs locally, so it keeps working with zero dependency on us. That's the strongest promise we can make — and the reason it's built this way.</p></details>

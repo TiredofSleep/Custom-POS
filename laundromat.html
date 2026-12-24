@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- @website @seo — the public page for one trade (Laundromat), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Laundromat POS for Wash and Fold | customPOS</title>
+<meta name="description" content="A free laundromat POS for wash and fold by the pound, self-serve loads and soap sales. Ready-by times and an order board. No monthly fee. Works offline.">
+<meta name="keywords" content="laundromat POS, free laundromat POS software, wash and fold POS, wash dry fold software, laundry by the pound POS, drop-off laundry software, free POS, open source POS, no subscription POS, own your POS">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://custompos.org/laundromat.html">
+<meta name="theme-color" content="#1f6feb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Crect x='9' y='9' width='14' height='14' rx='3' fill='white'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="customPOS">
+<meta property="og:url" content="https://custompos.org/laundromat.html">
+<meta property="og:title" content="Free Laundromat POS for Wash and Fold | customPOS">
+<meta property="og:description" content="A free laundromat POS for wash and fold by the pound, self-serve loads and soap sales. Ready-by times and an order board. No monthly fee. Works offline.">
+<meta property="og:image" content="https://custompos.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free Laundromat POS for Wash and Fold | customPOS">
+<meta name="twitter:description" content="A free laundromat POS for wash and fold by the pound, self-serve loads and soap sales. Ready-by times and an order board. No monthly fee. Works offline.">
+<meta name="twitter:image" content="https://custompos.org/og.png">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"customPOS — Laundromat & Wash-and-Fold POS","applicationCategory":"BusinessApplication","applicationSubCategory":"Laundromat point-of-sale software","operatingSystem":"Web browser (Chrome, Windows, macOS, Linux, Android, iOS)","url":"https://custompos.org/laundromat.html","downloadUrl":"https://custompos.org/app.html","description":"A free laundromat POS for wash and fold by the pound, self-serve loads and soap sales. Ready-by times and an order board. No monthly fee. Works offline.","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["By the pound","Self-serve and soap","Ready-by times","Order board","Customers","Know what you kept"],"publisher":{"@type":"Organization","name":"customPOS","url":"https://custompos.org/"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"customPOS","item":"https://custompos.org/"},{"@type":"ListItem","position":2,"name":"Laundromat & Wash-and-Fold POS","item":"https://custompos.org/laundromat.html"}]},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can I change the price per pound?","acceptedAnswer":{"@type":"Answer","text":"Yes. The starting prices are only examples. Set your own prices, services and ready-by time in the builder before you download."}},{"@type":"Question","name":"Does it work if the internet goes out?","acceptedAnswer":{"@type":"Answer","text":"Yes. It runs from your own computer, so you can keep taking in laundry and cash. You would need the internet only for things outside it, like your card machine."}},{"@type":"Question","name":"Is there a minimum charge for small bags?","acceptedAnswer":{"@type":"Answer","text":"Not built in yet. You can add a \"minimum wash and fold\" item at a set price and use that for small bags."}},{"@type":"Question","name":"What do I need to run it?","acceptedAnswer":{"@type":"Answer","text":"A computer or tablet with Chrome, and the scale you already use. Everything is one file that opens in the browser."}},{"@type":"Question","name":"How is it free?","acceptedAnswer":{"@type":"Answer","text":"The software costs nothing and there is no paid version. If you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional."}}]}]</script>
+<style>*{box-sizing:border-box}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+:root{--brand:#1f6feb;--bg:#0f1115;--card:#1b1f28;--line:#272b33;--ink:#e6e9ef;--dim:#9aa4b2}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fb;--card:#fff;--line:#e3e8ef;--ink:#12161d;--dim:#5b6675}}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header.nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
+header.nav .wrap{display:flex;align-items:center;gap:14px;height:56px}header.nav a{white-space:nowrap}
+@media(max-width:430px){header.nav .btn{padding:8px 12px}header.nav a[href="pos.html"]{display:none}}
+.brand{font-weight:800;letter-spacing:-.02em;font-size:18px}.brand .dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--brand);margin-right:8px}
+.spacer{flex:1}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;border:1px solid var(--line);font-weight:600;cursor:pointer;background:var(--card);color:var(--ink)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.big{padding:15px 26px;font-size:17px}
+.hero{padding:64px 0 34px;text-align:center}
+.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.06;letter-spacing:-.03em;margin:0 0 16px}
+.hero h1 .g{background:linear-gradient(90deg,var(--brand),#7aa2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(17px,2.5vw,20px);color:var(--dim);max-width:660px;margin:0 auto 26px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#2ea043;margin-bottom:14px}
+section{padding:46px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(23px,4vw,31px);letter-spacing:-.02em;margin:0 0 22px;text-align:center}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:16.5px}.card p{margin:0;color:var(--dim);font-size:14.5px}
+.pill{display:inline-block;font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 13px;margin:4px}
+.free{text-align:center;color:var(--dim);max-width:640px;margin:0 auto}
+.prose{max-width:720px;margin:0 auto}.prose p{margin:0 0 14px}.prose ul{margin:0;padding-left:22px}.prose li,.steps li{margin:0 0 10px}
+.steps{max-width:720px;margin:0 auto;padding-left:24px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:0 0 10px}summary{cursor:pointer;font-weight:600}details p{margin:10px 0 0;color:var(--dim)}
+footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:14px;text-align:center}</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="/"><span class="dot"></span>customPOS</a>
+  <span class="spacer"></span>
+  <a href="pos.html">Live demo</a>
+  <a class="btn primary" href="builder.html?trade=laundromat">Build yours</a>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">Free · open source · yours to keep</div>
+    <h1>Laundromat &amp; Wash-and-Fold POS that's <span class="g">free and yours to keep</span></h1>
+    <p>Price drop-off laundry by the pound, ring up self-serve loads and soap, and see every bag that is due back today. Download it once and keep it, with no monthly fee.</p>
+    <div class="cta">
+      <a class="btn primary big" href="builder.html?trade=laundromat">Build my Laundromat POS</a>
+      <a class="btn big" href="pos.html">See the live demo</a>
+    </div>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>Built for a laundromat</h2>
+  <div class="grid">
+    <div class="card"><h3>By the pound</h3><p>Type the weight from your scale and it works out the price.</p></div>
+    <div class="card"><h3>Self-serve and soap</h3><p>Ring up washes, dryers, detergent and anything else at the same counter.</p></div>
+    <div class="card"><h3>Ready-by times</h3><p>Every drop-off counts down to when you promised it, and turns red when it is late.</p></div>
+    <div class="card"><h3>Order board</h3><p>See what is waiting, what is being washed and what is ready.</p></div>
+    <div class="card"><h3>Customers</h3><p>Look up a regular by phone number and ring up "the usual" in a tap.</p></div>
+    <div class="card"><h3>Know what you kept</h3><p>Add what a pound costs you, and the report shows profit as well as sales.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How a drop-off moves through it</h2>
+  <ol class="steps"><li><b>Counter.</b> Find the customer by phone, weigh the bag, and type in the pounds.</li><li><b>Wash & Fold.</b> The order waits on the work screen until someone marks it done.</li><li><b>Ready.</b> The board shows it as ready, and the POS writes the message to send.</li><li><b>Pickup.</b> Take cash, or run the card on your own machine and record it.</li><li><b>Close.</b> The day's sales, the drawer count and what each service brought in.</li></ol>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What it does not do yet</h2>
+  <div class="prose"><ul><li><b>Cards.</b> You run cards on your own card machine, and customPOS records the sale. It does not charge the card.</li><li><b>Texts.</b> It writes the message. You send it from your own phone.</li><li><b>Online lookup.</b> Customers cannot check an order from home.</li><li><b>More than one computer.</b> One computer needs nothing else. Sharing between several needs a small server that you run.</li><li><b>Backups.</b> Your data lives on your own computer. Save a backup copy often, and keep it somewhere else.</li></ul></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What it leaves to you</h2>
+  <div class="prose"><p>It is a counter system. It does not start washers, read coin boxes or connect to laundry cards, so ring up self-serve loads only if people pay at the counter.</p><p>It does not read a scale. You weigh the bag and type the number.</p><p>Doing shirts, pressing or alterations too? The <a href="dry-cleaner.html">dry cleaner version</a> adds tagging, assembly and a rack.</p></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Questions people ask</h2>
+  <div class="prose"><details><summary>Can I change the price per pound?</summary><p>Yes. The starting prices are only examples. Set your own prices, services and ready-by time in the builder before you download.</p></details><details><summary>Does it work if the internet goes out?</summary><p>Yes. It runs from your own computer, so you can keep taking in laundry and cash. You would need the internet only for things outside it, like your card machine.</p></details><details><summary>Is there a minimum charge for small bags?</summary><p>Not built in yet. You can add a "minimum wash and fold" item at a set price and use that for small bags.</p></details><details><summary>What do I need to run it?</summary><p>A computer or tablet with Chrome, and the scale you already use. Everything is one file that opens in the browser.</p></details><details><summary>How is it free?</summary><p>The software costs nothing and there is no paid version. If you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional.</p></details></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Free software, forever</h2>
+  <p class="free">The software is <b>$0</b> — no subscription, no per-terminal fee, no upsell. Download one self-contained file, run it in any browser, and it keeps working even offline. The one way we earn: if you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional. <a href="contact.html">Ask us anything →</a></p>
+</div></section>
+
+<section><div class="wrap" style="text-align:center">
+  <h2>Ready to own your laundromat POS?</h2>
+  <div class="cta"><a class="btn primary big" href="builder.html?trade=laundromat">Build my Laundromat POS</a><a class="btn big" href="pos.html">Try the demo first</a></div>
+  <div style="margin-top:26px">Other trades: <a class="pill" href="restaurant.html">Restaurant</a><a class="pill" href="retail.html">Retail Store</a><a class="pill" href="salon.html">Salon & Spa</a><a class="pill" href="repair-shop.html">Repair Shop</a><a class="pill" href="dry-cleaner.html">Dry Cleaner</a><a class="pill" href="jewelry.html">Jewelry Store</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>customPOS — a free, open-source POS builder for any business. MIT-licensed.</p>
+  <p style="margin-top:6px"><a href="/">Home</a> · <a href="builder.html?guided">Guided setup</a> · <a href="single-pc.html">Single-PC POS (one file)</a> · <a href="built-with-claude.html">Built with Claude</a> · <a href="contact.html">Contact</a> · <a href="https://github.com/TiredofSleep/Custom-POS">Source on GitHub</a></p>
+</div></footer>
+</body>
+</html>

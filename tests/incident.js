@@ -32,7 +32,7 @@ const FLOW = {
   await p.getByRole('button',{name:/Start shift/}).click();
   await enterPin('1234');
   const act = await T();
-  const safetyShown = /Safety/.test(act) && /File report/i.test(act) && /Get help now/i.test(act);
+  const safetyShown = /Safety/.test(act) && /File report/i.test(act) && /Log an emergency/i.test(act) && /do not call or text anyone/i.test(act) && !/Get help now/i.test(act);
 
   // file a (non-urgent) injury report
   await p.locator('#incType').selectOption('Injury');
@@ -43,28 +43,34 @@ const FLOW = {
   await p.getByRole('button',{name:/^OK/}).click();
 
   // now a panic alert
+  await p.getByRole('button',{name:/Log an emergency/}).click();
+  const alone = await T();
+  const aloneOk = /Nobody has been alerted/i.test(alone) && /call 911/i.test(alone) && /5559999/.test(alone) && !/was texted/i.test(alone);
+  await p.getByRole('button',{name:/^OK/}).click();
+  // with a sender connected it is really sent, and only then does the screen say so
+  await p.evaluate(() => { window.__sent = []; NOTIFY.standin = { label:'stand-in', send(to, body){ window.__sent.push([to, body]); return { status:'sent', to, body }; } }; FLOW.endpoints.notify.provider = 'standin'; render(); });
   await p.getByRole('button',{name:/Get help now/}).click();
   const helped = await T();
-  const helpOk = /Help is on the way/i.test(helped) && /to a manager/i.test(helped);
+  const helpOk = aloneOk && /alert was texted to a manager/i.test(helped) && (await p.evaluate(() => window.__sent.length === 1 && window.__sent[0][0] === '5559999'));
   await p.getByRole('button',{name:/^OK/}).click();
 
   // manager view: switch to the Office report via the header control
   await p.locator('#changeStation').click();
   await p.getByRole('button',{name:/^Office/}).first().click();
   const rep = await T();
-  const logOk = /Safety incidents/.test(rep) && /2 open/.test(rep) && /Injury/.test(rep) && /slipped on wet floor/.test(rep) && /🆘/.test(rep);
+  const logOk = /Safety incidents/.test(rep) && /3 open/.test(rep) && /Injury/.test(rep) && /slipped on wet floor/.test(rep) && /🆘/.test(rep);
 
   // acknowledge one -> open count drops
   await p.locator('.card', { hasText:'Safety incidents' }).getByRole('button',{name:/Acknowledge/}).first().click();
   const afterAck = await T();
-  const ackOk = /1 open/.test(afterAck);
+  const ackOk = /2 open/.test(afterAck);
 
   await b.close();
   console.log('\n=== RESULTS ===');
   console.log('on-shift Safety section (file / get help):', safetyShown);
   console.log('filing an incident confirms + logs:', filedOk);
-  console.log('panic button sends help + confirms:', helpOk);
-  console.log('manager report lists incidents (2 open, urgent flagged):', logOk);
+  console.log('panic button says nobody was alerted, until a sender really sends:', helpOk);
+  console.log('manager report lists incidents (3 open, urgent flagged):', logOk);
   console.log('acknowledge drops the open count:', ackOk);
   console.log('console errors:', errors.length?errors:'NONE');
   process.exit(errors.length||!safetyShown||!filedOk||!helpOk||!logOk||!ackOk?1:0);

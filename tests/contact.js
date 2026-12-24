@@ -80,7 +80,7 @@ const words = h => h.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script
   say('no rate, no processor name, no promise', !claims(words(PAGE)));
   say('control: a rate or a name would be caught', claims('an average of 1.9%') && claims('CardPointe') && claims('as low as'));
   say('it says how the project is paid and who quotes', /they pay us a share/.test(PAGE) && /quote and the approval come from them/.test(PAGE));
-  const from = ['index.html', 'single-pc.html', 'built-with-claude.html', 'restaurant.html', 'retail.html', 'salon.html', 'repair-shop.html', 'dry-cleaner.html', 'jewelry.html'];
+  const from = ['index.html', 'single-pc.html', 'built-with-claude.html', 'restaurant.html', 'retail.html', 'salon.html', 'repair-shop.html', 'dry-cleaner.html', 'laundromat.html', 'jewelry.html'];
   const miss = from.filter(f => !read(f).includes('href="contact.html"')); say('every public page links to it ' + miss.join(' '), !miss.length);
   say('it is published and in the sitemap', /cp contact\.html _site\//.test(read('.github/workflows/pages.yml')) && read('sitemap.xml').includes('<loc>https://custompos.org/contact.html</loc>'));
   const listed = require('child_process').execFileSync('git', ['grep', '-lIF', '--untracked', '--', TO], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');

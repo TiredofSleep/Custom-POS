@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
-> record-only card payments are all live and tested (**145 test suites, zero console errors**). Star/watch to follow along.
+> record-only card payments are all live and tested (**146 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -134,20 +134,20 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   - **Money:** cash + change, cards (run on your own card machine, recorded here), **house accounts (A/R)**, sales tax, **discounts + coupon codes**,
     tips + commission, deposits, **split checks**, **refunds/voids**, printable receipts.
   - **Back office:** **end-of-day Z-report** (by tender / category), **cash-drawer count**, **labor hours**,
-    **sales history** day by day, reorder + A/R statements.
+    **sales history** day by day, reorder + house-account balances.
   - **Operations:** **inventory** (stock, low/out, receive), **barcode scan + search**, **appointments** (book →
     check-in), **kitchen display** with bump + prep timers, **floor / table plan** (a spatial state machine —
     tables, salon chairs, auto bays, spa rooms), **quotes/estimates**, **checklists**, capacity/pacing,
     per-item routing & fan-out, timers/SLAs, flags, modifiers, 86 counts.
   - **People & customers:** **staff time-clock + PIN + clock-in welcome**, roles/tips/commission, customer
-    profiles + "the usual", **loyalty + gift cards**, **text-when-ready**, status board + customer tracker.
+    profiles + "the usual", **loyalty + gift cards**, **ready messages** (written for you to send; no text sender yet), status board + in-store order screen.
   - **Worker rights** (defaults tilt toward the worker): **staff scheduling** (weekly grid, OT flag,
-    publish → text), **breaks + real-time earnings** with meal/rest reminders, **time-off requests**, **shift
-    coverage** (no double-book / no hidden OT), **incident reports + 🆘 panic alert**, **tip pooling by hours**,
+    publish), **breaks + real-time earnings** with meal/rest reminders, **time-off requests**, **shift
+    coverage** (no double-book / no hidden OT), **incident reports** a manager must acknowledge, **tip pooling by hours**,
     and a **worker portal** — your own schedule, hours, and a **pay estimate with overtime shown at 1.5×**.
   - **Business health** (survive the hard days): **labor as % of sales** with a high-payroll flag, **gross
     margin** (cost of goods → real profit), **top items by sales + margin**, **busy-hours** bars to staff the
-    rush, and a **win-back list** that re-invites lapsed regulars in one tap.
+    rush, and a **win-back list** of lapsed regulars, with the invite written for you.
 - ✅ **The builder** — [`builder.html`](builder.html): pick a trade, deep-configure clickable workstations & items,
   **download your POS** plus a generated **`CLAUDE.md`**. A [gallery of **24 starter templates**](docs/TEMPLATES.md)
   — retail, café, dry cleaner, repair, salon, bar, dispensary, bakery, butcher (by-weight), pizzeria, florist,
@@ -183,7 +183,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   ([`packs/auction/catalog.html`](packs/auction/catalog.html) + [`hibid.js`](packs/auction/hibid.js)): an auctioneer
   who already pays for HiBid keeps it, but clerks lots across **unlimited free workstations** (live hub sync) and
   exports **one** configurable HiBid / Auction Flex upload through their single paid account.
-- ✅ **Tested** — 116 browser test suites (plus 29 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 117 browser test suites (plus 29 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.

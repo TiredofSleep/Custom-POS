@@ -29,7 +29,14 @@ const FLOW = {
   await p.getByText('Thing',{exact:false}).first().click();
   await p.getByRole('button',{name:/Send order/}).click();
   const ready = await T();
-  const hasBtn = /📱 Text ready/.test(ready);
+  const hasBtn = /Write ready text/.test(ready) && !/📱 Text ready/.test(ready);
+
+  // with no sender connected the message is written and the screen says it was NOT sent
+  await p.getByRole('button',{name:/Write ready text/}).click();
+  const unsent = await T();
+  const honestOk = /Not sent\. Text this to 5551234 yourself/.test(unsent) && /Hi Dana, your order #1 at NotifyShop is ready\./.test(unsent) && !/✓ Texted/.test(unsent);
+  // connect a stand-in sender and try again
+  await p.evaluate(() => { NOTIFY.standin = { label:'stand-in', send(to, body){ return { status:'sent', to, body }; } }; FLOW.endpoints.notify.provider = 'standin'; DB.records.forEach(r => { delete r.notified; }); saveDB(DB); render(); });
 
   // text the customer -> template filled with name / number / biz
   await p.getByRole('button',{name:/📱 Text ready/}).click();
@@ -39,8 +46,9 @@ const FLOW = {
   await b.close();
   console.log('after:', after.replace(/\n+/g,' | '));
   console.log('\n=== RESULTS ===');
-  console.log('ready order with a customer offers "Text ready":', hasBtn);
+  console.log('ready order with a customer offers to write the text:', hasBtn);
+  console.log('with no sender it says the text was not sent:', honestOk);
   console.log('sending fills the template (name/number/biz) + confirms sent:', textedOk);
   console.log('console errors:', errors.length?errors:'NONE');
-  process.exit(errors.length||!hasBtn||!textedOk?1:0);
+  process.exit(errors.length||!hasBtn||!honestOk||!textedOk?1:0);
 })().catch(e=>{ console.error('FATAL',e); process.exit(2); });

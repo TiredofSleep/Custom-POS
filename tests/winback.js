@@ -43,9 +43,12 @@ const FLOW = {
   const excludesNia = !/Nia/.test(rep);
 
   // invite Rae back -> marked invited
-  await p.getByRole('button',{name:/Invite back/}).click();
+  await p.getByRole('button',{name:/Write invite/}).click();
   const after = await T();
-  const invitedOk = /✓ invited/.test(after);
+  const honestOk = /Not sent\. Text it yourself: “We miss you/.test(after) && !/✓ invited/.test(after);   // no sender connected
+  await p.evaluate(() => { NOTIFY.standin = { label:'stand-in', send(to, body){ return { status:'sent', to, body }; } }; FLOW.endpoints.notify.provider = 'standin'; Object.values(DB.customers).forEach(c => { delete c.winbackSent; delete c.winbackText; }); saveDB(DB); render(); });
+  await p.getByRole('button',{name:/Invite back/}).click();
+  const invitedOk = honestOk && /✓ invited/.test(await T());
 
   await b.close();
   console.log('\n=== RESULTS ===');

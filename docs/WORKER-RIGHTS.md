@@ -27,7 +27,7 @@
 > - **v0.48** — ✅ **incident reporting + panic button.** On-shift, a worker can **file an incident** (injury /
 >   safety hazard / harassment / near miss, with a note) — logged, timestamped, on the record — or hit **🆘 Get
 >   help now** to fire an **immediate manager alert** over the notify seam. The record always lands even if the
->   alert can't send. The Z-report carries a **safety-incident log**: open reports first, urgent ones flagged,
+>   alert can't send. **No text sender is included yet**, so today the screen says nobody was alerted and to call for help. The Z-report carries a **safety-incident log**: open reports first, urgent ones flagged,
 >   each **acknowledged** so nothing filed disappears. Config: `FLOW.safety {alertPhone, types?}`.
 > - **v0.49** — ✅ the **worker portal** (`worker` station). A staffer logs in by PIN to **their own** view:
 >   hours today / this week, **pay so far**, on-clock/break status, their **week** (posted vs draft, days off

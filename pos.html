@@ -795,10 +795,15 @@ function chargeCardOnce(r, payAmt, idemKey){
 /* @card @receipt — the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card */
 function cardLabel(t){ return t && t.brand ? ("💳 "+t.brand+" ••"+t.last4) : "💳 Card"; }   // real processor gives brand/last4; record-only just says "Card"
 
-/* NOTIFY — the same processor-agnostic shape as payments. With no hub connected the "record" adapter records
-   the message so the POS works offline; a hub adapter (Twilio etc.) does the real send server-side. The
+/* NOTIFY — the same processor-agnostic shape as payments. With no sender connected the "record" adapter only
+   writes the message down and says so: nothing on screen may claim a text went out unless the sender answered "sent".
+   A hub adapter (Twilio etc.) would do the real send server-side; none is included yet. The
    browser never holds an API key. */
-const NOTIFY = { record: { label:"Record only (connect a hub to send)", send(to, body){ return { status:"sent", to, body }; } } };
+const NOTIFY = { record: { label:"Writes the message, sends nothing", send(to, body){ return { status:"recorded", to, body }; } } };
+/* @sms @port — true only when a real text sender is connected; decides what every text button promises */
+function textingOn(){ return !!(FLOW.endpoints && FLOW.endpoints.notify) && notifyAdapter()!==NOTIFY.record; }
+/* @sms @employee — true when a safety alert can really reach a manager: a sender is connected and a manager phone is set */
+function canAlert(){ return textingOn() && !!(FLOW.safety && FLOW.safety.alertPhone); }
 /* @sms @port — picks the text sender named in the flow, falling back to one that records the message but sends nothing */
 function notifyAdapter(){ const pr=(FLOW.endpoints.notify&&FLOW.endpoints.notify.provider)||"record"; return NOTIFY[pr]||NOTIFY.record; }
 /* @sms @order — fills the shop's ready-message template with name, order number, shop, status and balance due */
@@ -1351,8 +1356,8 @@ function renderReport(app, station){
       const tmpl=(FLOW.endpoints.winback && FLOW.endpoints.winback.message) || "We miss you at {biz}! Come see us soon.";
       lapsed.slice(0,12).forEach(({c,last})=>{ const days=Math.floor((Date.now()-last)/86400000); const row=document.createElement("div"); row.className="line";
         row.innerHTML="<span>"+(c.name||c.phone)+" <small class='muted'>"+c.phone+" · "+days+" days</small></span>"; const sp=document.createElement("span"); sp.className="spacer"; row.appendChild(sp);
-        if(c.winbackSent){ const s=document.createElement("span"); s.className="muted"; s.textContent="✓ invited"; row.appendChild(s); }
-        else { const ib=document.createElement("button"); ib.textContent="📱 Invite back"; ib.onclick=()=>{ const body=tmpl.replace(/\{name\}/g,c.name||"there").replace(/\{biz\}/g,FLOW.branding.name); const res=notifyAdapter().send(c.phone, body); if(res && res.status==="sent"){ c.winbackSent=Date.now(); saveDB(DB); render(); } else flash("Text failed"); }; row.appendChild(ib); }
+        if(c.winbackSent){ const s=document.createElement("span"); s.className="muted"; s.textContent=c.winbackText?"Not sent. Text it yourself: “"+c.winbackText+"”":"✓ invited"; row.appendChild(s); }
+        else { const ib=document.createElement("button"); ib.textContent=textingOn()?"📱 Invite back":"✏️ Write invite"; ib.onclick=()=>{ const body=tmpl.replace(/\{name\}/g,c.name||"there").replace(/\{biz\}/g,FLOW.branding.name); const res=notifyAdapter().send(c.phone, body); if(res && (res.status==="sent"||res.status==="recorded")){ c.winbackSent=Date.now(); if(res.status==="sent") delete c.winbackText; else c.winbackText=body; saveDB(DB); render(); } else flash("Text failed"); }; row.appendChild(ib); }
         wb.appendChild(row); });
       app.appendChild(wb);
     }
@@ -1498,13 +1503,14 @@ function incidentTypes(){ return (FLOW.safety && FLOW.safety.types) || INCIDENT_
 function openIncidents(){ return (DB.incidents||[]).filter(i=>!i.ack); }
 /* @employee @report — the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept */
 function ackIncident(id){ DB=loadDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i) i.ack=true; saveDB(DB); render(); }
-/* @employee @sms @report — saves a safety report or panic alert, then texts the configured manager phone; a failed text never blocks the record */
+/* @employee @sms @report — saves a safety report or panic alert, then texts the configured manager phone if a sender is connected; the screen is told whether it really went, and a failed text never blocks the record */
 function fileIncident(staff, type, note, urgent){ DB=loadDB(); DB.incidents=DB.incidents||[];
   const rec={ id:"I"+Date.now(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
   DB.incidents.push(rec);
   const phone=FLOW.safety && FLOW.safety.alertPhone;   // alert a manager if configured — never blocks the record
-  if(phone && FLOW.endpoints && FLOW.endpoints.notify){ try{ notifyAdapter().send(phone, (urgent?"🆘 HELP NOW — ":"⚠️ Incident — ")+rec.name+": "+type+(note?" — "+note:"")+" @ "+rec.at); }catch(e){} }
-  incidentSent = urgent?"help":"filed"; saveDB(DB); render();
+  let sent=false;
+  if(phone && FLOW.endpoints && FLOW.endpoints.notify){ try{ const res=notifyAdapter().send(phone, (urgent?"🆘 HELP NOW — ":"⚠️ Incident — ")+rec.name+": "+type+(note?" — "+note:"")+" @ "+rec.at); sent=!!(res && res.status==="sent"); }catch(e){} }
+  incidentSent = urgent?(sent?"help":"alone"):"filed"; saveDB(DB); render();
 }
 /* ===================================================== THE STATION HOST, FACTS MODE (Stage 2 — docs/V2-MODULAR-IMPORT.md): this device on a hub.
    Rollout step 5 (11/1): the punches are the time clock KIT's (clockKit, below the host), which never asks which mode it runs in. This
@@ -1857,7 +1863,9 @@ function renderTimeclock(app, station){
     // worker safety — file an incident, or a panic "get help now" alert (identified worker)
     const safe=document.createElement("div"); safe.style.cssText="margin-top:12px;border-top:1px solid var(--line);padding-top:10px";
     if(incidentSent){ safe.innerHTML = incidentSent==="help"
-        ? "<div style='color:#ffb3b3'><b>🆘 Help is on the way.</b> Your alert was sent"+((FLOW.safety&&FLOW.safety.alertPhone)?" to a manager":"")+" and logged.</div>"
+        ? "<div style='color:#ffb3b3'><b>🆘 Your alert was texted to a manager</b> and logged. In danger, call 911 or your local emergency number too.</div>"
+        : incidentSent==="alone"
+        ? "<div style='color:#ffb3b3'><b>🆘 Nobody has been alerted.</b> This is saved for the manager to read later, but this device did not call or text anyone. In danger, call 911 or your local emergency number now."+((FLOW.safety&&FLOW.safety.alertPhone)?" Manager: "+factsEsc(FLOW.safety.alertPhone)+".":"")+"</div>"
         : "<div class='muted'>✓ Incident filed and logged. Thank you for reporting.</div>";
       const okb=document.createElement("button"); okb.textContent="OK"; okb.style.marginTop="6px"; okb.onclick=()=>{ incidentSent=null; render(); }; safe.appendChild(okb);
     } else {
@@ -1865,7 +1873,8 @@ function renderTimeclock(app, station){
       const sel=document.createElement("select"); sel.id="incType"; incidentTypes().forEach(t=>{ const o=document.createElement("option"); o.value=t; o.textContent=t; sel.appendChild(o); }); sel.style.marginRight="8px"; safe.appendChild(sel);
       const note=document.createElement("input"); note.id="incNote"; note.placeholder="what happened (optional)"; note.style.cssText="max-width:200px;margin-right:8px"; safe.appendChild(note);
       const file=document.createElement("button"); file.textContent="File report"; file.onclick=()=>fileIncident(s, sel.value, note.value, false); safe.appendChild(file);
-      const panic=document.createElement("button"); panic.textContent="🆘 Get help now"; panic.style.cssText="background:var(--bad);color:#fff;margin-left:8px"; panic.onclick=()=>fileIncident(s, "Help — urgent", note.value, true); safe.appendChild(panic);
+      const panic=document.createElement("button"); panic.textContent=canAlert()?"🆘 Get help now":"🆘 Log an emergency"; panic.style.cssText="background:var(--bad);color:#fff;margin-left:8px"; panic.onclick=()=>fileIncident(s, "Help — urgent", note.value, true); safe.appendChild(panic);
+      if(!canAlert()){ const w=document.createElement("div"); w.className="muted"; w.style.marginTop="6px"; w.textContent="These buttons keep a record. They do not call or text anyone. In danger, call 911 or your local emergency number."; safe.appendChild(w); }
     }
     card.appendChild(safe); app.appendChild(card); return;
   }
@@ -2182,12 +2191,12 @@ function setShift(id, day, start, end){
   DB.schedule=DB.schedule||{}; delete DB.schedule.published; delete DB.schedule.notified;   // any edit un-publishes (change requires re-publish)
   saveDB(DB); render();
 }
-/* @schedule @sms — stamps the week as posted and texts each scheduled worker their shifts when notify is configured */
+/* @schedule @sms — stamps the week as posted and texts each scheduled worker their shifts when a sender is connected; only names whose text really went are kept */
 function publishSchedule(){
   DB=loadDB(); DB.schedule=DB.schedule||{}; DB.schedule.published=Date.now(); DB.schedule.notified=[];
   if(FLOW.endpoints && FLOW.endpoints.notify){ (FLOW.staff||[]).forEach(w=>{ const sh=staffShifts(w.id); if(sh.length){
     const body="Hi "+w.name+", your shifts are posted — "+sh.sort((a,b)=>a.day-b.day).map(s=>SCHED_DAYS[s.day]+" "+s.start+"–"+s.end).join(", ")+".";
-    notifyAdapter().send(w.phone||"", body); DB.schedule.notified.push(w.name); } }); }
+    const res=notifyAdapter().send(w.phone||"", body); if(res && res.status==="sent") DB.schedule.notified.push(w.name); } }); }
   saveDB(DB); render();
 }
 /* @schedule @screen — the manager's staff × weekday grid with OT flags, shift editor, coverage, day-off queue and publish */
@@ -2265,7 +2274,7 @@ function renderSchedule(app, station){
   const pub=document.createElement("div"); pub.className="card";
   const total=staff.reduce((h,w)=>h+weeklyHours(w.id),0);
   pub.innerHTML="<div class='line'><span>Scheduled this week</span><span class='spacer'></span><b>"+total.toFixed(1)+" h</b></div>";
-  if(DB.schedule && DB.schedule.published){ const pl=document.createElement("div"); pl.className="muted"; pl.style.margin="6px 0"; pl.textContent="✓ Published"+((DB.schedule.notified&&DB.schedule.notified.length)?" · texted "+DB.schedule.notified.join(", "):""); pub.appendChild(pl); }
+  if(DB.schedule && DB.schedule.published){ const pl=document.createElement("div"); pl.className="muted"; pl.style.margin="6px 0"; pl.textContent="✓ Published"+((DB.schedule.notified&&DB.schedule.notified.length)?" · texted "+DB.schedule.notified.join(", "):(textingOn()?"":" · nobody was texted, so let the team know")); pub.appendChild(pl); }
   const pb=document.createElement("button"); pb.className="primary"; pb.textContent=(DB.schedule&&DB.schedule.published)?"Re-publish":"📣 Publish schedule"; pb.style.marginTop="6px"; pb.onclick=()=>{ publishSchedule(); }; pub.appendChild(pb);
   app.appendChild(pub);
 }
@@ -3062,11 +3071,11 @@ function renderCheckout(app, station){
     else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=()=>{ r.status="PAID"; onPaid(r); saveDB(DB); render(); }; c.appendChild(b); }   // fully covered by deposit/gift/loyalty
     else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=()=>{ r.status="CLOSED"; saveDB(DB); render(); }; c.appendChild(b); }
     const rb=document.createElement("button"); rb.textContent=receiptOpen[r.id]?"Hide receipt":"🧾 Receipt"; rb.style.margin="10px 0 0 8px"; rb.onclick=()=>{ receiptOpen[r.id]=!receiptOpen[r.id]; render(); }; c.appendChild(rb);
-    // notify: text the customer their order is ready (processor-agnostic; sim records it, hub sends it)
+    // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
     if(FLOW.endpoints.notify && r.customer && r.customer.phone && (r.status==="READY"||r.status==="PAID")){
-      if(!r.notified){ const nb=document.createElement("button"); nb.textContent="📱 Text ready"; nb.style.margin="10px 0 0 8px";
-        nb.onclick=()=>{ const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"){ r.notified={ to:res.to, body:res.body }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
-      else { const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; nl.textContent="✓ Texted "+r.notified.to+": “"+r.notified.body+"”"; c.appendChild(nl); }
+      if(!r.notified){ const nb=document.createElement("button"); nb.textContent=textingOn()?"📱 Text ready":"✏️ Write ready text"; nb.style.margin="10px 0 0 8px";
+        nb.onclick=()=>{ const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
+      else { const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; const went=r.notified.sent===undefined?textingOn():r.notified.sent; nl.textContent=(went?"✓ Texted "+r.notified.to:"Not sent. Text this to "+r.notified.to+" yourself")+": “"+r.notified.body+"”"; c.appendChild(nl); }
     }
     if(receiptOpen[r.id]) c.appendChild(receiptPanel(r));
     app.appendChild(c); });

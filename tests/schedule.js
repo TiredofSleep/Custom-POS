@@ -43,7 +43,11 @@ const FLOW = {
   // publish -> stamps published + texts the staff with shifts
   await p.getByRole('button',{name:/Publish schedule/}).click();
   const published = await T();
-  const publishOk = /✓ Published/.test(published) && /texted Alex/.test(published);
+  const honestOk = /✓ Published/.test(published) && /nobody was texted/.test(published) && !/texted Alex/.test(published);   // no sender connected
+  await p.evaluate(() => { NOTIFY.standin = { label:'stand-in', send(to, body){ return { status:'sent', to, body }; } }; FLOW.endpoints.notify.provider = 'standin'; });
+  await p.getByRole('button',{name:/Re-publish/}).click();
+  const again = await T();
+  const publishOk = honestOk && /✓ Published/.test(again) && /texted Alex/.test(again) && !/nobody was texted/.test(again);
 
   // editing after publish un-publishes (no silent change)
   await setCell(6, '10:00', '14:00');

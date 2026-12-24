@@ -2294,3 +2294,21 @@ The first version said "nothing was charged" about 15 seconds after a dropped li
 Reading it over caught that; a test now does. Two of the planted mistakes also got past the first tests, so those tests were made stricter.
 
 All of this is proven against a stand-in processor that loses answers on purpose, not the real one. customPOS still only records card sales.
+
+---
+
+### 2026-12-24 — "Now let's work on getting found online"
+
+The plan was better pages. Reading the old ones against the code turned up something that had to come first: they promised things customPOS
+does not do. It said it texts customers automatically. No text sender exists, and the app itself showed "✓ Texted" for a message that went
+nowhere. Worse, a worker who pressed "Get help now" was told help was on the way when nobody had been told.
+
+The app now says what happened. It writes the message and says it was not sent. The emergency button says nobody has been alerted and to call
+for help. When a real sender is connected one day, the old words come back, and only after the sender answers "sent".
+
+Then the pages. The dry-cleaner page now walks through an order and answers what someone leaving another system would ask. The laundromat
+starter finally has a page. Every trade page lists what customPOS cannot do yet, and a test fails if an old promise returns.
+
+The launch posts were rewritten as notes, not text to paste. Hacker News does not accept AI-written comments, and the small-business group on
+Reddit allows promotion only in its weekly thread. The best first step turned out to be plainer: the software directories, because that is
+what a cleaner looking for a free system finds today.

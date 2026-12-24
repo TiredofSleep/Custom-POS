@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 70 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 275 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 277 |
 
 ## The facts engine
 
@@ -171,6 +171,7 @@ The home page and one page per trade.
 | [`dry-cleaner.html`](dry-cleaner.html) | the public page for one trade (Dry Cleaner), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`index.html`](index.html) | the public home page: what the project is, the trades it covers, and links into the builder and demo | `@website` `@seo` | 2 |
 | [`jewelry.html`](jewelry.html) | the public page for one trade (Jewelry Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
+| [`laundromat.html`](laundromat.html) | the public page for one trade (Laundromat), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`repair-shop.html`](repair-shop.html) | the public page for one trade (Repair Shop), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`restaurant.html`](restaurant.html) | the public page for one trade (Restaurant), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`retail.html`](retail.html) | the public page for one trade (Retail Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
@@ -185,7 +186,7 @@ Run by a person or by the build, never by a shop.
 | [`build.js`](build.js) | make the one-file builder: the engine and the facts bundle packed inside it, so it works with no server | `@build` `@builder` |  |
 | [`run-tests.js`](run-tests.js) | run every proof in tests/ one after another; the exit code says whether all passed | `@proof` `@audit` |  |
 | [`tools/code-index.js`](tools/code-index.js) | send money back on the tender it came in on; refuses more than was taken *\/ > function refund(order, cents) { … } The keywords come from the closed list below: @card beside @cards would split a search in… | `@money` `@refund` | 15 |
-| [`tools/gen-landing.js`](tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 3 |
+| [`tools/gen-landing.js`](tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 7 |
 | [`tools/import-facts.js`](tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
 | [`tools/persona-templates.wf.js`](tools/persona-templates.wf.js) | an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates | `@template` `@builder` |  |
@@ -366,3 +367,4 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **website** | [`claude-spotlight.js`](tests/claude-spotlight.js) | the showcase page's links, FAQ data and figures hold true, it stays readable on a phone, and planted private data trips its privacy guard |
 |  | [`contact.js`](tests/contact.js) | the contact page writes the visitor's own email correctly, promises no rate and names no processor, and every public page leads to it |
 |  | [`landing.js`](tests/landing.js) | the home page states the pitch, the cost and the trust answers, its buttons lead to the builder and the demo, and it fits a phone |
+|  | [`trade-pages.js`](tests/trade-pages.js) | every trade page can be found, opens the right starter, fits a phone, and promises nothing the download cannot do |

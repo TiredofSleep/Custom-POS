@@ -580,7 +580,7 @@ function applyImportedData(){
 const DEPLOY_NOTE = {
   one:     "**One computer.** Everything lives in this browser on that device — no server, no monthly fee. Use **Data & backup → Backup (JSON)** now and then (or let Claude Code automate it) so a copy lives somewhere safe.",
   several: "**Several computers.** Run one small sync hub on an always-on machine (a spare PC or a ~a-few-dollars/month cloud box): `CUSTOMPOS_ADMIN_KEY=<a long random key> node facts/server.js --db ../custompos-hub-data/facts.db --with-blob` (Node 22+; its data folder sits beside the app's folder, never inside it — the hub refuses that, since it serves the app's folder). It answers both the time clock, which runs on the v2 engine so every punch is on every station, and the shared records. Give each device a name and a setup token from the hub (`POST /v2/admin/enroll` with your key — ask Claude Code to do it for you); the time clock asks for them once. Each device keeps its own copy, so a dropped connection never stops a sale or a punch. The records part is open, as the sync hub always was: keep the hub on your own network, or put a proxy with a password in front before opening it to the internet.",
-  backup:  "**Several computers + off-site backup.** As above with the sync hub, plus schedule the hub's rolling snapshots to copy off-site (another drive or cloud) on a timer — so a dead hard drive is never the end of your data. Ask Claude Code to set the backup schedule up for you."
+  backup:  "**Several computers + off-site backup.** As above with the sync hub, plus a copy of the hub's data folder sent somewhere else (another drive or cloud) on a timer. **Nothing does this until you set it up:** ask Claude Code to schedule it, then check that a copy really arrives."
 };
 /* @wizard @startup — opens the guided interview at its first question with its earlier answers cleared */
 function startGuide(){ step='guide'; gstep=1; guide={}; render(); }
@@ -1030,6 +1030,7 @@ function render(){
           h('button',{class:cfg.endpoints.notify?'on':'', onclick:()=>toggleNotify()},['text customers when ready']) ]),
         hasTender('card') ? h('div',{class:'hint'},['Heads up: "cards" records a card sale — it doesn\'t charge the card yet. Connect a processor later (see docs/PAYMENTS-MODULE.md) to actually run cards; cash works fully today.']) : null,
         cfg.endpoints.notify ? h('div',{class:'fld'},[ h('span',{class:'flab'},['Ready message']), h('input',{class:'nm', style:'flex:1', value:cfg.endpoints.notify.template, oninput:e=>cfg.endpoints.notify.template=e.target.value, placeholder:'Hi {name}, your order #{number} at {biz} is ready.'}) ]) : null,
+        cfg.endpoints.notify ? h('div',{class:'hint'},['Heads up: your POS writes this message, but it can\'t send texts by itself yet. You send it from your own phone.']) : null,
         cfg.endpoints.notify ? h('div',{class:'hint'},['{name} {number} {biz} get filled in automatically'+((cfg.endpoints.payment&&cfg.endpoints.payment.deposit)?' — and {balance} shows what they still owe at pickup.':'.')]) : null,
         h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number',step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(e.target.value)}), h('span',{class:'hint'},['leave blank if you don\'t charge sales tax']) ]),
         (cfg.endpoints.tax && ((cfg.stations||[]).some(s=>s.type==='route') || (cfg.endpoints.tax.zones&&cfg.endpoints.tax.zones.length))) ? taxZonesEditor() : null ]));
@@ -1041,7 +1042,7 @@ function render(){
       app.appendChild(h('div',{class:'cards'},[
         h('button',{class:'trade'+(guide.deploy==='one'?' on':''), onclick:()=>{ guide.deploy='one'; render(); }},[h('b',{},['Just one computer']), h('small',{},['Everything on that device. Free. Export a backup any time.'])]),
         h('button',{class:'trade'+(guide.deploy==='several'?' on':''), onclick:()=>{ guide.deploy='several'; render(); }},[h('b',{},['Several computers']), h('small',{},['Add a small sync hub so registers share one live POS. ~a few $/mo.'])]),
-        h('button',{class:'trade'+(guide.deploy==='backup'?' on':''), onclick:()=>{ guide.deploy='backup'; render(); }},[h('b',{},['…and off-site backup']), h('small',{},['The hub plus rolling off-site snapshots — a dead drive is never the end.'])]) ]));
+        h('button',{class:'trade'+(guide.deploy==='backup'?' on':''), onclick:()=>{ guide.deploy='backup'; render(); }},[h('b',{},['…and off-site backup']), h('small',{},['The hub, plus notes on copying its data to a second place. You set that step up.'])]) ]));
       app.appendChild(h('p',{class:'hint', style:'margin-top:10px'},['However you run it: your POS works offline on your own device (cash sales need no internet), your data lives with you, and you can export a backup any time. It\'s one file — keep a copy somewhere safe.']));
       /* Stage 2 (docs/V2-MODULAR-IMPORT.md): several stations run the time clock on the v2 engine — every punch on every station, through one hub */
       if(guide.deploy==='several' || guide.deploy==='backup'){
@@ -1118,7 +1119,7 @@ function render(){
         h('button',{class:pay().roundUp?'on':'', onclick:()=>toggleRoundUp()},['round up for charity']),
         h('button',{class:cfg.endpoints.loyalty?'on':'', onclick:()=>toggleLoyalty()},['loyalty']),
         h('button',{class:cfg.endpoints.discounts?'on':'', onclick:()=>toggleDiscounts()},['discounts']),
-        h('button',{class:cfg.endpoints.notify?'on':'', onclick:()=>toggleNotify()},['text when ready']),
+        h('button',{class:cfg.endpoints.notify?'on':'', onclick:()=>toggleNotify()},['write a ready text']),
         h('button',{class:pay().split?'on':'', onclick:()=>toggleSplit()},['split checks']),
         h('button',{class:cfg.endpoints.scan?'on':'', onclick:()=>toggleScan()},['barcode scan']),
         h('button',{class:cfg.endpoints.quotes?'on':'', onclick:()=>toggleQuotes()},['quotes / estimates']),

@@ -35,9 +35,9 @@ const FLOW = {
   await p.getByRole('button',{name:/Send order/}).click();
 
   // ready-text fills {balance} with the $50 still owed
-  await p.getByRole('button',{name:/📱 Text ready/}).click();
+  await p.getByRole('button',{name:/Write ready text/}).click();
   const after = await T();
-  const balTokenOk = /Balance due: \$50\.00\./.test(after) && /✓ Texted 5559999/.test(after);
+  const balTokenOk = /Balance due: \$50\.00\./.test(after) && /Not sent\. Text this to 5559999/.test(after);
 
   // the internal Order Board shows the balance-due pill on that order
   await p.evaluate(() => unbind());                                  // back to the station picker

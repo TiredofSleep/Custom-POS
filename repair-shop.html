@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free Repair Shop POS Software — Build &amp; Own It | customPOS</title>
-<meta name="description" content="Take intakes, quote and collect a deposit, move jobs from bench to ready, and text customers when it is done — in a repair POS you download and own.">
+<title>Free Repair Shop POS Software | customPOS</title>
+<meta name="description" content="A free repair shop POS you download and own: intake, quotes, deposits, a job board and a ready shelf. No subscription. Works offline in a browser.">
 <meta name="keywords" content="repair shop POS, free repair POS software, phone repair POS, computer repair POS, repair point of sale, ticketing POS, deposit POS, free POS, open source POS, no subscription POS, own your POS">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="https://custompos.org/repair-shop.html">
@@ -14,23 +14,24 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="customPOS">
 <meta property="og:url" content="https://custompos.org/repair-shop.html">
-<meta property="og:title" content="Free Repair Shop POS Software — free, and yours to keep">
-<meta property="og:description" content="Take intakes, quote and collect a deposit, move jobs from bench to ready, and text customers when it is done — in a repair POS you download and own.">
+<meta property="og:title" content="Free Repair Shop POS Software | customPOS">
+<meta property="og:description" content="A free repair shop POS you download and own: intake, quotes, deposits, a job board and a ready shelf. No subscription. Works offline in a browser.">
 <meta property="og:image" content="https://custompos.org/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Free Repair Shop POS Software — customPOS">
-<meta name="twitter:description" content="Take intakes, quote and collect a deposit, move jobs from bench to ready, and text customers when it is done — in a repair POS you download and own.">
+<meta name="twitter:title" content="Free Repair Shop POS Software | customPOS">
+<meta name="twitter:description" content="A free repair shop POS you download and own: intake, quotes, deposits, a job board and a ready shelf. No subscription. Works offline in a browser.">
 <meta name="twitter:image" content="https://custompos.org/og.png">
-<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"customPOS — Repair Shop POS","applicationCategory":"BusinessApplication","applicationSubCategory":"Repair Shop point-of-sale software","operatingSystem":"Web browser (Chrome, Windows, macOS, Linux, Android, iOS)","url":"https://custompos.org/repair-shop.html","downloadUrl":"https://custompos.org/app.html","description":"Take intakes, quote and collect a deposit, move jobs from bench to ready, and text customers when it is done — in a repair POS you download and own.","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Intake to ready","Quotes & deposits","Ready-to-pickup texts","Waivers & flags","Job board","Own it forever"],"publisher":{"@type":"Organization","name":"customPOS","url":"https://custompos.org/"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"customPOS","item":"https://custompos.org/"},{"@type":"ListItem","position":2,"name":"Repair Shop POS","item":"https://custompos.org/repair-shop.html"}]}]</script>
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"customPOS — Repair Shop POS","applicationCategory":"BusinessApplication","applicationSubCategory":"Repair Shop point-of-sale software","operatingSystem":"Web browser (Chrome, Windows, macOS, Linux, Android, iOS)","url":"https://custompos.org/repair-shop.html","downloadUrl":"https://custompos.org/app.html","description":"A free repair shop POS you download and own: intake, quotes, deposits, a job board and a ready shelf. No subscription. Works offline in a browser.","license":"https://opensource.org/licenses/MIT","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["Intake to ready","Quotes & deposits","Ready messages","Waivers & flags","Job board","Own it forever"],"publisher":{"@type":"Organization","name":"customPOS","url":"https://custompos.org/"}},{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"customPOS","item":"https://custompos.org/"},{"@type":"ListItem","position":2,"name":"Repair Shop POS","item":"https://custompos.org/repair-shop.html"}]}]</script>
 <style>*{box-sizing:border-box}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
 :root{--brand:#1f6feb;--bg:#0f1115;--card:#1b1f28;--line:#272b33;--ink:#e6e9ef;--dim:#9aa4b2}
 @media(prefers-color-scheme:light){:root{--bg:#f6f8fb;--card:#fff;--line:#e3e8ef;--ink:#12161d;--dim:#5b6675}}
 a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
 .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
 header.nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
-header.nav .wrap{display:flex;align-items:center;gap:14px;height:56px}
+header.nav .wrap{display:flex;align-items:center;gap:14px;height:56px}header.nav a{white-space:nowrap}
+@media(max-width:430px){header.nav .btn{padding:8px 12px}header.nav a[href="pos.html"]{display:none}}
 .brand{font-weight:800;letter-spacing:-.02em;font-size:18px}.brand .dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--brand);margin-right:8px}
 .spacer{flex:1}
 .btn{display:inline-block;padding:11px 18px;border-radius:10px;border:1px solid var(--line);font-weight:600;cursor:pointer;background:var(--card);color:var(--ink)}
@@ -48,6 +49,9 @@ section h2{font-size:clamp(23px,4vw,31px);letter-spacing:-.02em;margin:0 0 22px;
 .card h3{margin:0 0 6px;font-size:16.5px}.card p{margin:0;color:var(--dim);font-size:14.5px}
 .pill{display:inline-block;font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 13px;margin:4px}
 .free{text-align:center;color:var(--dim);max-width:640px;margin:0 auto}
+.prose{max-width:720px;margin:0 auto}.prose p{margin:0 0 14px}.prose ul{margin:0;padding-left:22px}.prose li,.steps li{margin:0 0 10px}
+.steps{max-width:720px;margin:0 auto;padding-left:24px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin:0 0 10px}summary{cursor:pointer;font-weight:600}details p{margin:10px 0 0;color:var(--dim)}
 footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:14px;text-align:center}</style>
 </head>
 <body>
@@ -62,7 +66,7 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
   <div class="hero">
     <div class="tag">Free · open source · yours to keep</div>
     <h1>Repair Shop POS that's <span class="g">free and yours to keep</span></h1>
-    <p>Take intakes, quote and collect a deposit, move jobs from bench to ready, and text customers when it is done — in a repair POS you download and own.</p>
+    <p>Take intakes, quote and collect a deposit, move jobs from bench to ready, and see what is waiting — in a repair POS you download and own.</p>
     <div class="cta">
       <a class="btn primary big" href="builder.html?trade=repair">Build my Repair Shop POS</a>
       <a class="btn big" href="pos.html">See the live demo</a>
@@ -75,22 +79,27 @@ footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
   <div class="grid">
     <div class="card"><h3>Intake to ready</h3><p>Diagnose → repair → ready shelf, tracked on a job board.</p></div>
     <div class="card"><h3>Quotes & deposits</h3><p>Estimate the job and collect a deposit up front.</p></div>
-    <div class="card"><h3>Ready-to-pickup texts</h3><p>Auto-text customers the moment a job is done.</p></div>
-    <div class="card"><h3>Waivers & flags</h3><p>Attach data-loss waivers and condition notes per job.</p></div>
+    <div class="card"><h3>Ready messages</h3><p>Writes the "it is ready" text for each job, for you to send from your own phone.</p></div>
+    <div class="card"><h3>Waivers & flags</h3><p>Mark a job with a data-loss waiver or a condition note at intake.</p></div>
     <div class="card"><h3>Job board</h3><p>See every open ticket and how long it has been in shop.</p></div>
     <div class="card"><h3>Own it forever</h3><p>One file, your data, no lock-in or monthly bill.</p></div>
   </div>
 </div></section>
 
 <section><div class="wrap">
+  <h2>What it does not do yet</h2>
+  <div class="prose"><ul><li><b>Cards.</b> You run cards on your own card machine, and customPOS records the sale. It does not charge the card.</li><li><b>Texts.</b> It writes the message. You send it from your own phone.</li><li><b>Online lookup.</b> Customers cannot check an order from home.</li><li><b>More than one computer.</b> One computer needs nothing else. Sharing between several needs a small server that you run.</li><li><b>Backups.</b> Your data lives on your own computer. Save a backup copy often, and keep it somewhere else.</li></ul></div>
+</div></section>
+
+<section><div class="wrap">
   <h2>Free software, forever</h2>
-  <p class="free">The software is <b>$0</b> — no subscription, no per-terminal fee, no upsell. Download one self-contained file, run it in any browser, and it keeps working even offline. Card processing (optional) is the only place we earn, and it is a fee you already pay. <a href="/">How it works →</a></p>
+  <p class="free">The software is <b>$0</b> — no subscription, no per-terminal fee, no upsell. Download one self-contained file, run it in any browser, and it keeps working even offline. The one way we earn: if you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional. <a href="contact.html">Ask us anything →</a></p>
 </div></section>
 
 <section><div class="wrap" style="text-align:center">
   <h2>Ready to own your repair shop POS?</h2>
   <div class="cta"><a class="btn primary big" href="builder.html?trade=repair">Build my Repair Shop POS</a><a class="btn big" href="pos.html">Try the demo first</a></div>
-  <div style="margin-top:26px">Other trades: <a class="pill" href="restaurant.html">Restaurant</a><a class="pill" href="retail.html">Retail Store</a><a class="pill" href="salon.html">Salon & Spa</a><a class="pill" href="dry-cleaner.html">Dry Cleaner</a><a class="pill" href="jewelry.html">Jewelry Store</a></div>
+  <div style="margin-top:26px">Other trades: <a class="pill" href="restaurant.html">Restaurant</a><a class="pill" href="retail.html">Retail Store</a><a class="pill" href="salon.html">Salon & Spa</a><a class="pill" href="dry-cleaner.html">Dry Cleaner</a><a class="pill" href="laundromat.html">Laundromat</a><a class="pill" href="jewelry.html">Jewelry Store</a></div>
 </div></section>
 
 <footer><div class="wrap">
