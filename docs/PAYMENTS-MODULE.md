@@ -235,6 +235,11 @@ inherit that:
 - **Refunds are owner-approved.** Staff *request*; the owner approves; only then does money move. Both a void and
   a no-charge "redo" of the order stay behind that approval.
 
+- **Only what is left.** The engine works out what should have gone back so far, takes off what already has, and sends the difference to the
+  payments that still hold it. A refund after a return, a second press or a retry cannot add up to more than was paid.
+- **Only what the processor confirms.** `refund()` must answer `status: 'refunded'` (or `'approved'`). Any other answer, or an error, is a
+  declined refund: nothing is written down for that card, nothing after it is paid out, and the order can be tried again.
+
 This belongs in the engine's order/refund logic, with the payments adapter only doing the money movement.
 
 ## 7. Validation status

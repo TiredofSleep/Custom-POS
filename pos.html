@@ -644,38 +644,92 @@ function lineAge(l){ const it=FLOW.catalog.find(i=>i.id===l.catId); const a=it&&
 function orderAgeReq(r){ return Math.max(0, ...((r.lines||[]).filter(l=>!l.returned).map(lineAge))); }
 /* @money — net money taken on an order: all payments less refunds, since refunds are stored as negative tenders */
 function recordPaid(r){ return (r.tenders||[]).reduce((s,t)=> s + t.amount, 0); }
-/* @money — what is still owed on an order: total less net payments; checkout, tables and the status board read this */
-function recordBalance(r){ return +(recordTotal(r) - recordPaid(r)).toFixed(2); }
+/* @money — what is still owed on an order for what the customer kept, less net payments; a refunded order owes nothing */
+function recordBalance(r){ return r.status==="REFUNDED" ? 0 : +(recordTotal(r) - returnedValue(r) - recordPaid(r)).toFixed(2); }
 /* @employee @order — the first staff member credited on an order's lines, or null; checkout uses it when a tip is added */
 function firstPerformer(r){ const l=r.lines.find(x=>x.performer); return l?l.performer:null; }
-// refund reverses every original tender back to itself (card → card, cash → cash) and marks the order REFUNDED
-/* @refund @money @ar — reverses every original tender to its own type, lowers the house-account balance, marks REFUNDED and logs it; the caller saves */
-function refundRecord(r){
-  (r.tenders||[]).filter(t=>!t.refund).forEach(t=>{ if(t.type==="card" && payAdapter().refund){ payAdapter().refund(t.ref, Math.round(t.amount*100)); } });
-  // reversing a house-account charge also credits the customer's balance (A/R)
-  if(r.customer){ const cust=(DB.customers||[]).find(x=>x.phone===r.customer.phone); if(cust){ const acct=(r.tenders||[]).filter(t=>!t.refund&&t.type==="account").reduce((s,t)=>s+t.amount,0); if(acct){ cust.balance=+((cust.balance||0)-acct).toFixed(2); if(cust.balance<0) cust.balance=0; } } }
-  const refunded=(r.tenders||[]).filter(t=>!t.refund).reduce((s,t)=>s+t.amount,0);
-  (r.tenders||[]).filter(t=>!t.refund).slice().forEach(t=>{ r.tenders.push({ type:t.type, amount:+(-t.amount).toFixed(2), refund:true, ref:t.ref }); });
-  r.status="REFUNDED"; r.refundedAt=new Date().toISOString().slice(11,16);
-  logActivity("refund", "full refund "+money(refunded)+" on #"+r.number+" — "+r.lines.length+" item(s)", r.number, refunded);
+/* REFUNDS. One rule for both buttons: work out how much should have gone back by now, take off what already has, and send only the
+   difference. So a refund after a return, a second press and a retry can never add up to more than was paid. All in whole cents.
+   Returning items gives back their price and their own tax; the tip and the charity round-up go back only with the whole order. */
+/* @money — dollars as whole cents, the only form refunds are added up in */
+function cents(n){ return Math.round((+n||0)*100); }
+/* @refund @money @tax — one line's share of the sale after its part of any discount: {net, tax}, the tax being that line's own */
+function lineMoney(r, l){ const sub=lineSubtotal(r); if(sub<=0) return {net:0, tax:0};
+  const base=l.price*l.qty*(sub-recordDiscount(r))/sub, rate=lineTaxRate(l,r), tax=taxIncluded()?base*rate/(1+rate):base*rate;
+  return { net:taxIncluded()?base-tax:base, tax }; }
+/* @refund @report — net and tax over the lines already returned, so a report can take off exactly what a return gave back */
+function returnedMoney(r){ return (r.lines||[]).filter(l=>l.returned).reduce((o,l)=>{ const m=lineMoney(r,l); return {net:o.net+m.net, tax:o.tax+m.tax}; }, {net:0, tax:0}); }
+/* @refund @money — what the returned lines are worth to the customer, tax in: an order with a return owes that much less */
+function returnedValue(r){ const m=returnedMoney(r); return cents(m.net+m.tax)/100; }
+/* @refund @money — the payments an order still holds, in cents, one entry per card (by its reference) or kind of payment; cards first */
+function tendersLeft(r){ const by=new Map();
+  (r.tenders||[]).forEach(t=>{ const k=t.type+"|"+(t.ref||""); const g=by.get(k)||{type:t.type, ref:t.ref, left:0}; g.left+=cents(t.amount); by.set(k,g); });
+  return [...by.values()].filter(g=>g.left>0).sort((a,b)=>(b.type==="card")-(a.type==="card")); }
+/* @refund @card — ask the processor for one card refund; true only when it says the money went back. Anything else is a no, and is never written down */
+function refundCard(ref, amt){ const pay=payAdapter(); if(!pay.refund) return false;
+  try{ const res=pay.refund(ref, amt); return !!res && (res.status==="refunded" || res.status==="approved"); }catch(e){ return false; } }
+/* @refund @money @card — send cents back across the payments they came from, in proportion, never more than each still holds. Cards go
+   first; the first card that is declined stops everything after it, so the shop never hands over cash for a refund that half failed */
+function giveBack(r, amount){
+  const groups=tendersLeft(r), total=groups.reduce((s,g)=>s+g.left,0), given={}; amount=Math.min(amount, total);
+  if(amount<=0) return { ok:true, given, cents:0 };
+  groups.forEach(g=>{ const exact=amount*g.left/total; g.part=Math.floor(exact+1e-9); g.over=exact-g.part; });
+  let spare=amount-groups.reduce((s,g)=>s+g.part,0); [...groups].sort((a,b)=>b.over-a.over).forEach(g=>{ if(spare>0 && g.part<g.left){ g.part++; spare--; } });
+  let sent=0;
+  for(const g of groups){ if(!g.part) continue;
+    if(g.type==="card" && !refundCard(g.ref, g.part)) return { ok:false, given, cents:sent };
+    r.tenders.push({ type:g.type, amount:-g.part/100, refund:true, ref:g.ref }); given[g.type]=(given[g.type]||0)+g.part; sent+=g.part; }
+  return { ok:true, given, cents:sent };
 }
-/* @refund @money — value of the lines already returned, before discount and tax, so reports can count only what stayed sold */
-function returnedSubtotal(r){ return (r.lines||[]).filter(l=>l.returned).reduce((s,l)=>s+l.price*l.qty,0); }
-// LINE-LEVEL return: refund selected lines' share of the total to the original tender(s), mark them returned
-/* @refund @money @ar — refunds the chosen lines' share of the total across the original tenders, flags them returned, logs and saves */
+/* @refund @customer @ar @credit — undo what the sale did to its customer: money charged to a house account or taken from a gift card goes
+   back there, points earned are taken off and points spent returned, a refunded gift card loses its value. An account already paid off
+   goes into credit: the customer paid that money */
+function unsettle(r, given, lines, whole){
+  const c=r.customer && (DB.customers||[]).find(x=>x.phone===r.customer.phone); if(!c) return;
+  if(given.account) c.balance=+((c.balance||0)-given.account/100).toFixed(2);
+  const pays=(r.tenders||[]).filter(t=>!t.refund), sum=(list)=>list.reduce((s,t)=>s+cents(t.amount),0);
+  if(sum(pays)<cents(recordTotal(r))) return;                                            // never fully paid: onPaid never ran, so there is nothing to undo
+  const cards=lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+cents(l.price*l.qty),0);
+  if(given.gift||cards) c.gift=Math.max(0, cents(c.gift)+(given.gift||0)-cards)/100;
+  const loy=FLOW.endpoints.loyalty, was=r.pointsUndone||{earned:0, spent:0}; if(!loy && !r.redeemPts) return;
+  const rate=loy?(loy.earnPerDollar||1):0, total=recordTotal(r), kept=whole?0:Math.max(0, total-returnedValue(r));
+  const loyalty=(r.tenders||[]).filter(t=>t.type==="loyalty"), paidIn=sum(loyalty.filter(t=>!t.refund)), backOut=-sum(loyalty.filter(t=>t.refund));
+  const now={ earned:(Math.floor(total)-Math.floor(kept+1e-9))*rate, spent:paidIn?Math.round((r.redeemPts||0)*backOut/paidIn):0 };
+  c.points=Math.max(0, (c.points||0)+(now.spent-was.spent)-(now.earned-was.earned)); r.pointsUndone=now;
+}
+/* @refund @validate — why these lines cannot come back, in words, or null: a gift card that has been spent from is money already used */
+function refundBlocked(r, lines){
+  const value=lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+cents(l.price*l.qty),0); if(!value) return null;
+  const c=r.customer && (DB.customers||[]).find(x=>x.phone===r.customer.phone);
+  return c && cents(c.gift)<value ? "The gift card on #"+r.number+" has already been spent from, so it can't be refunded" : null;
+}
+/* @refund @money @ar — give back everything the order still holds and mark it REFUNDED; false (and still PAID, to try again) when a card
+   refund is declined, a gift card on it is used, or there is nothing left. The caller saves */
+function refundRecord(r){
+  if(!r || r.status==="REFUNDED") return false;
+  const lines=(r.lines||[]).filter(l=>!l.returned), blocked=refundBlocked(r, lines); if(blocked){ flash(blocked); return false; }
+  const res=giveBack(r, tendersLeft(r).reduce((s,g)=>s+g.left,0)); if(res.ok) r.status="REFUNDED";
+  unsettle(r, res.given, res.ok?lines:[], res.ok);
+  if(res.cents) r.refundedAt=nowHM();
+  logActivity("refund", (res.ok?"full refund ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" on #"+r.number+" — "+lines.length+" item(s)", r.number, res.cents/100);
+  if(!res.ok) flash("The card refund on #"+r.number+" was declined. "+money(res.cents/100)+" went back; "+money(recordPaid(r))+" did not. Try again.");
+  return res.ok;
+}
+/* @refund @money @ar — give back the chosen lines' price and tax and mark them returned, then save. The last line to come back gives back
+   everything left, tip included. A line already returned is skipped, and a declined card refund leaves the lines not returned */
 function returnLines(r, lineIds){
-  const allSub=lineSubtotal(r); if(allSub<=0) return;
-  const retSub=r.lines.filter(l=>lineIds.includes(l.id)).reduce((s,l)=>s+l.price*l.qty,0); if(retSub<=0) return;
-  const amount=+((retSub/allSub)*recordTotal(r)).toFixed(2);
-  const pos=(r.tenders||[]).filter(t=>!t.refund && t.amount>0); const posTotal=pos.reduce((s,t)=>s+t.amount,0)||amount;
-  pos.forEach(t=>{ const share=+(-(amount*t.amount/posTotal)).toFixed(2); if(share){ if(t.type==="card"&&payAdapter().refund) payAdapter().refund(t.ref, Math.round(-share*100)); r.tenders.push({ type:t.type, amount:share, refund:true, ref:t.ref }); } });
-  if(r.customer){ const cust=(DB.customers||[]).find(x=>x.phone===r.customer.phone); if(cust){ const acctPos=pos.filter(t=>t.type==="account").reduce((s,t)=>s+t.amount,0); if(acctPos>0){ const acctShare=+((amount*acctPos/posTotal)).toFixed(2); cust.balance=+((cust.balance||0)-acctShare).toFixed(2); if(cust.balance<0) cust.balance=0; } } }
-  const names=lineIds.map(id=>{ const l=r.lines.find(x=>x.id===id); return l?l.name:null; }).filter(Boolean);
-  lineIds.forEach(id=>{ const l=r.lines.find(x=>x.id===id); if(l) l.returned=true; });
-  if(r.lines.every(l=>l.returned)) r.status="REFUNDED";
-  r.refundedAt=new Date().toISOString().slice(11,16);
-  logActivity("refund", "line refund "+money(amount)+" on #"+r.number+" — "+names.join(", "), r.number, amount);
-  saveDB(DB); render();
+  if(!r || r.status==="REFUNDED") return false;
+  const lines=(r.lines||[]).filter(l=>lineIds.includes(l.id) && !l.returned); if(!lines.length) return false;
+  if(r.lines.every(l=>l.returned||lines.includes(l))){ const all=refundRecord(r); if(all) lines.forEach(l=>{ l.returned=true; }); saveDB(DB); render(); return all; }
+  const blocked=refundBlocked(r, lines); if(blocked){ flash(blocked); return false; }
+  lines.forEach(l=>{ l.returned=true; });
+  const res=giveBack(r, Math.max(0, cents(recordPaid(r))-cents(recordTotal(r)-returnedValue(r))));   // whatever is held beyond the value of what they keep
+  if(!res.ok) lines.forEach(l=>{ delete l.returned; });
+  unsettle(r, res.given, res.ok?lines:[], false);
+  if(res.cents) r.refundedAt=nowHM();
+  logActivity("refund", (res.ok?"line refund ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" on #"+r.number+" — "+lines.map(l=>l.name).join(", "), r.number, res.cents/100);
+  if(!res.ok) flash("The card refund on #"+r.number+" was declined. "+money(res.cents/100)+" went back. The items are not marked returned; try again.");
+  saveDB(DB); render(); return res.ok;
 }
 
 /* Processor-agnostic PAYMENTS interface (matches docs/PAYMENTS-MODULE.md). By default — with no processor
@@ -1035,7 +1089,7 @@ function renderReport(app, station){
     const mk=(id,label)=>{ const b=document.createElement("button"); if((reportStore||"")===(id||"")) b.className="sel"; b.textContent=label; b.onclick=()=>{ reportStore=id; render(); }; chips.appendChild(b); };
     mk(null,"All stores"); storeList().forEach(s=>mk(s.id, s.name)); app.appendChild(chips);
     if(!reportStore){   // roll-up: net sales + orders per store (only when more than one store rang today)
-      const per={}; dayAll.filter(r=>r.status!=="REFUNDED").forEach(r=>{ const sid=r.storeId||"—"; const allSub=lineSubtotal(r), frac=allSub>0?(allSub-returnedSubtotal(r))/allSub:1; per[sid]=per[sid]||{net:0,orders:0}; per[sid].net+=recordNet(r)*frac; per[sid].orders++; });
+      const per={}; dayAll.filter(r=>r.status!=="REFUNDED").forEach(r=>{ const sid=r.storeId||"—"; per[sid]=per[sid]||{net:0,orders:0}; per[sid].net+=recordNet(r)-returnedMoney(r).net; per[sid].orders++; });
       const ids=Object.keys(per);
       if(ids.length>1){ const rc=document.createElement("div"); rc.className="card"; rc.innerHTML="<div class='row'><b>By store</b> <span class='muted'>net sales "+(isToday?"today":day)+"</span></div>";
         let tot=0, to=0; ids.sort((a,b)=>per[b].net-per[a].net).forEach(sid=>{ tot+=per[sid].net; to+=per[sid].orders; const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>🏬 "+(storeName(sid)||sid)+" <span class='muted'>· "+per[sid].orders+" order(s)</span></span><span class='spacer'></span><span>"+money(per[sid].net)+"</span>"; rc.appendChild(row); });
@@ -1048,14 +1102,13 @@ function renderReport(app, station){
   let net=0, tax=0, tips=0, disc=0, items=0, refunds=0, orders=0, cogs=0, roundUp=0; const byTender={}, byCat={}, byItem={}, byHour={};
   const itemCost=(l)=>{ const it=FLOW.catalog.find(i=>i.id===l.catId); return (it&&+it.cost)||0; };
   done.forEach(r=>{ const rf=r.status==="REFUNDED";
-    if(rf){ refunds += recordTotal(r); }
-    else { orders++;
-      const allSub=lineSubtotal(r), frac = allSub>0 ? (allSub-returnedSubtotal(r))/allSub : 1;   // proportion still sold (line-level returns)
-      net += recordNet(r)*frac; tax += recordTax(r)*frac; tips += r.tip||0; disc += recordDiscount(r)*frac; roundUp += r.roundUp||0;
-      if(r.ts){ const hr=new Date(r.ts).getHours(); byHour[hr]=(byHour[hr]||0)+recordNet(r)*frac; }
+    refunds -= (r.tenders||[]).filter(t=>t.refund).reduce((s,t)=>s+t.amount,0);   // what really went back, whole order or part
+    if(!rf){ orders++;
+      const back=returnedMoney(r), allSub=lineSubtotal(r), kept=r.lines.filter(l=>!l.returned).reduce((s,l)=>s+l.price*l.qty,0), sold=recordNet(r)-back.net;   // what stayed sold (line-level returns)
+      net += sold; tax += recordTax(r)-back.tax; tips += r.tip||0; disc += allSub>0?recordDiscount(r)*kept/allSub:0; roundUp += r.roundUp||0;
+      if(r.ts){ const hr=new Date(r.ts).getHours(); byHour[hr]=(byHour[hr]||0)+sold; }
       r.lines.filter(l=>!l.returned).forEach(l=>{ items += l.qty; cogs += itemCost(l)*l.qty; byCat[l.category||"other"]=(byCat[l.category||"other"]||0)+l.price*l.qty;
         const bi=byItem[l.name]=byItem[l.name]||{qty:0,rev:0,cost:0}; bi.qty+=l.qty; bi.rev+=l.price*l.qty; bi.cost+=itemCost(l)*l.qty; });
-      const ret = -((r.tenders||[]).filter(t=>t.refund).reduce((s,t)=>s+t.amount,0)); if(ret>0.0001) refunds += ret;   // partial line returns
     }
     (r.tenders||[]).forEach(t=>{ byTender[t.type]=(byTender[t.type]||0)+t.amount; });   // refund pushes offsetting negative tenders, so this nets
   });
@@ -1222,6 +1275,8 @@ function renderReport(app, station){
     const totalAR=owing.reduce((s,c)=>s+(c.balance||0),0);
     const hc=document.createElement("div"); hc.className="card"; hc.innerHTML="<div class='row'><b>House accounts</b>"+(totalAR>0.0001?" <span class='pill flag'>"+money(totalAR)+" owed</span>":"")+"</div>";
     if(!owing.length){ const e=document.createElement("div"); e.className="muted"; e.textContent="No outstanding balances."; hc.appendChild(e); }
+    (DB.customers||[]).filter(c=>(c.balance||0)<-0.0001).forEach(c=>{ const row=document.createElement("div"); row.className="line";   // refunded after they had paid it off; their next charge uses it up
+      row.innerHTML="<span>"+factsEsc(c.name||c.phone)+" <small class='muted'>"+factsEsc(c.phone)+"</small></span><span class='spacer'></span><span class='muted'>"+money(-c.balance)+" credit</span>"; hc.appendChild(row); });
     owing.forEach(c=>{ const row=document.createElement("div"); row.className="line";
       row.innerHTML="<span>"+(c.name||c.phone)+" <small class='muted'>"+c.phone+"</small></span><span class='spacer'></span><span class='muted'>"+money(c.balance)+" owed</span>";
       const amt=document.createElement("input"); amt.type="number"; amt.placeholder="$"; amt.style.width="70px"; amt.style.margin="0 6px"; amt.className="arpay"; amt.dataset.phone=c.phone;
@@ -1252,7 +1307,8 @@ function renderReport(app, station){
     const row=document.createElement("div"); row.className="line";
     row.innerHTML="<span>#"+r.number+" · "+money(recordPaid(r))+" left <small class='muted'>"+tl+"</small></span><span class='spacer'></span>";
     const rb=document.createElement("button"); rb.className="danger"; rb.textContent="Refund"; rb.style.padding="4px 10px";
-    rb.onclick=()=>{ if(needsApproval("refund")){ withApproval("refund","Refund #"+r.number+" "+money(recordPaid(r)),(who)=>{ refundRecord(r); if(who) r.refundBy=who.name; saveDB(DB); }); } else { if(!confirm("Refund #"+r.number+" "+money(recordPaid(r))+" to "+tl+"?")) return; refundRecord(r); saveDB(DB); render(); } };
+    const live=()=>DB.records.find(x=>x.id===r.id);   // a sync may replace every order while a PIN is typed: refund the live one, never the copy this button was drawn from
+    rb.onclick=()=>{ if(needsApproval("refund")){ withApproval("refund","Refund #"+r.number+" "+money(recordPaid(r)),(who)=>{ const o=live(); if(refundRecord(o) && who) o.refundBy=who.name; saveDB(DB); }); } else { if(!confirm("Refund #"+r.number+" "+money(recordPaid(r))+" to "+tl+"?")) return; refundRecord(live()); saveDB(DB); render(); } };
     row.appendChild(rb); wrap.appendChild(row);
     // line-level return: tick the items coming back, refund just their share
     const active=r.lines.filter(l=>!l.returned);
@@ -1261,7 +1317,7 @@ function renderReport(app, station){
         const cb=document.createElement("input"); cb.type="checkbox"; cb.className="retline"; cb.dataset.rec=r.id; cb.dataset.line=l.id;
         lab.appendChild(cb); lab.appendChild(document.createTextNode(l.qty+"× "+l.name+" "+money(l.price*l.qty))); wrap.appendChild(lab); picks.push({cb, id:l.id}); });
       const retBtn=document.createElement("button"); retBtn.textContent="Return selected"; retBtn.style.cssText="padding:4px 10px;margin-top:6px;display:block";
-      retBtn.onclick=()=>{ const ids=picks.filter(x=>x.cb.checked).map(x=>x.id); if(!ids.length){ flash("Tick the items to return"); return; } if(needsApproval("refund")){ withApproval("refund","Return items on #"+r.number,()=>{ returnLines(r, ids); }); } else { returnLines(r, ids); } };
+      retBtn.onclick=()=>{ const ids=picks.filter(x=>x.cb.checked).map(x=>x.id); if(!ids.length){ flash("Tick the items to return"); return; } if(needsApproval("refund")){ withApproval("refund","Return items on #"+r.number,()=>{ returnLines(live(), ids); }); } else { returnLines(live(), ids); } };
       wrap.appendChild(retBtn);
     }
     const ret=r.lines.filter(l=>l.returned); if(ret.length){ const rr=document.createElement("div"); rr.className="muted"; rr.style.marginTop="4px"; rr.textContent="Returned: "+ret.map(l=>l.name).join(", "); wrap.appendChild(rr); }

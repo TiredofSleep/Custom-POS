@@ -15,7 +15,7 @@ For a person or an AI about to change something. Three ways in:
 | What an order costs: discount, tax, total | [pos.html](pos.html): `recordDiscount()`, `lineTaxRate()`, `recordTax()`, `recordTotal()` | [tax-receipt](tests/tax-receipt.js), [tax-class](tests/tax-class.js), [tax-zone](tests/tax-zone.js) |
 | Taking payment | [pos.html](pos.html): `renderCheckout()`, `chargeCardOnce()`, `payAdapter()` | [payments](tests/payments.js), [idempotent-charge](tests/idempotent-charge.js) |
 | Card processing on a server | [payments/pay-server.js](payments/pay-server.js) and [docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md) | [pay-server](tests/pay-server.js) |
-| Refunds and returns | [pos.html](pos.html): `refundRecord()`, `returnLines()` | [line-return](tests/line-return.js) |
+| Refunds and returns | [pos.html](pos.html): `refundRecord()`, `returnLines()`, both over `giveBack()` | [refunds](tests/refunds.js), [line-return](tests/line-return.js) |
 | The end-of-day report | [pos.html](pos.html): `renderReport()` | [report](tests/report.js) |
 | The time clock and the team | [facts/modules/timeclock.js](facts/modules/timeclock.js), [facts/modules/staff.js](facts/modules/staff.js); the screen is `renderTimeclock()` in [pos.html](pos.html) | [facts-clock](tests/facts-clock.js), [timeclock](tests/timeclock.js) |
 | Who may do what | [pos.html](pos.html): `needsApproval()`, `withApproval()`; on the hub, [facts/core/abilities.js](facts/core/abilities.js) | [approvals](tests/approvals.js) |
@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 70 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 251 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 259 |
 
 ## The facts engine
 
@@ -317,6 +317,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **print** | [`print.js`](tests/print.js) | one ticket per order, one tag per piece and one label per bag, every one routed by the order's store and never by the workstation |
 | **quote** | [`quotes.js`](tests/quotes.js) | a draft saved as a quote clears the register, loading it back uses the quote up, and it then rings up like any order |
 | **refund** | [`line-return.js`](tests/line-return.js) | returning one item refunds its share of the total, tax included; the rest of the order stands and the report nets sales, tax and refunds |
+|  | [`refunds.js`](tests/refunds.js) | a refund never gives back more than is left on the order, goes to the payment it came from, and undoes what the sale did to gift cards, points and house accounts; a card refund the processor declines is… |
 | **report** | [`busy-hours.js`](tests/busy-hours.js) | the report buckets sales by hour of day and flags the busiest one |
 |  | [`expenses-pnl.js`](tests/expenses-pnl.js) | net profit is sales less goods, labor and recorded expenses; voiding an expense gives the money back, and both entries are logged |
 |  | [`labor-cost.js`](tests/labor-cost.js) | the report shows labor cost from clocked hours and as a share of sales, and flags it when it runs well past the target |

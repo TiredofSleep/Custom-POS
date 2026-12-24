@@ -2189,3 +2189,21 @@ Two choices are worth keeping:
 - **Labelling touched some 170 files, and none of the code.** A parser compared every file's tokens before and after. Only comments differ.
 
 Reading every function to describe it honestly also turned up faults that a label could only record. They wait for their own change, each with a proof.
+
+---
+
+### 2026-12-24 — Refunds that add up
+
+Reading every function to label it turned up a refund that paid out too much: return one item from an order, then refund the rest, and the
+second refund gave back the whole original payment. Looking for the cause turned up more of them, in both directions. A second press paid
+twice. A card refund the processor declined was written down as given. A sale paid from a gift card refunded the shop's books and not the
+customer's card. A refunded gift card kept its value. A house account already paid off was refunded to nobody. An untaxed item in a mixed
+basket got back a share of somebody else's tax.
+
+They had one root: each refund was worked out from the original payments, not from what the order still held. Now one function does it for both
+buttons. It works out what should have gone back by now, takes off what already has, and sends the difference to the payments that still hold
+it. A retry is then just the same sum again.
+
+Two choices a shop would notice. Returning one item no longer gives back a slice of the tip; the tip goes back with the whole order. And a
+gift card that has been spent from cannot be refunded. `tests/refunds.js` fails 18 checks on the old code, and runs 3,000 random orders
+through returns, declined cards and a final refund, ending each one with exactly what was paid.
