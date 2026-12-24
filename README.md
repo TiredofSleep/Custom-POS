@@ -24,8 +24,8 @@
 
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
-> [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and a
-> payments seam are all live and tested (**144 test suites, zero console errors**). Star/watch to follow along.
+> [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
+> record-only card payments are all live and tested (**144 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -55,18 +55,20 @@ Think **Webflow or Squarespace — but you download and own the actual working c
 
 ## How we keep it free
 
-The software is free and always will be. **We make money only when you do** — through an optional, built-in
-card-payment integration. If you choose to accept card payments, you sign up through our processor partner and
-we earn a small share of the processing that already costs you money no matter whose POS you use. Don't want
-card payments? The POS is still 100% free and fully yours. **No paywalls, no feature gates, no subscription.**
+The software is free and always will be. **Today you run cards on your own card machine, and customPOS records the
+sale.** Charging a card from inside customPOS is still to come.
+
+We can also introduce you to our card-processing partner. If you sign up with them, they pay us a share of what they
+earn, and that is the only way we make money. The quote and the approval come from them. Cash only, or happy with the
+processor you have? The POS is still 100% free and fully yours. **No paywalls, no feature gates, no subscription.**
+Questions, or a card statement you want looked over: [custompos.org/contact.html](https://custompos.org/contact.html).
 
 > *Software is free. Knowledge is free.* This project is a deliberate stance on how technology — and AI — should
 > serve people: by helping them **own** their tools, not rent them.
 
-The card-payment module the free model rests on has a **validated blueprint** in
-[docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md) — a processor-agnostic interface with a certified
-CardConnect/CardPointe reference adapter, PCI-safe by design (**the browser never touches a card number**;
-credentials live only on the business's own server, never in the downloaded file).
+The plan for charging cards is written down in [docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md). In that design the
+browser never handles a card number, and a shop's processor credentials live only on its own server, never in the
+downloaded file.
 
 ## Who it's for
 
@@ -129,7 +131,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   monetization story, and the trust FAQ every owner asks. One self-contained file, light/dark.
 - ✅ **Config-driven engine** — [`pos.html`](pos.html), one self-contained file. Everything below runs on it **by
   config alone** — a cleaner, a diner, a shop, and a salon on the exact same code:
-  - **Money:** cash + change, cards (PCI-safe), **house accounts (A/R)**, sales tax, **discounts + coupon codes**,
+  - **Money:** cash + change, cards (run on your own card machine, recorded here), **house accounts (A/R)**, sales tax, **discounts + coupon codes**,
     tips + commission, deposits, **split checks**, **refunds/voids**, printable receipts.
   - **Back office:** **end-of-day Z-report** (by tender / category), **cash-drawer count**, **labor hours**,
     **sales history** day by day, reorder + A/R statements.
@@ -160,18 +162,15 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   built right into the builder** (your catalog, inventory, staff and customers fold straight into the POS you're
   building — migrated customers are even seeded into the downloaded app on first open), and a **standalone page**
   [`migrate.html`](migrate.html) that downloads a clean customPOS bundle (JSON + CSVs) for an existing install.
-- ✅ **Payments** — a processor-agnostic interface. Out of the box, with no processor connected, a card sale is
-  **recorded** on the order (books and drawer stay right) — it never fakes an approval or a card number. The
-  certified CardConnect/CardPointe adapter ([docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md)) swaps in on your
-  own server to actually charge cards.
-  Onboarding a new merchant is one command: [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) runs
-  the full Fiserv Integration-Validation transaction gauntlet against your UAT credentials and prints every
-  retref mapped to the form's boxes (credentials come from env vars — no secrets in the repo).
-- ✅ **Payments service (any POS)** — [`payments/pay-server.js`](payments/pay-server.js): a standalone,
-  zero-dependency card-processing microservice. Gives customPOS *or a third-party POS* certified CardConnect
-  payments behind one neutral REST API (`/charge`, `/refund`, `/void`, `/inquire`, terminal + hosted-tokenizer) —
-  PCI SAQ-A (card data never touches it), a shared-key gate, and a simulator so you can integrate before any
-  merchant account exists. Full guide: [`payments/README.md`](payments/README.md).
+- 🚧 **Payments** — a card sale is **recorded** on the order, so the books and the drawer stay right. You run the card on
+  your own machine; the POS charges nothing and never makes up an approval or a card number. **Not finished:** connecting
+  the POS to a processor. The interface for it and a CardConnect/CardPointe design, modeled on a separate shop
+  integration, are in [docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md).
+- 🚧 **Payments service (for developers)** — [`payments/pay-server.js`](payments/pay-server.js): a standalone Node service
+  with one small REST API (`/charge`, `/refund`, `/void`, `/inquire`, terminal + hosted-tokenizer) and a simulator. The
+  test suite runs it against the simulator only, and customPOS does not use it yet. Try it on your own processor test
+  account before any real money. [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) separately runs the
+  processor's test list against that account. Guide: [`payments/README.md`](payments/README.md).
 - ✅ **Multi-device hub** — [`hub.js`](hub.js), a zero-dependency Node sync server so several devices (each a
   different station) share one live POS. Sync is opt-in (`?hub=…`); the downloaded POS is fully local otherwise.
 - ✅ **One-click build** — `node build.js` → `dist/custompos.html`, a single self-contained file that runs the
