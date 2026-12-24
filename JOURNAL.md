@@ -2089,3 +2089,22 @@ and the fetched-over-http paths, that Backroad is rendered unverified *despite* 
 
 Still open: a site's own page still carries its own `verified` (today it honestly defaults to false), and the hub does not yet *sign* the
 authority list — a determined host could serve a forged `verified-sites.json`. Signing the list is the next hardening step.
+
+---
+
+### 2026-12-24 — The CRM layer begins: the merchant book of record
+
+Three libraries already touched a merchant from different angles — `lead.js` builds one routeable lead, `pipeline.js` rolls a bag of them
+up for the office, `reconcile.js` verifies them from settlement — but nothing *held* a merchant over time. The pipeline screen ran on a
+hand-written DEMO array; there was no place to add a merchant, move them through the funnel, or write down that you called them Tuesday. So
+the CRM: `packs/shared/crm.js`, the system of record the other three read from.
+
+It is deliberately thin and composes by sharing a shape, not by adding one. A CRM record simply *is* a `lead.js` lead plus a stable `id`, an
+`updated` stamp, and a dated `activity` trail — so `HubPipeline.summarize(book)` and `HubReconcile.reconcile(book, …)` take a CRM book
+directly, no adapter, proven in the test's composition checks. `add` is strict (no nameless or volume-less merchant enters the book);
+`setStage` moves a merchant through the pipeline's own vocabulary (new → submitted → boarded → live · declined), appending a dated from/to
+history entry, refusing a typo'd stage, and treating a move to the current stage as a no-op so the trail doesn't fill with noise; `addNote`
+writes a dated note; `get`/`history`/`search` are forgiving so a messy book never crashes the screen. Whole cents, no money math, no rate.
+
+Five proofs, ten negative controls, each naming the failure it prevents, plus the two composition checks. 133 suites green. Next: the CRM
+screen, so the pipeline and the settlement reconciliation read a real book instead of a demo array.

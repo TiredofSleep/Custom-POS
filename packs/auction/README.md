@@ -30,6 +30,7 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 | `../shared/volume.js` | A site's sales → estimated monthly/annual card volume | `tests/auction-volume.js` |
 | `../shared/lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever); `markSubmitted` stakes the dated claim | `tests/auction-lead.js`, `tests/auction-board.js` |
 | `../shared/submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic; no sensitive data) | `tests/auction-submit.js` |
+| `../shared/crm.js` | The merchant book of record under the pipeline: add a merchant, move them through the funnel with a dated history, add notes, search. A CRM record IS a lead, so pipeline/reconcile read it with no adapter | `tests/auction-crm.js` |
 | `../shared/pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution) | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
 | `../shared/reconcile.js` + `reconcile.html` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume. The screen is the office tool: paste the processor&rsquo;s residual statement, see who is verified / the variance / the residual owed / boarded merchants missing from the statement, and export the hub-verified host list the public badge should trust | `tests/auction-reconcile.js`, `tests/auction-reconcile-screen.js` |
 | `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
@@ -50,7 +51,7 @@ only on the processor's own secure application). `verified` is set only from a r
 
 ### Adding another vertical
 Only `feemath.js` and the auction pages are auction-specific. `feed.js`, `volume.js`, `lead.js`, `submit.js`,
-`pipeline.js` and `reconcile.js` are already vertical-blind and live in [`packs/shared/`](../shared/). A new vertical writes a *listing adapter* (its data → the generic feed)
+`crm.js`, `pipeline.js` and `reconcile.js` are already vertical-blind and live in [`packs/shared/`](../shared/). A new vertical writes a *listing adapter* (its data → the generic feed)
 and *its own pricing math if any* — then inherits the whole forecast → referral → pipeline → reconcile → verified →
 residual back half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
 
