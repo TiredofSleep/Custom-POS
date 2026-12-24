@@ -167,11 +167,13 @@ at once) and to handle `partial` and `unknown`.
 
 - **It has never talked to the real processor.** The look-up, the cancel and the terminal's messages are tested on a
   stand-in. Try each on a processor test account, and pull the network cable in the middle of a charge.
-- **Part approvals are unproven.** We expect the approved amount in the `amount` field, as dollars (`"5.00"`) or whole
-  cents (`"500"`). If it is missing or unreadable the answer is `unknown`, never `approved`.
+- **Part approvals are unproven.** They happen only if the merchant account allows them. We read the approved figure from
+  `amount`, as dollars (`"5.00"`) or whole cents (`"500"`), and check a short one against the processor's own record before
+  saying `partial`. If it is missing or cannot be confirmed the answer is `unknown`, never `approved`.
 - **An `unknown` waits for someone.** The service lists open ones when it starts and looks again when asked with the same
   key. It does not look again on its own.
-- **A lost refund needs a person** to check with the processor.
+- **A lost refund needs a person** to check with the processor. Giving refunds their own order number might let the service
+  look one up; try that on a test account first.
 
 ---
 

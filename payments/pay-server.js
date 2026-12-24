@@ -137,7 +137,7 @@ const cardconnect = {
     if (o.ecomind) body.ecomind = o.ecomind;                             // 'E' e-commerce · 'R' recurring
     if (o.cof) { body.cof = o.cof; body.cofscheduled = o.cofscheduled || 'N'; }   // 'C' customer- / 'M' merchant-initiated
     const r = await httpsJson('PUT', gwHost(), '/cardconnect/rest/auth', { Authorization:authHeader() }, body);
-    return readAnswer('charge', r, amountCents);
+    return this._sure(readAnswer('charge', r, amountCents), orderid, amountCents);
   },
   async refund(ref, amountCents){
     const body = { merchid:CP.mid, retref:ref };
@@ -167,6 +167,15 @@ const cardconnect = {
     if (!all.length) return { is:'none' };
     const no = all.filter(t => t.respstat === 'C').pop();
     return no ? { is:'declined', txn:no } : { is:'silent' };
+  },
+  // a reply that says less was approved is checked against the processor's own record before anyone is told: a misread amount must not
+  // look like a short payment, and nothing is cancelled on one reply
+  async _sure(out, orderid, amountCents){
+    if (out.status !== 'partial') return out;
+    await pause(WAIT.look);
+    const q = await this._look(orderid), seen = q.is === 'approved' ? normalize('charge', q.txn, amountCents) : null;
+    if (seen && seen.status !== 'unclear') return seen;
+    return { status:'unknown', ref:out.ref, message:'The card was approved, maybe for less than asked, and the amount could not be confirmed. Do NOT charge it again. Check order ' + orderid + ' with the processor.' };
   },
   // cancel by our order id; the processor's rule is to ask up to three times: voided · none · silent
   async _cancel(orderid){
@@ -209,9 +218,10 @@ const cardconnect = {
     const r = await httpsJson('POST', TERM.host, '/api/v4/authCard', { Authorization:TERM.key, 'X-CardConnect-SessionKey':this._sk }, { merchantId:CP.mid, hsn:TERM.hsn, orderId:orderid, amount:amountCents, capture:true }, WAIT.terminal);
     const out = readAnswer('charge', r, amountCents);
     if (out.status !== 'approved' && out.status !== 'partial') this._sk = null;   // a session that went stale is opened afresh next time
-    // the terminal answers its own troubles in errorMessage, sometimes after the bank has said yes, so none of them means "not charged"
+    // the terminal answers its own troubles in errorMessage, sometimes after the bank has said yes (with that approval tucked inside the
+    // reply), so none of them means "not charged": the processor's record decides
     if (r.json && r.json.errorMessage && !r.json.respstat) return { status:'unclear', over:true, message:String(r.json.errorMessage), cancelled:/cancel/i.test(r.json.errorMessage) };
-    return out;
+    return this._sure(out, orderid, amountCents);
   },
   tokenizer(){
     // the hosted iFrame the POS embeds so card data goes straight to the processor (SAQ-A)

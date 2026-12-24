@@ -22,8 +22,8 @@ function decide(how, body, asked, res, req) {
   if (/never/.test(how)) return req.socket.destroy();                                 // not charged, answer lost
   if (/retry/.test(how)) { keep(); return say({ respstat: 'B', respcode: '62', resptext: 'Timed out' }); }
   if (/bad/.test(how)) return say({ message: 'bad request' }, 400);
-  if (/cancel/.test(how)) { if (/yes/.test(how)) keep(); return say({ errorCode: 8, errorMessage: 'Command cancelled' }, 500); }
-  keep(); say(/noamount/.test(how) ? Object.assign({}, t) : t);
+  if (/cancel/.test(how)) { if (/yes/.test(how)) keep(); return say(Object.assign({ errorCode: 8, errorMessage: 'Authorization cancelled' }, /yes/.test(how) ? { authResponse: t } : {}), 500); }   // the real approval can sit inside a cancelled reply
+  keep(); say(/misread/.test(how) ? Object.assign({}, t, { amount: '0.50' }) : t);     // misread: the reply shows less than the processor's own record
 }
 const processor = http.createServer((req, res) => {
   let b = ''; req.on('data', d => b += d); req.on('end', () => {
@@ -32,7 +32,7 @@ const processor = http.createServer((req, res) => {
     if (/\/rest\/auth$/.test(u)) return decide(body.account, body, Math.round(Number(body.amount) * 100), res, req);
     if (/authCard$/.test(u)) return decide(P.next, body, body.amount, res, req);
     if (/\/connect$/.test(u)) { res.setHeader('X-CardConnect-SessionKey', 'S1;expires=x'); return res.end('{}'); }
-    if (/inquireByOrderid/.test(u)) { P.looks++; const hit = P.held.filter(t => t.orderid === u.split('/')[4]); return res.end(JSON.stringify(hit.length ? hit : none)); }
+    if (/inquireByOrderid/.test(u)) { P.looks++; const hit = P.held.filter(t => t.orderid === u.split('/')[4]); return res.end(JSON.stringify(hit.length === 1 ? hit[0] : hit.length ? hit : none)); }
     if (/voidByOrderId$/.test(u)) { P.cancels++; const hit = P.held.find(t => t.orderid === body.orderid); if (!hit) return res.end(JSON.stringify(none)); hit.setlstat = 'Voided'; return res.end(JSON.stringify({ respstat: 'A' })); }
     if (/\/refund$/.test(u)) { P.refunds.push(body); if (/lost/.test(body.retref)) return req.socket.destroy(); return res.end(JSON.stringify({ respstat: 'A', retref: 'F1', amount: body.amount })); }
     res.statusCode = 404; res.end();
@@ -90,6 +90,8 @@ async function prove(src) {
   r['every attempt has its own order number'] = new Set(P.auths.map(x => x.orderid || x.orderId)).size === P.auths.length && P.auths.every(x => /^(?=.*[A-Z])[A-Z0-9]{16}$/.test(x.orderid || x.orderId));
 
   a = await pay('half', 1250); r['a part approval says what was taken and what is left'] = a.status === 'partial' && a.amountCents === 625 && a.requestedCents === 1250 && a.remainingCents === 625;
+  a = await pay('misread', 1250); r['a short amount in the reply is checked first, and the processor\'s record wins'] = a.status === 'approved' && a.amountCents === 1250;
+  P.down = true; a = await pay('half', 1250); P.down = false; r['a short amount nobody can confirm is "unknown"'] = a.status === 'unknown' && /Do NOT/.test(a.message);
   a = await pay('half lost', 1250); r['a part approval found by looking is still partial'] = a.status === 'partial' && a.amountCents === 625;
   c = P.cancels; a = await pay('noamount'); r['an approval with no amount is "unknown", not full payment, and is not cancelled'] = a.status === 'unknown' && P.cancels === c;
 
@@ -121,6 +123,7 @@ const PLANTS = [
   ['a part approval says what was taken and what is left', 'else if (got < askedCents) partial(out, askedCents);', ''],
   ['an approval with no amount is "unknown", not full payment, and is not cancelled', "if (got == null || (got === 0 && askedCents > 0)) {", 'if (got == null) out.amountCents = askedCents; if (false) {'],
   ['not charged, answer lost: it says so, whatever letter comes with "not found"', "t && !/not found/i.test(String(t.resptext || ''))", 't'],
+  ['a short amount in the reply is checked first, and the processor\'s record wins', "if (out.status !== 'partial') return out;", 'return out;'],
   ['terminal: a cancelled tap takes nothing, even if the bank had said yes', "if (q.is === 'approved' && !cancelled) {", "if (q.is === 'approved') {"],
   ['the wrong key, or a service with no key, moves no money', 'if (!KEY) return false;', 'if (!KEY) return true;'],
 ];
