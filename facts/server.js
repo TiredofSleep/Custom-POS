@@ -196,9 +196,10 @@ if (require.main === module) {
   if (!host || host[0] === '-') usage('--host needs an address');
   /* --with-blob: the repo's hub.js answers everything outside /v2/ (records as blobs, and the app's files) — one hub for both */
   const fallback = a.indexOf('--with-blob') >= 0 ? (function () { const blob = require('../hub.js'), h = blob.server.listeners('request')[0]; return function (req, res) { h(req, res); }; })() : null;
-  /* the modules this hub runs — the staff (with the PIN the hub checks) and the time clock. Without them a hub would judge nobody
-     (stage-2 review: the documented command ran with no rules at all, because only the tests passed modules) */
-  const modules = [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK];
+  /* the modules this hub runs — the staff (with the PIN the hub checks), the time clock, and the auction lots (the one hub judges all
+     three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
+     tests passed modules) */
+  const modules = [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/lots').LOTS];
   startHubServer({ db: db, port: +port, host: host, fallback: fallback, modules: modules })
     .then(function (s) { console.log('facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });

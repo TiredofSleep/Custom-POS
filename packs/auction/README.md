@@ -33,7 +33,7 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 | `../shared/pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution) | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
 | `../shared/reconcile.js` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume | `tests/auction-reconcile.js` |
 | `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
-| `hibid.js` + `catalog.html` | **Feed HiBid without leaving it.** Clerk lots on unlimited free workstations (live hub sync), then export ONE configurable HiBid / Auction Flex upload (+ a lot-numbered photo plan); import an existing catalog back in | `tests/hibid.js`, `tests/auction-catalog.js` |
+| `hibid.js` + `catalog.html` | **Feed HiBid without leaving it.** Clerk lots on unlimited free workstations, then export ONE configurable HiBid / Auction Flex upload (+ a lot-numbered photo plan); import an existing catalog back in. **Live sharing is the v2 facts module** (`facts/modules/lots.js`): field-by-field merge, a withdrawal that is kept and can be restored, and lots keyed by their own id so a reused number is flagged, not merged. v1 (no key) stays the free single-workstation / plain-hub path. | `tests/hibid.js`, `tests/auction-catalog.js`, `tests/auction-facts-catalog.js`, `facts/test/lots-module.test.js` |
 | `index.html` | The guided demo front door | `tests/auction-index.js` |
 
 ### Running the demo
@@ -65,9 +65,14 @@ a seller console, with lot photos in a **ZIP named by lot number**. So the bridg
 **format-flexible** in both directions.
 
 **The workflow it unlocks — one paid upload account, unlimited free clerking stations:**
-1. Open [`catalog.html`](catalog.html) on every data-entry computer. Point them all at one hub
-   (`node hub.js`, then `catalog.html?hub=<url>`), and they share **one live lot list** — the same sync protocol the
-   POS uses (records merged by id, newer-stamp-wins; absence never deletes).
+1. Open [`catalog.html`](catalog.html) on every data-entry computer and share **one live lot list**. Two ways:
+   - **Live sharing (v2, best for several stations):** run the facts hub (`node facts/server.js`), enroll each
+     workstation once for its own key, and enter the hub address + this station's name + key. Edits merge **field by
+     field** (two clerks on one lot both keep their edit), a withdrawal is kept and can be restored, and a lot is keyed
+     by its own id — so two clerks who reuse a number get **both lots and a flagged clash**, never a silent merge. A lost
+     workstation is cut off on its own (its key revoked), without disturbing the others.
+   - **Free & solo (v1):** leave the key blank to clerk on one computer, or point several at a plain `node hub.js`
+     (`catalog.html?hub=<url>`) and **merge** each station's export at the end.
 2. Clerks enter lots from anywhere — unlimited free stations.
 3. One person picks a column template (**Auction Flex 360 / HiBid / generic**, every header editable to match the
    real template), downloads the **lots CSV** and the **lot-numbered photo checklist**, and uploads through the

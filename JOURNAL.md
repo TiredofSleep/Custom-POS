@@ -2023,3 +2023,25 @@ a fault this repo had without knowing it: when a manager voided a shift that was
 voided shift, and they showed as off the clock, with that shift missing from their hours. No screen here can void a
 shift yet, so nobody will have met it from one. It has a test now. The list is in
 [docs/V2-MODULAR-IMPORT.md](docs/V2-MODULAR-IMPORT.md), Part 3b, section 8.
+
+---
+
+### 2026-12-24 — The auction catalog page learns to share the real way
+
+The module was proven; now the page uses it. `packs/auction/catalog.html` gained a second sync mode. Leave the key blank and nothing
+changes — it is still the free, single-workstation page, or several tabs pointed at a plain `node hub.js`, merged at the end. Fill in the
+hub address, this workstation's name, and the key it was enrolled with, and the same page runs on the v2 facts engine instead: each lot
+keyed by its own id, edits recorded field by field as `lot.set`, a removal recorded as `lot.withdraw` (kept, restorable), the catalog read
+back from the fold. The engine loads from the hub's own `/facts.bundle.js` the moment shared mode is asked for, so the free path never
+pays for code it doesn't run, and the existing v1 browser proof still passes untouched.
+
+Connecting is the same safe step as the POS, and we chose it deliberately over a single shared password: every workstation is enrolled for
+its own key, so a lost tablet is cut off on its own without resetting everyone else, and the hub only ever stores a scrambled fingerprint
+of each key. One change to the shared server made it real: the documented hub (`node facts/server.js`) now mounts the lots module
+alongside staff and the time clock — one hub judges all three.
+
+A new browser proof (`tests/auction-facts-catalog.js`) drives two real enrolled workstations against one live facts hub, through the
+actual page: a lot entered on one appears on the other with its price carried as whole cents and shown back in dollars; an edit crosses;
+two workstations that reuse one lot number keep BOTH lots and the page shows the clash; a withdrawal on one removes that lot on the other
+while the other same-numbered lot stays. Its guard — a lot nobody entered never appears — is the test that proves the rest aren't lying.
+131 suites green, zero console errors.

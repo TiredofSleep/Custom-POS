@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auction Catalog — customPOS</title>
 <meta name="description" content="Clerk an auction's lots across as many free workstations as you want, synced live through one hub, then export one HiBid / Auction Flex upload. Part of the customPOS auction pack.">
-<!-- The lot-cataloging front end: many free workstations enter lots into one live catalog (optional hub sync, the
-     same protocol as the POS), then ONE person exports a HiBid/Auction-Flex-shaped CSV + a lot-numbered photo plan
-     and uploads it through the single paid HiBid account. Import pulls an existing catalog back in. All in-browser.
-     Engine: packs/auction/hibid.js (HubHiBid). -->
+<!-- The lot-cataloging front end: many free workstations enter lots into one live catalog, then ONE person exports a
+     HiBid/Auction-Flex-shaped CSV + a lot-numbered photo plan and uploads it through the single paid HiBid account.
+     Import pulls an existing catalog back in. All in-browser.
+     Two sync modes: (v2) live sharing on the facts engine — enroll each workstation, edits merge field by field, lots
+     keyed by their own id, a withdrawal kept/restorable (facts/modules/lots.js, loaded from <hub>/facts.bundle.js);
+     (v1) no key → the free single-workstation / plain `node hub.js` /api/db path, unchanged.
+     Engines: packs/auction/hibid.js (HubHiBid, CSV/validation) + globalThis.CustomPOSFacts (v2 sync). -->
 <style>
   :root{ --brand:#7a1fa0; --brand-ink:#fff;
     --bg:#0e0f13; --surface:#16181f; --surface-2:#1e212b; --line:#2a2e39; --ink:#eceef3; --dim:#98a1b0; --good:#2ea043; --warn:#e3b341; --bad:#e5484d;
@@ -64,12 +67,15 @@
   <div class="card">
     <div class="row" style="gap:16px">
       <label class="f">Sale name <input id="saleName" placeholder="e.g. Hill Estate — Sat" style="width:220px"></label>
-      <label class="f">Shared hub (optional) <input id="hubUrl" placeholder="https://your-hub  — leave blank to work solo" style="width:300px"></label>
+      <label class="f">Shared hub (optional) <input id="hubUrl" placeholder="https://your-hub  — leave blank to work solo" style="width:260px"></label>
+      <label class="f">This workstation <input id="stationName" placeholder="e.g. counter" style="width:130px"></label>
+      <label class="f">Workstation key <input id="stationToken" placeholder="paste the key" style="width:170px"></label>
       <button class="mini" id="connectBtn" style="align-self:end">Connect</button>
       <span class="spacer"></span>
       <span class="pill" id="lotCount">0 lots</span>
     </div>
-    <p class="hint">A hub lets several computers feed one catalog live — run <code>node hub.js</code> on any always-on machine and put its address here (or open this page with <code>?hub=…</code>). No hub? You can still catalog here and <b>merge</b> each station's export at the end.</p>
+    <p class="hint"><b>Live sharing (v2):</b> run the facts hub (<code>node facts/server.js</code>), enroll each workstation once for its own key, and put the hub address + this workstation&rsquo;s name + key here — every computer then shares one live catalog, and a lost workstation is cut off on its own. <b>Free &amp; solo (v1):</b> leave the key blank to work on this one computer (or point several at a plain <code>node hub.js</code> and <b>merge</b> each station&rsquo;s export at the end). Open with <code>?hub=…</code> to prefill.</p>
+    <p class="hint" id="clashLine" style="margin-top:0"></p>
   </div>
 
   <h2>Lots</h2>
@@ -189,12 +195,90 @@ var sync = {
 };
 function status(){
   var dot = $("syncDot"), lab = $("syncLabel");
+  if(FACTS.on || FACTS.lastErr){
+    if(FACTS.lastErr){ dot.className = "dot err"; lab.textContent = "hub unreachable"; }
+    else { dot.className = "dot on"; lab.textContent = "live (shared)"; }
+    return;
+  }
   if(!sync.on){ dot.className = "dot off"; lab.textContent = "standalone"; }
   else if(sync.lastErr){ dot.className = "dot err"; lab.textContent = "hub unreachable"; }
   else { dot.className = "dot on"; lab.textContent = "synced"; }
 }
 var pushTimer = null;
 function schedulePush(){ saveLocal(); if(!sync.on) return; if(pushTimer) clearTimeout(pushTimer); pushTimer = setTimeout(function(){ sync.push(); }, 400); }
+
+/* ================= FACTS MODE (v2): the shared catalog as facts (facts/modules/lots.js) =================
+   On when a hub URL + this workstation's name + its key are set and the engine loads from the hub. Each lot keeps its own
+   id (lot.id, minted locally) — the lot NUMBER is just a field, so two clerks' separate "101"s are both kept and the clash
+   is shown, never merged. Edits record a lot.set (field by field; dollars → whole cents); removing records a lot.withdraw.
+   The catalog is read back from the fold. v1 (no key) is untouched: the free, single-workstation / plain-hub path. */
+var FMONEY = { startBid:"startBidCents", estLow:"estLowCents", estHigh:"estHighCents", reserve:"reserveCents" };
+function toCents(v){ v = Number(v); return (Number.isFinite(v) && v >= 0) ? Math.round(v*100) : null; }
+function centsToDollars(c){ c = Number(c)||0; return c ? c/100 : ""; }
+/* a valid facts `set` from a lot's on-screen fields — anything the module would refuse is simply left out (never thrown) */
+function factSet(lot, keys){
+  var set = {};
+  keys.forEach(function(k){
+    if(FMONEY[k]){ var c = toCents(lot[k]); if(c != null && lot[k] !== "" && lot[k] != null) set[FMONEY[k]] = c; return; }
+    if(k === "qty"){ var q = Math.round(Number(lot.qty)); if(Number.isFinite(q) && q >= 1) set.qty = q; return; }
+    if(k === "lotNo"){ set.lotNo = String(lot.lotNo == null ? "" : lot.lotNo); return; }
+    if(k === "title"){ if(String(lot.title||"").trim() !== "") set.title = lot.title; return; }
+    var v = lot[k]; if(typeof v === "string") set[k] = v;   // description / category / consignor (empty allowed)
+  });
+  return set;
+}
+var FACTS = { on:false, lastErr:false, F:null, st:null, remote:null, timer:null, dirty:{}, dtimer:{} };
+FACTS.wanted = function(){ return !!(sync.url() && $("stationName").value.trim() && $("stationToken").value.trim()); };
+FACTS.loadBundle = function(url){ return new Promise(function(res, rej){
+  if(globalThis.CustomPOSFacts) return res(globalThis.CustomPOSFacts);
+  var s = document.createElement("script"); s.src = url.replace(/\/$/,"") + "/facts.bundle.js";
+  s.onload = function(){ globalThis.CustomPOSFacts ? res(globalThis.CustomPOSFacts) : rej(new Error("engine missing")); };
+  s.onerror = function(){ rej(new Error("could not load the engine from the hub")); };
+  document.head.appendChild(s);
+}); };
+FACTS.start = async function(){
+  if(this.timer){ clearInterval(this.timer); this.timer = null; }
+  if(this.st){ try{ this.st.close(); }catch(e){} this.st = null; }
+  this.on = false; this.lastErr = false; if(sync.timer){ clearInterval(sync.timer); sync.timer = null; } sync.on = false;
+  var url = sync.url(), name = $("stationName").value.trim(), token = $("stationToken").value.trim();
+  try{
+    var F = await this.loadBundle(url); this.F = F;
+    var store = await F.browserStore.openBrowserStore(name, { prefix:"custompos-auction-" });
+    var st = F.station.makeStation({ id:name, persist:store }); st.setAccess(token);
+    this.remote = F.http.httpHub(url); F.http.attach(st, this.remote); this.st = st; this.on = true;
+    try{ localStorage.setItem("custompos_hub", url); localStorage.setItem("custompos_station", name); }catch(e){}
+    await this.pull();
+    var self = this; this.timer = setInterval(function(){ self.pull(); }, 2500);
+  }catch(e){ this.on = false; this.lastErr = true; }
+  status();
+};
+FACTS.stop = function(){ if(this.timer){ clearInterval(this.timer); this.timer = null; } if(this.st){ try{ this.st.close(); }catch(e){} } this.st = null; this.on = false; };
+FACTS.pull = async function(){ if(!this.on) return; try{ await this.F.sync.pullAsync(this.st, this.remote); this.lastErr = false; this.render(); }catch(e){ this.lastErr = true; } status(); };
+FACTS.record = function(type, p){ try{ this.st.record(type, p.lotId, p, { actor:null }); return true; }catch(e){ this.lastErr = true; return false; } };
+FACTS.pushLot = function(lot){ var set = factSet(lot, COLS.map(function(c){ return c.k; })); this.record("lot.set", { lotId:lot.id, set:set }); };
+FACTS.pushField = function(lot, key){
+  var id = lot.id; (this.dirty[id] = this.dirty[id] || {})[key] = 1;
+  var self = this; if(this.dtimer[id]) clearTimeout(this.dtimer[id]);
+  this.dtimer[id] = setTimeout(function(){
+    var keys = Object.keys(self.dirty[id] || {}); delete self.dirty[id]; delete self.dtimer[id];
+    var set = factSet(lot, keys); if(Object.keys(set).length) self.record("lot.set", { lotId:id, set:set }); self.pull();
+  }, 500);
+};
+FACTS.withdraw = function(lot){ this.record("lot.withdraw", { lotId:lot.id }); this.pull(); };
+FACTS.render = function(){
+  var ae = document.activeElement;
+  if(ae && ae.closest && ae.closest("#lotsBody")) return;   // don't clobber an input being typed in; the next pull re-renders
+  var v = this.F.lots.fold(this.st.log.all());
+  var byId = {}; v.active.forEach(function(x){ byId[x.lotId] = x; });
+  var order = state.lots.map(function(r){ return r.id; }).filter(function(id){ return byId[id]; });
+  Object.keys(byId).forEach(function(id){ if(order.indexOf(id) < 0) order.push(id); });
+  state.lots = order.map(function(id){ var x = byId[id]; return { id:x.lotId, type:"lot", upd:0,
+    lotNo:x.lotNo||"", title:x.title||"", description:x.description||"", category:x.category||"",
+    qty:(x.qty!=null?x.qty:1), startBid:centsToDollars(x.startBidCents), estLow:centsToDollars(x.estLowCents),
+    estHigh:centsToDollars(x.estHighCents), reserve:centsToDollars(x.reserveCents), consignor:x.consignor||"" }; });
+  renderLots(); refreshSummary();
+  var cl = $("clashLine"); if(cl) cl.innerHTML = v.notes.length ? ('<span style="color:var(--warn)">\u26a0 ' + v.notes.map(function(n){ return esc(n.why); }).join("; ") + '</span>') : "";
+};
 
 /* ================= LOT TABLE ================= */
 var COLS = [
@@ -214,22 +298,23 @@ function renderLots(){
       inp.addEventListener("input", function(){
         var v = inp.value;
         if(c.t==="num"){ lot[c.k] = (v===""?"":Number(v)); } else { lot[c.k] = v; }
-        lot.upd = hlcNow(); schedulePush(); refreshSummary();
+        if(FACTS.on){ FACTS.pushField(lot, c.k); } else { lot.upd = hlcNow(); schedulePush(); }
+        refreshSummary();
       });
       td.appendChild(inp); tr.appendChild(td);
     });
     var rm = document.createElement("td");
     var b = document.createElement("button"); b.className = "mini"; b.textContent = "✕"; b.title = "Remove lot";
     b.addEventListener("click", function(){
+      if(FACTS.on){ FACTS.withdraw(lot); }   // a withdrawal is kept in history and reaches every station (can be restored)
       state.lots = state.lots.filter(function(x){ return x!==lot; });
       saveLocal(); renderLots(); refreshSummary();
-      if(sync.on){ /* a removed lot stays as a stamped tombstone on this station's next push only if we modeled deletes; v1 leaves it local */ }
     });
     rm.appendChild(b); tr.appendChild(rm);
     body.appendChild(tr);
   });
 }
-$("addLot").addEventListener("click", function(){ var l = newLot(); state.lots.push(l); saveLocal(); renderLots(); refreshSummary(); schedulePush(); });
+$("addLot").addEventListener("click", function(){ var l = newLot(); state.lots.push(l); saveLocal(); renderLots(); refreshSummary(); if(FACTS.on){ FACTS.pushLot(l); } else { schedulePush(); } });
 
 /* ================= SUMMARY / VALIDATION ================= */
 function cleanLotsForExport(){ return state.lots.map(lotFieldsOnly); }
@@ -292,14 +377,20 @@ $("impFile").addEventListener("change", function(ev){ var f = ev.target.files &&
 $("impApply").addEventListener("click", function(){
   var lots = impState.lastLots || [];
   if(!lots.length){ return; }
-  // merge imported lots (deduped by lot number) onto the current catalog
-  var merged = HB.mergeLots(cleanLotsForExport(), lots);
-  // rebuild records, keeping ids for lots we already had (matched by lot number)
+  // keep ids for lots we already had (matched by lot number)
   var byNo = {}; state.lots.forEach(function(r){ if(r.lotNo) byNo[norm(r.lotNo)] = r; });
-  state.lots = merged.map(function(m){ var ex = m.lotNo ? byNo[norm(m.lotNo)] : null;
-    if(ex){ HB.FIELD_KEYS.forEach(function(k){ if(m[k]!=null) ex[k] = m[k]; }); ex.upd = hlcNow(); return ex; }
-    return newLot(m); });
-  saveLocal(); renderLots(); refreshSummary(); schedulePush();
+  if(FACTS.on){
+    // record each imported lot as a lot.set (its own id; a matched number reuses that lot's id)
+    lots.forEach(function(m){ var ex = m.lotNo ? byNo[norm(m.lotNo)] : null; var lot = ex || newLot({});
+      HB.FIELD_KEYS.forEach(function(k){ if(m[k]!=null) lot[k] = m[k]; }); FACTS.pushLot(lot); });
+    FACTS.pull();
+  } else {
+    var merged = HB.mergeLots(cleanLotsForExport(), lots);
+    state.lots = merged.map(function(m){ var ex = m.lotNo ? byNo[norm(m.lotNo)] : null;
+      if(ex){ HB.FIELD_KEYS.forEach(function(k){ if(m[k]!=null) ex[k] = m[k]; }); ex.upd = hlcNow(); return ex; }
+      return newLot(m); });
+    saveLocal(); renderLots(); refreshSummary(); schedulePush();
+  }
   $("impText").value = ""; $("impMaps").innerHTML = ""; $("impReport").textContent = "Added."; impState = { headers:[], mapping:null };
 });
 
@@ -333,20 +424,28 @@ $("dlPhotos").addEventListener("click", function(){
   download(saleSlug()+"-photo-checklist.csv", csv, "text/csv");
 });
 $("dlJson").addEventListener("click", function(){ download(saleSlug()+"-catalog.json", JSON.stringify({ format:"custompos-auction-catalog", version:"1", sale:$("saleName").value, lots:cleanLotsForExport() }, null, 2), "application/json"); });
-$("connectBtn").addEventListener("click", function(){ sync.start(); });
+$("connectBtn").addEventListener("click", function(){ if(FACTS.wanted()){ FACTS.start(); } else { FACTS.stop(); sync.start(); } });
+if(typeof window !== "undefined") window.addEventListener("pagehide", function(){ FACTS.stop(); });
 
 /* ================= BOOT ================= */
 (function boot(){
   loadLocal();
-  // hub from ?hub= or a remembered one
-  var hub = ""; try{ hub = new URL(location.href).searchParams.get("hub") || localStorage.getItem("custompos_hub") || ""; }catch(e){}
+  // hub + workstation name from ?hub= / ?station= or remembered ones
+  var hub = "", stn = ""; try{ var q = new URL(location.href).searchParams; hub = q.get("hub") || localStorage.getItem("custompos_hub") || ""; stn = q.get("station") || localStorage.getItem("custompos_station") || ""; }catch(e){}
   if(hub) $("hubUrl").value = hub;
-  if(!state.lots.length){ state.lots = [ newLot({lotNo:"101", title:"Oak dresser, 4 drawers", category:"Furniture", qty:1, startBid:25, consignor:"Hill Estate"}) ]; }
+  if(stn) $("stationName").value = stn;
+  // a demo lot only when working solo (in shared mode the catalog comes from the hub)
+  if(!state.lots.length && !FACTS.wanted()){ state.lots = [ newLot({lotNo:"101", title:"Oak dresser, 4 drawers", category:"Furniture", qty:1, startBid:25, consignor:"Hill Estate"}) ]; }
   buildColMaps(); renderLots(); refreshSummary();
-  if(hub) sync.start();
+  if(FACTS.wanted()){ FACTS.start(); } else if(hub){ sync.start(); }
   // expose for the proof harness
-  window.__catalog = { state:state, sync:sync, addLot:function(d){ var l=newLot(d); state.lots.push(l); saveLocal(); renderLots(); refreshSummary(); schedulePush(); return l; },
-    pushNow:function(){ sync.push(); }, pullNow:function(){ sync.pull(); }, lotNos:function(){ return state.lots.map(function(r){ return r.lotNo; }); },
+  window.__catalog = { state:state, sync:sync, facts:FACTS,
+    addLot:function(d){ var l=newLot(d); state.lots.push(l); saveLocal(); renderLots(); refreshSummary(); if(FACTS.on){ FACTS.pushLot(l); } else { schedulePush(); } return l; },
+    setField:function(lotId, key, val){ var l=state.lots.filter(function(r){ return r.id===lotId; })[0]; if(!l) return; l[key]=val; if(FACTS.on){ FACTS.pushField(l, key); } else { l.upd=hlcNow(); schedulePush(); } refreshSummary(); },
+    withdraw:function(lotId){ var l=state.lots.filter(function(r){ return r.id===lotId; })[0]; if(l){ if(FACTS.on) FACTS.withdraw(l); state.lots=state.lots.filter(function(x){ return x!==l; }); renderLots(); refreshSummary(); } },
+    pushNow:function(){ sync.push(); }, pullNow:function(){ if(FACTS.on) return FACTS.pull(); sync.pull(); }, factsOn:function(){ return FACTS.on; },
+    lots:function(){ return state.lots.map(function(r){ return { id:r.id, lotNo:r.lotNo, title:r.title, startBid:r.startBid, reserve:r.reserve }; }); },
+    lotNos:function(){ return state.lots.map(function(r){ return r.lotNo; }); }, clash:function(){ return $("clashLine").textContent; },
     exportCsv:function(opts){ return HB.toCSV(cleanLotsForExport(), opts||{ preset:$("preset").value, columns:colOverrides() }); } };
 })();
 </script>
