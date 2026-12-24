@@ -2108,3 +2108,21 @@ writes a dated note; `get`/`history`/`search` are forgiving so a messy book neve
 
 Five proofs, ten negative controls, each naming the failure it prevents, plus the two composition checks. 133 suites green. Next: the CRM
 screen, so the pipeline and the settlement reconciliation read a real book instead of a demo array.
+
+---
+
+### 2026-12-24 — The CRM gets a screen, and the pipeline reads a real book
+
+`crm.html`: the book of record you can actually use. Add a merchant, pick their stage from a dropdown and watch the dated history grow, type
+a note, search and filter. The book lives in the browser (localStorage), so it runs standalone with nothing to host — and the pipeline KPIs
+across the top (pipeline/mo, won/mo, conversion, count) are computed live from that same book by `pipeline.js`. That is the composition made
+visible: move a merchant to "live" and won/mo rises by exactly their volume, in front of you, with no second data source and no adapter.
+
+The proof (`tests/auction-crm-screen.js`, served over http for honest localStorage) drives the real page: the seeded book, the live KPI math
+(won = live + boarded; conversion = won/count), adding a merchant (dollars → cents, defaulting to "new"), two funnel moves with the repeat
+move no-opped (two history entries, not three), won/mo rising by the moved merchant's volume, a dated note, search narrowing to the match,
+the guard that a merchant nobody added never appears, and — the thing a demo array can't do — the book surviving a reload. 134 suites, zero
+console errors.
+
+Still a demo book per browser: pointing `pipeline.html` and `reconcile.html` at this shared book (rather than each carrying its own demo) is
+the wiring that makes the three screens one system. That, and persisting the book on the hub instead of per-browser, come next.

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merchant CRM (DEMO)</title>
+<!-- The merchant book of record (docs/OPEN-PROCESSING-HUB.md), the layer under the pipeline. Add a merchant, move
+     them through the boarding funnel (new -> submitted -> boarded -> live), write dated notes, search. The book is
+     a plain list of lead.js-shaped records kept in this browser (localStorage) — so it runs standalone, and the
+     pipeline summary at the top is computed live from the same book by pipeline.js (the composition: a CRM record
+     IS a lead, no adapter). Built on crm.js + pipeline.js. No money moves, no rate: volume is a forecast only. -->
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--ok:#1a7f45;--ok-bg:#e7f6ec;--bar2:#5fb98a;--chip:#eef1f5}
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--bar2:#5fd394;--chip:#222a33} }
+  :root[data-theme="dark"]{--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--bar2:#5fd394;--chip:#222a33}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:960px;margin:0 auto}
+  .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
+  .demobar span{font-weight:400;opacity:.9}
+  header{padding:26px 0 6px}
+  h1{font-size:23px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+  h2{font-size:14px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .v{font-size:22px;font-weight:800}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.win .v{color:var(--ok)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .f{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
+  input,select,button,textarea{font:14px system-ui;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+  button{background:var(--accent);color:#fff;border:0;cursor:pointer;padding:9px 14px}
+  button.mini{background:var(--chip);color:var(--ink);padding:5px 10px;font-size:13px}
+  .merchant{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:var(--panel)}
+  .merchant .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .merchant .nm{font-weight:700;font-size:16px}
+  .merchant .mt{color:var(--muted);font-size:13px}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .pill.won{background:var(--ok-bg);color:var(--ok)}
+  .noteline{display:flex;gap:8px;margin-top:8px}
+  .noteline input{flex:1}
+  .trail{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;color:var(--muted)}
+  .trail div{padding:1px 0}
+  .spacer{flex:1}
+  @media(max-width:680px){ .kpis{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<div class="demobar">DEMO <span>— example merchants kept in this browser, not real data.</span></div>
+<div class="wrap">
+  <header>
+    <h1>Merchant CRM</h1>
+    <p class="sub">The book of record. Add a merchant, move them through boarding, keep dated notes. The pipeline below is computed live from this same book.</p>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="panel">
+    <h2>Add a merchant</h2>
+    <div class="row">
+      <label class="f">Business <input id="nm" size="22" placeholder="name"></label>
+      <label class="f">Type
+        <select id="vertical"><option>auction</option><option>estate</option><option>retail</option><option>services</option><option>other</option></select>
+      </label>
+      <label class="f">Est. card volume / mo <input id="vol" size="10" placeholder="$ / mo"></label>
+      <label class="f">Source <input id="source" size="14" placeholder="open-network"></label>
+      <button id="add">Add</button>
+    </div>
+    <p class="sub" id="addMsg" style="margin-top:8px"></p>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label class="f" style="flex:2 1 220px">Search <input id="q" style="width:100%" placeholder="name, type, source…"></label>
+      <label class="f">Stage
+        <select id="stageFilter"><option value="">any</option><option>new</option><option>submitted</option><option>boarded</option><option>live</option><option>declined</option></select>
+      </label>
+      <span class="spacer"></span>
+      <span class="pill" id="count">0</span>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script src="../shared/crm.js"></script>
+<script src="../shared/pipeline.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+function money(c){ var n=Math.abs(c||0); return "$"+(Math.floor(n/100)).toLocaleString("en-US")+"."+("0"+(n%100)).slice(-2); }
+function toCents(v){ var s=String(v==null?"":v).replace(/[$,\s]/g,""); if(s==="") return null; var f=parseFloat(s); return isFinite(f)&&f>=0?Math.round(f*100):null; }
+var STAGES = HubCRM.STAGES, WON = HubPipeline.WON;
+var KEY = "custompos_crm";
+
+var book = [];
+function load(){ try{ var raw=localStorage.getItem(KEY); book = raw?JSON.parse(raw):[]; if(!Array.isArray(book)) book=[]; }catch(e){ book=[]; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(book)); }catch(e){} }
+
+function seedIfEmpty(){
+  if(book.length) return;
+  var demo = [
+    ["Ridgeline Auction Co.","auction",5000000,"spring-campaign","live"],
+    ["Delta Estate Sales","estate",3200000,"spring-campaign","boarded"],
+    ["Hillside Auctions","auction",2600000,"open-network","submitted"],
+    ["Market Street Vintage","retail",4100000,"spring-campaign","new"],
+    ["County Line Consignment","retail",900000,"open-network","new"]
+  ];
+  demo.forEach(function(d){ var r=mkRecord(d[0],d[1],d[2],d[3]); try{ HubCRM.add(book, r); if(d[4]!=="new") HubCRM.setStage(book, book[book.length-1].id, d[4]); }catch(e){} });
+  save();
+}
+function mkRecord(name, vertical, monthlyCents, source){
+  return { business:{ name:name, vertical:vertical, email:"", siteUrl:"https://"+String(name).replace(/[^a-z0-9]+/gi,"").toLowerCase()+".example", location:"" },
+    volume:{ monthlyCardVolumeCents:monthlyCents, annualCardVolumeCents:monthlyCents*12, cardSharePct:85 },
+    referralPartner:{ name:"7site, LLC", id:"" }, attribution:{ source:source||"open-network", campaign:"" } };
+}
+
+function renderKpis(){
+  var S = HubPipeline.summarize(book);
+  var tiles = [
+    ["Pipeline / mo", money(S.totalMonthlyCents), ""],
+    ["Won / mo", money(S.wonMonthlyCents), "win"],
+    ["Conversion", S.conversionPct + "%", ""],
+    ["Merchants", S.count + "", ""]
+  ];
+  $("kpis").innerHTML = tiles.map(function(t){ return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>'; }).join("");
+}
+
+function renderList(){
+  var rows = HubCRM.search(book, $("q").value, { stage: $("stageFilter").value || undefined });
+  $("count").textContent = rows.length + (rows.length===1?" merchant":" merchants");
+  $("list").innerHTML = rows.length ? rows.map(function(r){
+    var opts = STAGES.map(function(s){ return '<option value="'+s+'"'+(s===r.status?" selected":"")+'>'+s+'</option>'; }).join("");
+    var trail = HubCRM.history(r).slice().reverse().map(function(e){
+      var when = String(e.at||"").slice(0,10);
+      if(e.kind==="stage") return '<div>'+when+' — moved '+esc(e.from)+' → '+esc(e.to)+(e.note?' ('+esc(e.note)+')':'')+'</div>';
+      if(e.kind==="note") return '<div>'+when+' — note: '+esc(e.detail)+'</div>';
+      return '<div>'+when+' — '+esc(e.kind)+(e.to?' ('+esc(e.to)+')':'')+'</div>';
+    }).join("");
+    return '<div class="merchant" data-id="'+esc(r.id)+'">' +
+      '<div class="top"><span class="nm">'+esc(r.business.name)+'</span>' +
+        '<span class="pill'+(WON[r.status]?' won':'')+'">'+esc(r.status)+'</span>' +
+        '<span class="mt">'+esc(r.business.vertical)+' · '+money(r.volume.monthlyCardVolumeCents)+'/mo · '+esc((r.attribution&&r.attribution.source)||"")+'</span>' +
+        '<span class="spacer"></span>' +
+        '<label class="mt">Stage <select class="stageSel">'+opts+'</select></label>' +
+      '</div>' +
+      '<div class="noteline"><input class="noteIn" placeholder="add a dated note…"><button class="mini noteBtn">Note</button></div>' +
+      '<div class="trail">'+trail+'</div>' +
+    '</div>';
+  }).join("") : '<p class="sub">No merchants match.</p>';
+
+  // wire per-merchant controls
+  [].slice.call(document.querySelectorAll("#list .merchant")).forEach(function(el){
+    var id = el.getAttribute("data-id");
+    el.querySelector(".stageSel").addEventListener("change", function(){ try{ HubCRM.setStage(book, id, this.value); save(); renderAll(); }catch(e){} });
+    var noteIn = el.querySelector(".noteIn");
+    el.querySelector(".noteBtn").addEventListener("click", function(){ var t=noteIn.value.trim(); if(!t) return; try{ HubCRM.addNote(book, id, t); save(); renderAll(); }catch(e){} });
+  });
+}
+
+function renderAll(){ renderKpis(); renderList(); }
+
+$("add").addEventListener("click", function(){
+  var name = $("nm").value.trim(); var cents = toCents($("vol").value);
+  if(!name){ $("addMsg").textContent = "A business name is required."; return; }
+  if(cents==null){ $("addMsg").textContent = "Enter the estimated monthly card volume (a dollar amount)."; return; }
+  try{
+    HubCRM.add(book, mkRecord(name, $("vertical").value, cents, $("source").value.trim()));
+    save(); $("nm").value=""; $("vol").value=""; $("source").value=""; $("addMsg").textContent = "Added "+name+"."; renderAll();
+  }catch(e){ $("addMsg").textContent = "Could not add: "+e.message; }
+});
+$("q").addEventListener("input", renderList);
+$("stageFilter").addEventListener("change", renderList);
+
+/* test + integration hooks */
+window.__crm = {
+  book: function(){ return book; },
+  add: function(name, vertical, dollars, source){ HubCRM.add(book, mkRecord(name, vertical||"auction", toCents(dollars)||0, source)); save(); renderAll(); return book[book.length-1].id; },
+  setStage: function(id, stage){ HubCRM.setStage(book, id, stage); save(); renderAll(); },
+  addNote: function(id, note){ HubCRM.addNote(book, id, note); save(); renderAll(); },
+  summary: function(){ return HubPipeline.summarize(book); },
+  reset: function(){ book=[]; save(); }
+};
+
+load(); seedIfEmpty(); renderAll();
+</script>
+</body>
+</html>
