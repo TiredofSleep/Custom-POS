@@ -1,6 +1,14 @@
 # CLAUDE.md — customPOS (orientation for any Claude session)
 
-**Read this first.** This is the founding-state source of truth for the customPOS project.
+**Read this first.** Then read **[docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md)** (2026-12-23): what the generalized version should
+include, and what is already here.
+
+> ⚠️ **The target is the origin shop's v2, not v1.** Most of this file was written on day 1 (2026-07-06), when the origin app was one file
+> that saved whole records. The shop replaced that system on 2026-09-30. It now saves every change as a permanent fact through one hub.
+> That engine is in [`facts/`](facts/), and the plan is [docs/V2-MODULAR-IMPORT.md](docs/V2-MODULAR-IMPORT.md).
+> - Anything more than one computer shares is a module in `facts/modules/`. Do not add new record types to `/api/db`.
+> - `reference/ozark-pos/` and docs/OZARK-PARITY-ROADMAP.md describe v1. They are history, not the target.
+> - The mission, the business model and the public-repository rules below have not changed.
 
 ## What this is
 **customPOS** is a free, config-driven **point-of-sale builder**. A small business owner configures their POS in
@@ -45,7 +53,7 @@ attributes, (3) a configurable order lifecycle, (4) a module registry that build
 When porting engine code from the origin app, **scrub all business-specific data into a neutral config in the
 same change** — before it is ever committed. Treat every commit as world-readable, because it is.
 
-## Status (day 1)
+## Status on day 1 (2026-07-06, history; for today see docs/WHAT-TO-BUILD.md)
 - **Done:** repo created (MIT), README (public pitch), this orientation file.
 - **Research:** a verified landscape pass concluded there is **no better OSS POS to fork** — no existing project
   is simultaneously permissive-licensed + single-file + zero-build + local-first, so we generalize our own.

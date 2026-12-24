@@ -1913,6 +1913,22 @@ flagged the missing CRM layer, which is going into the plan.
 
 ---
 
+### 2026-12-23 — The target moved, and this repo had not
+
+The owner asked the Claude that works on his shop's system to leave this one a note, because this repo seemed to be "still operating on
+an old model vs what we use now." It was. The engine that saves every change as a permanent fact came in this fall, and the time clock
+runs on it. Then the work turned to auctions, and the new pieces that needed sharing went back to the older way of saving: whole records,
+newest wins. The front-door file still described day one, and the parity roadmap still said "complete" about a version the shop retired in
+September.
+
+The note is [docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md). It lists what the shop's system does today, marks what is here already, and
+suggests an order. Checking the list against the code also turned up three faults, each reproduced in a browser: two people who share a
+phone become one customer, promised times print in UTC, and the drawer count is never saved. They are written down there and not fixed yet.
+
+Families share a number. A phone is how you find someone, not who they are.
+
+---
+
 ### 2026-12-24 — The webring: a light hub that links the sites together
 
 Step 2 of the plan, and the piece that turns a pile of independent static sites into a network. The earlier
