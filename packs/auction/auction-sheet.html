@@ -97,7 +97,7 @@
   var F = window.AuctionFeeMath;
   var $ = function(id){ return document.getElementById(id); };
   $("mathver").textContent = "fee math v" + F.MATH_VERSION;
-  $("saleDate").value = new Date().toISOString().slice(0,10);
+  $("saleDate").value = new Date().toLocaleDateString("en-CA");
   var fmt = F.formatCents;
 
   // ---------- lot rows ----------
@@ -160,7 +160,7 @@
   /* @auction @settings @parse — reads the sale-wide rates, lot fee and premium-taxed choice in the units the fee math wants; the date defaults to today */
   function setup(){
     return {
-      saleDate: $("saleDate").value || new Date().toISOString().slice(0,10),
+      saleDate: $("saleDate").value || new Date().toLocaleDateString("en-CA"),
       floorBp: pctToBp($("floorPct").value, "floor %"),
       onlineBp: pctToBp($("onlinePct").value, "online %"),
       taxMilli: pctToMilli($("taxPct").value, "tax %"),

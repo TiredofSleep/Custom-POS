@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 70 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 273 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 275 |
 
 ## The facts engine
 
@@ -253,6 +253,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **checklist** | [`checklist-capacity.js`](tests/checklist-capacity.js) | a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order |
 | **clock** | [`facts/test/harness.js`](facts/test/harness.js) | the test runner the imported proofs use, with one fixed time zone for every run |
 |  | [`engine-clock.js`](tests/engine-clock.js) | the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does |
+|  | [`shop-clock.js`](tests/shop-clock.js) | every time and date a person reads is the shop's own clock, not UTC: promised dates on tickets and tags, orders, quotes, the activity log, approvals, ID checks, stock changes and the auction sheet; orders… |
 | **customer** | [`customers-no-phone.js`](tests/customers-no-phone.js) | customers saved without a phone stay separate people on every device and on the hub, an order never touches another person's balance, and an old copy never overwrites a newer one |
 |  | [`loyalty-giftcards.js`](tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
 |  | [`profile-recall.js`](tests/profile-recall.js) | a returning customer is recalled by phone, and one tap adds their usual order again with the same provider |

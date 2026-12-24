@@ -2243,3 +2243,18 @@ The test for the new question kept losing its text, and it was not the test. Wit
 whatever was being typed was wiped, on every screen. A hub answer now saves its data and waits to redraw while someone is in a box.
 
 Customers who were already folded together stay so: the app cannot know which orders were whose.
+
+---
+
+### 2026-12-24 — The shop's own clock
+
+An order promised for 6:51 in the evening on the 25th printed 00:51 on the 26th. The time clock had always used the wall clock; orders,
+tickets, quotes, approvals, ID checks, stock changes and the activity log were stamped in UTC. Two clocks in one app, and on an evening shift
+they do not even agree on the day.
+
+Now one small set of functions writes and shows every time a person reads. Orders, log lines and approvals already saved carry the exact moment
+beside the wrong hour, so they are shown from the moment and come out right without touching the saved data. Old quotes, ID checks and stock
+changes kept only the hour, so those still show what was written then. The auction sheet had the same fault in its sale date, which turned to
+tomorrow every evening.
+
+The proof runs one evening behind UTC and one early morning ahead of it, and fails if a UTC time is ever written into the page again.

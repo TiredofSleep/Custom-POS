@@ -869,7 +869,7 @@ function adjustStock(item, qty, reason){
   const sign=STOCK_REASONS[reason]!=null?STOCK_REASONS[reason]:1;
   const delta = reason==="Recount" ? +(qty - stockOnHand(item)) : sign*Math.abs(qty);
   DB.received=DB.received||{}; DB.received[item.id]=(DB.received[item.id]||0)+delta;
-  DB.adjustLog=DB.adjustLog||[]; DB.adjustLog.push({ catId:item.id, name:item.name, reason, delta, at:new Date().toISOString().slice(11,16), day:todayStr() });
+  DB.adjustLog=DB.adjustLog||[]; DB.adjustLog.push({ catId:item.id, name:item.name, reason, delta, at:nowHM(), day:todayStr() });
   saveDB(DB); logActivity("stock", reason+" "+item.name+" "+(delta>0?"+":"")+delta); render();
 }
 /* @inventory — true when tracked stock is at or below its reorder point, or at zero when none is set */
@@ -882,6 +882,13 @@ function needsConfig(item){ return (item.modifiers&&item.modifiers.length) || (i
 /* ============================================================================ RENDER */
 /* @money @render — formats a number as dollars and cents; needs a real number and will throw on a missing one */
 function money(n){ return "$"+n.toFixed(2); }
+/* THE SHOP'S CLOCK. Every time a person reads is this device's own clock, never UTC: write one with nowHM/todayStr, show one with timeOf. */
+/* @clock — a moment as local 24-hour HH:MM */
+function hmOf(ts){ return new Date(ts).toTimeString().slice(0,5); }
+/* @clock @timeclock — the time now as local 24-hour HH:MM, for stamping */
+function nowHM(){ return hmOf(Date.now()); }
+/* @clock @render — the time to show for an order, log line or approval: worked out from its saved moment when it has one, because older ones were saved with the UTC hour */
+function timeOf(x){ return x.ts ? hmOf(x.ts) : (x.at||x.createdAt||""); }
 /* @clock — the local calendar day of a timestamp, used to group sales by business day; a missing time counts as today */
 function dayOf(ts){ return new Date(ts||Date.now()).toLocaleDateString("en-CA"); }   // local YYYY-MM-DD
 /* @clock — today's date in the device's own time zone, the day key used across the engine */
@@ -903,14 +910,14 @@ function actingStaff(){ try{ const on=(FLOW.staff||[]).filter(s=>openPunch(s.id)
 function logActivity(type, detail, orderNo, amt){
   try{ DB=DB||loadDB(); DB.activity=DB.activity||[];
     const st=(typeof boundStation==="function")?boundStation():null;
-    DB.activity.push({ ts:Date.now(), at:new Date().toISOString().slice(11,16), day:todayStr(), type, detail:detail||"", order:(orderNo!=null?orderNo:null), amt:(amt!=null?+(+amt).toFixed(2):null), station:(st&&st.label)||"", staff:actingStaff() });
+    DB.activity.push({ ts:Date.now(), at:nowHM(), day:todayStr(), type, detail:detail||"", order:(orderNo!=null?orderNo:null), amt:(amt!=null?+(+amt).toFixed(2):null), station:(st&&st.label)||"", staff:actingStaff() });
     if(DB.activity.length>3000) DB.activity=DB.activity.slice(-3000);   // keep the most recent 3000 events
     saveDB(DB);
   }catch(e){}
 }
 /* @audit @archive — exports the activity trail as a spreadsheet file, for one day or all of it */
 function activityCSV(day){ const rows=[["time","type","detail","amount","order","station","staff"]];
-  (loadDB().activity||[]).filter(a=>!day||a.day===day).forEach(a=>rows.push([a.at, a.type, a.detail, a.amt==null?"":a.amt, a.order==null?"":("#"+a.order), a.station, a.staff]));
+  (loadDB().activity||[]).filter(a=>!day||a.day===day).forEach(a=>rows.push([timeOf(a), a.type, a.detail, a.amt==null?"":a.amt, a.order==null?"":("#"+a.order), a.station, a.staff]));
   return csvRows(rows); }
 // data ownership: your data is yours to take out. Everything below builds plain files from the local DB.
 /* ===================================== DATA & BACKUP ===================================== */
@@ -927,7 +934,7 @@ function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["na
 /* @archive @money @report — exports one day's paid, closed and refunded orders with their money columns and tenders */
 function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED"||r.status==="REFUNDED") && dayOf(r.ts)===day);
   return csvRows([["order","time","status","items","subtotal","discount","tax","tip","total","tenders"],
-    ...done.map(r=>[r.number, r.createdAt||"", r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+":"+t.amount).join("; ")])]); }
+    ...done.map(r=>[r.number, timeOf(r), r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+":"+t.amount).join("; ")])]); }
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
@@ -1058,7 +1065,7 @@ async function withApproval(action, label, fn){
   const who = await pinOwner(pin, s=> s.role==="owner" || s.role==="manager");   // the setup's PINs on one computer; the hub's PIN hashes on several (the download carries no PINs)
   if(!who){ flash("Not authorized — a manager or owner PIN is required"); return; }
   fn(who);
-  DB=loadDB(); DB.approvals=DB.approvals||[]; DB.approvals.push({ action, label, by:who.name, at:new Date().toISOString().slice(11,16), ts:Date.now() }); saveDB(DB);
+  DB=loadDB(); DB.approvals=DB.approvals||[]; DB.approvals.push({ action, label, by:who.name, at:nowHM(), ts:Date.now() }); saveDB(DB);
   logActivity("admin", action+" approved — "+(label||"")+" (by "+who.name+")");
   render();
 }
@@ -1377,7 +1384,7 @@ function renderReport(app, station){
     rc.appendChild(wrap); });
   app.appendChild(rc);
   if((DB.approvals||[]).length){ const ac=document.createElement("div"); ac.className="card"; ac.innerHTML="<div class='row'><b>Approvals (audit)</b></div>";
-    DB.approvals.slice(-8).reverse().forEach(a=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+factsEsc(a.at)+" · "+factsEsc(a.action)+" — "+factsEsc(a.label||"")+"</span><span class='spacer'></span><span class='muted'>by "+factsEsc(a.by)+"</span>";   /* skeptic 11/1: a name from the hub is text, here too */ ac.appendChild(row); }); app.appendChild(ac); }
+    DB.approvals.slice(-8).reverse().forEach(a=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+factsEsc(timeOf(a))+" · "+factsEsc(a.action)+" — "+factsEsc(a.label||"")+"</span><span class='spacer'></span><span class='muted'>by "+factsEsc(a.by)+"</span>";   /* skeptic 11/1: a name from the hub is text, here too */ ac.appendChild(row); }); app.appendChild(ac); }
   // ---- ID checks (audit): defensible record of every age-restricted sale that was verified ----
   { const idlog=(DB.ageLog||[]).filter(a=>a.day===todayStr());
     if(idlog.length){ const ic=document.createElement("div"); ic.className="card"; ic.innerHTML="<div class='row'><b>ID checks (audit)</b> <span class='pill'>"+idlog.length+" today</span></div>";
@@ -1424,7 +1431,7 @@ function renderReport(app, station){
     if(!shown.length){ const e=document.createElement("div"); e.className="muted"; e.textContent="No matching activity "+(isToday?"today":"on "+day)+"."; al.appendChild(e); }
     else { shown.slice(-60).reverse().forEach(a=>{ const row=document.createElement("div"); row.className="line"; row.style.fontSize="13px";
         /* skeptic 11/1: every part is drawn as text — a staff name from the hub (anyone with "employees" may write one) ran as script here */
-        row.innerHTML="<span><span class='muted'>"+factsEsc(a.at)+"</span> <span class='pill'>"+factsEsc(a.type)+"</span> "+factsEsc(a.detail)+(a.order!=null?" <span class='muted'>#"+factsEsc(a.order)+"</span>":"")+"</span>"
+        row.innerHTML="<span><span class='muted'>"+factsEsc(timeOf(a))+"</span> <span class='pill'>"+factsEsc(a.type)+"</span> "+factsEsc(a.detail)+(a.order!=null?" <span class='muted'>#"+factsEsc(a.order)+"</span>":"")+"</span>"
           +"<span class='spacer'></span><span class='muted'>"+factsEsc([a.staff,a.station].filter(Boolean).join(" · "))+"</span>"; al.appendChild(row); }); }
     const exp=document.createElement("button"); exp.textContent="⬇ Activity "+day+" (CSV)"; exp.style.marginTop="8px"; exp.onclick=()=>downloadFile(slug()+"-activity-"+day+".csv", activityCSV(day), "text/csv"); al.appendChild(exp);
     app.appendChild(al); }
@@ -1453,8 +1460,7 @@ const CLOCK_CHEERS = ["Have a great shift!","You've got this.","Thanks for being
 const LABOR_DEFAULTS = { mealAfterHrs:5, mealMins:30, restEveryHrs:4, restMins:10 };
 /* @timeclock @settings — meal and rest break rules: worker-protective defaults that the flow's labor config overrides, so an unconfigured shop still reminds */
 function laborRules(){ return Object.assign({}, LABOR_DEFAULTS, (FLOW.labor)||{}); }
-/* @timeclock — local 24-hour HH:MM, the wall clock a worker sees; order times elsewhere are stamped in UTC */
-const nowHM = () => new Date().toTimeString().slice(0,5);   // local HH:MM (matches the wall clock the worker sees)
+
 /* @timeclock — a person's punch with no clock-out, or undefined; this is what "on the clock" means everywhere, who the activity log credits included */
 function openPunch(staffId){ return (DB.punches||[]).find(p=>p.staffId===staffId && !p.out); }
 /* @timeclock @payroll — true for a punch still open after 16 hours: a missed clock-out, not a shift (the hub's time clock marks the same length) */
@@ -1897,7 +1903,7 @@ function checkInBooking(bk){
   DB=loadDB(); DB.seq++;
   const item=FLOW.catalog.find(i=>i.id===bk.service);
   const line={ id:"L"+DB.seq, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[line], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), fromBooking:bk.id };
+  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
   if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
   if(storesOn()) rec.storeId = homeStore() || defaultStoreId();
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
@@ -1944,7 +1950,7 @@ function kdsChip(r){
 }
 // bump only fires the released (current-course) lines; held courses wait until fired
 /* @order @assemble — finishes every released line at all its stations at once, held courses untouched, then may mark the order ready */
-function bumpRecord(r){ r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.path||[]).length; }); r.bumpedAt=new Date().toISOString().slice(11,16); afterChange(r); render(); }
+function bumpRecord(r){ r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.path||[]).length; }); r.bumpedAt=nowHM(); afterChange(r); render(); }
 /* ===================================== DELIVERY ROUTE (optional) =====================================
    A `route` station is a driver's manifest. Schedule stops (a customer, a day, pickup and/or delivery), then
    work them: "Picked up" opens an undetailed drop order for that customer (reusing quick-drop — detailed later
@@ -1992,7 +1998,7 @@ function renderRoute(app, station){
 /* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
+  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
   const on=customerOf(rec.customer); if(on || s.phone) rec.customer=keepCustomer(on ? {...on, id:custKey(on)} : rec.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec);
@@ -2001,7 +2007,7 @@ function routePickup(s){
 }
 /* @route @delivery @order — closes the ready orders handed over and marks the stop delivered; does not check for an unpaid balance */
 function routeDeliver(s, ids){
-  DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(r){ r.status="CLOSED"; r.deliveredAt=new Date().toISOString().slice(11,16); } });
+  DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(r){ r.status="CLOSED"; r.deliveredAt=nowHM(); } });
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.delivered=true; } saveDB(DB); render();
 }
 /* @order @screen @assemble — kitchen display: tickets in progress oldest first with released lines only, plus Bump and Fire next course */
@@ -2011,7 +2017,7 @@ function renderKDS(app, station){
   if(!live.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="All caught up — no tickets working."; app.appendChild(e); }
   live.forEach(r=>{ const c=document.createElement("div"); c.className="card";
     const fc=r.firedCourse||1;
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b> "+kdsChip(r)+(coursingOn()?" <span class='pill'>"+courseLabel(fc)+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+r.createdAt+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+r.number+"</b> "+kdsChip(r)+(coursingOn()?" <span class='pill'>"+courseLabel(fc)+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
     r.lines.filter(l=>courseReleased(r,l)).forEach(l=>{ const row=document.createElement("div"); row.className="line"; const where=lineComplete(l)?"ready":("at "+l.path[l.stage]);
       row.innerHTML="<span>"+l.qty+"× "+l.name+(l.modLabel?" <small class='mods'>"+l.modLabel+"</small>":"")+"</span><span class='spacer'></span><span class='muted'>"+where+"</span>"; c.appendChild(row); });
     // held courses waiting to be fired
@@ -2371,7 +2377,7 @@ function renderBoard(app, station){
     recs.forEach(r=>{ const c=document.createElement("div"); c.className="card";
       const _paid=recordPaid(r), _bal=recordBalance(r);   // a taken deposit → show what's still owed at pickup (staff-facing, not on the customer tracker)
       const _balPill = (_paid>0.0001 && _bal>0.0001) ? " <span class='pill flag'>💵 "+money(_bal)+" due</span>" : "";
-      c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+stageOf(r)+"</span>"+_balPill+clockChip(r)+storeChip(r)+"<span class='spacer'></span><span class='muted'>"+r.createdAt+"</span></div>";
+      c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+stageOf(r)+"</span>"+_balPill+clockChip(r)+storeChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
       { const _aa=assembledAt(r); if(_aa){ const n=document.createElement("div"); n.className="muted"; n.style.fontSize="12px"; n.textContent=_aa; c.appendChild(n); } }
       r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; const loc=lineComplete(l)?"ready":"at "+l.path[l.stage];
         row.innerHTML="<span>"+l.qty+"× "+l.name+tagChip(l)+"</span><span class='spacer'></span><span class='muted'>"+loc+"</span>"; c.appendChild(row); });
@@ -2619,7 +2625,7 @@ function renderIntake(app, station){
   // quotes / estimates: save the current draft to come back to, or load a saved one into the order
   if(FLOW.endpoints.quotes){
     const sq=document.createElement("button"); sq.textContent="Save as quote"; sq.style.margin="0 0 0 8px"; sq.disabled=!draft.lines.length||!!pending;
-    sq.onclick=()=>{ DB=loadDB(); DB.quoteSeq=(DB.quoteSeq||0)+1; DB.quotes.push({ id:"Q"+DB.quoteSeq, num:DB.quoteSeq, lines:draft.lines.map(l=>({...l})), customer:draft.customer||null, total:+draft.lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2), createdAt:new Date().toISOString().slice(11,16) }); draft={lines:[]}; saveDB(DB); render(); }; app.appendChild(sq);
+    sq.onclick=()=>{ DB=loadDB(); DB.quoteSeq=(DB.quoteSeq||0)+1; DB.quotes.push({ id:"Q"+DB.quoteSeq, num:DB.quoteSeq, lines:draft.lines.map(l=>({...l})), customer:draft.customer||null, total:+draft.lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2), createdAt:nowHM() }); draft={lines:[]}; saveDB(DB); render(); }; app.appendChild(sq);
     const quotes=DB.quotes||[];
     if(quotes.length){ const qc=document.createElement("div"); qc.className="card"; qc.style.marginTop="12px"; qc.innerHTML="<div class='row'><b>Saved quotes</b></div>";
       quotes.forEach(q=>{ const row=document.createElement("div"); row.className="line";
@@ -2721,7 +2727,7 @@ function priceItem(item){
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now() };
+  const rec={ id:"R"+DB.seq, number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
   if(draft.tableId){ rec.tableId = draft.tableId;   // ring the check to its table; nudge an empty table to "occupied"
     DB.tables=DB.tables||{}; const cur=DB.tables[draft.tableId]; if(!cur || cur.state==="empty" || !cur.state){ DB.tables[draft.tableId]={ state:"ordered", since:Date.now(), seatedTs:(cur&&cur.seatedTs)||Date.now() }; } }
@@ -2745,7 +2751,7 @@ function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
+  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec); saveDB(DB);
@@ -2789,7 +2795,7 @@ function renderPipeline(app, station){
   const recs=DB.records.filter(r=> r.status==="INPROGRESS" && linesAtStation(r, station.id).length);
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="Nothing waiting."; app.appendChild(e); }
   recs.forEach(r=>{ const mine=linesAtStation(r, station.id); const c=document.createElement("div"); c.className="card";
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+r.createdAt+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
     let hasFlags=false, reconOk=true;
     mine.forEach(l=>{ const row=document.createElement("div"); row.className="line"; const next=l.path[l.stage+1];
       const flagHtml=(l.flags||[]).map(f=>{ hasFlags=true; return " <span class='pill flag'>⚠ "+f+"</span>"; }).join("");
@@ -2853,7 +2859,7 @@ function renderDetail(app, station){
   app.appendChild(c);
   if(printOn() && rec.lines.some(l=>l.serialized)){ const pg=document.createElement("button"); pg.textContent="🖨 Print tags"; pg.style.marginRight="8px"; pg.onclick=()=>rec.lines.filter(l=>l.serialized).forEach(l=>printDoc("tag",docTag(rec,l),{storeId:rec.storeId,number:rec.number,tag:l.tag})); app.appendChild(pg); }
   const done=document.createElement("button"); done.className="good"; done.textContent="Done detailing"; done.disabled=!rec.lines.length||!!pending;
-  done.onclick=()=>{ delete rec.undetailed; delete rec.dropCount; rec.detailedAt=new Date().toISOString().slice(11,16); rec.status=allComplete(rec)?"READY":"INPROGRESS"; editingId=null; pending=null; saveDB(DB); render(); };
+  done.onclick=()=>{ delete rec.undetailed; delete rec.dropCount; rec.detailedAt=nowHM(); rec.status=allComplete(rec)?"READY":"INPROGRESS"; editingId=null; pending=null; saveDB(DB); render(); };
   app.appendChild(done);
   const back=document.createElement("button"); back.textContent="← Back"; back.style.marginLeft="8px"; back.onclick=()=>{ editingId=null; pending=null; render(); }; app.appendChild(back);
 }
@@ -2879,15 +2885,15 @@ function printDoc(kind, text, meta){
   }catch(e){ try{ window.print(); }catch(_){} }
   return job;
 }
-/* @order @print — the promised-by time for printed tickets, blank unless the timer is due-date based; formatted in UTC, not shop time */
-function dueDateText(r){ const t=FLOW.timer; if(!t||t.mode!=="due"||!r.ts) return ""; return new Date(r.ts + t.promiseSec*1000).toISOString().slice(0,16).replace("T"," "); }
+/* @order @print — the promised-by time for printed tickets, blank unless the timer is due-date based; the shop's own date and time */
+function dueDateText(r){ const t=FLOW.timer; if(!t||t.mode!=="due"||!r.ts) return ""; const due=r.ts + t.promiseSec*1000; return dayOf(due)+" "+hmOf(due); }
 /* @print @garment — one ticket line as plain text: quantity, options, tag and bag number, never a price */
 function docLineText(l){ return "  "+(l.qty||1)+"x "+l.name+(l.modLabel?" ("+l.modLabel+")":"")+(l.serialized&&l.tag?"  ["+(l.tagLabel||"Tag")+" "+l.tag+"]":"")+(l.bag?"  bag "+l.bag:""); }
 /* @print @order — the work ticket as plain text: store, customer, pieces and promise time, with no prices */
 function docTicket(r){
   const L=[]; L.push(((FLOW.branding&&FLOW.branding.name)||"Order").toUpperCase());
   if(storesOn()&&r.storeId){ L.push(storeName(r.storeId)); const aa=assembledAt(r); if(aa) L.push(aa); }
-  L.push("Order #"+r.number+"   "+(r.createdAt||"")); if(r.customer) L.push((r.customer.name||"")+"   "+(r.customer.phone||""));
+  L.push("Order #"+r.number+"   "+timeOf(r)); if(r.customer) L.push((r.customer.name||"")+"   "+(r.customer.phone||""));
   L.push("------------------------------"); (r.lines||[]).forEach(l=>L.push(docLineText(l)));
   L.push("------------------------------"); const dd=dueDateText(r); if(dd) L.push("Promised: "+dd);
   return L.join("\n");
@@ -2914,7 +2920,7 @@ function receiptPanel(r){
   const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded()?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
   const tenders=(r.tenders||[]).map(t=>line(t.type==="card"?cardLabel(t):t.type[0].toUpperCase()+t.type.slice(1), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
-  wrap.innerHTML="<div class='center'><b>"+FLOW.branding.name+"</b><div class='muted'>Order #"+r.number+" · "+r.createdAt+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
+  wrap.innerHTML="<div class='center'><b>"+FLOW.branding.name+"</b><div class='muted'>Order #"+r.number+" · "+timeOf(r)+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
   return wrap;
 }
@@ -2925,7 +2931,7 @@ function renderCheckout(app, station){
   const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID");
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No orders ready to check out."; app.appendChild(e); }
   recs.forEach(r=>{ const c=document.createElement("div"); c.className="card"; const bal=recordBalance(r);
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+r.createdAt+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
     r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+l.qty+"× "+l.name+(l.modLabel?" <small class='mods'>"+l.modLabel+"</small>":"")+"</span><span class='spacer'></span><span>"+money(l.price*l.qty)+"</span>"; c.appendChild(row); });
     // tax area (destination sales tax): for delivery, tax at the delivery address's rate, not the shop's.
     // Shown only when tax zones are configured; "Shop" = the base (origin) rate.
@@ -3005,7 +3011,7 @@ function renderCheckout(app, station){
         const gate=document.createElement("div"); gate.className="mgroup"; gate.style.cssText="border:1px solid var(--bad);border-radius:8px;padding:10px;margin-top:10px";
         gate.innerHTML="<div style='color:var(--bad);font-weight:700'>⚠ Age-restricted order</div><div class='muted'>This order has items that require the customer to be "+ageReq+"+. Check a photo ID before selling.</div>";
         const ok=document.createElement("button"); ok.className="primary"; ok.style.marginTop="8px"; ok.textContent="✓ ID checked — customer is "+ageReq+"+";
-        ok.onclick=()=>{ const st=boundStation(); const at=new Date().toISOString().slice(11,16);
+        ok.onclick=()=>{ const st=boundStation(); const at=nowHM();
           r.ageVerified={ req:ageReq, at, day:todayStr(), station:(st&&st.label)||"" };   // defensible record: what was required, when, at which station
           DB.ageLog=DB.ageLog||[]; DB.ageLog.push({ number:r.number, req:ageReq, at, day:todayStr(), station:(st&&st.label)||"" });
           logActivity("idcheck", "ID checked — customer verified "+ageReq+"+", r.number);

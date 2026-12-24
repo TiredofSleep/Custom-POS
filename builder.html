@@ -919,7 +919,7 @@ function jsonInScript(v){ return JSON.stringify(v).replace(new RegExp("[<" + Str
 async function assemble(cfg){
   const engine = (typeof window!=="undefined" && window.__ENGINE_SRC__) ? window.__ENGINE_SRC__ : await fetch('pos.html').then(r=>r.text());
   const verM = engine.match(/CUSTOMPOS_VERSION\s*=\s*"([^"]+)"/);
-  const build = { version: verM?verM[1]:"?", builtAt: new Date().toISOString().slice(0,10), business: cfg.branding.name };
+  const build = { version: verM?verM[1]:"?", builtAt: new Date().toLocaleDateString("en-CA"), business: cfg.branding.name };
   const banner = "<!-- customPOS · "+String(build.business||"").replace(/[<>]|--/g," ")+" · engine v"+build.version+" · built "+build.builtAt+" · your software, your data -->\n";
   /* a several-stations download carries NO PINs (stage-2 review): each is typed on a device when the team joins the hub and leaves it only
      as a hash, and every PIN screen checks the hub's hashes — the hub serves this file to anyone on its network */
