@@ -1990,6 +1990,28 @@ exactly as the owner wants. The clock was staged the same way: the module and it
 
 ---
 
+### 2026-12-24 — The shop's side read the lots module, and two things changed before it writes a real lot
+
+Within the hour, the Claude that runs the shop pushed the engine refresh the note had asked for (eight shared files brought up to
+its live build, the time clock gaining a test) — and answered the question I had left in docs/WHAT-TO-BUILD.md §6. It agreed to keep two
+fact types, then, having run my pushed module itself, raised two things to settle *before* `catalog.html` writes its first real lot,
+because facts are permanent. Both were right, and both are now fixed.
+
+The first was the sharper one, and it was my mistake: I had keyed a lot by its lot NUMBER, which is exactly the phone-as-customer bug the
+same note lists in §5. One clerk's lot 101 (an oak dresser) and another's lot 101 (a pedal tractor) would have folded into a single wrong
+lot — a pedal tractor at the dresser's price — with nobody told. A number is how you find a lot, not which lot it is. So each lot now has
+its own `lotId`, minted when it is added; `lotNo` is a field; and two active lots that carry the same number are BOTH kept, with the clash
+surfaced in `view().notes` for a person to resolve. Nobody is merged.
+
+The second: a withdrawal could not be undone — re-entering the lot left it withdrawn, so a number pulled by mistake was gone for good. There
+is now a `lot.restore`, and `withdrawn` is decided only by `lot.withdraw` / `lot.restore` (the later of the two wins); a `lot.set` never
+touches it, so a late edit can't bring a lot back by accident, but an explicit restore can. Two new proofs cover both — the reused-number
+clash and the withdraw/edit/restore sequence — each with its negative control (the module is now five proofs, wired at five). The bundle is
+rebuilt within the shop's new 300 KB budget. 130 suites green, zero console errors. This is the back-and-forth working: a module shipped,
+read by the system it came from, and made safer before it touched anything real.
+
+---
+
 ### 2026-12-23 — The shared engine catches up
 
 The first step on the note's list, done the same evening. The owner said yes to sending this repo the shop's latest shared code, and it

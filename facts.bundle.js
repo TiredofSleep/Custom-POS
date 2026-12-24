@@ -3280,32 +3280,32 @@ module.exports = { TIMECLOCK: TIMECLOCK, punches: punches, openShift: openShift,
 });
 __def("modules/lots.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
 /* @facts @module @auction — THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts. This repo's own file,
-   and the first NEW facts module (docs/WHAT-TO-BUILD.md §3, the shop's Claude: "The auction lot list, as a small facts module ...
-   it is new, it has no history to carry, and it shows why this matters"). It replaces the catalog's old sync (whole records through
-   /api/db, newest wins), under which two clerks editing one lot lost an edit without a word, and a withdrawn lot lingered on the
-   other computers (both reproduced on hub.js).
+   and the first NEW facts module (docs/WHAT-TO-BUILD.md §3). It replaces the catalog's old sync (whole records through /api/db, newest
+   wins), under which two clerks editing one lot lost an edit without a word, and a withdrawn lot lingered on the other computers.
 
-   SHAPE — it follows the shop's own v2 staff module (facts/aggregates/staff.js employee.set), as the note asks ("the shop already runs
-   one, so follow its shape"): one fact changes the fields it names, latest wins PER FIELD, and nothing is ever deleted.
-     lot.set        a lot added or changed, FIELD BY FIELD. The first set for a lotNo creates it; a later set changes only the fields it
-                    carries. Two clerks who set different fields of one lot BOTH keep their edit — the whole point.
-     lot.withdraw   a lot taken out of the sale. Kept in history (nobody is ever deleted), hidden from the active catalog, and it STAYS
-                    withdrawn on every computer whatever order the facts arrive in.
-   Add and change are one field-level fact (lot.set), not two (lot.added + lot.changed), for the same reason employee.set is one: across
-   stations two clerks may each believe they are ADDING the same lotNo, so "added" and "changed" would fold identically anyway, and a
-   second type only invites an added-vs-changed ordering question the field-level merge already answers. (A question for the shop's side
-   is left in docs/WHAT-TO-BUILD.md §6.)
+   SHAPE — it follows the shop's own v2 staff module (facts/aggregates/staff.js employee.set): one fact changes the fields it names,
+   latest wins PER FIELD, and nothing is ever deleted.
+     lot.set        a lot added or changed, FIELD BY FIELD. Two clerks who set different fields of one lot BOTH keep their edit.
+     lot.withdraw   a lot taken out of the sale. Kept in history, hidden from the active catalog.
+     lot.restore    a lot withdrawn by mistake put back. (The two decide `withdrawn` between them, latest wins; a lot.set NEVER changes
+                    `withdrawn`, so a late edit can never bring a lot back by accident — only an explicit restore can.)
 
-   MONEY IS WHOLE CENTS in every field here (the §1 rule for new files); pos.html / the catalog UI use dollars, so they convert at the
-   edge. Authority is 'any' enrolled device: cataloging is not a money or a staff act, and the module stays runnable with no staff module
-   (a gate — e.g. only a lead withdraws — can be added later as requires:['staff'] + authority 'needs:<right>'). */
+   IDENTITY IS A MINTED ID, NOT THE LOT NUMBER (the shop's side, docs/WHAT-TO-BUILD.md §6, having run this on the pushed module). Keying
+   by lotNo repeated §5's bug: one clerk's lot 101 (an oak dresser) and another's lot 101 (a pedal tractor) would fold into one wrong
+   lot with nobody told — a lotNo is how you find a lot, not which lot it is. So each lot has its own `lotId`, made when it is added, and
+   `lotNo` is a FIELD. Two active lots that carry the same number are BOTH kept, and the fold flags the clash for a person (view().notes).
+
+   Add and change are one field-level fact (lot.set), not two (lot.added + lot.changed): across stations two clerks may each believe they
+   are ADDING the same lot, so the two types would fold identically (the shop's side agreed, §6). MONEY IS WHOLE CENTS in every field
+   (the §1 rule); the catalog UI uses dollars and converts at the edge. Authority is 'any' enrolled device: cataloging is not a money or a
+   staff act, and the module stays runnable with no staff module (a gate can be added later as requires:['staff'] + authority 'needs:…'). */
 'use strict';
 const { defineModule } = require('./define');
 const incfold = require('../core/incfold');
 
 const AGG = 'lots';
-/* the fields a lot carries — the HiBid/Auction Flex lot (packs/auction/hibid.js), money as whole cents, plus photos */
-const FIELDS = ['title', 'description', 'category', 'qty', 'startBidCents', 'estLowCents', 'estHighCents', 'reserveCents', 'consignor', 'photos'];
+/* the fields a lot carries — the HiBid/Auction Flex lot (packs/auction/hibid.js), lotNo among them (identity is lotId), money as whole cents, plus photos */
+const FIELDS = ['lotNo', 'title', 'description', 'category', 'qty', 'startBidCents', 'estLowCents', 'estHighCents', 'reserveCents', 'consignor', 'photos'];
 const CENTS = ['startBidCents', 'estLowCents', 'estHighCents', 'reserveCents'];
 
 /* @facts @auction — a lot field's text: non-empty allowed only where said, never longer than max */
@@ -3313,15 +3313,16 @@ function isStr(v, max, mayBeEmpty) { return typeof v === 'string' && (mayBeEmpty
 /* @facts @auction — whole cents, zero or more, never a dollar decimal (the §1 rule: a price that is not an integer of cents is refused at the door) */
 function isCents(v) { return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1e11; }
 
-/* @facts @auction — a lot.set's shape, judged on every such fact ever written (law 1): a lotNo, and a set naming only known fields, each well-formed */
+/* @facts @auction — a lot.set's shape, judged on every such fact ever written (law 1): a lotId, and a set naming only known fields, each well-formed */
 function vSet(p) {
-  if (!isStr(p.lotNo, 64) || p.lotNo === '__proto__') return 'lotNo names the lot';
+  if (!isStr(p.lotId, 64) || p.lotId === '__proto__') return 'lotId names the lot (its own id, not its number)';
   if (p.src != null && !isStr(p.src, 120)) return 'src is a short note';
   const s = p.set;
   if (!s || typeof s !== 'object' || Array.isArray(s)) return 'set lists what changed';
   const ks = Object.keys(s);
   if (!ks.length) return 'set lists what changed';
   for (let i = 0; i < ks.length; i++) if (FIELDS.indexOf(ks[i]) < 0) return 'set: "' + ks[i] + '" is not a lot field';
+  if (s.lotNo != null && !isStr(s.lotNo, 64, true)) return 'lotNo is up to 64 characters';
   if (s.title != null && !isStr(String(s.title).trim() ? s.title : '', 200)) return 'title is 1..200 characters';
   if (s.description != null && !isStr(s.description, 5000, true)) return 'description is up to 5000 characters';
   if (s.category != null && !isStr(s.category, 80, true)) return 'category is a short name';
@@ -3331,50 +3332,69 @@ function vSet(p) {
   if (s.photos != null && !(Array.isArray(s.photos) && s.photos.length <= 40 && s.photos.every(function (u) { return isStr(u, 500); }))) return 'photos is up to 40 links';
   return null;
 }
-/* @facts @auction — a lot.withdraw's shape: the lot, and an optional reason, and nothing else */
+/* @facts @auction — a lot.withdraw's shape: the lot, an optional reason, and nothing else */
 function vWithdraw(p) {
-  if (!isStr(p.lotNo, 64) || p.lotNo === '__proto__') return 'lotNo names the lot';
+  if (!isStr(p.lotId, 64) || p.lotId === '__proto__') return 'lotId names the lot';
   if (p.reason != null && !isStr(p.reason, 200, true)) return 'reason is a short note';
-  const extra = Object.keys(p).filter(function (k) { return k !== 'lotNo' && k !== 'reason' && k !== 'src'; });
+  const extra = Object.keys(p).filter(function (k) { return k !== 'lotId' && k !== 'reason' && k !== 'src'; });
   if (extra.length) return 'a withdrawal carries only the lot and a reason';
+  if (p.src != null && !isStr(p.src, 120)) return 'src is a short note';
+  return null;
+}
+/* @facts @auction — a lot.restore's shape: just the lot */
+function vRestore(p) {
+  if (!isStr(p.lotId, 64) || p.lotId === '__proto__') return 'lotId names the lot';
+  const extra = Object.keys(p).filter(function (k) { return k !== 'lotId' && k !== 'src'; });
+  if (extra.length) return 'a restore carries only the lot';
   if (p.src != null && !isStr(p.src, 120)) return 'src is a short note';
   return null;
 }
 
 /* @facts @auction — a fresh value copied in, so a step never keeps a reference into a payload the caller may reuse */
 function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
-/* @facts @auction @fold — one lot's starting shape (money zero cents, not withdrawn), before any field is set */
-function blank(lotNo, at) { return { lotNo: lotNo, title: '', description: '', category: '', qty: 1, startBidCents: 0, estLowCents: 0, estHighCents: 0, reserveCents: 0, consignor: '', photos: [], withdrawn: false, withdrawnReason: null, since: at, changedAt: at }; }
+/* @facts @auction @fold — one lot's starting shape (no number yet, money zero cents, not withdrawn), before any field is set */
+function blank(lotId, at) { return { lotId: lotId, lotNo: '', title: '', description: '', category: '', qty: 1, startBidCents: 0, estLowCents: 0, estHighCents: 0, reserveCents: 0, consignor: '', photos: [], withdrawn: false, withdrawnReason: null, since: at, changedAt: at }; }
 
-/* @facts @auction @fold — the catalog from the facts: lots by lotNo (a Map, never prototype-poisonable), in the order first seen.
-   The engine feeds the facts in their one order (the hybrid clock), so for each field the latest fact wins; a lot.set never touches
-   `withdrawn`, so once a lot is withdrawn it stays withdrawn whatever order a late edit arrives in. */
+/* @facts @auction @fold — the catalog from the facts: lots by their own id (a Map, never prototype-poisonable), in the order first seen.
+   The engine feeds the facts in their one order (the hybrid clock), so for each field the latest fact wins; `withdrawn` is decided only by
+   lot.withdraw / lot.restore (latest of the two wins), never by a lot.set, so a late edit cannot bring a lot back by accident. */
 const INC = {
   init: function () { return { byId: new Map(), order: [] }; },
   step: function (s, e) {
     const p = e.payload || {};
-    let x = s.byId.get(p.lotNo);
-    if (!x) { x = blank(p.lotNo, e.at); s.byId.set(p.lotNo, x); s.order.push(x); }
+    let x = s.byId.get(p.lotId);
+    if (!x) { x = blank(p.lotId, e.at); s.byId.set(p.lotId, x); s.order.push(x); }
     if (e.type === 'lot.set') {
       const set = p.set || {};
       FIELDS.forEach(function (k) { if (k in set && set[k] != null) x[k] = clone(set[k]); });
     } else if (e.type === 'lot.withdraw') {
       x.withdrawn = true; x.withdrawnReason = p.reason != null ? String(p.reason) : null;
+    } else if (e.type === 'lot.restore') {
+      x.withdrawn = false; x.withdrawnReason = null;
     }
     x.changedAt = e.at;
   },
-  /* @facts @auction @fold — byId (every lot, withdrawn ones kept), lots (all, first-seen order), active (what is in the sale now) */
-  view: function (s) { return { byId: s.byId, lots: s.order.slice(), active: s.order.filter(function (x) { return !x.withdrawn; }) }; }
+  /* @facts @auction @fold — byId (every lot, withdrawn ones kept), lots (all), active (in the sale now), notes (two active lots sharing a
+     number — both kept, a person shown the clash; nobody is ever silently merged) */
+  view: function (s) {
+    const lots = s.order.slice(), active = lots.filter(function (x) { return !x.withdrawn; });
+    const byNo = new Map();
+    active.forEach(function (x) { if (x.lotNo) { const g = byNo.get(x.lotNo) || []; g.push(x.lotId); byNo.set(x.lotNo, g); } });
+    const notes = [];
+    byNo.forEach(function (ids, no) { if (ids.length > 1) notes.push({ kind: 'dup-lotNo', lotNo: no, ids: ids, why: 'two active lots share number ' + no + ' — give one a different number' }); });
+    return { byId: s.byId, lots: lots, active: active, notes: notes };
+  }
 };
 /* @facts @auction @fold — the catalog over a set of facts (the full fold IS init + every step + view; one code path with the incremental one) */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 
 const LOTS = defineModule({
   name: 'lots', version: 1, layer: 'operations',
-  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'auction lots, field by field; latest wins per field; a withdrawn lot is kept, not deleted' },
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'auction lots by their own id; field by field, latest wins per field; lotNo is a field (a clash is shown, never merged); a withdrawn lot is kept, and can be restored' },
   facts: {
-    'lot.set': { authority: 'any', validate: vSet, doc: 'A lot added or changed, field by field. payload {lotNo, set: {title?, description?, category?, qty?, startBidCents?, estLowCents?, estHighCents?, reserveCents?, consignor?, photos?}, src?}. Money is whole cents.' },
-    'lot.withdraw': { authority: 'any', validate: vWithdraw, doc: 'A lot taken out of the sale (kept in history, hidden from the active catalog). payload {lotNo, reason?, src?}.' }
+    'lot.set': { authority: 'any', validate: vSet, doc: 'A lot added or changed, field by field. payload {lotId, set: {lotNo?, title?, description?, category?, qty?, startBidCents?, estLowCents?, estHighCents?, reserveCents?, consignor?, photos?}, src?}. Identity is lotId; money is whole cents.' },
+    'lot.withdraw': { authority: 'any', validate: vWithdraw, doc: 'A lot taken out of the sale (kept in history, hidden from the active catalog). payload {lotId, reason?, src?}.' },
+    'lot.restore': { authority: 'any', validate: vRestore, doc: 'A lot withdrawn by mistake put back in the sale. payload {lotId, src?}.' }
   },
   views: { lots: function (facts) { return fold(facts); } }
 });

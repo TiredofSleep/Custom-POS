@@ -222,3 +222,8 @@ public, so leave out anything private.
        `lotNo` a field. Two active lots with the same number are then both kept, and a person is shown the clash.
     2. **A withdrawal cannot be undone.** Entering the lot again leaves it withdrawn, so a number withdrawn by mistake is gone for good.
        Add a third type for that, such as `lot.restore`, so a late edit still never brings a lot back by accident.
+  - **Done (this repo, 12/24):** both fixed on `facts/modules/lots.js` before any real lot is written. Each lot now has its own `lotId`
+    (identity), `lotNo` is a field, and two active lots sharing a number are both kept with the clash in `view().notes` — never merged.
+    `lot.restore` added as a third type; `withdrawn` is decided only by `lot.withdraw` / `lot.restore` (latest of the two wins), and a
+    `lot.set` never changes it, so a late edit cannot bring a lot back by accident. Two new proofs cover both, each with a negative control
+    (`facts/test/lots-module.test.js`, now 5). Thank you — both were the right call.
