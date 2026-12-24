@@ -2066,3 +2066,26 @@ The proof (`tests/auction-reconcile-screen.js`) leads with the anchor that matte
 carries its own `verified:true` is *still* shown unverified. The badge cannot be self-declared, by construction. Then the real statement
 lights up exactly the settling merchant, flags the boarded one that's absent, and the exported authority list is exactly the one verified
 host. 132 suites green, zero console errors.
+
+---
+
+### 2026-12-24 — Closing the loop: the discovery badge stops trusting the feed, and trusts the hub
+
+The reconcile screen produces the authority; this is the half that consumes it. The cross-site search page (`discover.html`) had been
+reading "payments secured" straight off each feed's own `site.verified` flag — which means any site could write `verified:true` into the
+JSON it publishes and buy itself the badge and the top of the results for nothing. The trust anchor of the whole network, undone by one
+self-reported boolean.
+
+So `feed.js` gained `authorize(validated, verifiedHosts)`: it overwrites every site's self-declared `verified` with the hub's answer —
+true only if the host is on the hub's list, false otherwise, case-insensitive. `discover.html` now loads that list (the
+`verified-sites.json` the office exports) and applies it before anything ranks or renders; on a plain file:// open it uses the demo
+authority, and when hosted it fetches the real one — and a fetch that fails or is empty verifies *nobody*, because the safe default is to
+withhold trust, never to fall back to what a site claims about itself.
+
+To make the change honest in the demo, both built-in sites now self-declare `verified:true` in their feeds. Only Ridgeline is on the hub
+list, so only Ridgeline shows the badge and ranks first; Backroad's identical self-claim is simply ignored. The library proof gains a ninth
+case (overwrite, not merge — with a control that keeps the self-claim and must fail), and the page proof now asserts, in both the file://
+and the fetched-over-http paths, that Backroad is rendered unverified *despite* its feed saying otherwise. 132 suites, zero console errors.
+
+Still open: a site's own page still carries its own `verified` (today it honestly defaults to false), and the hub does not yet *sign* the
+authority list — a determined host could serve a forged `verified-sites.json`. Signing the list is the next hardening step.

@@ -33,8 +33,14 @@ const SCRAPE = () => [].slice.call(document.querySelectorAll('#results .lot')).m
 
 // the demo feeds baked into the page are, by construction, the same content as the sample files on disk;
 // so feed.js over the sample files is the ground truth for what the page should render/rank.
+// BOTH sample sites self-declare verified:true; the hub authority (ridgeline only) decides the badge — so the
+// ground truth must apply the SAME authorize() the page does, or it would disagree on who is verified.
+const HUB_VERIFIED = ['ridgeline.example'];   // matches packs/auction/verified-sites.json and the page's DEMO_AUTHORITY
 const SAMPLES = ['ridgeline', 'backroad'].map(n => F.validateFeed(JSON.parse(fs.readFileSync(path.join(DIR, 'samples', n + '.feed.json'), 'utf8'))));
+F.authorize(SAMPLES, HUB_VERIFIED);
 const TRUTH = F.mergeFeeds(SAMPLES);
+// backroad self-declares verified in its feed; the hub list does not carry it — so it must render UNVERIFIED.
+const BACKROAD_SELF_CLAIM = JSON.parse(fs.readFileSync(path.join(DIR, 'samples', 'backroad.feed.json'), 'utf8')).site.verified;
 
 (async () => {
   const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
@@ -46,13 +52,21 @@ const TRUTH = F.mergeFeeds(SAMPLES);
     p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     p.on('pageerror', e => errors.push('pageerror: ' + e.message));
     await p.goto(fileUrl);
-    await p.waitForTimeout(150);
+    await p.waitForFunction(() => window.__discover && window.__discover.all && window.__discover.all.length > 0);
 
     const all = await p.evaluate(SCRAPE);
     assert('A: the demo renders lots on open (no server)', all.length >= 6);
     assert('A: the non-trivial guard — results are not empty', all.length > 0);
     assert('A: a verified site ranks first', all[0].verified === true);
     assert('A: every lot links back to its owning site to bid', all.every(l => /^https?:\/\//.test(l.bid)));
+
+    // THE OVERRIDE (anti-fraud anchor): a site that self-declares verified in its feed is STILL unverified unless
+    // the hub authority lists it. Backroad claims verified:true; the hub list has only ridgeline.
+    assert('A: backroad self-declares verified in its own feed (the claim we must not trust)', BACKROAD_SELF_CLAIM === true);
+    const backroadA = all.filter(l => /Backroad/.test(l.site));
+    assert('A: backroad renders UNVERIFIED despite its self-claim (badge is the hub\'s call, not the feed\'s)', backroadA.length > 0 && backroadA.every(l => l.verified === false));
+    const authA = await p.evaluate(() => window.__discover.authority);
+    assert('A: the badge authority is the hub list (ridgeline only)', JSON.stringify(authA) === JSON.stringify(['ridgeline.example']));
 
     // search narrows; verified-first holds within results
     await p.fill('#q', 'oak');
@@ -113,7 +127,7 @@ const TRUTH = F.mergeFeeds(SAMPLES);
     await p.evaluate(() => { const d = document.querySelector('details'); if (d) d.open = true; });
     await p.fill('#urls', base + '/auction/samples/ridgeline.feed.json\n' + base + '/auction/samples/backroad.feed.json');
     await p.click('#load');
-    await p.waitForTimeout(250);
+    await p.waitForTimeout(400);   // two localhost fetches: the hub authority, then the feed URLs
 
     const all = await p.evaluate(SCRAPE);
     const want = F.search(TRUTH, '');  // feed.js over the same sample files on disk = ground truth
@@ -123,6 +137,13 @@ const TRUTH = F.mergeFeeds(SAMPLES);
     assert('B: verified site still ranks first after a live fetch', all[0].verified === true && want[0].verified === true);
     assert('B: top lot matches feed.js ranking', all[0].title === want[0].title);
     assert('B: a bid link points at the owning site, not the hub', all.every(l => l.bid.indexOf('127.0.0.1') < 0 && /^https?:\/\//.test(l.bid)));
+
+    // the authority was FETCHED from verified-sites.json over the wire, and it (not the feeds) drove the badge
+    const authB = await p.evaluate(() => window.__discover.authority);
+    assert('B: the hub authority was fetched from verified-sites.json', JSON.stringify(authB) === JSON.stringify(['ridgeline.example']));
+    const backroadB = all.filter(l => /Backroad/.test(l.site));
+    assert('B: backroad (self-claimed verified) is unverified via the fetched authority', backroadB.length > 0 && backroadB.every(l => l.verified === false));
+
     assert('B: 0 console errors', errors.length === 0);
     if (errors.length) console.log('   errors: ' + errors.join(' | '));
 

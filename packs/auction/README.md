@@ -22,11 +22,11 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 
 | File | Role | Proof |
 |---|---|---|
-| `../shared/feed.js` | Build / validate / merge / search a tiny site feed; map a lot to schema.org | `tests/auction-feed.js` |
+| `../shared/feed.js` | Build / validate / merge / search a tiny site feed; map a lot to schema.org. `authorize()` makes the verified badge come from the hub&rsquo;s settlement-derived list, never a site&rsquo;s own feed | `tests/auction-feed.js` |
 | `site.html` | What an auctioneer self-hosts: lists lots, emits the `.well-known` feed, **generates a static indexable site** | `tests/auction-site.js` |
 | `sitegen.js` | Turns a feed into real static pages — one indexable HTML page per lot (canonical + JSON-LD), an index, `sitemap.xml`, `robots.txt`; sold lots become permanent "sold for $X" pages | `tests/auction-sitegen.js` |
 | `directory.js` | The light network hub (the "webring"): a directory of participating sites, `relatedTo` peer ranking (verified-first), crawlable dofollow cross-links, and the feed-URL list that drives discovery | `tests/auction-directory.js` |
-| `discover.html` | Cross-site search over many feeds, verified-first | `tests/auction-discover.js` |
+| `discover.html` + `verified-sites.json` | Cross-site search over many feeds, verified-first &mdash; the &ldquo;payments secured&rdquo; badge is decided by the hub&rsquo;s `verified-sites.json` authority (fetched), never by a site&rsquo;s own feed claim | `tests/auction-discover.js` |
 | `../shared/volume.js` | A site's sales → estimated monthly/annual card volume | `tests/auction-volume.js` |
 | `../shared/lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever); `markSubmitted` stakes the dated claim | `tests/auction-lead.js`, `tests/auction-board.js` |
 | `../shared/submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic; no sensitive data) | `tests/auction-submit.js` |

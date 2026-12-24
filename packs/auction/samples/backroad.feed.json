@@ -4,7 +4,7 @@
   "site": {
     "name": "Backroad Estate Sales",
     "url": "https://backroad.example",
-    "verified": false
+    "verified": true
   },
   "generated": "2026-12-19T15:00:00Z",
   "cursor": 14,

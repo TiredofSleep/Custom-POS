@@ -113,6 +113,18 @@
     return Object.keys(by).map(function (k) { return by[k]; });
   }
 
+  /* @authorize — trust is EXTERNAL. A site is verified only because the HUB's authority list (the settlement-derived
+     verified-sites.json from reconcile.js) carries its host — NEVER because the site's own feed says so. Pass the
+     validated feeds and the list of hub-verified hosts; this OVERWRITES each site's self-declared `verified` with the
+     authoritative answer, so mergeFeeds/search then rank and badge by real settlement. The anti-fraud anchor of the
+     network, enforced at the wire and not just in a library nobody is obliged to call. Returns the same array. */
+  function authorize(validated, verifiedHosts) {
+    var set = {};
+    (Array.isArray(verifiedHosts) ? verifiedHosts : []).forEach(function (h) { if (isStr(h) && h.trim()) set[h.trim().toLowerCase()] = 1; });
+    (validated || []).forEach(function (v) { if (v && v.site) v.site.verified = !!set[String(v.site.host || "").toLowerCase()]; });
+    return validated;
+  }
+
   /* @search — filter + rank. Verified sites first, then open lots, then most-recently-updated. A query matches
      title, description, lotNo, category or site name (all case-folded). `opts.status` and `opts.verifiedOnly` filter. */
   function search(lots, query, opts) {
@@ -151,7 +163,7 @@
   }
 
   var api = { FEED: FEED, VERSION: VERSION, MAX_CENTS: MAX_CENTS, FeedError: FeedError,
-    hostOf: hostOf, buildFeed: buildFeed, validateFeed: validateFeed, deltaSince: deltaSince, mergeFeeds: mergeFeeds, search: search, toJsonLd: toJsonLd };
+    hostOf: hostOf, buildFeed: buildFeed, validateFeed: validateFeed, deltaSince: deltaSince, mergeFeeds: mergeFeeds, authorize: authorize, search: search, toJsonLd: toJsonLd };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
   if (root) { root.HubFeed = api; }
 })(typeof window !== "undefined" ? window : null);

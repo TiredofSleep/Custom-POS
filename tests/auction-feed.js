@@ -269,6 +269,31 @@ proof(8, 'toJsonLd maps a lot to schema.org Product/Offer (dollars, availability
     { why: 'a sold lot is advertised as in stock', find: 'var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/SoldOut", closed: "https://schema.org/OutOfStock" };', repl: 'var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/InStock", closed: "https://schema.org/OutOfStock" };' }
   ]);
 
+/* P9 — authorize() makes `verified` come from the HUB's list, never the site's own feed: it OVERWRITES the
+   self-declared flag (down if the hub doesn't list the host, up if it does), case-insensitively. */
+proof(9, 'authorize overwrites self-declared verified with the hub authority (the anti-fraud anchor at the wire)',
+  'any site flipping its own feed to verified:true and getting the "payments secured" badge + top ranking for free',
+  (F) => {
+    const va = F.validateFeed(F.buildFeed(SITE_A, [lot({ lotNo: '1', title: 'x', upd: 1 })]));   /* self-claims verified:true */
+    const vb = F.validateFeed(F.buildFeed(SITE_B, [lot({ lotNo: '2', title: 'y', upd: 2 })]));   /* self-claims verified:false */
+    F.authorize([va, vb], ['b.example']);   /* the hub lists ONLY b.example */
+    const merged = F.mergeFeeds([va, vb]);
+    const byHost = {}; merged.forEach((l) => { byHost[l.siteHost] = l.verified; });
+    const vc = F.validateFeed(F.buildFeed({ name: 'C', url: 'https://C.EXAMPLE', verified: false }, [lot({ lotNo: '3', title: 'z' })]));
+    F.authorize([vc], ['c.example']);
+    return expectAll([
+      ['a self-declared-verified site NOT on the hub list is forced unverified', va.site.verified, false],
+      ['a site ON the hub list is verified even though its feed said false', vb.site.verified, true],
+      ['the authoritative flag rides onto merged lots', byHost['b.example'], true],
+      ['the overridden self-claim rides onto merged lots too', byHost['a.example'], false],
+      ['host matching is case-insensitive', vc.site.verified, true]
+    ]);
+  },
+  [
+    { why: 'self-claim is kept (ORed) instead of overwritten', find: 'v.site.verified = !!set[String(v.site.host || "").toLowerCase()];', repl: 'v.site.verified = v.site.verified || !!set[String(v.site.host || "").toLowerCase()];' },
+    { why: 'the hub list is ignored (verified never granted)', find: 'v.site.verified = !!set[String(v.site.host || "").toLowerCase()];', repl: 'v.site.verified = false;' }
+  ]);
+
 /* ---------- verdict ---------- */
 console.log('\n' + proofs + ' proofs, ' + controls + ' negative controls' + (failed ? ': ' + failed + ' FAILED' : ', every control seen failing'));
 console.log(failed ? 'FAIL' : 'ALL PASS');

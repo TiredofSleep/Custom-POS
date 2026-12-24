@@ -85,6 +85,8 @@
       <summary style="cursor:pointer;color:var(--muted);font-size:13px">Feed sources (add a site's <code>/.well-known/custompos-auction.json</code>)</summary>
       <label style="margin-top:10px" for="urls">One feed URL per line. Served over http(s) these are fetched live and merged with the built-in demo.</label>
       <textarea id="urls" spellcheck="false"></textarea>
+      <label style="margin-top:10px" for="authorityUrl">Hub authority &mdash; the <code>verified-sites.json</code> that decides the badge (never a site&rsquo;s own feed). Published by the processing hub.</label>
+      <input type="text" id="authorityUrl" spellcheck="false" value="verified-sites.json">
       <div style="margin-top:8px"><button id="load">Load feeds</button></div>
       <div class="sources" id="sources"></div>
       <div class="note" id="fileNote" hidden>Opened from a file, so live fetching is off — showing the two built-in demo sites. Host this page over http(s) to pull real feeds.</div>
@@ -99,7 +101,9 @@
 <script>
 "use strict";
 /* Two built-in demo sites, so the page shows cross-site search the moment it opens (no server needed).
-   One is verified (a boarded merchant), one is not — to show how verified ranks first. */
+   BOTH self-declare verified:true in their own feed — on purpose: the badge is decided by the HUB's authority list
+   (DEMO_AUTHORITY / verified-sites.json), never by what a site says about itself. Only ridgeline is on that list,
+   so only ridgeline shows "payments secured" and ranks first; backroad's self-claim is ignored. */
 var DEMO_FEEDS = [
   {feed:"custompos-auction",version:"0.1",site:{name:"Ridgeline Auction Co.",url:"https://ridgeline.example",verified:true},cursor:42,lots:[
     {id:"ridgeline.example:101",lotNo:"101",title:"Antique Oak Dresser",description:"Solid quarter-sawn oak, c. 1910. Minor wear to top.",photos:[],currentBidCents:12500,currency:"USD",closeAt:"2026-12-28T19:00:00Z",status:"open",bidUrl:"https://ridgeline.example/lot/101",category:"furniture",upd:40},
@@ -107,7 +111,7 @@ var DEMO_FEEDS = [
     {id:"ridgeline.example:103",lotNo:"103",title:"Winchester Model 94 (.30-30)",description:"Lever action, 1974, good bore. Transfer through FFL.",photos:[],currentBidCents:65000,currency:"USD",closeAt:"2026-12-28T19:10:00Z",status:"open",bidUrl:"https://ridgeline.example/lot/103",category:"firearms",upd:42},
     {id:"ridgeline.example:104",lotNo:"104",title:"Set of 6 Pressed-Back Chairs",description:"Oak, matched set, sturdy.",photos:[],currentBidCents:9000,currency:"USD",closeAt:"2026-12-21T18:00:00Z",status:"sold",bidUrl:"https://ridgeline.example/lot/104",category:"furniture",upd:38}
   ]},
-  {feed:"custompos-auction",version:"0.1",site:{name:"Backroad Estate Sales",url:"https://backroad.example",verified:false},cursor:14,lots:[
+  {feed:"custompos-auction",version:"0.1",site:{name:"Backroad Estate Sales",url:"https://backroad.example",verified:true},cursor:14,lots:[
     {id:"backroad.example:7",lotNo:"7",title:"Vintage Steel Office Desk",description:"Tanker desk, olive green, heavy.",photos:[],currentBidCents:4500,currency:"USD",closeAt:"2026-12-27T23:00:00Z",status:"open",bidUrl:"https://backroad.example/item/7",category:"furniture",upd:12},
     {id:"backroad.example:8",lotNo:"8",title:"Box Lot: Assorted Hand Tools",description:"Wrenches, pliers, hammers. As-is.",photos:[],currentBidCents:1500,currency:"USD",closeAt:"2026-12-27T23:05:00Z",status:"open",bidUrl:"https://backroad.example/item/8",category:"tools",upd:13},
     {id:"backroad.example:9",lotNo:"9",title:"Cast Iron Dinner Bell",description:"Mounted on post bracket. Good tone.",photos:[],currentBidCents:3000,currency:"USD",closeAt:"2026-12-27T23:10:00Z",status:"open",bidUrl:"https://backroad.example/item/9",category:"primitives",upd:14}
@@ -129,14 +133,30 @@ function closeText(iso){
 var ALL = [];          /* merged, tagged lots currently loaded */
 var SOURCES = [];       /* [{name, host, verified, count, ok, note}] for the sources line */
 
-/* @discover — validate each feed with the shared library, remember what loaded/dropped, and merge. */
+/* The HUB AUTHORITY: the set of hosts a recent processor statement has verified (reconcile.html exports it as
+   verified-sites.json). The badge comes from THIS, never from a site's own feed. On file:// there is nothing to
+   fetch, so the demo authority stands in; hosted, it is pulled from the verified-sites.json URL (a failed/empty
+   fetch verifies NOBODY — the safe default is to withhold trust, never to fall back to self-declared flags). */
+var DEMO_AUTHORITY = ["ridgeline.example"];
+var authority = [];
+
+function loadAuthority(){
+  if(location.protocol === "file:"){ authority = DEMO_AUTHORITY.slice(); return Promise.resolve(); }
+  var url = ($("authorityUrl").value || "").trim();
+  if(!url){ authority = []; return Promise.resolve(); }
+  return fetch(url).then(function(r){ return r.json(); })
+    .then(function(j){ authority = (j && Array.isArray(j.verifiedHosts)) ? j.verifiedHosts : []; })
+    .catch(function(){ authority = []; });
+}
+
+/* @discover — validate each feed, let the HUB AUTHORITY (not the feed) decide verified, remember what loaded, merge. */
 function ingest(feeds){
   var validated = [];
   SOURCES = [];
-  feeds.forEach(function(entry){
-    var feed = entry.feed, from = entry.from;
-    var v = HubFeed.validateFeed(feed);
-    validated.push(v);
+  feeds.forEach(function(entry){ validated.push(HubFeed.validateFeed(entry.feed)); });
+  HubFeed.authorize(validated, authority);   /* overwrite every self-declared verified with the hub's answer */
+  validated.forEach(function(v, i){
+    var from = feeds[i].from;
     SOURCES.push({
       name: (v.site && v.site.name) || from || "unknown feed",
       host: v.site && v.site.host, verified: !!(v.site && v.site.verified),
@@ -145,6 +165,7 @@ function ingest(feeds){
   });
   ALL = HubFeed.mergeFeeds(validated);
   renderSources(); render();
+  window.__discover = { authority: authority.slice(), sources: SOURCES, all: ALL };
 }
 
 function renderSources(){
@@ -188,11 +209,13 @@ function loadFromUrls(){
   var fromFile = location.protocol === "file:";
   $("fileNote").hidden = !(fromFile && urls.length);
   var base = DEMO_FEEDS.map(function(f){ return { feed: f, from: "(demo) " + f.site.name }; });
-  if(!urls.length || fromFile){ ingest(base); return; }
-  Promise.all(urls.map(function(u){
-    return fetch(u).then(function(r){ return r.json(); }).then(function(j){ return { feed: j, from: u }; })
-      .catch(function(){ return { feed: { feed:"custompos-auction", site:null, lots:[] }, from: u + " (failed to load)" }; });
-  })).then(function(fetched){ ingest(base.concat(fetched)); });
+  loadAuthority().then(function(){
+    if(!urls.length || fromFile){ ingest(base); return; }
+    Promise.all(urls.map(function(u){
+      return fetch(u).then(function(r){ return r.json(); }).then(function(j){ return { feed: j, from: u }; })
+        .catch(function(){ return { feed: { feed:"custompos-auction", site:null, lots:[] }, from: u + " (failed to load)" }; });
+    })).then(function(fetched){ ingest(base.concat(fetched)); });
+  });
 }
 
 /* default sources box shows the well-known path shape; demo loads immediately */
@@ -202,7 +225,7 @@ $("verifiedOnly").addEventListener("change", render);
 $("status").addEventListener("change", render);
 $("load").addEventListener("click", loadFromUrls);
 if(location.protocol === "file:") $("fileNote").hidden = false;
-ingest(DEMO_FEEDS.map(function(f){ return { feed: f, from: "(demo) " + f.site.name }; }));
+loadAuthority().then(function(){ ingest(DEMO_FEEDS.map(function(f){ return { feed: f, from: "(demo) " + f.site.name }; })); });
 </script>
 </body>
 </html>
