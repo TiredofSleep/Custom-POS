@@ -158,8 +158,8 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     const shape = ps => ps.map(p => [p.staffId, p.name, p.inTs, p.outTs, p.breaks.map(x => [x.startTs, x.endTs])]).sort((x, y) => x[2] - y[2]);
     const pc = await C.evaluate(() => loadDB().punches);
     check(JSON.stringify(shape(pb)) === JSON.stringify(shape(pc)), 'every shift time from the shared punches equals what blob mode recorded for the same actions');
-    const fromFacts = await B.evaluate(() => ({ pool: poolHours(), labor: dayLaborCost() }));
-    const fromBlob = await C.evaluate(() => { DB = loadDB(); return { pool: poolHours(), labor: dayLaborCost() }; });
+    const fromFacts = await B.evaluate((d) => ({ pool: dayWork(d).map(w => [w.id, w.hours]), labor: dayLaborCost(d) }), await C.evaluate(t => dayOf(t), acts[0][0]));
+    const fromBlob = await C.evaluate((t) => { DB = loadDB(); const d = dayOf(t); return { pool: dayWork(d).map(w => [w.id, w.hours]), labor: dayLaborCost(d) }; }, acts[0][0]);
     check(JSON.stringify(fromFacts) === JSON.stringify(fromBlob) && fromFacts.labor > 0, 'the tip pool and labor cost are the same as blob mode\'s own (labor $' + fromFacts.labor.toFixed(4) + ')');
     /* Disconnect, then connect again */
     await B.getByRole('button', { name: 'Disconnect this device' }).click();

@@ -27,6 +27,7 @@ function assert(name, cond){ console.log((cond?'✓':'✗')+' '+name); if(!cond)
   p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
   p.on('pageerror', e => errors.push('pageerror: '+e.message));
   await p.addInitScript(f => { window.CUSTOMPOS_FLOW = f; }, FLOW);
+  await p.clock.install({ time: new Date().setHours(12,0,0,0) });   // midday, so hours put back below are still the same day whenever this runs
   await p.goto(url);
 
   // revenue: ring a $20 widget (cost $5); force it PAID today, and clock 1h of labor at $2 = $2

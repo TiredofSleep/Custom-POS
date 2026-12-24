@@ -281,7 +281,7 @@ closed as a visible guess.
 
 **Its screens** are Custom POS's existing time-clock station, reading the `openShifts` view instead of
 `DB.punches`. The compat projection `punchesFromView` feeds the existing tip-pool and labor-cost code
-(`poolHours`, `dayLaborCost`) until they are moved to read the view directly.
+(`dayWork`, `dayLaborCost`) until they are moved to read the view directly.
 
 **Its proofs:**
 

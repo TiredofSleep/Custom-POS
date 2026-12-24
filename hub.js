@@ -9,7 +9,7 @@
        computers/phones (each a different station) share one live POS.
 
   Merge is by record id (a union — new records added, existing ones updated), seq = max, and
-  customers by phone. Conflict resolution is LAST-WRITE-WINS per record, but version-aware: each
+  customers by phone (by name when they have none). Conflict resolution is LAST-WRITE-WINS per record, but version-aware: each
   record carries `upd` (a modification timestamp the client stamps when the record's content
   changes), and the hub keeps the copy with the newer `upd` — so a device that pushes a stale copy
   of a record can't clobber a newer edit made elsewhere. Records with no `upd` fall back to plain
@@ -52,6 +52,10 @@ function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); f
       wins or loses by the same rule: a newer real edit re-creates, a newer tombstone deletes. Tombstones are
       never physically dropped — that is what makes a delete propagate instead of resurrecting on the next pull.
    3. (next unit — Stage A3) orders only ADVANCE: the one-way status law, enforced on the hub too. */
+/*<<CK>>*/
+/* @customer @sync @merge — who a customer is when two copies meet: the phone, or without one the name (capitals and spacing aside); empty if neither. This block is the same in the register and the hub */
+function custKey(c){var ph=String((c&&c.phone)||'').trim();if(ph)return ph;var nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return nm?'n:'+nm:'';}
+/*<</CK>>*/
 const HLC_SCALE = 1e15;
 /* @clock @merge — put an old millisecond stamp and a hybrid stamp on one number line, so they can be compared */
 function stampScale(t){ t = +t || 0; return t < HLC_SCALE ? t * 1000 : t; }   // bare-ms -> hybrid magnitude
@@ -78,16 +82,17 @@ const bare = o => { if (!o) return ''; const { _rev, ...rest } = o; return JSON.
 // `advanceOnly` is set, a winning record's status can never fall below the status the base already held.
 // `ctx` carries this push's rev and gets `changed` set when a real add/change lands (so it gets stamped).
 function mergeArr(base, incoming, key, advanceOnly, ctx){
-  const by = new Map((base || []).map(r => [r[key], r]));
+  const idOf = typeof key === 'function' ? key : r => r[key];   // a field name, or a rule such as custKey
+  const by = new Map((base || []).map(r => [idOf(r), r]));
   (incoming || []).forEach(r => {
-    const prev = by.get(r[key]);
+    const prev = by.get(idOf(r));
     let win = (!prev || stampNewer(r.upd, prev.upd)) ? r : prev;
     if (advanceOnly && prev && ORDER_RANK[prev.status] > (ORDER_RANK[win.status] || 0)) {
       win = { ...win, status: prev.status };   // one-way law: a stale stamp cannot roll an order backward
     }
     if (prev && bare(win) === bare(prev)) win = prev;                         // no real change -> keep stored copy + its _rev
     else if (ctx) { win = { ...win, _rev: ctx.rev }; ctx.changed = true; }    // a real add/change -> stamp this push's rev
-    by.set(r[key], win);
+    by.set(idOf(r), win);
   });
   return [...by.values()];
 }
@@ -96,7 +101,7 @@ function merge(store, incoming){
   if (!incoming) return store;
   const ctx = { rev: (store.rev || 0) + 1, changed: false };
   store.records   = mergeArr(store.records   || [], incoming.records   || [], 'id', true, ctx);
-  store.customers = mergeArr(store.customers || [], incoming.customers || [], 'phone', false, ctx);
+  store.customers = mergeArr(store.customers || [], incoming.customers || [], custKey, false, ctx);
   store.seq = Math.max(store.seq || 0, incoming.seq || 0);
   if (ctx.changed) store.rev = ctx.rev;
   return store;
@@ -325,4 +330,4 @@ const server = http.createServer((req, res) => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`customPOS hub on http://localhost:${PORT}  (data: ${DATA})`));
 }
-module.exports = { server, merge, mergeArr, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };
+module.exports = { server, merge, mergeArr, custKey, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };

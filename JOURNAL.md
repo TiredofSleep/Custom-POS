@@ -2207,3 +2207,22 @@ it. A retry is then just the same sum again.
 Two choices a shop would notice. Returning one item no longer gives back a slice of the tip; the tip goes back with the whole order. And a
 gift card that has been spent from cannot be refunded. `tests/refunds.js` fails 18 checks on the old code, and runs 3,000 random orders
 through returns, declined cards and a final refund, ending each one with exactly what was paid.
+
+---
+
+### 2026-12-24 — Who a customer is, and what a day is
+
+Two bugs with the same shape: a list was read without asking the question that makes it right.
+
+Customers were matched by phone alone. Everyone without a phone had the same empty phone, so a sync folded them into one person, and an order
+for a stranger could offer the first phoneless customer's gift card. Now a customer is their phone, or their name when they have none, by one
+rule the register and the hub share byte for byte. Testing it with two computers and a hub turned up two more ways to lose a balance. A customer
+edit carried no edit time, so a change made while the hub was out of reach was overwritten by the hub's older copy. And a computer opened later
+put the balances from the original import back over the current ones.
+
+Tips were shared by every hour ever clocked. So were the labor hours and labor cost on the daily report. Now all three come from one function
+that asks who worked on that day. A shift past midnight is split where the day changes, as the tips are. Someone who never clocked out stops
+counting after 16 hours, and the report names them. The shares are whole cents that add up to the pool.
+
+Not done here: two people who share one phone number are still one customer. That needs customers to have an id of their own, and a choice on the
+screen when a number is known. A worker's "hours today" and pay estimate on their own screen still count every punch held.

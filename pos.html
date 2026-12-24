@@ -415,6 +415,12 @@ function persistDB(db){
       const cs=JSON.stringify(db[col]); if(localStorage.getItem(pfx+col)!==cs) localStorage.setItem(pfx+col, cs); }
   }catch(e){}
 }
+/*<<CK>>*/
+/* @customer @sync @merge — who a customer is when two copies meet: the phone, or without one the name (capitals and spacing aside); empty if neither. This block is the same in the register and the hub */
+function custKey(c){var ph=String((c&&c.phone)||'').trim();if(ph)return ph;var nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return nm?'n:'+nm:'';}
+/*<</CK>>*/
+/* @customer — the saved customer an order, stop or draft belongs to, or undefined; without a phone it takes the same name, never just the first one lacking a phone */
+function customerOf(who){ const k=custKey(who); return k ? (DB.customers||[]).find(c=>custKey(c)===k) : undefined; }
 /* OPTIONAL multi-device sync — OFF unless a hub is configured (?hub=… / window.CUSTOMPOS_HUB / localStorage).
    When on, every save pushes to the hub and a poller pulls the merged DB, so separate devices share one POS. */
 const SYNC = {
@@ -428,7 +434,7 @@ const SYNC = {
   push(){ if(!this.on) return;
     const db=loadDB();
     const recs =(db.records  ||[]).filter(r=>this._pushed["r:"+r.id]   !==this._sig(r));
-    const custs=(db.customers||[]).filter(c=>this._pushed["c:"+c.phone]!==this._sig(c));
+    const custs=(db.customers||[]).filter(c=>this._pushed["c:"+custKey(c)]!==this._sig(c));
     const seqMoved=(db.seq||0)>(this._pushedSeq||0);
     if(!recs.length && !custs.length && !seqMoved) return;   // nothing moved since the hub last confirmed
     const payload={ records:recs, customers:custs, seq:db.seq||0 };
@@ -443,11 +449,11 @@ const SYNC = {
   // still can't be clobbered by a stale remote copy, and an order never rolls backward.
   applyRemote(db, rev){ if(!db) return; const local=loadDB();
     local.records   = syncMergeArr(local.records||[],   db.records||[],   "id",    true);
-    local.customers = syncMergeArr(local.customers||[], db.customers||[], "phone", false);
+    local.customers = syncMergeArr(local.customers||[], db.customers||[], custKey, false);
     local.seq = Math.max(local.seq||0, db.seq||0);
     // remember exactly what the hub reported it holds, so the next push sends only genuinely-newer local edits
     (db.records  ||[]).forEach(r=>{ this._pushed["r:"+r.id]   =this._sig(r); });
-    (db.customers||[]).forEach(c=>{ this._pushed["c:"+c.phone]=this._sig(c); });
+    (db.customers||[]).forEach(c=>{ this._pushed["c:"+custKey(c)]=this._sig(c); });
     this._pushedSeq=Math.max(this._pushedSeq||0, db.seq||0);
     if(typeof rev==="number") this.rev = Math.max(this.rev||0, rev);
     this.applying=true; try{ persistDB(local); }catch(e){} this.applying=false;
@@ -480,11 +486,12 @@ const ORDER_RANK={ INPROGRESS:1, READY:2, PAID:3, CLOSED:4, REFUNDED:5 };
 // replaces its stored copy only when stampNewer says so; with advanceOnly, a winner's status can't fall.
 /* @merge @sync — folds hub records into the local list: newer stamp wins, absence never deletes, and an order status cannot move backward if advanceOnly */
 function syncMergeArr(base, incoming, key, advanceOnly){
-  const by=new Map((base||[]).map(r=>[r[key], r]));
-  (incoming||[]).forEach(r=>{ const prev=by.get(r[key]);
+  const idOf=typeof key==="function"?key:r=>r[key];   // a field name, or a rule such as custKey
+  const by=new Map((base||[]).map(r=>[idOf(r), r]));
+  (incoming||[]).forEach(r=>{ const prev=by.get(idOf(r));
     let win=(!prev || stampNewer(r.upd, prev.upd)) ? r : prev;
     if(advanceOnly && prev && ORDER_RANK[prev.status] > (ORDER_RANK[win.status]||0)) win={...win, status:prev.status};
-    by.set(r[key], win); });
+    by.set(idOf(r), win); });
   return [...by.values()];
 }
 // D1 — THE MIRROR. This fingerprint block MUST be byte-identical to the one in hub.js (a fingerprint that means
@@ -495,12 +502,14 @@ function fpHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt
 /* @mirror @sync — one short value for a whole collection, the same whatever order it is in */
 function fingerprint(list,key){var a=(list||[]).map(function(r){return String(r&&r[key])+':'+fpHash(JSON.stringify(r));});a.sort();return{n:a.length,hash:fpHash(a.join('|'))};}
 /*<</FP>>*/
-/* @storage @sync @clock — the normal save: stamps every changed order with a new edit time, writes to the device, then pushes to the hub if one is set */
+/* @storage @sync @clock — the normal save: stamps every changed order and customer with a new edit time, writes to the device, then pushes to the hub if one is set */
 function saveDB(db){
   // stamp a modification time on any record whose content changed, so hub merge keeps the newer copy
   try{ const prev=JSON.parse(localStorage.getItem(dkey())||"{}"); const norm=r=>JSON.stringify({...r, upd:0});
     const was=new Map((prev.records||[]).map(r=>[r.id, norm(r)]));
     (db.records||[]).forEach(r=>{ if(was.get(r.id)!==norm(r)) r.upd=hlcNow(); });
+    const had=new Map((prev.customers||[]).map(c=>[custKey(c), norm(c)]));   // without a stamp the hub's older copy of a customer would win
+    (db.customers||[]).forEach(c=>{ if(had.get(custKey(c))!==norm(c)) c.upd=hlcNow(); });
   }catch(e){}
   persistDB(db); if(SYNC.on && !SYNC.applying) SYNC.push();
 }
@@ -529,7 +538,7 @@ function seedFirstRun(){
         const k=String(c.phone||"").replace(/[^0-9]/g,"") || ("n:"+String(c.name||"").toLowerCase());
         if(!by.has(k)) by.set(k, rec);
       });
-      if(by.size){ DB.customers=[...by.values()]; saveDB(DB); }
+      if(by.size){ DB.customers=[...by.values()]; persistDB(DB); }   // no edit time and no push: a computer opened months later must not put first-day balances over the hub's
     }
     localStorage.setItem(flag,"1");
   }catch(e){}
@@ -685,7 +694,7 @@ function giveBack(r, amount){
    back there, points earned are taken off and points spent returned, a refunded gift card loses its value. An account already paid off
    goes into credit: the customer paid that money */
 function unsettle(r, given, lines, whole){
-  const c=r.customer && (DB.customers||[]).find(x=>x.phone===r.customer.phone); if(!c) return;
+  const c=customerOf(r.customer); if(!c) return;
   if(given.account) c.balance=+((c.balance||0)-given.account/100).toFixed(2);
   const pays=(r.tenders||[]).filter(t=>!t.refund), sum=(list)=>list.reduce((s,t)=>s+cents(t.amount),0);
   if(sum(pays)<cents(recordTotal(r))) return;                                            // never fully paid: onPaid never ran, so there is nothing to undo
@@ -700,7 +709,7 @@ function unsettle(r, given, lines, whole){
 /* @refund @validate — why these lines cannot come back, in words, or null: a gift card that has been spent from is money already used */
 function refundBlocked(r, lines){
   const value=lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+cents(l.price*l.qty),0); if(!value) return null;
-  const c=r.customer && (DB.customers||[]).find(x=>x.phone===r.customer.phone);
+  const c=customerOf(r.customer);
   return c && cents(c.gift)<value ? "The gift card on #"+r.number+" has already been spent from, so it can't be refunded" : null;
 }
 /* @refund @money @ar — give back everything the order still holds and mark it REFUNDED; false (and still PAID, to try again) when a card
@@ -900,11 +909,11 @@ function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.stat
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
-/* @customer @import — adds or updates customers by phone from a CSV file, skips rows without a phone, returns the count; does not understand quoted commas */
-function importCustomersCSV(text){ const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean); const d=loadDB(); const byPhone=new Map((d.customers||[]).map(c=>[c.phone,c])); let n=0;
-  rows.forEach((row,i)=>{ const c=row.split(",").map(s=>s.trim()); if(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) return; const phone=c[1]; if(!phone) return;
-    const cust=byPhone.get(phone)||{phone}; cust.name=c[0]||cust.name; if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; byPhone.set(phone,cust); n++; });
-  d.customers=[...byPhone.values()]; saveDB(d); return n; }
+/* @customer @import — adds or updates customers from a CSV file by phone, or by name when there is none, returns the count; does not understand quoted commas */
+function importCustomersCSV(text){ const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean); const d=loadDB(); const by=new Map((d.customers||[]).map(c=>[custKey(c),c])); let n=0;
+  rows.forEach((row,i)=>{ const c=row.split(",").map(s=>s.trim()); if(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) return; const phone=c[1]||"", key=custKey({phone, name:c[0]}); if(!key) return;
+    const cust=by.get(key)||{phone}; cust.name=c[0]||cust.name; if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; by.set(key,cust); n++; });
+  d.customers=[...by.values()]; saveDB(d); return n; }
 /* @archive — the shop's name made safe for use in download file names */
 function slug(){ return (FLOW.branding.name||"custompos").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 /* @backup @storage @validate — replaces all data on this device from a backup file, refusing anything without a records list; no edit stamps, no hub push */
@@ -967,24 +976,37 @@ function render(){
 }
 
 /* TIP POOLING — pooled tips shared fairly by hours worked (opt-in). Helps tipped hourly staff split evenly.
-   On when FLOW.endpoints.payment.tipPool (or .tip.pool). Distribution is by each worker's recorded hours. */
+   On when FLOW.endpoints.payment.tipPool (or .tip.pool). Distribution is by the hours each worker worked that day. */
 /* @payroll @settings — tells whether this shop shares tips by hours worked; off unless the flow asks for it */
 function tipPoolOn(){ const pay=FLOW.endpoints&&FLOW.endpoints.payment; return !!(pay && (pay.tipPool || (pay.tip&&pay.tip.pool))); }
-/* @payroll @timeclock — totals worked hours per person and overall for the tip split, across every saved punch and not just one day */
-function poolHours(){ const by={}; let tot=0; (DB.punches||[]).forEach(pn=>{ const h=workedMs(pn)/3600000; by[pn.name]=(by[pn.name]||0)+h; tot+=h; }); return {by, tot}; }
+/* @timeclock @payroll — paid time of one punch that fell on one local day, in ms: a shift past midnight is split, breaks come off the day they fell on, a missed clock-out counts nothing */
+function dayMs(p, day){ if(missedOut(p)) return 0;
+  const [y,m,d]=day.split("-").map(Number), from=new Date(y,m-1,d).getTime(), to=new Date(y,m-1,d+1).getTime(), now=Date.now();
+  const span=(a,b)=>Math.max(0, Math.min(b,to)-Math.max(a,from));
+  return Math.max(0, span(p.inTs, p.out?p.outTs:now) - (p.breaks||[]).reduce((s,b)=>s+span(b.startTs, b.end?b.endTs:now), 0)); }
+/* @timeclock @payroll — who worked on a day: [{id, name, hours, cost}], one row per worker (not per name); tips, labor hours and labor cost all come from here */
+function dayWork(day){ const by=new Map();
+  (DB.punches||[]).forEach(p=>{ const h=dayMs(p, day)/3600000; if(!h) return; const k=String(p.staffId!=null?p.staffId:p.name);
+    const w=by.get(k)||{id:k, name:p.name, hours:0, cost:0}; w.hours+=h; w.cost+=h*((p.wage!=null?p.wage:staffWage(p.staffId))||0); by.set(k,w); });
+  return [...by.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name))); }
+/* @payroll @money — splits pooled tips by hours worked, {worker id: dollars}, in whole cents that add up to the pool exactly */
+function splitTips(work, tips){ const pool=cents(tips), tot=work.reduce((s,w)=>s+w.hours,0), out={}; if(!(tot>0) || pool<=0) return out;
+  const part=work.map(w=>{ const exact=pool*w.hours/tot, c=Math.floor(exact+1e-9); return {id:w.id, c, over:exact-c}; });
+  let spare=pool-part.reduce((s,x)=>s+x.c,0); [...part].sort((a,b)=>b.over-a.over).forEach(x=>{ if(spare>0){ x.c++; spare--; } });
+  part.forEach(x=>{ out[x.id]=x.c/100; }); return out; }
 /* @money @payroll @report — total tips on a day's paid and closed orders; refunded orders are left out */
 function tipsForDay(day){ return DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED") && dayOf(r.ts)===day).reduce((s,r)=>s+(r.tip||0),0); }
-/* @payroll @money — one worker's cut of a day's pooled tips, in proportion to their share of recorded hours; shown in the worker portal */
-function tipShareFor(name, day){ const t=tipsForDay(day); const {by,tot}=poolHours(); return (!tot||!t)?0:t*(by[name]||0)/tot; }
+/* @payroll @money — one worker's cut of a day's pooled tips, by the hours they worked that day; shown in the worker portal */
+function tipShareFor(staffId, day){ return splitTips(dayWork(day), tipsForDay(day))[String(staffId)]||0; }
 
 /* WIN-BACK — regulars we haven't seen in a while. Bringing a lapsed customer back is cheaper than finding a new
    one; this surfaces them so the owner can invite them in one tap (over the notify seam). */
 /* @customer @settings — days without a visit before a customer counts as lapsed, thirty unless the shop sets its own */
 function winbackDays(){ return (FLOW.endpoints && FLOW.endpoints.winback && +FLOW.endpoints.winback.days) || 30; }
-/* @customer — the time of a customer's newest order, matched by phone, or zero if there is none; scans every order */
-function customerLastVisit(phone){ let mx=0; DB.records.forEach(r=>{ if(r.customer && r.customer.phone===phone && (r.ts||0)>mx) mx=r.ts; }); return mx; }
-/* @customer @report — lists customers who have ordered before but not within the win-back window, longest absent first */
-function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000; return (DB.customers||[]).map(c=>({c, last:customerLastVisit(c.phone)})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
+/* @customer — the time of a customer's newest order, or zero if there is none; scans every order */
+function customerLastVisit(c){ const k=custKey(c); let mx=0; if(k) DB.records.forEach(r=>{ if(r.customer && custKey(r.customer)===k && (r.ts||0)>mx) mx=r.ts; }); return mx; }
+/* @customer @report — lists customers with a phone who have ordered before but not within the win-back window, longest absent first */
+function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000; return (DB.customers||[]).filter(c=>c.phone).map(c=>({c, last:customerLastVisit(c)})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
 
 /* COMMISSION & TIPS report — money-math primitive: per-performer service sales, commission %, tips */
 /* ===================================== ROLES + MONEY-GATE (optional) =====================================
@@ -1033,8 +1055,8 @@ function addExpense(amount, category, vendor, note){
 /* @office @money @audit — marks an expense void and logs it, never deletes the row; a second void does nothing */
 function voidExpense(id){ DB=loadDB(); const e=(DB.expenses||[]).find(x=>x.id===id); if(e && !e.void){ e.void=true; logActivity("money", "voided expense · "+(e.category||"other"), null, e.amount); saveDB(DB); } }
 // labor cost for a day, from the punch clock × each person's wage (the same basis the day verdict uses)
-/* @payroll @timeclock @money — worked hours × wage over EVERY punch held, no day filter; the wage saved on the punch beats the one in setup */
-function dayLaborCost(){ let c=0; (DB.punches||[]).forEach(pn=>{ c += (workedMs(pn)/3600000)*((pn.wage!=null?pn.wage:staffWage(pn.staffId))||0); }); return c; }
+/* @payroll @timeclock @money — hours worked that day × wage; the wage saved on the punch beats the one in setup */
+function dayLaborCost(day){ return dayWork(day).reduce((s,w)=>s+w.cost,0); }
 
 /* @report @screen @money — the office: day sales, margin, expenses, net profit, drawer count, labor, stock, house accounts, refunds, audit log and backup */
 function renderReport(app, station){
@@ -1116,7 +1138,7 @@ function renderReport(app, station){
   const collected=Object.keys(byTender).filter(k=>k!=="account").reduce((s,k)=>s+byTender[k],0);
   // ---- "how today went": one plain-language verdict fusing sales, margin, and labor — the first thing an owner sees ----
   if(isToday && (orders||refunds)){
-    const laborCost=dayLaborCost();
+    const laborCost=dayLaborCost(day);
     const haveCost=FLOW.catalog.some(i=>+i.cost>0); const marginPct = (haveCost&&net>0)? (net-cogs)/net*100 : null;
     const laborPct = (laborCost>0&&net>0)? laborCost/net*100 : null;
     const opEx=dayExpenseTotal(day); const netProfit = net - (haveCost?cogs:0) - laborCost - opEx;   // full picture: down to net
@@ -1174,7 +1196,7 @@ function renderReport(app, station){
   app.appendChild(ex);
   // ---- bottom line: the whole money story in one card — revenue all the way down to net profit (an estimate) ----
   if(net>0 || exTotal>0){
-    const laborCost=dayLaborCost(); const haveCost=FLOW.catalog.some(i=>+i.cost>0);
+    const laborCost=dayLaborCost(day); const haveCost=FLOW.catalog.some(i=>+i.cost>0);
     const gross=net-(haveCost?cogs:0); const netProfit=gross-laborCost-exTotal;
     const col=netProfit>=0?"var(--good,#2ea043)":"var(--bad,#e5484d)";
     const bl=document.createElement("div"); bl.className="card"; bl.style.cssText="border-left:4px solid "+col+";padding-left:14px";
@@ -1219,12 +1241,13 @@ function renderReport(app, station){
   inp.oninput=()=>{ const c=Number(inp.value); if(inp.value===""){ diff.textContent=""; return; } const d=+(c-(byTender.cash||0)).toFixed(2); diff.textContent = d===0?"balanced ✓":(d>0?"over +"+money(d):"short "+money(-d)); diff.style.color = d===0?"var(--good)":"var(--warn)"; };
   cnt.appendChild(inp); cnt.appendChild(diff); dc.appendChild(cnt); app.appendChild(dc);
   // ---- labor: hours off the time clock (closes the loop with the timeclock station) ----
-  if((DB.punches||[]).length){
-    const byStaff={}; let stillOn=false; let onBrk=false; let laborCost=0;
-    DB.punches.forEach(pn=>{ if(!pn.out) stillOn=true; if(onBreak(pn)) onBrk=true; const h=workedMs(pn)/3600000; byStaff[pn.name]=(byStaff[pn.name]||0)+h; laborCost += h*((pn.wage!=null?pn.wage:staffWage(pn.staffId))||0); });   // paid time = clocked minus unpaid breaks
-    const lc=document.createElement("div"); lc.className="card"; lc.innerHTML="<div class='row'><b>Labor — paid hours today</b></div>";
-    let tot=0; Object.keys(byStaff).forEach(n=>{ tot+=byStaff[n]; lc.innerHTML+=L(factsEsc(n), byStaff[n].toFixed(2)+" h"); });   /* skeptic 11/1: a punch's name is the hub's on a hub — text, never HTML */
-    lc.innerHTML+=L("Total hours", tot.toFixed(2)+" h", true) + (stillOn?"<div class='muted' style='margin-top:4px'>Some staff are still on the clock"+(onBrk?" (some on break)":"")+".</div>":"");
+  const work=dayWork(day), missed=isToday?(DB.punches||[]).filter(missedOut):[];
+  if(work.length || missed.length){
+    const laborCost=work.reduce((s,w)=>s+w.cost,0), on=isToday?(DB.punches||[]).filter(pn=>!pn.out&&!missedOut(pn)):[];   // paid time = clocked minus unpaid breaks
+    const lc=document.createElement("div"); lc.className="card"; lc.innerHTML="<div class='row'><b>Labor — paid hours "+(isToday?"today":"that day")+"</b></div>";
+    work.forEach(w=>{ lc.innerHTML+=L(factsEsc(w.name), w.hours.toFixed(2)+" h"); });   /* skeptic 11/1: a punch's name is the hub's on a hub — text, never HTML */
+    lc.innerHTML+=L("Total hours", work.reduce((s,w)=>s+w.hours,0).toFixed(2)+" h", true) + (on.length?"<div class='muted' style='margin-top:4px'>Some staff are still on the clock"+(on.some(onBreak)?" (some on break)":"")+".</div>":"");
+    missed.forEach(m=>{ lc.innerHTML+="<div class='muted' style='margin-top:4px;color:var(--warn)'>"+factsEsc(m.name)+" never clocked out of the shift that began "+dayOf(m.inTs)+". It counts for no hours or tips until they do.</div>"; });
     // labor cost + labor as a share of sales — the number that tells an owner if payroll is sustainable
     if(laborCost>0){ lc.innerHTML+=L("Labor cost", money(laborCost), true);
       if(net>0){ const pct=laborCost/net*100; const target=(FLOW.labor&&FLOW.labor.targetLaborPct)||30; const hot=pct>target+10;
@@ -1234,9 +1257,9 @@ function renderReport(app, station){
     app.appendChild(lc);
   }
   // ---- tip pool: share the day's tips across everyone who worked, by hours (fair + transparent) ----
-  if(tipPoolOn() && tips>0){ const {by,tot:totH}=poolHours();
+  if(tipPoolOn() && tips>0){ const share=splitTips(work, tips);
     const tp=document.createElement("div"); tp.className="card"; tp.innerHTML="<div class='row'><b>Tip pool — shared by hours</b></div>";
-    if(totH>0){ Object.keys(by).sort().forEach(n=>{ tp.innerHTML+=L(factsEsc(n)+" <span class='muted'>("+by[n].toFixed(2)+" h)</span>", money(tips*by[n]/totH)); }); tp.innerHTML+=L("Pool total", money(tips), true); }
+    if(work.length){ work.forEach(w=>{ tp.innerHTML+=L(factsEsc(w.name)+" <span class='muted'>("+w.hours.toFixed(2)+" h)</span>", money(share[w.id]||0)); }); tp.innerHTML+=L("Pool total", money(tips), true); }
     else tp.innerHTML+="<div class='muted'>Tips collected, but no clocked hours to share them by.</div>";
     app.appendChild(tp);
   }
@@ -1404,6 +1427,8 @@ function laborRules(){ return Object.assign({}, LABOR_DEFAULTS, (FLOW.labor)||{}
 const nowHM = () => new Date().toTimeString().slice(0,5);   // local HH:MM (matches the wall clock the worker sees)
 /* @timeclock — a person's punch with no clock-out, or undefined; this is what "on the clock" means everywhere, who the activity log credits included */
 function openPunch(staffId){ return (DB.punches||[]).find(p=>p.staffId===staffId && !p.out); }
+/* @timeclock @payroll — true for a punch still open after 16 hours: a missed clock-out, not a shift (the hub's time clock marks the same length) */
+function missedOut(p){ return !!p && !p.out && Date.now()-p.inTs > 16*3600000; }
 /* @timeclock — true while the punch has a break with no end; safe to call with no punch */
 function onBreak(p){ return !!(p && (p.breaks||[]).some(b=>!b.end)); }
 /* @timeclock — the punch's unfinished break record, used to show when it began */
@@ -1935,7 +1960,7 @@ function routePickup(s){
   DB=loadDB(); DB.seq++;
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
-  let c=DB.customers.find(x=>x.phone===s.phone); if(!c && s.phone){ c={ phone:s.phone, name:s.name }; DB.customers.push(c); } if(c && storesOn() && !c.storeId) c.storeId=rec.storeId;
+  let c=customerOf(s); if(!c && s.phone){ c={ phone:s.phone, name:s.name }; DB.customers.push(c); } if(c && storesOn() && !c.storeId) c.storeId=rec.storeId;
   DB.records.push(rec);
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.pickedUp=true; st.pickupOrder=rec.number; }
   saveDB(DB); render();
@@ -2247,12 +2272,12 @@ function renderWorker(app, station){
   // today: hours + earnings
   const open=openPunch(me.id); const stat=document.createElement("div"); stat.className="card"; stat.style.cssText="display:flex;gap:20px;flex-wrap:wrap";
   const cell=(lab,val)=>"<div><div style='font-size:20px;font-weight:700'>"+val+"</div><div class='muted' style='font-size:12px'>"+lab+"</div></div>";
-  stat.innerHTML=cell("today", hoursToday(me.id).toFixed(2)+" h")+(staffWage(me.id)?cell("earned today","$"+earnedToday(me.id).toFixed(2)):"")+(tipPoolOn()?cell("tip share today","$"+tipShareFor(me.name, todayStr()).toFixed(2)):"")+cell("this week", weeklyHours(me.id).toFixed(1)+" h"+(weeklyHours(me.id)>OT_THRESHOLD?" · OT":""))+cell("status", open?(onBreak(open)?"on break":"on the clock"):"off");
+  stat.innerHTML=cell("today", hoursToday(me.id).toFixed(2)+" h")+(staffWage(me.id)?cell("earned today","$"+earnedToday(me.id).toFixed(2)):"")+(tipPoolOn()?cell("tip share today","$"+tipShareFor(me.id, todayStr()).toFixed(2)):"")+cell("this week", weeklyHours(me.id).toFixed(1)+" h"+(weeklyHours(me.id)>OT_THRESHOLD?" · OT":""))+cell("status", open?(onBreak(open)?"on break":"on the clock"):"off");
   app.appendChild(stat);
   // my pay estimate — makes the overtime premium visible so it can't quietly be skipped
   if(staffWage(me.id)>0){ const worked=hoursToday(me.id), wage=staffWage(me.id);
     const reg=Math.min(OT_THRESHOLD, worked), ot=Math.max(0, worked-OT_THRESHOLD);
-    const regPay=reg*wage, otPay=ot*wage*1.5; const tipShare=tipPoolOn()?tipShareFor(me.name, todayStr()):0;
+    const regPay=reg*wage, otPay=ot*wage*1.5; const tipShare=tipPoolOn()?tipShareFor(me.id, todayStr()):0;
     const pay=document.createElement("div"); pay.className="card"; pay.innerHTML="<div class='row'><b>My pay — estimate</b></div>";
     const line=(l,v)=>"<div class='line'><span>"+l+"</span><span class='spacer'></span><span>"+v+"</span></div>";
     pay.innerHTML+=line("Regular · "+reg.toFixed(2)+" h × $"+wage.toFixed(2), "$"+regPay.toFixed(2));
@@ -2422,7 +2447,7 @@ function attachCustomer(phone, name){
 function onPaid(r){
   if(!r.customer) return;
   const loy=FLOW.endpoints.loyalty;
-  const c=(DB.customers||[]).find(x=>x.phone===r.customer.phone); if(!c) return;
+  const c=customerOf(r.customer); if(!c) return;
   c.points=c.points||0; c.gift=c.gift||0;
   if(loy) c.points += Math.floor(recordTotal(r))*(loy.earnPerDollar||1);               // earn on the ticket
   const gc=r.lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+l.price*l.qty,0); // gift cards bought credit balance
@@ -2654,7 +2679,7 @@ function sendDraft(){
   if(draft.takeDeposit && dep){ rec.tenders.push({ type:"deposit", amount:+(recordTotal(rec)*dep.pct/100).toFixed(2) }); }
   if(draft.customer){                          // persist the customer + remember 'the usual'
     rec.customer={ name:draft.customer.name, phone:draft.customer.phone };
-    let c=DB.customers.find(x=>x.phone===draft.customer.phone);
+    let c=customerOf(draft.customer);
     if(!c){ c={ phone:draft.customer.phone, name:draft.customer.name }; DB.customers.push(c); }
     c.name = draft.customer.name || c.name;
     if(storesOn() && !c.storeId) c.storeId = rec.storeId;   // remember the customer's home store
@@ -2675,7 +2700,7 @@ function quickDrop(){
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer){ rec.customer={ name:draft.customer.name, phone:draft.customer.phone };
-    let c=DB.customers.find(x=>x.phone===draft.customer.phone); if(!c){ c={ phone:draft.customer.phone, name:draft.customer.name }; DB.customers.push(c); } if(storesOn()&&!c.storeId) c.storeId=rec.storeId; }
+    let c=customerOf(draft.customer); if(!c){ c={ phone:draft.customer.phone, name:draft.customer.name }; DB.customers.push(c); } if(storesOn()&&!c.storeId) c.storeId=rec.storeId; }
   DB.records.push(rec); saveDB(DB);
   logActivity("order", "quick-drop — "+n+" piece(s) taken in"+(rec.customer?" · "+rec.customer.name:""), rec.number);
   draft=null; render();
@@ -2914,7 +2939,7 @@ function renderCheckout(app, station){
     if(r.tip){ const tl=document.createElement("div"); tl.className="line"; tl.innerHTML="<span class='muted'>Tip"+(r.tipTo?" → "+r.tipTo:"")+"</span><span class='spacer'></span><span>"+money(r.tip)+"</span>"; c.appendChild(tl); }
     // redemptions: gift card balance + loyalty points (both attached to the customer)
     if(r.customer && r.status==="READY" && bal>0.0001){
-      const cust=(DB.customers||[]).find(x=>x.phone===r.customer.phone)||{}; const loy=FLOW.endpoints.loyalty;
+      const cust=customerOf(r.customer)||{}; const loy=FLOW.endpoints.loyalty;
       if((cust.gift||0)>0 && !r.giftUsed){ const amt=Math.min(cust.gift, bal); const b=document.createElement("button"); b.textContent="Pay with gift card "+money(amt); b.style.margin="8px 8px 0 0"; b.onclick=()=>{ r.tenders.push({type:"gift",amount:amt}); r.giftUsed=amt; logActivity("money", "gift card "+money(amt), r.number); saveDB(DB); render(); }; c.appendChild(b); }
       if(loy && (cust.points||0)>=loy.redeemPoints && !r.redeemPts){ const b=document.createElement("button"); b.textContent="Redeem "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")"; b.style.margin="8px 8px 0 0"; b.onclick=()=>{ r.tenders.push({type:"loyalty",amount:loy.redeemValue}); r.redeemPts=loy.redeemPoints; logActivity("money", "redeemed "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")", r.number); saveDB(DB); render(); }; c.appendChild(b); }
     }
@@ -2964,7 +2989,7 @@ function renderCheckout(app, station){
       // house account: put it on the customer's tab (A/R) — settles the order now, they pay it later
       if((FLOW.endpoints.payment.tenders||[]).includes("account") && r.customer && r.customer.phone){
         const ab=document.createElement("button"); ab.textContent="Charge to account "+money(payAmt); ab.style.margin="10px 0 0 8px";
-        ab.onclick=()=>{ r.tenders.push({type:"account",amount:payAmt}); const cust=DB.customers.find(x=>x.phone===r.customer.phone); if(cust){ cust.balance=+((cust.balance||0)+payAmt).toFixed(2); } logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } saveDB(DB); render(); }; c.appendChild(ab);
+        ab.onclick=()=>{ r.tenders.push({type:"account",amount:payAmt}); const cust=customerOf(r.customer); if(cust){ cust.balance=+((cust.balance||0)+payAmt).toFixed(2); } logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } saveDB(DB); render(); }; c.appendChild(ab);
       }
       // cash change-making: enter amount tendered, see change due, then take the cash
       if(cashPad && cashPad.recId===r.id){

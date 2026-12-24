@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 70 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 259 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 264 |
 
 ## The facts engine
 
@@ -113,7 +113,7 @@ The original sync hub (whole records) and the programs around it.
 | [`backup.js`](backup.js) | an encrypted snapshot of a shop's data that proves itself when opened: a wrong passphrase or one changed byte is refused, never restored as garbage | `@backup` `@storage` | 3 |
 | [`check-invariants.js`](check-invariants.js) | read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy | `@invariant` `@audit` | 1 |
 | [`hub-replay.js`](hub-replay.js) | rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log | `@hub` `@archive` | 3 |
-| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 23 |
+| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 24 |
 | [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 9 |
 
 ## The auction pack: pages
@@ -253,7 +253,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **checklist** | [`checklist-capacity.js`](tests/checklist-capacity.js) | a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order |
 | **clock** | [`facts/test/harness.js`](facts/test/harness.js) | the test runner the imported proofs use, with one fixed time zone for every run |
 |  | [`engine-clock.js`](tests/engine-clock.js) | the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does |
-| **customer** | [`loyalty-giftcards.js`](tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
+| **customer** | [`customers-no-phone.js`](tests/customers-no-phone.js) | customers saved without a phone stay separate people on every device and on the hub, an order never touches another person's balance, and an old copy never overwrites a newer one |
+|  | [`loyalty-giftcards.js`](tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
 |  | [`profile-recall.js`](tests/profile-recall.js) | a returning customer is recalled by phone, and one tap adds their usual order again with the same provider |
 |  | [`winback.js`](tests/winback.js) | the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited |
 | **demo** | [`repair-trade.js`](tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
@@ -305,7 +306,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **order** | [`age-check.js`](tests/age-check.js) | an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through |
 |  | [`deposit-and-flags.js`](tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |
 |  | [`timer.js`](tests/timer.js) | a waiting ticket turns from green to red as it ages, and an order past its promised time shows overdue |
-| **payroll** | [`money-commission.js`](tests/money-commission.js) | a service cannot be added without its performer; the report credits them commission and tips, and their chair never shows prices |
+| **payroll** | [`day-hours.js`](tests/day-hours.js) | tips, labor hours and labor cost count only the hours worked on that day; a shift past midnight is split, breaks come off the day they fell on, a missed clock-out earns nothing, and the shares add up to the… |
+|  | [`money-commission.js`](tests/money-commission.js) | a service cannot be added without its performer; the report credits them commission and tips, and their chair never shows prices |
 |  | [`paystub.js`](tests/paystub.js) | the worker's portal splits clocked hours into regular and overtime, shows the overtime premium, and adds up to the estimated gross |
 |  | [`tippool.js`](tests/tippool.js) | the day's tips are shared by hours worked; the report's shares add up to the pool, and a worker sees their own share on their portal |
 | **permission** | [`facts/test/proofs/996-pin-grants.test.js`](facts/test/proofs/996-pin-grants.test.js) | a PIN the hub checked earns one person on one tablet a short signed pass |

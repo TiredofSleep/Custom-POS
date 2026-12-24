@@ -37,7 +37,7 @@ const FLOW = {
   await p.getByRole('button',{name:/Done — close/}).click();
 
   // ---- seed a completed time-clock punch (2.00 h) so the report's Labor section has real hours ----
-  await p.evaluate(() => { DB.punches.push({ staffId:"e1", name:"Alex", in:"08:00", inTs:0, out:"10:00", outTs:7200000 }); saveDB(DB); });
+  await p.evaluate(() => { DB.punches.push({ staffId:"e1", name:"Alex", in:"08:00", inTs:new Date().setHours(0,0,0,0), out:"10:00", outTs:new Date().setHours(2,0,0,0) }); saveDB(DB); });
 
   // ---- open the Office end-of-day report ----
   await changeTo(/^Office/);

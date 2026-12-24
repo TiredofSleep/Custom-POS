@@ -18,7 +18,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { mergeArr } = require('./hub.js');
+const { mergeArr, custKey } = require('./hub.js');
 
 /* @hub @log — every line of the change log */
 function readLog(dir){
@@ -60,7 +60,7 @@ function replay(dir, target){
   const store = { records:[...(base.records||[])], customers:[...(base.customers||[])], seq: base.seq||0, rev: from };
   for (const e of steps){
     store.records   = mergeArr(store.records,   (e.delta.records  ||[]), 'id',    true,  null);
-    store.customers = mergeArr(store.customers, (e.delta.customers||[]), 'phone', false, null);
+    store.customers = mergeArr(store.customers, (e.delta.customers||[]), custKey, false, null);
     store.seq = Math.max(store.seq, e.delta.seq || 0);
     store.rev = e.rev;
   }
