@@ -556,20 +556,25 @@ function makeInc(inc, agg, o) {
   function reset() { facts = []; state = inc.init(); cps = []; memo = null; lastCp = 0; seen.clear(); }
   /* @fold — how many checkpoints are held right now (10/18, tools/tablet-mem.js: what a follower's memory is, counted — never more than `keep`) */
   function held() { return cps.length; }
-  return { feed: feed, view: view, reset: reset, maintain: maintain, held: held, size: function () { return facts.length; }, stats: stats };
+  /* @fold — §1094 (12/12): the running state itself, as it stands — read, never kept or changed (a question like "is this id held" asks its own Map, with no view worked out) */
+  function peek() { return state; }
+  return { feed: feed, view: view, reset: reset, maintain: maintain, held: held, size: function () { return facts.length; }, stats: stats, peek: peek };
 }
 /* @fold @fact — a log followed one fact at a time: each call feeds only what the log gained since the last (a replaced log starts
    over). log: {size(), since(n)} (core/log.js) or anything with all(); returns the fold's answer now. The function carries
    maintain() (the idle moment's checkpoint), held() (the checkpoints it holds now) and stats. */
 function follower(inc, agg, o) {
   const m = makeInc(inc, agg, o); let followed = null, n = 0;
-  const f = function (log) {
+  /* @fold — §1094: what the log gained since the last call, fed (a replaced or shortened log starts over) */
+  const catchUp = function (log) {
     if (log !== followed) { m.reset(); followed = log; n = 0; }
     const size = log ? (typeof log.size === 'function' ? log.size() : log.all().length) : 0;
     if (size < n) { m.reset(); n = 0; }
     if (size > n) { m.feed(typeof log.since === 'function' ? log.since(n) : log.all().slice(n)); n = size; }
-    return m.view();
   };
+  const f = function (log) { catchUp(log); return m.view(); };
+  /* @fold — §1094 (12/12): the running state with the log caught up, no view worked out (hub/projections.js state: the authority's "is this ticket held") */
+  f.peek = function (log) { catchUp(log); return m.peek(); };
   f.maintain = m.maintain; f.stats = m.stats; f.held = m.held;
   return f;
 }
@@ -1916,6 +1921,8 @@ function factOf(X, k) {
 }
 /* @timeclock @fold — an employee's shifts that are open now, in the order they were made (a shift never reopens, so the list is pruned as it is read): a clock-out costs that person's open shifts, never every shift ever (audit E58, batch `perf`) */
 function openOf(X) { const l = X.openBy; let w = 0; for (let r = 0; r < l.length; r++) if (l[r].status === 'open') l[w++] = l[r]; l.length = w; return l; }
+/* @timeclock @fold — has a void read so far named this shift? (a shift is never un-voided) */
+function voidedSoFar(X, sh) { for (let i = 0; i < X.voids.length; i++) if (X.byIn.get(X.fx.sid[X.voids[i]]) === sh) return true; return false; }
 /* @timeclock @fold — a new shift, filed under its employee with the fact that made it, and (outside a replay) at the end of the shop's list */
 function fileShift(s, X, sh, cx) {
   X.shifts.push(sh); if (sh.status === 'open') X.openBy.push(sh); X.byIn.set(sh.id, sh); X.seqOf.set(sh.id, cx.seq); cx.touched.add(sh.id);
@@ -1924,7 +1931,7 @@ function fileShift(s, X, sh, cx) {
 /* @timeclock @fold — a shift after a close: its current close decides out and status; the open shift closed hands over to the latest still open; disputed and out-before-in marked */
 function settle(X, sh, cx) {
   const eff = effective(sh);
-  if (eff) { sh.out = eff.at; sh.closedBy = eff.kind; sh.status = 'closed'; if (X.open === sh) { X.open = null; const rest = openOf(X).filter(function (x) { return x.status === 'open'; }); if (rest.length) { rest.sort(byStart); X.open = rest[rest.length - 1]; X.openAt = cx.seq; } } }
+  if (eff) { sh.out = eff.at; sh.closedBy = eff.kind; sh.status = 'closed'; if (X.open === sh) { X.open = null; const rest = openOf(X).filter(function (x) { return x.status === 'open' && !voidedSoFar(X, x); }); if (rest.length) { rest.sort(byStart); X.open = rest[rest.length - 1]; X.openAt = cx.seq; } } }   /* §1089 (review wf_e5db6b0c-42d): a voided shift with no clock-out stays 'open' forever — it is never handed the open shift back, so a later clock-in is never filed on it as a tap */
   if (eff && eff.rank === RANK.autoclose) X.ac.add(sh); else X.ac.delete(sh);
   const punches = sh.closes.filter(function (c) { return c.rank === RANK.punch; });
   const edited = sh.closes.some(function (c) { return c.rank === RANK.edit; });
@@ -1991,6 +1998,10 @@ function processAt(s, X, k, e, cx) {
   if (cx.applied && cx.applied.has(e.id)) return;
   const p = e.payload || {}, emp = X.emp;
   if (e.type === 'clock.in') {
+    /* a shift a manager has voided is nobody's open shift, so a clock-in after the void starts a NEW shift — never an extra tap on the
+       voided one (that left a person off the clock while the hub alarmed "a second clock-in 12+ hours after the first"). The open shift hands over as the voids
+       do in answer(): to the latest one still open and not voided, else nobody */
+    if (X.open && voidedSoFar(X, X.open)) { const rest = openOf(X).filter(function (x) { return !voidedSoFar(X, x); }); rest.sort(byStart); X.open = rest.length ? rest[rest.length - 1] : null; }
     const behind = !!(X.open && Number.isFinite(p.at) && p.at < X.open.in - TAP_WINDOW_MS);    /* its wall says it happened well BEFORE the open shift began */
     /* round 6: a stamp that ran AHEAD of its own wall by at least that gap is why it sorted after — a fleet-mate's fast clock (a
        DST-stuck tablet) inflated the recorder's clock. Had the stamp been honest this tap would have opened the shift, so it is a
@@ -2055,7 +2066,7 @@ function ovTarget(X, ov, p, rank, at) {
 /* @timeclock @fold — a copy settled as settle() settles a working shift; the open shift (o.open) hands over, and o.t says when */
 function ovSettle(X, ov, sh, o, when) {
   const eff = effective(sh);
-  if (eff) { sh.out = eff.at; sh.closedBy = eff.kind; sh.status = 'closed'; if (o.open === sh.id) { o.open = null; o.t = null; const rest = X.openBy.map(function (r) { return ov.get(r.id) || r; }).filter(function (x) { return x.status === 'open'; }); if (rest.length) { rest.sort(byStart); o.open = rest[rest.length - 1].id; o.t = when; } } }
+  if (eff) { sh.out = eff.at; sh.closedBy = eff.kind; sh.status = 'closed'; if (o.open === sh.id) { o.open = null; o.t = null; const rest = X.openBy.map(function (r) { return ov.get(r.id) || r; }).filter(function (x) { return x.status === 'open' && !X.voidOf.has(x.id); });   /* §1089: never back to a voided shift */ if (rest.length) { rest.sort(byStart); o.open = rest[rest.length - 1].id; o.t = when; } } }
   const punches = sh.closes.filter(function (c) { return c.rank === RANK.punch; });
   const edited = sh.closes.some(function (c) { return c.rank === RANK.edit; });
   sh.disputed = !edited && new Set(punches.map(function (c) { return c.at; })).size > 1;
@@ -2133,8 +2144,9 @@ function answer(s, X, touched, full) {
     if (vk === undefined) { const en = X.okey.get(id), j = keyAt(X.order, en), pv = X.order[j - 1], nx = X.order[j + 1];
       if (!invalid && pv && runsPast(base(pv[2]), en[0])) invalid = 'overlaps shift ' + pv[2];
       if (!invalid && nx && runsPast(b, nx[0])) invalid = 'overlaps shift ' + nx[2]; }
-    let suspect = null;
-    if (b.out != null && b.out - b.in > LONG_SHIFT_MS) suspect = 'longer than 16 hours';
+    let suspect = null;   /* 12/9: a voided shift pays nothing, so it is never "a person should review" — an alarm there only cries wolf */
+    if (vk !== undefined) suspect = null;
+    else if (b.out != null && b.out - b.in > LONG_SHIFT_MS) suspect = 'longer than 16 hours';
     else if (b.extraIns.some(function (t) { return Number.isFinite(t.at) && t.at - b.in > LATE_TAP_MS; })) suspect = 'a second clock-in 12+ hours after the first';
     let d = raw;
     if (vk !== undefined || b !== raw || invalid !== raw.invalid || suspect !== null) {
@@ -2185,6 +2197,106 @@ const INC = {
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 /* @timeclock — the id of the shift an employee has open now, or null when they are off the clock */
 function openShiftId(projection, emp) { const s = projection && projection.open && projection.open[emp]; return s ? s.id : null; }
+/* ----------------------------------------------------------------------------
+ * §1058 LABOR BY STORE (the owner: "labor needs to be recorded by each store, which station they clock in at"; a clock-in on a phone
+ * goes to the store the person mainly works in). Beside the fold, never inside it: fold() above is unchanged, and a
+ * shift's store is read from the facts it already has. THE RULES, in order:
+ *   3. a shift a payroll edit MOVED to a store (punch.store, the punches aggregate) stays there; a punch edit (clock.edit) never moves it;
+ *   1. else the store its clock-in station STANDS in (pricebook.station.set — where it is, never its scope: a plant tablet may be scoped
+ *      to every store and stands in one), as set for the moment the shift was clocked in;
+ *   1b. §1060 (owner 11/25: "workstations have a home, phones are assigned a home, clock ins follow the home they are logged in"; the two
+ *      setup boxes are gone, "Name decides"): else, when no home is saved for that station at that moment, the store its NAME names
+ *      (storeByName: CounterRiverside → Riverside; a phone's name names none) — never the plant (only a saved home marks the plant). A home
+ *      saved as "no store" (store null) is a saved answer — none here — so the name never overrules it: its shifts go on to rule 2;
+ *   2. else (a phone, a station with no store, a shift added by hand, a v1 entry) the person's MAIN STORE (employee.set mainStore) then —
+ *      §1060 fix round 3 (owner 11/28, for new hires: "Pick on their staff form"): an owner picks it on the person's own form (Admin →
+ *      Payroll & Staff → Staff), set once when they are added; their holiday, vacation and payout hours go there too (mainOf, the one copy);
+ *   else no store yet — said, never guessed: Reports names the person and points at their form (and, for a shift, Time entries → Fix).
+ *   Nothing is worked out from a person's other shifts (fix rounds 1 and 2 tried it, a tally and then the first filed shift, and each
+ *   guessed wrong somewhere), so an edit of one shift never moves another.
+ * A setting with a "since" day rules from that day on (the shifts before it keep the store they had); one without rules every shift.
+ * Fix round 1 (N2, N3): a station's name is read against the stores AS THEY STOOD when the shift was clocked in (the price book's storeNames:
+ * a store renamed or added later never re-files an earlier shift), the longest store name found winning; a name saying "assembl" or "plant"
+ * is the plant (plantByName), under the store its name names, else the store of the one saved plant home then.
+ * A caller that hands shiftStore no store book gets §1058's answers exactly (no rule 1b). */
+/* @timeclock @store — the first moment of a "since" day (YYYY-MM-DD) on the shop's clock; no day: since always */
+function sinceStart(day) { const m = typeof day === 'string' && /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(day); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : -Infinity; }
+/* @timeclock @store — the setting in force at moment t from a list of settings in the one order: each rules from its since day (none:
+   always) and replaces every later-starting one before it; null when none rules then */
+function storeInForce(log, t) {
+  let line = [];
+  (log || []).forEach(function (en) { if (!en) return; const from = sinceStart(en.since); line = line.filter(function (x) { return x.from < from; }); line.push({ from: from, en: en }); });
+  let got = null; line.forEach(function (x) { if (x.from <= t) got = x.en; }); return got;
+}
+/* @timeclock @store @station — §1060: the store a station's NAME names, '' for none: a name that says "phone" (any case) names none; else the
+   store whose name, letters and digits only, is 4 or more long and found in the station's name, any case (CounterRiverside → Riverside,
+   MainStreetAssembly → Main Street; OfficePC, back-desk → none) — fix round 1 (N2, r3): the LONGEST such name, so "Riverside Delivery" is
+   reachable beside "Riverside", the book's order breaking a tie. stores: the price book's stores ({id: {name}}). t, names (N2): the moment
+   it was clocked in and the price book's storeNames ({id: [{name, at}]}) — the stores as they stood then: a store set after t is none yet, a
+   renamed one answers to the name it had at t; a store with no names kept, or no names handed in: the book as it stands.
+   The ONE copy: the rule (shiftStore) reads it, and the station's screens reach it only through that rule (the bundle carries this file). Pure */
+function storeByName(name, stores, t, names) {
+  const flat = function (s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }, n = flat(name);
+  if (!n || /phone/i.test(String(name))) return '';
+  let hit = '', len = 0;
+  Object.keys(stores || {}).forEach(function (id) {
+    const log = names && Object.prototype.hasOwnProperty.call(names, id) ? names[id] : null, then = log ? log.filter(function (x) { return x && (x.at == null || x.at <= t); }) : null;
+    if (then && !then.length) return;   /* N2: not a store yet at t */
+    const f = flat(then ? then[then.length - 1].name : stores[id] && stores[id].name);
+    if (f.length >= 4 && f.length > len && n.indexOf(f) >= 0) { hit = String(id); len = f.length; }
+  });
+  return hit;
+}
+/* @timeclock @store @station — §1060 fix round 1 (N3; the old Devices card ticked "the plant" for these names, and the owner chose "name
+   decides"): whether a station's NAME says it is the plant — "assembl" or "plant", any case (Assembly, AssemblyPlant, MainStreetAssembly2,
+   PlantPC); a phone never is. Pure */
+function plantByName(name) { const s = String(name == null ? '' : name); return !/phone/i.test(s) && /assembl|plant/i.test(s); }
+/* @timeclock @store @station — §1060 fix round 1 (N3): the store the saved plant home in force at moment t stands in — exactly one store
+   among them, else '' (none saved, or plant homes in two stores: no guess). stationCfg: the price book's stations. Pure */
+function plantHomeAt(stationCfg, t) {
+  let one = '', two = false;
+  Object.keys(stationCfg || {}).forEach(function (k) { const c = stationCfg[k], at = c ? storeInForce(c.log || [c], t) : null; if (at && at.plant && at.store) { if (!one) one = String(at.store); else if (one !== String(at.store)) two = true; } });
+  return two ? '' : one;
+}
+/* @timeclock @store @employee — §1058 rule 2: the store a person's own hours go to at moment t — their MAIN STORE saved and in force then
+   (§1060 fix round 3: picked by an owner on their staff form), '' when none. The ONE copy for a shift (shiftStore) and for holiday, vacation
+   and payout hours (storeRules' mainAt). Pure */
+function mainOf(employee, t) {
+  const main = employee ? storeInForce(employee.mainStoreLog || (employee.mainStore ? [{ store: employee.mainStore }] : []), t) : null;
+  return main && main.store ? String(main.store) : '';
+}
+/* @timeclock @store @payroll — §1058: the store a shift's hours belong to — {store ('' when none yet), plant (clocked in at the plant's station),
+   why: moved | station | name | main | none, station; plantHome: true when a plant name's store is where the saved plant stands}. shift: a
+   shift ({id, empId, in}); clockInFact: the fact that made it (a clock.in carries its
+   station; a clock.manual or a v1 entry has none); stationCfg: the price book's stations ({name: {log}}); employee: the staff record (mainStoreLog);
+   moved: the latest punch.store naming this shift, if any; stores (§1060): the price book's stores, for rule 1b (a station with no home saved
+   is filed by the store its name names) — none handed in: §1058's answers exactly; more (fix round 1): {names: the price book's storeNames
+   (N2)}, optional. Pure: the same facts, the same answer */
+function shiftStore(shift, clockInFact, stationCfg, employee, moved, stores, more) {
+  if (moved && moved.store != null && moved.store !== '') return { store: String(moved.store), plant: false, why: 'moved', station: '' };
+  const p = (clockInFact && clockInFact.payload) || {}, own = !!clockInFact && clockInFact.type === 'clock.in' && !!shift && p.empId === shift.empId;
+  const t = own && Number.isFinite(p.at) ? p.at : Number((shift && shift.in) || 0);   /* the moment it was clocked in — an edit that moves the in never moves the store */
+  const station = own && typeof clockInFact.station === 'string' ? clockInFact.station : '';
+  const cfg = station && stationCfg && Object.prototype.hasOwnProperty.call(stationCfg, station) ? stationCfg[station] : null;
+  const at = cfg ? storeInForce(cfg.log || [cfg], t) : null;
+  if (at && at.store) return { store: String(at.store), plant: !!at.plant, why: 'station', station: station };
+  const named = !at && stores ? storeByName(station, stores, t, more && more.names) : '';   /* §1060 rule 1b: no home saved then — its name; a home saved as no store keeps none */
+  const plant = !at && stores && plantByName(station) ? named || plantHomeAt(stationCfg, t) : '';   /* N3: a name saying the plant — its store, else the plant home's */
+  if (plant) return named ? { store: plant, plant: true, why: 'name', station: station } : { store: plant, plant: true, why: 'name', station: station, plantHome: true };
+  if (named) return { store: named, plant: false, why: 'name', station: station };
+  const home = mainOf(employee, t);   /* rule 2 */
+  if (home) return { store: home, plant: false, why: 'main', station: station };
+  return { store: '', plant: false, why: 'none', station: station };
+}
+/* @timeclock @store @payroll — §1060: the rules over what one side holds, ready to file the pay run's clock — {storeOf(entry) → shiftStore's
+   answer, mainAt(employee, t) → the store their holiday, vacation and payout hours go to then ('' for none yet)}. w: {factOf(id) (the fact
+   that clocked it in), stations, stores, names (the price book's), empOf(id) (the staff record), movedOf(id) (the latest punch.store)}.
+   Fix round 3 (owner 11/28): each entry is filed by its own facts alone — nothing is read from the person's other shifts (round 2's first
+   filed shift and round 1's tally are gone), so no edit of one shift files another anywhere. Pure */
+function storeRules(w) {
+  const storeOf = function (x) { return shiftStore(x, w.factOf(x.id) || null, w.stations, w.empOf(x.empId) || null, w.movedOf(x.id) || null, w.stores, { names: w.names }); };
+  return { storeOf: storeOf, mainAt: function (e, t) { return mainOf(e, t); } };
+}
 /* what the hub alerts on: disputes, invalid shifts, suspect shifts, and HUMAN orphans the day has moved past (a punch that
    arrived before its in attaches within minutes; one still orphaned six shop-hours later is a person's lost time) */
 /* @timeclock @fold — what the hub alerts on: two human punches that disagree, an invalid or suspect shift, a human punch still fitting no shift six hours on */
@@ -2200,7 +2312,7 @@ function detectConflicts(events) {
 registry.registerAggregate(AGG, { fold: fold, inc: INC, detectConflicts: detectConflicts,
   doc: 'Punches are facts; a shift is an IN and every close ever applied to it. A close names its in (opener or extra tap) and can never precede the in it closes; a second in is an extra tap only if nothing closes the open shift before it (closes ahead in the order are applied first); an unplaceable close is an orphan. A human punch outranks an autoclose regardless of order; equal ranks are broken by the one order. Two human punches with different times = disputed (both kept, later current, hub alerts); a manager edit resolves; out-before-in and overlapping shifts are invalid; 16h+ shifts and 12h-late taps are suspect; a human orphan the day moved past is alerted.' });
 
-module.exports = { fold: fold, detectConflicts: detectConflicts, openShiftId: openShiftId, AGG: AGG, RANK: RANK, LONG_SHIFT_MS: LONG_SHIFT_MS, LATE_TAP_MS: LATE_TAP_MS, ORPHAN_GRACE_MS: ORPHAN_GRACE_MS, TAP_WINDOW_MS: TAP_WINDOW_MS };
+module.exports = { fold: fold, detectConflicts: detectConflicts, openShiftId: openShiftId, shiftStore: shiftStore, storeByName: storeByName, plantByName: plantByName, plantHomeAt: plantHomeAt, mainOf: mainOf, storeRules: storeRules, storeInForce: storeInForce, AGG: AGG, RANK: RANK, LONG_SHIFT_MS: LONG_SHIFT_MS, LATE_TAP_MS: LATE_TAP_MS, ORPHAN_GRACE_MS: ORPHAN_GRACE_MS, TAP_WINDOW_MS: TAP_WINDOW_MS };
 
 });
 __def("core/abilities.js", {}, function (module, exports, require) {
@@ -2430,10 +2542,57 @@ function employeeSaveCheck(employees, id, change, pinTakenBy) {
    person's next PIN sends it, as for the other privileged facts. */
 const PIN_CHECKED = ['employee.set', 'staff.roles', 'credit.issued', 'credit.removed', 'clock.manual', 'clock.edit', 'clock.void',
   'order.refundDecided', 'payment.refunded', 'payment.voided', 'charge.adjusted'];
+PIN_CHECKED.push('timefix.decided');   /* §1008 (owner 11/6): deciding an employee's time clock fix is a payroll decision — an approval's own clock.edit / clock.manual is checked already; a denial is too */
+PIN_CHECKED.push('pricebook.station.set', 'punch.store');   /* §1058 (owner 11/19, labor by store): where a station stands is the owner's (hub/authority.js ownerOnly); a shift moved to a store is a payroll edit — each travels with the PIN pass the hub checked */
 PIN_CHECKED.push('card.removed');   /* owner 10/18 ("Server checks PIN on risky actions"): a saved card taken off file — the 🗑 asks a manager's PIN, and the hub erases the token of every card a fact says was removed */
+/* §1032 (a file on the board may be private): what a PERSON does on the board — a thread
+   started, a reply, a thread marked done, a file marked printed (the hub then deletes it) — travels with the PIN pass Messages already earned
+   (its tile asks the PIN); a 🆘 report written signed out names nobody and is admitted without one (hub/authority.js, aggregates/support.js anonOk) */
+PIN_CHECKED.push('support.opened', 'support.replied', 'support.resolved', 'support.printed');
+/* §1091 (a security review): the owner's money facts the hub did not judge, and the price list,
+   the stores and a forgotten shift's close — each written only behind a PIN box (the owner's queue, ⛔ Void, 🔀 Merge, Retire, the refund's void) or by
+   the person Admin's PIN opened for (Prices, Stores, a suggested credit declined), so each travels with that PIN's pass (hub/authority.js §1091).
+   The route door's undo of an untouched bag pickup names no PIN and is admitted before this is asked (hub/authority.js bagUndoOk) */
+PIN_CHECKED.push('charge.voided', 'deposit.forgiven', 'money.merged', 'customer.retired', 'order.voided', 'order.voidDecided', 'order.discountDecided', 'credit.declined',
+  'pricebook.store.set', 'pricebook.item.set', 'pricebook.upcharge.set', 'clock.autoclose');
+/* §1038 (owner 11/15: "Should changing the saved accountant, tax or payroll addresses need admin and a PIN?" — 11/16: "yes"): the three
+   addresses the shop saved for its accountant, its sales tax and its payroll Cc. The hub puts the owner's own address on a tablet's visible
+   Cc line only when every address is one of these (hub/mail.js ccOwnerOk), so changing one is privileged: the person named has the admin
+   right and the PIN pass the hub checked (hub/authority.js). They ride the broad settings fact (pricebook.settings.set), which many
+   automated paths write too — so the PIN is asked only of a settings fact that SETS one of them, never of the rest */
+const SAVED_ADDRESS_KEYS = ['accountantEmail', 'taxEmail', 'payrollCc'];
+/* @permission @settings @email — §1038: does this settings payload set a saved accountant, sales-tax or payroll address (any value, blank too — a blank clears it)? */
+function setsSavedAddress(p) { return !!p && typeof p === 'object' && SAVED_ADDRESS_KEYS.some(function (k) { return p[k] != null; }); }
+/* §1094 (the security review's follow-up, 12/12 — owner: "let's do everything we can to secure our system"): the rest of the shop's settings that
+   change money, prices, numbering, billing, tax, texting, printing or how bags rack rode the broad settings fact with no rule. Each key now names what the screen that
+   writes it asks, no stricter: Admin → Stores & rules, its lists, its texting / card fee / support link blocks and Printing ask the "settings" right
+   (station/app.js admMay 'settings', ssKit, ADM_SUBS printing); the new-tag charge's ⚡ box (hslFree) is Upcharges' "prices" right; the order
+   numbering switch is the owner's (adm-numbering); the hub's own claims (the month auto-billed, the tax filed, the route reminder's week, the day's
+   uncollected run) are written by no tablet, so only an owner may; the statement run's record comes from Money owed (reports or customers); the
+   route list from the Route screen (any person on it). A key not named here (the bay voice, the day's auto-close claim) is no privileged setting */
+const SETTINGS_RIGHTS = { splitSize: 'settings', washFoldCents: 'settings', acctHoldDays: 'settings', rackMode: 'settings', promiseDays: 'settings', billingDay: 'settings',
+  storagePct: 'settings', washFoldLoadCents: 'settings', stainSeconds: 'settings', rushDays: 'settings', reminderDays: 'settings', storageDays: 'settings', autoClose: 'settings',
+  holidays: 'settings', prefLists: 'settings', sms: 'settings', cardFee: 'settings', supportUrl: 'settings', print: 'settings', bibleVerse: 'settings', hslFree: 'prices',
+  numbering: 'owner', autoBillMonth: 'owner', taxFiled: 'owner', routeRemindFor: 'owner', uncollectedRunFor: 'owner', statementRun: 'reports|customers', routes: '' };
+/* §1094: the two written outside Admin (Money owed, the Route screen — opened in a 12-hour driver's stay with no PIN typed) need their person only, no PIN pass */
+const SETTINGS_PINLESS = ['statementRun', 'routes'];
+/* @permission @settings @hub — §1094: the privileged settings a settings payload sets, as [{key, right}] (right: an ability, 'owner', 'a|b' for either, '' for any active person); [] for none */
+function settingsRuled(p) { return (!!p && typeof p === 'object') ? Object.keys(SETTINGS_RIGHTS).filter(function (k) { return p[k] != null; }).map(function (k) { return { key: k, right: SETTINGS_RIGHTS[k] }; }) : []; }
+/* @permission @settings @hub — §1094: does this settings payload set one that travels with the PIN pass Admin's own PIN earned (every privileged key but the two written outside Admin)? */
+function settingsPinChecked(p) { return settingsRuled(p).some(function (r) { return SETTINGS_PINLESS.indexOf(r.key) < 0; }); }
+/* §1094 skeptic round 2 (12/12): a ticket moved to another customer (order.set {set: {custId}}) — its only station writers, 👤 Change customer (the
+   "customers" right's PIN) and 🔀 Merge (the owner's PIN), already ask a PIN, so the move now travels with that PIN's pass (hub/authority.js custMoveRule) */
+/* @permission @order @customer — §1094 skeptic round 2: does this order.set payload move the ticket to another customer (it sets custId)? */
+function setsTicketCustomer(p) { return !!p && typeof p === 'object' && !!p.set && typeof p.set === 'object' && Object.prototype.hasOwnProperty.call(p.set, 'custId'); }
+/* @permission @hub @employee — the PIN double check's one question, asked by the hub (hub/authority.js) and by the tablet that sends the passes
+   (station/app.js grantsFor): a PIN_CHECKED fact type, or (§1038) a settings fact that sets a saved address, or (§1094) one that sets a privileged setting Admin writes,
+   or (§1094 skeptic round 2) an order.set that moves a ticket to another customer */
+function pinChecked(type, payload) { return PIN_CHECKED.indexOf(type) >= 0 || (type === 'pricebook.settings.set' && (setsSavedAddress(payload) || settingsPinChecked(payload))) || (type === 'order.set' && setsTicketCustomer(payload)); }   /* §1071 fix round 1 (12/2): a cash rounding is PIN-checked as any correction — the hub never asks it of one tied to its own cash sale (hub/authority.js roundingWhy admits that before the PIN is asked); one that is not is the owner's write-off */
 
 module.exports = {
-  PIN_CHECKED: PIN_CHECKED,
+  PIN_CHECKED: PIN_CHECKED, SAVED_ADDRESS_KEYS: SAVED_ADDRESS_KEYS, setsSavedAddress: setsSavedAddress, pinChecked: pinChecked,
+  SETTINGS_RIGHTS: SETTINGS_RIGHTS, settingsRuled: settingsRuled, settingsPinChecked: settingsPinChecked,   /* §1094 */
+  setsTicketCustomer: setsTicketCustomer,   /* §1094 skeptic round 2 */
   ROLE_PERMS: ROLE_PERMS, ABILITIES: ABILITIES, ABILITY_KEYS: ABILITY_KEYS, ROLES: ROLES, addAbility: addAbility, abilitiesFrom: abilitiesFrom, PIN_ITER: PIN_ITER,
   PIN_ITER_NOW: PIN_ITER_NOW, PIN_ITER_MAX: PIN_ITER_MAX, pinIter: pinIter, pinStale: pinStale, PIN_GUARD: PIN_GUARD, pinLockLeft: pinLockLeft, pinGuardWrong: pinGuardWrong,   /* E65 */
   rolePerms: rolePerms, can: can, isOwner: isOwner,
@@ -2463,7 +2622,7 @@ const incfold = require('../core/incfold');
 const rules = require('../core/staff');
 
 const AGG = 'staff';
-const FIELDS = ['name', 'role', 'active', 'perms', 'pin', 'rate', 'dept', 'vacAnnual', 'vacUsed', 'lang', 'printSlip'];   /* printSlip: v1 setPrintSlip — a time slip at every clock-out */   // pay fields (plan C4): v1 saveEmployee's rate, department, annual vacation, the vacation used per pay period, and the language of their screens
+const FIELDS = ['name', 'role', 'active', 'perms', 'pin', 'rate', 'dept', 'vacAnnual', 'vacUsed', 'lang', 'printSlip', 'mainStore', 'mainStoreSince'];   /* printSlip: v1 setPrintSlip — a time slip at every clock-out */   // pay fields (plan C4): v1 saveEmployee's rate, department, annual vacation, the vacation used per pay period, and the language of their screens
 /* @employee @fact — a staff fact's required text: non-empty and no longer than max (64 unless told) */
 function isStr(v, max) { return typeof v === 'string' && v.length > 0 && v.length <= (max || 64); }
 /* @employee @permission @fact — a person's own permissions: only abilities the rules know, each true or false */
@@ -2500,6 +2659,9 @@ registry.registerType('employee.set', { creates: ['empId'], aggregate: AGG, tier
     if (s.vacUsed != null && !(typeof s.vacUsed === 'object' && !Array.isArray(s.vacUsed) && Object.keys(s.vacUsed).length <= 400 && Object.keys(s.vacUsed).every(function (k) { return /^[0-9]{10,15}$/.test(k) && typeof s.vacUsed[k] === 'number' && s.vacUsed[k] >= 0 && s.vacUsed[k] <= 1000; }))) return 'vacUsed is {pay period start (ms): hours}';
     if (s.lang != null && !(typeof s.lang === 'string' && s.lang.length <= 5)) return 'lang is a language code';
     if (s.printSlip != null && typeof s.printSlip !== 'boolean') return 'printSlip is true or false';
+    if (s.mainStore != null && !(typeof s.mainStore === 'string' && /^[A-Za-z0-9_-]{0,8}$/.test(s.mainStore))) return 'mainStore is a store number, or empty';   /* §1058: where they mainly work — a phone clock-in files there (the owner sets it) */
+    if (s.mainStoreSince != null && !(typeof s.mainStoreSince === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s.mainStoreSince))) return 'mainStoreSince is a day, YYYY-MM-DD';
+    if (p.refile != null && !(p.refile === true && 'mainStore' in s && s.mainStoreSince == null)) return 'refile is true, beside a main store with no since day: every past shift re-filed';   /* §1058 L1 (11/24): the owner ticked it — the Activity log says so */
     if ('pin' in s) { const b = pinErr(s.pin); if (b) return b; }
     return null; } });
 registry.registerType('staff.roles', { aggregate: AGG, tier: 'immediate',
@@ -2541,6 +2703,7 @@ const INC = {
     if (!x) { x = { id: p.empId, name: '', role: 'staff', active: true, perms: {}, pin: null, rate: 0, dept: '', vacAnnual: 0, vacUsed: {}, lang: '', since: e.at }; s.byId.set(p.empId, x); s.employees.push(x); }
     const wasOff = x.active === false;
     FIELDS.forEach(function (k) { if (k in p.set) x[k] = p.set[k] == null ? (k === 'pin' ? null : x[k]) : JSON.parse(JSON.stringify(p.set[k])); });
+    if ('mainStore' in p.set && p.set.mainStore != null) { x.mainStoreLog = (x.mainStoreLog || []).concat([{ store: p.set.mainStore, since: p.set.mainStoreSince || null, at: e.at || null }]); }   /* §1058: every main store set, in order — a phone shift files under the one in force when it began (aggregates/timeclock.js shiftStore) */
     if (wasOff && x.active !== false) x.reactivated = (x.reactivated || 0) + 1;   /* 11/2: each time a person is switched back on — a PIN pass names it (hub/pingrant.js passPrint), so a pass from before a switch-off never works again */
     x.changedAt = e.at;
   },

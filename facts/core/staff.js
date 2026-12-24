@@ -193,10 +193,57 @@ function employeeSaveCheck(employees, id, change, pinTakenBy) {
    person's next PIN sends it, as for the other privileged facts. */
 const PIN_CHECKED = ['employee.set', 'staff.roles', 'credit.issued', 'credit.removed', 'clock.manual', 'clock.edit', 'clock.void',
   'order.refundDecided', 'payment.refunded', 'payment.voided', 'charge.adjusted'];
+PIN_CHECKED.push('timefix.decided');   /* §1008 (owner 11/6): deciding an employee's time clock fix is a payroll decision — an approval's own clock.edit / clock.manual is checked already; a denial is too */
+PIN_CHECKED.push('pricebook.station.set', 'punch.store');   /* §1058 (owner 11/19, labor by store): where a station stands is the owner's (hub/authority.js ownerOnly); a shift moved to a store is a payroll edit — each travels with the PIN pass the hub checked */
 PIN_CHECKED.push('card.removed');   /* owner 10/18 ("Server checks PIN on risky actions"): a saved card taken off file — the 🗑 asks a manager's PIN, and the hub erases the token of every card a fact says was removed */
+/* §1032 (a file on the board may be private): what a PERSON does on the board — a thread
+   started, a reply, a thread marked done, a file marked printed (the hub then deletes it) — travels with the PIN pass Messages already earned
+   (its tile asks the PIN); a 🆘 report written signed out names nobody and is admitted without one (hub/authority.js, aggregates/support.js anonOk) */
+PIN_CHECKED.push('support.opened', 'support.replied', 'support.resolved', 'support.printed');
+/* §1091 (a security review): the owner's money facts the hub did not judge, and the price list,
+   the stores and a forgotten shift's close — each written only behind a PIN box (the owner's queue, ⛔ Void, 🔀 Merge, Retire, the refund's void) or by
+   the person Admin's PIN opened for (Prices, Stores, a suggested credit declined), so each travels with that PIN's pass (hub/authority.js §1091).
+   The route door's undo of an untouched bag pickup names no PIN and is admitted before this is asked (hub/authority.js bagUndoOk) */
+PIN_CHECKED.push('charge.voided', 'deposit.forgiven', 'money.merged', 'customer.retired', 'order.voided', 'order.voidDecided', 'order.discountDecided', 'credit.declined',
+  'pricebook.store.set', 'pricebook.item.set', 'pricebook.upcharge.set', 'clock.autoclose');
+/* §1038 (owner 11/15: "Should changing the saved accountant, tax or payroll addresses need admin and a PIN?" — 11/16: "yes"): the three
+   addresses the shop saved for its accountant, its sales tax and its payroll Cc. The hub puts the owner's own address on a tablet's visible
+   Cc line only when every address is one of these (hub/mail.js ccOwnerOk), so changing one is privileged: the person named has the admin
+   right and the PIN pass the hub checked (hub/authority.js). They ride the broad settings fact (pricebook.settings.set), which many
+   automated paths write too — so the PIN is asked only of a settings fact that SETS one of them, never of the rest */
+const SAVED_ADDRESS_KEYS = ['accountantEmail', 'taxEmail', 'payrollCc'];
+/* @permission @settings @email — §1038: does this settings payload set a saved accountant, sales-tax or payroll address (any value, blank too — a blank clears it)? */
+function setsSavedAddress(p) { return !!p && typeof p === 'object' && SAVED_ADDRESS_KEYS.some(function (k) { return p[k] != null; }); }
+/* §1094 (the security review's follow-up, 12/12 — owner: "let's do everything we can to secure our system"): the rest of the shop's settings that
+   change money, prices, numbering, billing, tax, texting, printing or how bags rack rode the broad settings fact with no rule. Each key now names what the screen that
+   writes it asks, no stricter: Admin → Stores & rules, its lists, its texting / card fee / support link blocks and Printing ask the "settings" right
+   (station/app.js admMay 'settings', ssKit, ADM_SUBS printing); the new-tag charge's ⚡ box (hslFree) is Upcharges' "prices" right; the order
+   numbering switch is the owner's (adm-numbering); the hub's own claims (the month auto-billed, the tax filed, the route reminder's week, the day's
+   uncollected run) are written by no tablet, so only an owner may; the statement run's record comes from Money owed (reports or customers); the
+   route list from the Route screen (any person on it). A key not named here (the bay voice, the day's auto-close claim) is no privileged setting */
+const SETTINGS_RIGHTS = { splitSize: 'settings', washFoldCents: 'settings', acctHoldDays: 'settings', rackMode: 'settings', promiseDays: 'settings', billingDay: 'settings',
+  storagePct: 'settings', washFoldLoadCents: 'settings', stainSeconds: 'settings', rushDays: 'settings', reminderDays: 'settings', storageDays: 'settings', autoClose: 'settings',
+  holidays: 'settings', prefLists: 'settings', sms: 'settings', cardFee: 'settings', supportUrl: 'settings', print: 'settings', bibleVerse: 'settings', hslFree: 'prices',
+  numbering: 'owner', autoBillMonth: 'owner', taxFiled: 'owner', routeRemindFor: 'owner', uncollectedRunFor: 'owner', statementRun: 'reports|customers', routes: '' };
+/* §1094: the two written outside Admin (Money owed, the Route screen — opened in a 12-hour driver's stay with no PIN typed) need their person only, no PIN pass */
+const SETTINGS_PINLESS = ['statementRun', 'routes'];
+/* @permission @settings @hub — §1094: the privileged settings a settings payload sets, as [{key, right}] (right: an ability, 'owner', 'a|b' for either, '' for any active person); [] for none */
+function settingsRuled(p) { return (!!p && typeof p === 'object') ? Object.keys(SETTINGS_RIGHTS).filter(function (k) { return p[k] != null; }).map(function (k) { return { key: k, right: SETTINGS_RIGHTS[k] }; }) : []; }
+/* @permission @settings @hub — §1094: does this settings payload set one that travels with the PIN pass Admin's own PIN earned (every privileged key but the two written outside Admin)? */
+function settingsPinChecked(p) { return settingsRuled(p).some(function (r) { return SETTINGS_PINLESS.indexOf(r.key) < 0; }); }
+/* §1094 skeptic round 2 (12/12): a ticket moved to another customer (order.set {set: {custId}}) — its only station writers, 👤 Change customer (the
+   "customers" right's PIN) and 🔀 Merge (the owner's PIN), already ask a PIN, so the move now travels with that PIN's pass (hub/authority.js custMoveRule) */
+/* @permission @order @customer — §1094 skeptic round 2: does this order.set payload move the ticket to another customer (it sets custId)? */
+function setsTicketCustomer(p) { return !!p && typeof p === 'object' && !!p.set && typeof p.set === 'object' && Object.prototype.hasOwnProperty.call(p.set, 'custId'); }
+/* @permission @hub @employee — the PIN double check's one question, asked by the hub (hub/authority.js) and by the tablet that sends the passes
+   (station/app.js grantsFor): a PIN_CHECKED fact type, or (§1038) a settings fact that sets a saved address, or (§1094) one that sets a privileged setting Admin writes,
+   or (§1094 skeptic round 2) an order.set that moves a ticket to another customer */
+function pinChecked(type, payload) { return PIN_CHECKED.indexOf(type) >= 0 || (type === 'pricebook.settings.set' && (setsSavedAddress(payload) || settingsPinChecked(payload))) || (type === 'order.set' && setsTicketCustomer(payload)); }   /* §1071 fix round 1 (12/2): a cash rounding is PIN-checked as any correction — the hub never asks it of one tied to its own cash sale (hub/authority.js roundingWhy admits that before the PIN is asked); one that is not is the owner's write-off */
 
 module.exports = {
-  PIN_CHECKED: PIN_CHECKED,
+  PIN_CHECKED: PIN_CHECKED, SAVED_ADDRESS_KEYS: SAVED_ADDRESS_KEYS, setsSavedAddress: setsSavedAddress, pinChecked: pinChecked,
+  SETTINGS_RIGHTS: SETTINGS_RIGHTS, settingsRuled: settingsRuled, settingsPinChecked: settingsPinChecked,   /* §1094 */
+  setsTicketCustomer: setsTicketCustomer,   /* §1094 skeptic round 2 */
   ROLE_PERMS: ROLE_PERMS, ABILITIES: ABILITIES, ABILITY_KEYS: ABILITY_KEYS, ROLES: ROLES, addAbility: addAbility, abilitiesFrom: abilitiesFrom, PIN_ITER: PIN_ITER,
   PIN_ITER_NOW: PIN_ITER_NOW, PIN_ITER_MAX: PIN_ITER_MAX, pinIter: pinIter, pinStale: pinStale, PIN_GUARD: PIN_GUARD, pinLockLeft: pinLockLeft, pinGuardWrong: pinGuardWrong,   /* E65 */
   rolePerms: rolePerms, can: can, isOwner: isOwner,

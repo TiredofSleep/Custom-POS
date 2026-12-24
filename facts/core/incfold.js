@@ -130,20 +130,25 @@ function makeInc(inc, agg, o) {
   function reset() { facts = []; state = inc.init(); cps = []; memo = null; lastCp = 0; seen.clear(); }
   /* @fold — how many checkpoints are held right now (10/18, tools/tablet-mem.js: what a follower's memory is, counted — never more than `keep`) */
   function held() { return cps.length; }
-  return { feed: feed, view: view, reset: reset, maintain: maintain, held: held, size: function () { return facts.length; }, stats: stats };
+  /* @fold — §1094 (12/12): the running state itself, as it stands — read, never kept or changed (a question like "is this id held" asks its own Map, with no view worked out) */
+  function peek() { return state; }
+  return { feed: feed, view: view, reset: reset, maintain: maintain, held: held, size: function () { return facts.length; }, stats: stats, peek: peek };
 }
 /* @fold @fact — a log followed one fact at a time: each call feeds only what the log gained since the last (a replaced log starts
    over). log: {size(), since(n)} (core/log.js) or anything with all(); returns the fold's answer now. The function carries
    maintain() (the idle moment's checkpoint), held() (the checkpoints it holds now) and stats. */
 function follower(inc, agg, o) {
   const m = makeInc(inc, agg, o); let followed = null, n = 0;
-  const f = function (log) {
+  /* @fold — §1094: what the log gained since the last call, fed (a replaced or shortened log starts over) */
+  const catchUp = function (log) {
     if (log !== followed) { m.reset(); followed = log; n = 0; }
     const size = log ? (typeof log.size === 'function' ? log.size() : log.all().length) : 0;
     if (size < n) { m.reset(); n = 0; }
     if (size > n) { m.feed(typeof log.since === 'function' ? log.since(n) : log.all().slice(n)); n = size; }
-    return m.view();
   };
+  const f = function (log) { catchUp(log); return m.view(); };
+  /* @fold — §1094 (12/12): the running state with the log caught up, no view worked out (hub/projections.js state: the authority's "is this ticket held") */
+  f.peek = function (log) { catchUp(log); return m.peek(); };
   f.maintain = m.maintain; f.stats = m.stats; f.held = m.held;
   return f;
 }

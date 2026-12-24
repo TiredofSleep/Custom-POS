@@ -43,11 +43,19 @@ function grantsFor(o) {
   o = o || {};
   const now = o.now || Date.now, file = o.dataDir ? path.join(o.dataDir, 'pin-grant.key') : null;
   let secret = o.secret ? Buffer.from(String(o.secret)) : null;
-  /* @permission @hub @storage — the hub's own secret: read from its file, or made once (32 random bytes, owner-only file) */
+  /* @permission @hub @storage — the hub's own secret: read from its file, or made once (32 random bytes, owner-only file). §1097 fix round 1
+     (the skeptic): a file that is there but cannot be read (EACCES: another user's file) is never made again over the
+     old key — this run signs with a key of its own held in memory only (people enter their PIN again; a change made offline rides their
+     next pass, as always), the file is left as it is, and a person is told: give it back to the hub's user and restart, and the old key works */
   function key() {
     if (secret) return secret;
-    if (file) { try { const t = fs.readFileSync(file, 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(t)) { secret = Buffer.from(t, 'hex'); return secret; } } catch (e) {} }
+    let unreadable = null;
+    if (file) { try { const t = fs.readFileSync(file, 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(t)) { secret = Buffer.from(t, 'hex'); return secret; } } catch (e) { if (!e || e.code !== 'ENOENT') unreadable = String((e && e.code) || 'error'); } }
     const s = crypto.randomBytes(32);
+    if (unreadable) {
+      if (o.alert) { try { o.alert({ key: 'pin-grant-key-unreadable:' + new Date(now()).toISOString().slice(0, 10), kind: 'hub-step', note: '🔑 The hub cannot read its PIN pass key (pin-grant.key: ' + unreadable + ') — it was NOT made again over the old one. Until it is fixed, PIN passes last only until the hub restarts, so staff may be asked for their PIN again. Fix on the server: give pin-grant.key back to the user the hub runs as, then restart the hub.' }); } catch (e) { /* told or not, the key file is left alone */ } }
+      secret = s; return secret;
+    }
     if (file) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, s.toString('hex') + '\n', { mode: 0o600 }); } catch (e) {} }
     secret = s; return secret;
   }

@@ -492,6 +492,29 @@ in the same shape.
      `facts/test/staff.test.js` +2: over HTTP with a tablet 4 minutes fast, and the contract itself. Undoing each piece turned a test
      red (10 of 10). The tablet bundle grew to ~267 KB raw, ~82 KB gzipped (+6.7 KB the shop's staff file, +4.6 KB the contract), so
      its budget was raised to 280 / 86 KB, as the plan raises it when shared files arrive.
+   - **The shared files, brought up to date (2026-12-23; the shop's live 6bd422aa).** Eight had changed since 11/2:
+     - `hub/hub.js`: a rescue key, for its limited time, can send the replaced tablet's records and read the hub's facts
+       (`handInDevice`). `allowedDevice` no longer takes one, so it opens no other door. It still reads everything, so guard it like
+       a tablet's own key. This repo's hub makes no rescue keys. If it ever does, the three doors in `facts/server.js` that ask
+       `allowedDevice` (the body size, receive, the PIN pass) should ask `handInDevice`. One tablet's claim that the hub went back in time starts the hub over at most once an hour. The watch counts only new
+       facts, and a pull finds its place by halving.
+     - `hub/pingrant.js`: a PIN-pass key file the hub cannot open is never written over. A person is told instead. (A file that opens but
+       holds damaged text is still replaced with a new key.)
+     - `core/staff.js`: a longer list of facts the hub PIN-checks, and `pinChecked(type, payload)` for a settings fact that needs
+       a PIN only for some of its keys. Most of the new types belong to modules that are not here yet.
+     - `aggregates/timeclock.js`: a voided shift is nobody's open shift. Before this, a person whose open shift was voided showed as
+       off the clock after their next clock-in, and that next shift was missing from their hours. This repo's time clock module had the
+       fault too. No screen here can void a shift yet, so no one can have hit it from a screen. Each device's downloaded page carries
+       its own copy of the engine, so a running shop needs the new hub and a fresh download on each device. The file also gained
+       `shiftStore`, the rules for which store a shift belongs to.
+     - `aggregates/staff.js`: a person's main store.
+     - `core/incfold.js`, `hub/projections.js`: a running fold's state can be read without working out its view.
+     - `hub/sqlite-store.js`: reads by page, by aggregate and by type, through two new indexes. An existing database gets them the
+       first time this version opens it, and an older version still opens it afterwards. The hub itself does not use these reads yet.
+
+     The engine laws and the shared files' proofs passed here at their upstream counts (114 + 4 + 10 + 6). Most of the new hub rules
+     are proven in the shop's own suite, not here. `facts/test/timeclock-module.test.js` gained one test, for the voided shift. The
+     tablet bundle grew to ~287 KB raw, ~89 KB gzipped (~295 / 91 with the auction lots module), so its budget is now 300 / 93 KB.
 
 ### 9. Risks
 

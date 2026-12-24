@@ -147,6 +147,7 @@ H.testAsync('skeptic 11/1 (step 6): a break named after an extra clock-in is the
   /* kit-3: A clocks Cam in (X); B, not yet seeing it, clocks Cam in too (Y) and starts and ends a break on Y; then both sync */
   const X = mk(ca, 'tab-a', 'clock.in', 'clk', { empId: 'clk', at: t0 }, 'clk'), Y = mk(cb, 'tab-b', 'clock.in', 'clk', { empId: 'clk', at: t0 + 60000 }, 'clk');
   const bs = mk(cb, 'tab-b', 'break.start', 'clk', { empId: 'clk', shiftId: Y.id, at: t0 + 2 * HOUR }, 'clk'), be = mk(cb, 'tab-b', 'break.end', 'clk', { empId: 'clk', shiftId: Y.id, at: t0 + 2.5 * HOUR }, 'clk');
+  ca.observe(be.hlc);   /* A clocks Cam out hours later, after both synced: without this, a clock-out made here in the same millisecond as Y could sort before it (this test failed about 1 run in 24 under load, 12/23) */
   const out = mk(ca, 'tab-a', 'clock.out', 'clk', { empId: 'clk', at: t0 + 4 * HOUR, shiftId: X.id }, 'clk');
   const all = staff.concat([X, Y, bs, be, out]), p = TCM.punches(all, S.fold(all));
   H.eq(p.length, 1, 'one shift (the second clock-in is an extra tap of it)');
@@ -192,6 +193,20 @@ H.test('stage-2 review: a break naming shift "constructor" cannot break anyone\'
   H.eq(p2.breaks[0].endTs, t0 + 28 * HOUR, 'a break never ended stops at the clock-out');
   const paid = (p2.outTs - p2.inTs - p2.breaks.reduce(function (a, b) { return a + (b.endTs - b.startTs); }, 0)) / HOUR;
   H.eq(paid, 2, 'so the shift pays its 2 hours before the break, not 0');
+});
+
+H.test('a voided shift is nobody\'s open shift: a clock-in after the void starts a new shift, and is paid (imported 12/23)', function () {
+  const reg = require('../core/registry'), EV = require('../core/event'), hlc = require('../core/hlc'), clock = hlc.makeClock('vd');
+  const fact = function (type, payload, actor) { return EV.makeEvent({ type: type, aggregate: reg.typeDef(type).aggregate, key: 'clk', payload: payload, hlc: clock.now(), station: 'vd', actor: actor || null }); };
+  const t0 = new Date(2026, 2, 3, 16, 0).getTime(), staff = [fact('employee.set', { empId: 'clk', set: { name: 'Cam' } })];
+  const first = fact('clock.in', { empId: 'clk', at: t0 }, 'clk'), gone = fact('clock.void', { empId: 'clk', shiftId: first.id, reason: 'a mistake' }, 'own');
+  const day = fact('clock.in', { empId: 'clk', at: t0 + 17 * HOUR }, 'clk'), out = fact('clock.out', { empId: 'clk', at: t0 + 22 * HOUR, shiftId: day.id }, 'clk');
+  H.eq(TCM.openShift([first, gone], 'clk'), null, 'voided: nobody is on the clock');
+  H.eq(TCM.openShift([first, gone, day], 'clk'), day.id, 'the next clock-in is the open shift, not an extra tap on the voided one');
+  const p = TCM.punches(staff.concat([first, gone, day, out]), S.fold(staff));
+  H.eq(p.length, 1, 'one punch, the voided shift left out'); H.eq(p[0].inTs, t0 + 17 * HOUR); H.eq(p[0].outTs, t0 + 22 * HOUR);
+  /* the negative control: with no void, the same second tap IS an extra tap on the shift still open */
+  H.eq(TCM.openShift([first, day], 'clk'), first.id, 'without the void, the first shift stays the open one');
 });
 
 H.done();

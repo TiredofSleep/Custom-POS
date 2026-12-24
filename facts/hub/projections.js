@@ -87,6 +87,18 @@ function projectionsFor(src) {
     const v = f.fw(f.log); f.fed = f.log.size();   /* how far it has read: cutBack keeps it while its list is at least that long */
     return v;
   }
+  /* @hub @fold — §1094 (12/12): the follower's own running STATE, every fact filed so far stepped in, with no view worked out — for a question its
+     own Maps answer at once (hub/authority.js orderHeld: is this ticket id held); read, never kept or changed. The same follower live() reads
+     (its state held once — no copy, nothing new kept: a small server's memory); null for an aggregate this does not follow */
+  function state(agg) {
+    if (!follows(agg)) return null;
+    let f = followers.get(agg);
+    if (!f) { f = { log: src.log(agg), fw: src.follower(registry.aggregate(agg), agg) }; followers.set(agg, f); }
+    if (typeof f.fw.peek !== 'function') return null;
+    if (typeof src.freeze === 'function') src.freeze();
+    const st = f.fw.peek(f.log); f.fed = f.log.size();
+    return st;
+  }
   /* @hub @fold — what the aggregate's fold answers over every fact now, frozen and shared; worked out again only when its facts moved */
   function view(agg) {
     const def = registry.aggregate(agg); if (!def) throw new Error('hub/projections: no aggregate "' + agg + '"');
@@ -108,7 +120,7 @@ function projectionsFor(src) {
   }
   /* @hub @fold @proof — per aggregate: views built, views handed out again, followed or whole-folded */
   function stats() { const out = Object.create(null); Object.keys(counts).forEach(function (a) { out[a] = { builds: counts[a].builds, hits: counts[a].hits, followed: follows(a), live: followers.has(a) }; }); return out; }
-  return { view: view, live: live, follows: follows, reset: reset, cutBack: cutBack, stats: stats };
+  return { view: view, live: live, state: state, follows: follows, reset: reset, cutBack: cutBack, stats: stats };
 }
 
 module.exports = { projectionsFor: projectionsFor, frozenCopy: frozenCopy };

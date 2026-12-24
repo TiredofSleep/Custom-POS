@@ -18,7 +18,7 @@ const incfold = require('../core/incfold');
 const rules = require('../core/staff');
 
 const AGG = 'staff';
-const FIELDS = ['name', 'role', 'active', 'perms', 'pin', 'rate', 'dept', 'vacAnnual', 'vacUsed', 'lang', 'printSlip'];   /* printSlip: v1 setPrintSlip — a time slip at every clock-out */   // pay fields (plan C4): v1 saveEmployee's rate, department, annual vacation, the vacation used per pay period, and the language of their screens
+const FIELDS = ['name', 'role', 'active', 'perms', 'pin', 'rate', 'dept', 'vacAnnual', 'vacUsed', 'lang', 'printSlip', 'mainStore', 'mainStoreSince'];   /* printSlip: v1 setPrintSlip — a time slip at every clock-out */   // pay fields (plan C4): v1 saveEmployee's rate, department, annual vacation, the vacation used per pay period, and the language of their screens
 /* @employee @fact — a staff fact's required text: non-empty and no longer than max (64 unless told) */
 function isStr(v, max) { return typeof v === 'string' && v.length > 0 && v.length <= (max || 64); }
 /* @employee @permission @fact — a person's own permissions: only abilities the rules know, each true or false */
@@ -55,6 +55,9 @@ registry.registerType('employee.set', { creates: ['empId'], aggregate: AGG, tier
     if (s.vacUsed != null && !(typeof s.vacUsed === 'object' && !Array.isArray(s.vacUsed) && Object.keys(s.vacUsed).length <= 400 && Object.keys(s.vacUsed).every(function (k) { return /^[0-9]{10,15}$/.test(k) && typeof s.vacUsed[k] === 'number' && s.vacUsed[k] >= 0 && s.vacUsed[k] <= 1000; }))) return 'vacUsed is {pay period start (ms): hours}';
     if (s.lang != null && !(typeof s.lang === 'string' && s.lang.length <= 5)) return 'lang is a language code';
     if (s.printSlip != null && typeof s.printSlip !== 'boolean') return 'printSlip is true or false';
+    if (s.mainStore != null && !(typeof s.mainStore === 'string' && /^[A-Za-z0-9_-]{0,8}$/.test(s.mainStore))) return 'mainStore is a store number, or empty';   /* §1058: where they mainly work — a phone clock-in files there (the owner sets it) */
+    if (s.mainStoreSince != null && !(typeof s.mainStoreSince === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s.mainStoreSince))) return 'mainStoreSince is a day, YYYY-MM-DD';
+    if (p.refile != null && !(p.refile === true && 'mainStore' in s && s.mainStoreSince == null)) return 'refile is true, beside a main store with no since day: every past shift re-filed';   /* §1058 L1 (11/24): the owner ticked it — the Activity log says so */
     if ('pin' in s) { const b = pinErr(s.pin); if (b) return b; }
     return null; } });
 registry.registerType('staff.roles', { aggregate: AGG, tier: 'immediate',
@@ -96,6 +99,7 @@ const INC = {
     if (!x) { x = { id: p.empId, name: '', role: 'staff', active: true, perms: {}, pin: null, rate: 0, dept: '', vacAnnual: 0, vacUsed: {}, lang: '', since: e.at }; s.byId.set(p.empId, x); s.employees.push(x); }
     const wasOff = x.active === false;
     FIELDS.forEach(function (k) { if (k in p.set) x[k] = p.set[k] == null ? (k === 'pin' ? null : x[k]) : JSON.parse(JSON.stringify(p.set[k])); });
+    if ('mainStore' in p.set && p.set.mainStore != null) { x.mainStoreLog = (x.mainStoreLog || []).concat([{ store: p.set.mainStore, since: p.set.mainStoreSince || null, at: e.at || null }]); }   /* §1058: every main store set, in order — a phone shift files under the one in force when it began (aggregates/timeclock.js shiftStore) */
     if (wasOff && x.active !== false) x.reactivated = (x.reactivated || 0) + 1;   /* 11/2: each time a person is switched back on — a PIN pass names it (hub/pingrant.js passPrint), so a pass from before a switch-off never works again */
     x.changedAt = e.at;
   },

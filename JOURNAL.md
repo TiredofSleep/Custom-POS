@@ -1987,3 +1987,17 @@ exactly four, and the skip-guard would fail if it ran nowhere. 130 suites still 
 What is NOT done yet: `packs/auction/catalog.html` still writes through the old `/api/db` on its `?hub=` path — adopting the
 module there is the next step, and **v1 stays as the free, non-hosted, single-workstation option** (no hub, local only),
 exactly as the owner wants. The clock was staged the same way: the module and its proofs first, then the page.
+
+---
+
+### 2026-12-23 — The shared engine catches up
+
+The first step on the note's list, done the same evening. The owner said yes to sending this repo the shop's latest shared code, and it
+came the only way it may: through the shop's private exporter, which refused first. Seven weeks of comments had picked up things that
+belong to the shop. The exporter's rules were extended there, and nothing was edited by hand here.
+
+Eight files changed. Some of it closes holes the shop's December security review found in the parts both systems share. One change fixes
+a fault this repo had without knowing it: when a manager voided a shift that was still open, the person's next clock-in was filed on the
+voided shift, and they showed as off the clock, with that shift missing from their hours. No screen here can void a
+shift yet, so nobody will have met it from one. It has a test now. The list is in
+[docs/V2-MODULAR-IMPORT.md](docs/V2-MODULAR-IMPORT.md), Part 3b, section 8.

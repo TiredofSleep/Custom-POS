@@ -100,8 +100,9 @@ function makeHub(opts) {
      over the aggregate's byAgg list, stepped by a follower with one checkpoint (HUB_FOLLOW) */
   const proj = projections.projectionsFor({ log: function (agg) { return { size: function () { const l = byAgg.get(agg); return l ? l.length : 0; }, since: function (n) { const l = byAgg.get(agg); return l ? l.slice(n) : []; } }; },
     follower: function (def, agg) { return incfold.follower(def.inc, agg, HUB_FOLLOW); }, head: function (agg) { return aggPos.get(agg) || 0; }, headAll: function () { return head; }, all: function () { return facts(); }, freeze: function () { freezeAll(); } });
-  const readers = opts.sharedViews !== false ? { live: proj.live, view: proj.view } : null;   /* 10/25 (§970): what the authority may read — the shared follower and views, never a copy (a proof's hub with sharedViews:false is not judged on them) */
+  const readers = opts.sharedViews !== false ? { live: proj.live, view: proj.view, state: proj.state } : null;   /* 10/25 (§970): what the authority may read — the shared follower and views, never a copy (a proof's hub with sharedViews:false is not judged on them) · §1094: and a follower's own state (is a ticket id held — no view worked out) */
   let frozenUpTo = 0, conflictTimer = null, lastCheckMs = 0; const conflictPending = new Set();
+  let countedUpTo = 0; const perStation = new Map();   /* §1088 (owner 12/9, "the watch just needs to look for deltas"): how many facts each station sent, counted as far as countedUpTo — each look adds only what came in since */
   const conflictDelayMs = (Number(opts.conflictDelayMs) > 0) ? Number(opts.conflictDelayMs) : 0;   /* 0: checked before the receive answers (every proof); the server passes a delay (audit E56) */
 
   /* ---- the store: one synchronous snapshot, believed only when save() returned ---- */
@@ -227,8 +228,27 @@ function makeHub(opts) {
   /* @hub @identity @permission — THE ONE DEVICE CHECK (10/18, enterprise batch 1 — security): the device a token belongs to when it is
      allowed in — enrolled, not revoked, and (a rescue key) its hand-in window not over; else null. Every door that asks "is this
      device allowed" asks this (hub/server.js, links, mint, setup codes, the address lookup); before, most asked only "enrolled and
-     not revoked", so a rescue key past its window still opened them. A door may refuse more (a rescue key mints no numbers). */
-  function allowedDevice(token) { const d = deviceOf(token); return (d && !d.revoked && !rescueOver(d)) ? d : null; }
+     not revoked", so a rescue key past its window still opened them. A door may refuse more (a rescue key mints no numbers).
+     §1091 (a security review): and NEVER a rescue key, inside its window or not —
+     a rescue key only hands in its replaced station's records (handInDevice, below); before, it opened every door a tablet's own
+     key opens (the texts, e-mail, the card actions, a customer hold, the alerts, the card log) for its 24 hours. */
+  function allowedDevice(token) { const d = deviceOf(token); return (d && !d.revoked && !rescueOver(d) && !d.rescue) ? d : null; }
+  /* @hub @identity @permission @sync — §1091 THE HAND-IN CHECK: a device allowed in (allowedDevice), or a rescue key while its hand-in
+     window is open (E38); else null. Only the hand-in's own doors ask it: sending and reading facts (receive and pull, through
+     accessRefusal), the body-size door in front of them, the pull's band and store, the status card that says how long it has, and the
+     PIN pass a held privileged fact needs (hub/server.js, the doors marked rescue: true). */
+  function handInDevice(token) { const d = deviceOf(token); return (d && !d.revoked && !rescueOver(d)) ? d : null; }
+  /* @hub @station @identity — §1099 skeptic (12/21): may the hub act, now, on a fact a station handed in at `hubAt` (the hub's clock)? Its
+     devices tell: none of that station's keys revoked since (a stolen tablet, revoked, stops its handed-in waiting texts), no rescue key of it
+     open at that moment (a hand-in-only key's facts never send — §1091), and a live key of it now. The hub cannot tell which key carried a
+     fact, so a rescue window or a revocation after it refuses every fact of that station in it: the safe side, said in red. */
+  function stationTrust(station, hubAt) {
+    const at = +hubAt || 0; let live = false, revokedSince = false, rescueAt = false;
+    devices.forEach(function (d) { if (!d || d.station !== station) return;
+      if (d.rescue) { if (at && at >= (+d.at || 0) && at <= (+d.until || 0) && !(d.revoked && d.revoked <= at)) rescueAt = true;   /* fix round 2 (12/21): a rescue key revoked before it (the tablet connected properly) was not open */ if (d.revoked && d.revoked >= at) revokedSince = true; return; }
+      if (d.revoked) { if (!at || d.revoked >= at) revokedSince = true; } else live = true; });
+    return { live: live, revokedSince: revokedSince, rescueAt: rescueAt };
+  }
   const deviceNo = new WeakMap(); let devicesNumbered = 0;   /* each enrolled device a number of its own while this hub runs — never anything made from its key */
   /* @hub @identity @watchdog — WHO IS CALLING, for the tablets' watch only (hub/tabletfaults.js, 10/18 batch 2) and NEVER a door — a door asks
      allowedDevice: the station a key was enrolled as, a number for THIS device (an old tablet replaced but still switched on is another
@@ -336,12 +356,24 @@ function makeHub(opts) {
     if (typeof at !== 'string' || cursor < 1) return false;
     const f = factAt(cursor); return !!f && f.id !== at;
   }
+  /* §1093 (a security review: one device's word made the hub start every tablet's download over,
+     again and again): when each station's claim last started a new identity. One station's claim starts one at most once an hour; another
+     station's claim inside that hour still may (a real rewind is seen by every tablet, and the first claim already moved them all to the new
+     identity, so a real one never claims twice). In memory: a restart forgets it */
+  const REWIND_CLAIM_MS = 3600000, rewindClaims = new Map();
   /* @hub @sync @backup — the first device that shows the rewind makes the hub take a new identity before anything is served or
-     admitted; false = the store refused the new identity (answer "retry", serve nothing) */
+     admitted; false = the store refused the new identity (answer "retry", serve nothing). §1093: the same station's claim again inside
+     its hour is answered as things are — no new identity, nothing restamped — and told once on the list */
   function rewindCheck(knownEpoch, cursor, station, at) {
     if (!rewound(knownEpoch, cursor, at)) return true;
+    const t = hubNow(), last = rewindClaims.get(String(station));
+    if (last != null && t - last < REWIND_CLAIM_MS) {
+      raise({ key: 'store-rewound-ignored:' + String(station).slice(0, 64) + ':' + last, kind: 'store-rewound-ignored', station: station || null, note: 'Station ' + station + ' claimed AGAIN that this hub went back in time, within the hour its last claim started the hub over. The hub did not start over again (one station\'s claim starts it over at most once an hour) and answered as things are. If nobody restored a copy, that tablet may be misused: revoke it.' });
+      return true; }
     const why = cursor > head ? 'had read up to position ' + cursor + ', but this hub holds only ' + head : 'holds a different fact at position ' + cursor + ' than this hub does';
-    return !!takeNewEpoch('store-rewound', 'Station ' + station + ' ' + why + ' under the same identity: its store went back in time (restored from an older copy?).', station);
+    const ne = takeNewEpoch('store-rewound', 'Station ' + station + ' ' + why + ' under the same identity: its store went back in time (restored from an older copy?).', station);
+    if (ne) rewindClaims.set(String(station), t);
+    return !!ne;
   }
 
   /* ---- @hub @sync @fact — RECEIVE: a device proposes facts of its own station; a store shown to have gone back in time takes a new identity first (E6) ---- */
@@ -451,6 +483,7 @@ function makeHub(opts) {
      followed conflict check on a shortened list starts over (its next check steps the list from the start) */
   function unfileByAgg(list) { for (let i = list.length - 1; i >= 0; i--) { const e = list[i], l = byAgg.get(e.aggregate); if (l && l[l.length - 1] === e) l.pop(); const last = l && l.length ? l[l.length - 1].pos : 0; if (last) aggPos.set(e.aggregate, last); else aggPos.delete(e.aggregate); }
     if (frozenUpTo > master.length) frozenUpTo = master.length;   /* 10/18 review: a facts() read during the refused save must not leave the next facts admitted unfrozen */
+    if (countedUpTo > master.length) { perStation.clear(); countedUpTo = 0; }   /* §1088: a look during the refused save counted facts now taken back — the next look counts again from the start (a full disk only; never the shop's day) */
     proj.cutBack(); }   /* 10/18 review: only what read the taken-back facts starts again (was: the whole aggregate, on every refused retry) (§915) */
   /* @hub @fold — the hub's facts for its OWN read-only readers (its folds, the tracking page, the automatic work, the backups):
      the master's objects themselves, frozen as they are first handed out (a fact never changes once admitted), in a fresh
@@ -506,7 +539,7 @@ function makeHub(opts) {
     if (!rewindCheck(knownEpoch, cursor, dev.station, at)) return { epoch: epoch, refused: 'storage: the hub could not take its new identity after a restore — retry' };   /* E6: a rewound store answers under a new identity, from zero */
     const from = (knownEpoch === epoch && Number.isInteger(cursor) && cursor > 0) ? cursor : 0;
     const max = Math.max(1, Math.min(PULL_MAX, limit || PULL_MAX));
-    let i = 0; while (i < master.length && master[i].pos <= from) i++;               // master is in position order
+    let i = 0, hi = master.length; while (i < hi) { const mid = (i + hi) >> 1; if (master[mid].pos <= from) i = mid + 1; else hi = mid; }   /* §1088: master is in position order — found by halving, as factsBetween does (was a walk from the first fact on every pull) */
     const events = pullSlice(i, max);   /* E63: a byte budget as well as a count */
     const upTo = events.length ? events[events.length - 1].pos : from;
     note(dev.station, upTo);
@@ -563,12 +596,16 @@ function makeHub(opts) {
     const missingFrom = live.filter(function (s) { return seenBy.indexOf(s) < 0; });
     return { id: id, station: e.station, hash: e.hash, pos: e.pos, epoch: epoch, seenBy: seenBy, missingFrom: missingFrom, complete: missingFrom.length === 0 };
   }
+  /* @hub @sync @station @watchdog — how many facts each station sent: only the facts that arrived since the last look are counted (§1088, owner 12/9:
+     "the watch just needs to look for deltas ... it's not a full system scan"). Was a filter of the WHOLE log once per station ever enrolled,
+     on every tablet's status ask from Home — on a busy shop's history about a second on a small server, in nearly every minute */
+  function stationCounts() { for (; countedUpTo < master.length; countedUpTo++) { const s = master[countedUpTo].station; perStation.set(s, (perStation.get(s) || 0) + 1); } return perStation; }
   /* @hub @sync @station @admin — every station at a glance for Admin → Devices: how far behind, refusing, revoked, its clock, its build, its store, facts still stranded on it */
   function watch() {
-    const stations = Object.create(null);
+    const stations = Object.create(null), sent = stationCounts();   /* §1088: the running count — never a filter of every fact per station */
     stationsKnown().forEach(function (st) {
       const c = cursors.get(st) || { cursor: 0, at: 0, refused: 0, refusedLast: 0 };
-      stations[st] = { enrolled: enrolled(st), revoked: !enrolled(st), cursor: c.cursor || 0, behind: Math.max(0, head - (c.cursor || 0)), lastPull: c.at || 0, refused: c.refused || 0, refusedLast: c.refusedLast || 0, facts: master.filter(function (e) { return e.station === st; }).length };
+      stations[st] = { enrolled: enrolled(st), revoked: !enrolled(st), cursor: c.cursor || 0, behind: Math.max(0, head - (c.cursor || 0)), lastPull: c.at || 0, refused: c.refused || 0, refusedLast: c.refusedLast || 0, facts: sent.get(st) || 0 };
       if (c.clockAt) { stations[st].clockSkew = c.clockSkew || 0; stations[st].clockAt = c.clockAt; stations[st].clockWrong = Math.abs(c.clockSkew || 0) > clockSkewMs; }   /* E35: that tablet's clock, as last seen */
       if (c.page) Object.assign(stations[st], { appRev: c.page.appRev || '', pageAt: c.page.pageAt || 0, lastSeen: c.page.lastSeen || 0, oldBuild: !!c.page.oldBuild, oldBuildWhy: c.page.oldBuildWhy || '', updatingSince: c.page.updatingSince || 0, persist: c.page.persist || '' });   /* S19: its build and v1's verdict */
       if (c.scope != null) stations[st].scope = c.scope;   /* S58: the store a person chose there */
@@ -583,7 +620,7 @@ function makeHub(opts) {
       alerts: alerts.length, persistError: persistError, storeUnreadable: storeUnreadable, quarantinedRows: quarantinedRows, warnings: warnings.slice() };
   }
 
-  const api = { receive: receive, pull: pull, enroll: enroll, revoke: revoke, enrolled: enrolled, deviceOf: deviceOf, allowedDevice: allowedDevice, bandOf: bandOf, note: note, changesSince: changesSince, get: get, eventsOf: eventsOf, status: status, watch: watch, takeNewEpoch: takeNewEpoch, reseed: reseed, factsBetween: factsBetween, retrySave: retrySave };
+  const api = { receive: receive, pull: pull, enroll: enroll, revoke: revoke, enrolled: enrolled, deviceOf: deviceOf, allowedDevice: allowedDevice, handInDevice: handInDevice, stationTrust: stationTrust, bandOf: bandOf, note: note, changesSince: changesSince, get: get, eventsOf: eventsOf, status: status, watch: watch, takeNewEpoch: takeNewEpoch, reseed: reseed, factsBetween: factsBetween, retrySave: retrySave };
   api.facts = facts; api.aggHead = aggHead; api.flushConflicts = flushConflicts;   /* batch `perf`: the shared read, the per-aggregate head, the coalesced check */
   api.scopeOf = scopeOf;   /* S58 */
   api.callerOf = callerOf;   /* 10/18 (batch 2): who is calling, for the tablets' watch — never a door */

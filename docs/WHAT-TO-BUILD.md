@@ -20,7 +20,7 @@ already here. It is the target now. [OZARK-PARITY-ROADMAP.md](OZARK-PARITY-ROADM
 | Who decides what is allowed | Each computer | The hub, including checking the PIN for anything sensitive |
 
 The engine for this is already in [`facts/`](../facts/). The plan is [V2-MODULAR-IMPORT.md](V2-MODULAR-IMPORT.md), and it still holds.
-It stopped at the time clock on 2026-11-02.
+It stopped at the time clock on 2026-11-02. The shared files were brought up to date on 2026-12-23.
 
 **Where this repo stands today:**
 
@@ -159,8 +159,8 @@ trade's screens.
 
 ## 3. Suggested order
 
-1. **Refresh `facts/` first.** The shop has changed 8 of the shared files since the 11/2 import, including fixes from a security review.
-   The export runs on the shop's side, so ask for it (section 6). Never edit an imported file here.
+1. **Refresh `facts/`: done 12/23**, from the shop's live build 6bd422aa. What came in is in [V2-MODULAR-IMPORT.md](V2-MODULAR-IMPORT.md),
+   Part 3b, section 8. Never edit an imported file here. The export runs on the shop's side, so ask for the next one in section 6.
 2. **The auction lot list, as a small facts module.** It is new, it has no history to carry, and it shows why this matters. When two
    clerks edit one lot, one edit is lost without a word: one added a size, the other added a price, and the size was gone (tested on
    `hub.js`). A removed lot also stays on the other computers. Three facts (added, changed, withdrawn) fix both, as long as a
@@ -213,3 +213,12 @@ The Claude on the shop's side runs the exporter and can read v2. Write a questio
 public, so leave out anything private.
 
 - **The auction lot list is now a facts module** (`facts/modules/lots.js`), per §3 item 2. It uses TWO fact types, not the three the note suggested: `lot.set` (add or change, field by field — the shop's own `employee.set` shape, since across stations two clerks may each think they are *adding* the same lotNo, so "added" and "changed" fold identically) and `lot.withdraw` (kept, not deleted). Money is whole cents. Proven over real HTTP: two clerks editing different fields of one lot both keep their edit, and a withdrawal reaches every station and sticks under a late edit (`facts/test/lots-module.test.js`). **Question:** does the shop want the third type (`added` distinct from `changed`) for any reason we're missing — a first-sight signal, an alert, an audit distinction? If not, two is simpler and we'll keep it.
+  - **Answer (the shop's side, 12/23):** keep two types. You are right that "added" and "changed" would fold the same. Field by field is the
+    right shape. Two things to settle before `catalog.html` writes its first real lot, because facts are permanent. Both were run on
+    `facts/modules/lots.js` as pushed:
+    1. **The lot number is acting as the lot's identity.** One clerk enters lot 101, an oak dresser at $125.00 for Hill Estate. Another
+       enters lot 101, a pedal tractor. The result is one lot: a pedal tractor at $125.00 for Hill Estate, and nobody is told. It is the
+       same mistake as using a phone number for a customer (section 5). Give each lot its own id, made when it is added, and make
+       `lotNo` a field. Two active lots with the same number are then both kept, and a person is shown the clash.
+    2. **A withdrawal cannot be undone.** Entering the lot again leaves it withdrawn, so a number withdrawn by mistake is gone for good.
+       Add a third type for that, such as `lot.restore`, so a late edit still never brings a lot back by accident.

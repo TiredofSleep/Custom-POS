@@ -1,9 +1,9 @@
 {
   "what": "the facts engine, from the origin shop's v2 through its private exporter (docs/V2-MODULAR-IMPORT.md)",
   "unit": "0.3 engine + engine laws + the shared app files (views, record, staff, PIN pass)",
-  "sourceCommit": "c44bffaa48907bb4b539a3e6ee97d2d10458c7e3",
-  "shopBuild": "c44bffaa48907bb4b539a3e6ee97d2d10458c7e3",
-  "exported": "2026-11-03T01:03:47.960Z",
+  "sourceCommit": "d4ad5c10cb12d0aa81dca7a3d0791082d32809ab",
+  "shopBuild": "6bd422aa155db402f1134d279ca099523141175c",
+  "exported": "2026-12-24T01:27:02.140Z",
   "node": "v24.15.0",
   "proofs": [
     {
@@ -26,13 +26,13 @@
   "files": [
     {
       "path": "facts/aggregates/staff.js",
-      "bytes": 17635,
-      "sha256": "803241086b8fe7483b5b08e747ccb1baffd2e7f3583c94ca35aa60465847ecd1"
+      "bytes": 18701,
+      "sha256": "aa7055ab27121a4dcf6d33f10e1e1ae400e972dbf05e88d0d1d7dcfe42fa766d"
     },
     {
       "path": "facts/aggregates/timeclock.js",
-      "bytes": 36855,
-      "sha256": "0e61f2dc5abc08b07872ee240d7be8ec4a85f51d4d689caf0c05dc7bfa2c7e40"
+      "bytes": 48847,
+      "sha256": "4ea50d7d6a5bbb7299eba26a1a47a3a00a99d3674330dc1c87069c05d62c7cb5"
     },
     {
       "path": "facts/core/abilities.js",
@@ -52,8 +52,8 @@
     },
     {
       "path": "facts/core/incfold.js",
-      "bytes": 11421,
-      "sha256": "3ab1b9c5f77f4f2391cb02566a51e86753fb286e580b9761e1676458a5884320"
+      "bytes": 12036,
+      "sha256": "2a27e64d5b80a5484a59ef7524a38c0489a4ad99aed8fda03a967ff8c723e0ab"
     },
     {
       "path": "facts/core/log.js",
@@ -67,8 +67,8 @@
     },
     {
       "path": "facts/core/staff.js",
-      "bytes": 18627,
-      "sha256": "88d3cd07ad6463a6e4bbd246039c9f7f48407d042a9e9d38a472000991ca8d21"
+      "bytes": 25966,
+      "sha256": "7bd69a32ead6ecff43255b8267a0e870b6f28abc02f752ad3da1ad66f27c5361"
     },
     {
       "path": "facts/core/station.js",
@@ -82,23 +82,23 @@
     },
     {
       "path": "facts/hub/hub.js",
-      "bytes": 65130,
-      "sha256": "dc081198848fc03e6448af68a004cc6c26f41d30c02dc7017eb3a3e184ee5e05"
+      "bytes": 70150,
+      "sha256": "93f5eb4905caf9ef7d24e3bd66e8f03097373fce01a6bb495e0f176de8f5f1a8"
     },
     {
       "path": "facts/hub/pingrant.js",
-      "bytes": 12308,
-      "sha256": "7f9cd03c4601b279b3a43f121de00c84058b13edb2e242dc92d6f362f16aeabe"
+      "bytes": 13429,
+      "sha256": "c0e1cc71e3fb4e7cf7357e7ab9242d3cf665b7553706736aa7fed95f348dcabc"
     },
     {
       "path": "facts/hub/projections.js",
-      "bytes": 10433,
-      "sha256": "485f30ae9d84fab78c8b33f5ab596c87c7edac9b2798ac6cc1a60ac9a0018fa7"
+      "bytes": 11262,
+      "sha256": "824af34aed8e7327cf9a0f35393e411863e6686819c97b8a5034c23f4250ca16"
     },
     {
       "path": "facts/hub/sqlite-store.js",
-      "bytes": 12186,
-      "sha256": "f607ddbf7f8122c24ec5b8c81d0d0790042228a5edcf7309adafd6988d87f4a9"
+      "bytes": 24810,
+      "sha256": "a1d8ea257194b185685da893cf0d51260dfb9015f092de241f58d5797112aaa2"
     },
     {
       "path": "facts/station/crypto-shim.js",
