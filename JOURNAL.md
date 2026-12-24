@@ -1910,3 +1910,19 @@ Wired into `site.html` as a "Static site" tab: it previews a generated lot page 
 downloads the files — with the CLI noted for producing the whole folder. 128 suites became 129, all green, zero
 console errors. Next, per the plan: the network hub's read side (directory + the cross-link webring) — and the owner
 flagged the missing CRM layer, which is going into the plan.
+
+---
+
+### 2026-12-23 — The target moved, and this repo had not
+
+The owner asked the Claude that works on his shop's system to leave this one a note, because this repo seemed to be "still operating on
+an old model vs what we use now." It was. The engine that saves every change as a permanent fact came in this fall, and the time clock
+runs on it. Then the work turned to auctions, and the new pieces that needed sharing went back to the older way of saving: whole records,
+newest wins. The front-door file still described day one, and the parity roadmap still said "complete" about a version the shop retired in
+September.
+
+The note is [docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md). It lists what the shop's system does today, marks what is here already, and
+suggests an order. Checking the list against the code also turned up three faults, each reproduced in a browser: two people who share a
+phone become one customer, promised times print in UTC, and the drawer count is never saved. They are written down there and not fixed yet.
+
+Families share a number. A phone is how you find someone, not who they are.

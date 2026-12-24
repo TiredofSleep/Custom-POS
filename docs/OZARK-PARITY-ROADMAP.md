@@ -1,3 +1,8 @@
+> ### ⚠️ This roadmap is about v1 (added 2026-12-23)
+>
+> The shop stopped using v1 on 2026-09-30. "Complete" below means v1's plant loop as of July. The current target, with what is still
+> missing, is [WHAT-TO-BUILD.md](WHAT-TO-BUILD.md).
+
 > ### 📎 THE TARGET IS NOW IN THIS REPO — [`reference/ozark-pos/`](../reference/ozark-pos/)
 >
 > This roadmap closed on 2026-07-08 having proven the plant loop from config alone, and it was measured
