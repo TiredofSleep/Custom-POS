@@ -10,6 +10,11 @@ include, and what is already here.
 > - `reference/ozark-pos/` and docs/OZARK-PARITY-ROADMAP.md describe v1. They are history, not the target.
 > - The mission, the business model and the public-repository rules below have not changed.
 
+> ⚠️ **A copy made before the evening of 2026-12-23 must be refreshed, not merged.** The commits since 12/19 were rebuilt that night, so their
+> ids changed. The files are the same. If git says your copy and `origin/main` have diverged, never `git pull` or merge the old line back in:
+> - Nothing of your own unpushed: `git fetch origin && git reset --hard origin/main`.
+> - Your own unpushed commits: `git fetch origin && git rebase --onto origin/main <the last commit you had pulled>`.
+
 ## What this is
 **customPOS** is a free, config-driven **point-of-sale builder**. A small business owner configures their POS in
 a web wizard (eventually at customPOS.com), then **downloads a single self-contained HTML file that they fully
