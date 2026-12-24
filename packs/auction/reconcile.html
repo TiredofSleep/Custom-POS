@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settlement reconciliation (DEMO)</title>
+<!-- The office settlement screen (docs/OPEN-PROCESSING-HUB.md). This is the visible half of "verify-by-settlement":
+     paste the processor's monthly RESIDUAL STATEMENT export, and this screen runs packs/shared/reconcile.js over it
+     and the lead book. A merchant is marked VERIFIED only because a recent statement line shows it is a boarded
+     account currently settling — never a self-declared flag. It also turns the estimated volume into MEASURED
+     actual volume, surfaces the residual the statement reports (carried straight off the statement — this screen
+     computes NO split and bakes in NO rate; the commercial terms are confidential and live only in the statement),
+     and flags boarded merchants that are MISSING from the statement (a residual we should be seeing and are not).
+     The verified set it produces is the authority the public "payments secured" badge should come from — export it
+     as verified-sites.json for the discovery layer. Built on reconcile.js; no money moves here. -->
+<style>
+  :root{--bg:#f6f7f9;--panel:#fff;--ink:#1a1d21;--muted:#5b6672;--line:#e3e7ec;--accent:#1f6feb;--ok:#1a7f45;--ok-bg:#e7f6ec;--warn:#8a5a00;--warn-bg:#fbf0d9;--bad:#8a1c1c;--bad-bg:#fbe3e3;--bar:#4c8dff;--bar2:#5fb98a;--chip:#eef1f5}
+  :root:not([data-theme="light"]){ @media (prefers-color-scheme: dark){--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--warn:#e3b341;--warn-bg:#3a2d0c;--bad:#f0a3a3;--bad-bg:#3a1414;--bar:#4c8dff;--bar2:#5fd394;--chip:#222a33} }
+  :root[data-theme="dark"]{--bg:#0f1216;--panel:#161b22;--ink:#e6edf3;--muted:#9aa7b4;--line:#2a313a;--accent:#4c8dff;--ok:#5fd394;--ok-bg:#12351f;--warn:#e3b341;--warn-bg:#3a2d0c;--bad:#f0a3a3;--bad-bg:#3a1414;--bar:#4c8dff;--bar2:#5fd394;--chip:#222a33}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 16px 64px}
+  .wrap{max-width:960px;margin:0 auto}
+  .demobar{background:#8a1c1c;color:#fff;text-align:center;font-size:13px;font-weight:700;letter-spacing:.04em;padding:7px 12px;margin:0 -16px}
+  .demobar span{font-weight:400;opacity:.9}
+  header{padding:26px 0 6px}
+  h1{font-size:23px;margin:0}
+  .sub{color:var(--muted);font-size:14px;margin:4px 0 0}
+  h2{font-size:14px;margin:0 0 12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .kpi .v{font-size:22px;font-weight:800}
+  .kpi .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.win .v{color:var(--ok)}
+  .kpi.flag .v{color:var(--warn)}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  .f{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
+  textarea,input{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+  textarea{width:100%;min-height:120px;resize:vertical}
+  input[type=text]{font-family:system-ui}
+  button,.mini{font:14px system-ui;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer}
+  .mini{background:var(--chip);color:var(--ink)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px}
+  th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .badge.v{background:var(--ok-bg);color:var(--ok)}
+  .badge.u{background:var(--chip);color:var(--muted)}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+  .up{color:var(--ok)}.down{color:var(--bad)}
+  .missing{background:var(--warn-bg);border:1px solid var(--warn);border-radius:10px;padding:12px;margin-top:8px}
+  .note{font-size:13px;color:var(--muted)}
+  code{background:var(--chip);border-radius:4px;padding:1px 5px;font-size:13px}
+  @media(max-width:680px){ .kpis{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+<div class="demobar">DEMO <span>— example statement and merchants, not real data. Shows how a real residual statement becomes verified status.</span></div>
+<div class="wrap">
+  <header>
+    <h1>Settlement reconciliation</h1>
+    <p class="sub">Paste the processor&rsquo;s residual statement. A merchant is <b>verified</b> only because the statement shows it is boarded and currently settling &mdash; never a flag it set itself.</p>
+  </header>
+
+  <div class="panel">
+    <h2>The statement</h2>
+    <p class="note" style="margin-top:-4px">One line per merchant. Columns (any order, extra columns ignored): <code>merchant</code>, <code>mid</code>, <code>periodStart</code>, <code>periodEnd</code>, <code>settled</code>, <code>txns</code>, <code>agencyRevenue</code>, <code>partnerShare</code>, <code>offset</code>. Money is in dollars. The money figures are carried straight from the statement &mdash; this screen computes no split and knows no rate.</p>
+    <textarea id="stmt" spellcheck="false" aria-label="Statement CSV"></textarea>
+    <div class="controls" style="margin-top:10px">
+      <label class="f">As of <input type="text" id="asOf" size="12" placeholder="YYYY-MM-DD"></label>
+      <label class="f">Verify within (days) <input type="text" id="within" size="5" value="45"></label>
+      <button id="run">Reconcile</button>
+      <button class="mini" id="sample">Load sample statement</button>
+      <span style="flex:1"></span>
+      <button class="mini" id="exportBtn" title="The hub-verified site list the discovery page should trust instead of each site's own claim">Copy verified-sites.json</button>
+    </div>
+    <p class="note" id="dropped"></p>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="panel">
+    <h2>Merchants</h2>
+    <table><thead><tr><th>Business</th><th>Status</th><th>Verified</th><th class="n">Est. / mo</th><th class="n">Measured / mo</th><th class="n">Variance</th><th class="n">Residual (per stmt)</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+
+  <div class="panel" id="missingPanel" style="display:none">
+    <h2>Missing residual &mdash; boarded, but not on this statement</h2>
+    <p class="note" style="margin-top:-4px">We think these accounts are boarded or live, so we should be seeing a residual. The statement shows none. Chase the processor.</p>
+    <div id="missing"></div>
+  </div>
+</div>
+
+<script src="../shared/reconcile.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+function money(c){ if(c==null) return "\u2014"; var neg=c<0, n=Math.abs(c); return (neg?"-$":"$")+(Math.floor(n/100)).toLocaleString("en-US")+"."+("0"+(n%100)).slice(-2); }
+function dollarsToCents(v){ if(v==null) return null; var s=String(v).replace(/[$,\s]/g,""); if(s==="") return null; var f=parseFloat(s); return isFinite(f)?Math.round(f*100):null; }
+
+/* A demo book of leads (the shape lead.js produces). Not real merchants. Ridgeline + Delta are "boarded/live";
+   only Ridgeline will appear on the sample statement, so Delta demonstrates a MISSING residual. */
+function lead(name, vertical, status, monthly, host){
+  return { leadVersion:"0.1", status:status, business:{ name:name, vertical:vertical, email:"x@y.example", siteUrl:"https://"+host },
+    volume:{ monthlyCardVolumeCents:monthly, annualCardVolumeCents:monthly*12, cardSharePct:85 }, attribution:{ source:"open-network" } };
+}
+var LEADS = [
+  lead("Ridgeline Auction Co.","auction","live",     5000000, "ridgeline.example"),
+  lead("Delta Estate Sales","estate","boarded",      3200000, "delta.example"),
+  lead("Hillside Auctions","auction","submitted",    2600000, "hillside.example"),
+  lead("Market Street Vintage","retail","new",       4100000, "marketst.example"),
+  lead("County Line Consignment","retail","new",      900000, "countyline.example")
+];
+window.__reconcile = { LEADS: LEADS, last: null };
+
+/* The sample statement: dollars, as a real export would be. Ridgeline settles recently (-> verified, measured,
+   residual). The period ends 2026-12-01; with asOf 2026-12-15 it is within 45 days. Delta is deliberately absent. */
+var SAMPLE = [
+  "merchant,mid,periodStart,periodEnd,settled,txns,agencyRevenue,partnerShare,offset",
+  "Ridgeline Auction Co.,DEMO-0001,2026-11-01,2026-12-01,52000.00,610,1000.00,123.45,0.00"
+].join("\n");
+
+/* a forgiving CSV: one record per non-empty line, quotes honored, headers normalised to the fields we read. */
+function splitCsvLine(line){
+  var out=[], cur="", q=false;
+  for(var i=0;i<line.length;i++){ var ch=line[i];
+    if(q){ if(ch==='"'){ if(line[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=ch; }
+    else { if(ch==='"') q=true; else if(ch===","){ out.push(cur); cur=""; } else cur+=ch; }
+  }
+  out.push(cur); return out.map(function(s){ return s.trim(); });
+}
+var HEADER_MAP = { merchant:"merchantName", merchantname:"merchantName", name:"merchantName", mid:"mid",
+  periodstart:"periodStart", start:"periodStart", periodend:"periodEnd", end:"periodEnd",
+  settled:"settledCents", settledcents:"settledCents", volume:"settledCents", amount:"settledCents",
+  txns:"txnCount", txncount:"txnCount", transactions:"txnCount",
+  agencyrevenue:"agencyRevenueCents", agency:"agencyRevenueCents",
+  partnershare:"partnerShareCents", ourshare:"partnerShareCents", residual:"partnerShareCents",
+  offset:"offsetCents", offsetcents:"offsetCents" };
+var MONEY_FIELDS = { settledCents:1, agencyRevenueCents:1, partnerShareCents:1, offsetCents:1 };
+var INT_FIELDS = { txnCount:1 };
+function parseStatement(text){
+  var lines = String(text||"").split(/\r?\n/).filter(function(l){ return l.trim()!==""; });
+  if(!lines.length) return [];
+  var headers = splitCsvLine(lines[0]).map(function(h){ return HEADER_MAP[h.toLowerCase().replace(/[^a-z]/g,"")] || null; });
+  var out=[];
+  for(var r=1;r<lines.length;r++){
+    var cells = splitCsvLine(lines[r]); var rec={};
+    for(var c=0;c<headers.length;c++){ var key=headers[c]; if(!key) continue; var raw=cells[c];
+      if(MONEY_FIELDS[key]){ var cents=dollarsToCents(raw); if(cents!=null) rec[key]=cents; }
+      else if(INT_FIELDS[key]){ var n=parseInt(String(raw).replace(/[^\d-]/g,""),10); if(isFinite(n)) rec[key]=n; }
+      else if(raw!=null && raw!=="") rec[key]=raw;
+    }
+    out.push(rec);
+  }
+  return out;
+}
+
+function variancePct(est, actual){ return (est>0 && actual!=null) ? Math.round((actual-est)/est*1000)/10 : null; }
+
+function render(){
+  var within = parseInt($("within").value,10); if(!isFinite(within)) within=45;
+  var opts = { verifyWithinDays: within }; var asOf=$("asOf").value.trim(); if(asOf) opts.asOf=asOf;
+  var statements = parseStatement($("stmt").value);
+  var res = HubReconcile.reconcile(LEADS, statements, opts);
+  window.__reconcile.last = res;
+  var rep = res.report;
+
+  $("dropped").textContent = "Matched " + rep.matched + " of " + rep.usable + " merchants \u00b7 " +
+    rep.verified + " verified \u00b7 " + rep.unmatched + " unmatched" +
+    (rep.droppedStatements ? " \u00b7 " + rep.droppedStatements + " statement line(s) skipped as unreadable" : "") +
+    (rep.droppedLeads ? " \u00b7 " + rep.droppedLeads + " lead(s) skipped" : "");
+
+  var tiles = [
+    ["Verified", rep.verified + "", "win"],
+    ["Measured / mo", money(rep.totalActualMonthlyCents), ""],
+    ["Residual / stmt", money(rep.totalPartnerShareCents), ""],
+    ["Missing residual", rep.boardedButUnsettled.length + "", rep.boardedButUnsettled.length ? "flag" : ""]
+  ];
+  $("kpis").innerHTML = tiles.map(function(t){ return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>'; }).join("");
+
+  $("rows").innerHTML = res.leads.map(function(l){
+    var est = l.volume.monthlyCardVolumeCents;
+    var actual = (l.volume && l.volume.measured) ? l.volume.actualMonthlyCents : null;
+    var vp = variancePct(est, actual);
+    var resid = (l.residual && l.residual.partnerShareCents!=null) ? l.residual.partnerShareCents : null;
+    var vcell = vp==null ? "\u2014" : '<span class="'+(vp>=0?"up":"down")+'">'+(vp>=0?"+":"")+vp+'%</span>';
+    return '<tr><td>'+esc(l.business.name)+'</td>' +
+      '<td><span class="pill">'+esc(l.status)+'</span></td>' +
+      '<td>'+(l.verified ? '<span class="badge v">verified</span>' : '<span class="badge u">unverified</span>')+'</td>' +
+      '<td class="n">'+money(est)+'</td><td class="n">'+money(actual)+'</td>' +
+      '<td class="n">'+vcell+'</td><td class="n">'+money(resid)+'</td></tr>';
+  }).join("");
+
+  if(rep.boardedButUnsettled.length){
+    $("missingPanel").style.display="";
+    $("missing").innerHTML = rep.boardedButUnsettled.map(function(m){
+      return '<div style="padding:4px 0">\u26a0 <b>'+esc(m.merchant)+'</b> <span class="pill">'+esc(m.status)+'</span></div>';
+    }).join("");
+  } else { $("missingPanel").style.display="none"; $("missing").innerHTML=""; }
+}
+
+/* the authority the public badge should trust: verified merchants, by site host (statements key by name; the lead
+   carries the site). This is what discovery consults instead of each site's self-declared feed flag. */
+function verifiedSites(){
+  var res = window.__reconcile.last; var hosts=[];
+  if(res){ res.leads.forEach(function(l){ if(l.verified){ var h=HubReconcile.hostOf(l.business.siteUrl); if(h && hosts.indexOf(h)<0) hosts.push(h); } }); }
+  return { hub:"custompos", generated:new Date().toISOString(), verifiedHosts:hosts };
+}
+window.__reconcile.verifiedSites = verifiedSites;
+
+$("run").addEventListener("click", render);
+$("sample").addEventListener("click", function(){ $("stmt").value = SAMPLE; if(!$("asOf").value) $("asOf").value="2026-12-15"; render(); });
+$("exportBtn").addEventListener("click", function(){
+  var json = JSON.stringify(verifiedSites(), null, 2);
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(json).then(function(){ $("exportBtn").textContent="Copied \u2713"; setTimeout(function(){ $("exportBtn").textContent="Copy verified-sites.json"; },1500); }, function(){ window.prompt("verified-sites.json", json); }); }
+  else window.prompt("verified-sites.json", json);
+});
+
+/* start empty (a blank statement verifies nobody — the safe default); the sample button fills it in. */
+render();
+</script>
+</body>
+</html>

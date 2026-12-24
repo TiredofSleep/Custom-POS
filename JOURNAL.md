@@ -2045,3 +2045,24 @@ actual page: a lot entered on one appears on the other with its price carried as
 two workstations that reuse one lot number keep BOTH lots and the page shows the clash; a withdrawal on one removes that lot on the other
 while the other same-numbered lot stays. Its guard — a lot nobody entered never appears — is the test that proves the rest aren't lying.
 131 suites green, zero console errors.
+
+---
+
+### 2026-12-24 — Verify-by-settlement gets a face, and the badge stops being self-declared
+
+The reconcile library (`packs/shared/reconcile.js`) already did the hard part — read the processor's residual statement, set `verified`
+strictly from a recent settlement line, measure real volume, carry the residual straight off the statement — but it had no screen, so the
+office couldn't actually run it, and nothing used its answer. Meanwhile the public discovery page was badging sites "payments secured" from
+a flag each site set *in its own feed*. That is exactly the self-declared-trust hole the library exists to close, left open at the wire.
+
+So tonight, the office tool: `packs/auction/reconcile.html`. Paste the processor's residual statement (dollars, as a real export comes;
+converted to whole cents at the edge), and it shows who is verified, the measured-vs-estimated variance, the residual the statement reports
+as owed, and — the part a processor never surfaces for you — the merchants we think are boarded that are *missing* from the statement, a
+residual we should be seeing and aren't. It computes no split and bakes in no rate; the money is carried verbatim from the statement, where
+the commercial terms live. And it exports `verified-sites.json` — the hub-verified host list the discovery page should trust *instead of*
+each site's own claim. That export is the bridge that closes the loop; wiring discovery onto it is the next step.
+
+The proof (`tests/auction-reconcile-screen.js`) leads with the anchor that matters: with no statement, nobody is verified — and a lead that
+carries its own `verified:true` is *still* shown unverified. The badge cannot be self-declared, by construction. Then the real statement
+lights up exactly the settling merchant, flags the boarded one that's absent, and the exported authority list is exactly the one verified
+host. 132 suites green, zero console errors.
