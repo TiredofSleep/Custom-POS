@@ -14,6 +14,8 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   const txt = await T();
   const hero = /Build your own POS/i.test(txt) && /Own the code/i.test(txt);
   const money = /\$0/.test(txt) && /card processing/i.test(txt) && /No subscription/i.test(txt);
+  // the page must not sell a card integration the download does not have: with no processor connected it only records the sale
+  const cards = /customPOS records the sale/i.test(txt) && /still to come/i.test(txt) && /only way we make money/i.test(txt) && !/certified|PCI-safe/i.test(txt);
   const faq = /Where is my data stored/i.test(txt) && /What if customPOS disappears/i.test(txt) && /work if the internet goes down/i.test(txt);
   const features = /End-of-day Z-report/i.test(txt) && /Kitchen display/i.test(txt) && /House accounts/i.test(txt);
   const pillars = /Built for the people behind the counter/i.test(txt) && /Know if you'll make it/i.test(txt) && /worker portal/i.test(txt) && /Labor as % of sales/i.test(txt);
@@ -36,6 +38,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   console.log('\n=== RESULTS ===');
   console.log('hero states the pitch:', hero);
   console.log('monetization is explained honestly ($0 + card processing):', money);
+  console.log('card payments are described as they are today:', cards);
   console.log('trust FAQ present (data / offline / disappears):', faq);
   console.log('feature grid lists deep features:', features);
   console.log('worker-rights + business-health pillars present:', pillars);
@@ -44,6 +47,6 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   console.log('FAQ details toggles open:', before===false && after===true);
   console.log('no horizontal scroll on mobile:', noHScroll);
   console.log('console errors:', errors.length?errors:'NONE');
-  const ok = hero && money && faq && features && pillars && buildHref==='builder.html?guided' && demoHref==='pos.html' && before===false && after===true && noHScroll && !errors.length;
+  const ok = hero && money && cards && faq && features && pillars && buildHref==='builder.html?guided' && demoHref==='pos.html' && before===false && after===true && noHScroll && !errors.length;
   process.exit(ok?0:1);
 })().catch(e=>{ console.error('FATAL',e); process.exit(2); });

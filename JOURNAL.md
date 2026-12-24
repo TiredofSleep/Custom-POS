@@ -2269,3 +2269,6 @@ is a Gmail button and a copy button with the same words.
 
 For a card-processing question it says plainly how the project is paid, that the quote and the approval come from the processor, and that
 bank, tax and card numbers should be left out. It asks before anything is passed on. It names no processor and quotes no rate.
+
+The same day the home page stopped selling a "certified card-payment integration". The download records a card sale made on the shop's own
+card machine; it does not charge a card yet. The page now says that, and `tests/landing.js` fails if the old claim comes back.
