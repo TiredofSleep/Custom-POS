@@ -177,16 +177,16 @@ proof(5, 'bad settlement and lead records are skipped and counted, never crash t
 proof(6, 'residual is carried from the statement, and a boarded-but-absent merchant is flagged',
   'silently losing a residual we are owed — a boarded account missing from the statement going unnoticed',
   (F) => {
-    const stmts = [ settle('a.example', '2026-11-01', '2026-12-01', 1000000, 50, { mid: 'M-777', agencyRevenueCents: 30000, partnerShareCents: 9000, offsetCents: 500 }) ];
+    const stmts = [ settle('a.example', '2026-11-01', '2026-12-01', 1000000, 50, { mid: 'M-777', agencyRevenueCents: 100000, partnerShareCents: 12345, offsetCents: 500 }) ];
     const leads = [ lead('a.example', 800000, 'submitted'), lead('b.example', 500000, 'boarded') ];
     const r = F.reconcile(leads, stmts, ASOF);
     const a = r.leads[0];
     return expectAll([
       ['MID recorded from the statement', a.mid, 'M-777'],
-      ['agency revenue carried from statement', a.residual.agencyRevenueCents, 30000],
-      ['our share carried from statement', a.residual.partnerShareCents, 9000],
+      ['agency revenue carried from statement', a.residual.agencyRevenueCents, 100000],
+      ['our share carried from statement', a.residual.partnerShareCents, 12345],
       ['offsets carried from statement', a.residual.offsetCents, 500],
-      ['report totals our share', r.report.totalPartnerShareCents, 9000],
+      ['report totals our share', r.report.totalPartnerShareCents, 12345],
       ['boarded merchant absent from the statement is flagged', r.report.boardedButUnsettled.map((x) => x.merchant), ['b.example']]
     ]);
   },
