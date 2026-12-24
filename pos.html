@@ -130,6 +130,8 @@ var CRASH = (function(){
   function sig(e){ return [ (e && e.message) || e, (e && e.source) || '', (e && e.line) || '', (e && e.col) || '' ].join('|'); }
   /* @error @hub — finds the hub address for crash reports on its own, because it must work before the rest of the engine has loaded */
   function hubUrl(){ try{ var q=new URL(location.href).searchParams.get('hub'); return q || (typeof window!=='undefined'&&window.CUSTOMPOS_HUB) || localStorage.getItem('custompos_hub') || ''; }catch(_){ return ''; } }
+  /* @error @hub @permission — the report's headers, with this device's key when it is connected; before the engine has loaded there is no key to add */
+  function crashHeaders(hub){ try{ return hubHeaders(hub); }catch(_){ return {'Content-Type':'application/json'}; } }
   /* @error @hub — sends each distinct fault once to the hub crash endpoint, capped per page load, and can never throw or re-enter itself */
   function record(e){
     if (reporting) return;                       // never re-enter (a throw inside here would loop)
@@ -143,7 +145,7 @@ var CRASH = (function(){
                   stack:(e&&e.error&&e.error.stack)||'', ts:Date.now(), ua:(navigator&&navigator.userAgent)||'', url:location.href };
       queue.push(rec); sent++;
       var hub = hubUrl();
-      if (hub) { try { fetch(hub.replace(/\/$/,'')+'/api/crash', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(rec), keepalive:true }).catch(function(){}); } catch(_){} }
+      if (hub) { try { fetch(hub.replace(/\/$/,'')+'/api/crash', { method:'POST', headers:crashHeaders(hub), body:JSON.stringify(rec), keepalive:true }).catch(function(){}); } catch(_){} }
     } catch(_) { /* the reporter must never throw */ }
     finally { reporting = false; }               // ALWAYS clear the guard, even if record() threw
   }
@@ -445,25 +447,34 @@ function keepCustomer(who, storeId){ const k=custKey(who); let c=(DB.customers||
 function typingNow(){ const a=document.activeElement, app=document.getElementById("app"); return !!(a && app && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
 /* OPTIONAL multi-device sync — OFF unless a hub is configured (?hub=… / window.CUSTOMPOS_HUB / localStorage).
    When on, every save pushes to the hub and a poller pulls the merged DB, so separate devices share one POS. */
+/* @hub @permission @sync — headers for a call to a hub: this device's key goes along only to the very hub it was connected to, never to another address */
+function hubHeaders(base, reading){ const h=reading?{}:{"Content-Type":"application/json"}; if(FACTS.st && FACTS.st.accessToken && FACTS.hub && String(base||"").replace(/\/+$/,"")===FACTS.hub) h["x-custompos-token"]=FACTS.st.accessToken; return h; }
 const SYNC = {
-  url(){ try{ const q=new URL(location.href).searchParams.get("hub"); return q || (typeof window!=="undefined"&&window.CUSTOMPOS_HUB) || localStorage.getItem("custompos_hub") || ""; }catch(e){ return ""; } },
-  get on(){ return !!this.url(); }, applying:false, rev:0,   // rev = the last hub revision this device holds
+  url(){ try{ const q=new URL(location.href).searchParams.get("hub"); return q || (factsWanted() && (factsCfg()||{}).hub) || (typeof window!=="undefined"&&window.CUSTOMPOS_HUB) || localStorage.getItem("custompos_hub") || ""; }catch(e){ return ""; } },
+  get on(){ return !!this.url(); }, applying:false, rev:0, refused:"", owed:false,   // refused = why the hub will not share orders with this device; owed = a push that did not arrive
+  /* @sync @error @hub — reads a hub answer: a refusal is remembered and shown (never taken for "nothing new"), and a push that failed is tried again after the next good pull */
+  async answer(r, push){ const j=await r.json().catch(()=>null); if(r.status===401||r.status===403){ const was=this.refused; this.refused=(j&&j.refused)||"the hub refused this device"; if(push) this.owed=true; if(was!==this.refused && !typingNow()) render(); return null; }
+    if(!r.ok||!j||!j.db){ if(push) this.owed=true; return null; }
+    const was=this.refused; this.refused=""; if(was && !typingNow()) render(); return j; },
+  // rev = the last hub revision this device holds
   // DELTA PUSH (Stage B2): send only the records/customers whose content differs from what the hub last
   // confirmed it holds (`_pushed` = the hub's known copy, refreshed from every hub response). Ringing one
   // order uploads one record, not the whole shop; an idle save uploads nothing (skips the request entirely).
   // Safe because the hub upserts and absence never deletes — a partial push can't drop what it omits.
   _pushed:{}, _pushedSeq:0, _sig(r){ return JSON.stringify(r); },
-  push(){ if(!this.on) return;
+  /* @sync @hub @permission — true while this device has no key yet for its shop's own hub: asking would only be refused, so it waits to be connected */
+  waiting(){ return factsWanted() && !(FACTS.st&&FACTS.st.accessToken) && String(this.url()).replace(/\/+$/,"")===String((factsCfg()||{}).hub||FACTS.hub||FLOW.factsHub||"").replace(/\/+$/,""); },
+  push(){ if(!this.on) return; if(this.waiting()){ this.owed=true; return; }
     const db=loadDB();
     const recs =(db.records  ||[]).filter(r=>this._pushed["r:"+r.id]   !==this._sig(r));
     const custs=(db.customers||[]).filter(c=>this._pushed["c:"+custKey(c)]!==this._sig(c));
     const seqMoved=(db.seq||0)>(this._pushedSeq||0);
     if(!recs.length && !custs.length && !seqMoved) return;   // nothing moved since the hub last confirmed
     const payload={ records:recs, customers:custs, seq:db.seq||0 };
-    try{ fetch(this.url().replace(/\/$/,"")+"/api/db",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({db:payload})}).then(r=>r.json()).then(j=>this.applyRemote(j.db, j.rev)).catch(()=>{}); }catch(e){} },
+    try{ fetch(this.url().replace(/\/$/,"")+"/api/db",{method:"POST",headers:hubHeaders(this.url()),body:JSON.stringify({db:payload})}).then(r=>this.answer(r,true)).then(j=>{ if(j) this.applyRemote(j.db, j.rev); }).catch(()=>{ this.owed=true; }); }catch(e){ this.owed=true; } },
   // DELTA PULL (Stage B1): ask only for what moved since the rev we hold. A fresh device (rev 0) gets the
   // whole set; a caught-up device gets a few KB. The hub answers {db:{records,customers,seq}, rev, delta?}.
-  pull(){ if(!this.on) return; try{ fetch(this.url().replace(/\/$/,"")+"/api/db?since="+(this.rev||0)).then(r=>r.json()).then(j=>this.applyRemote(j.db, j.rev)).catch(()=>{}); }catch(e){} },
+  pull(){ if(!this.on||this.waiting()) return; try{ fetch(this.url().replace(/\/$/,"")+"/api/db?since="+(this.rev||0),{headers:hubHeaders(this.url(), true)}).then(r=>this.answer(r,false)).then(j=>{ if(!j) return; this.applyRemote(j.db, j.rev); if(this.owed){ this.owed=false; this.push(); } }).catch(()=>{}); }catch(e){} },
   // Merge the hub's records/customers INTO the local DB (never replace it wholesale). Two reasons: (1) a delta
   // carries only what changed, so a merge is the only correct way to fold it in; (2) the hub syncs only
   // records+customers, so replacing would wipe this device's local-only collections (punches, bookings…).
@@ -484,7 +495,7 @@ const SYNC = {
   // forcing a full re-pull (reset rev/_pushed so the next pull is `?since=0` and the merge reconciles both ways).
   verify(){ if(!this.on) return Promise.resolve(null); const db=loadDB();
     const fp={ records:fingerprint(db.records,"id"), customers:fingerprint(db.customers,"phone") };
-    try{ return fetch(this.url().replace(/\/$/,"")+"/api/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fp})}).then(r=>r.json()).then(j=>{
+    try{ return fetch(this.url().replace(/\/$/,"")+"/api/verify",{method:"POST",headers:hubHeaders(this.url()),body:JSON.stringify({fp})}).then(r=>r.json()).then(j=>{
       if(j && j.disagree && j.disagree.length){ this.rev=0; this._pushed={}; this._pushedSeq=0; this.pull(); }   // heal
       return j; }).catch(()=>null); }catch(e){ return Promise.resolve(null); } }
 };
@@ -524,6 +535,8 @@ function fpHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt
 /* @mirror @sync — one short value for a whole collection, the same whatever order it is in */
 function fingerprint(list,key){var a=(list||[]).map(function(r){return String(r&&r[key])+':'+fpHash(JSON.stringify(r));});a.sort();return{n:a.length,hash:fpHash(a.join('|'))};}
 /*<</FP>>*/
+/* @order @identity @sync — a new order's own id. On one computer it is the ticket number; with a hub it also carries a random part, because two devices can ring the same number at the same moment and one order would replace the other */
+function orderId(seq){ if(!SYNC.on && !factsWanted()) return "R"+seq; const a=new Uint8Array(6); crypto.getRandomValues(a); return "R"+seq+"-"+Array.from(a,b=>("0"+b.toString(16)).slice(-2)).join(""); }
 /* @storage @sync @clock — the normal save: stamps every changed order and customer with a new edit time, writes to the device, then pushes to the hub if one is set */
 function saveDB(db){
   // stamp a modification time on any record whose content changed, so hub merge keeps the newer copy
@@ -797,11 +810,44 @@ function cardLabel(t){ return t && t.brand ? ("💳 "+t.brand+" ••"+t.last4)
 
 /* NOTIFY — the same processor-agnostic shape as payments. With no sender connected the "record" adapter only
    writes the message down and says so: nothing on screen may claim a text went out unless the sender answered "sent".
-   A hub adapter (Twilio etc.) would do the real send server-side; none is included yet. The
+   The shop's own hub does the real send, through the shop's own Twilio account (TEXTS below, texts/texts.js on the hub). The
    browser never holds an API key. */
 const NOTIFY = { record: { label:"Writes the message, sends nothing", send(to, body){ return { status:"recorded", to, body }; } } };
 /* @sms @port — true only when a real text sender is connected; decides what every text button promises */
-function textingOn(){ return !!(FLOW.endpoints && FLOW.endpoints.notify) && notifyAdapter()!==NOTIFY.record; }
+function textingOn(){ return !!(FLOW.endpoints && FLOW.endpoints.notify) && (hubTexts() || customSender()); }
+/* @sms @port — true when this copy was given its own text sender by name; the built-in one only writes the message */
+function customSender(){ return notifyAdapter()!==NOTIFY.record; }
+/* TEXTS THROUGH THE HUB — a device asks, the hub decides and sends (texts/texts.js): one text per key, STOP, quiet hours, the daily cap. So asking
+   twice with one key is always safe, from any device, and that is how a text whose answer was lost gets settled. */
+const TEXTS = { on:false, replies:[], busy:false };
+const TEXT_WAIT = 120000, TEXT_OLD = 12*3600000;   // an automatic text goes 2 minutes after "ready" (time to undo a slip), and never for old news
+/* @sms @hub — true when this device is connected to a hub that has texting switched on */
+function hubTexts(){ return TEXTS.on && FACTS.ready && !customSender(); }
+/* @sms @hub — asks this device's hub one texting question; throws when the hub cannot be reached or refuses */
+async function textsAsk(door, body){ const r=await fetch(FACTS.hub+door,{method:"POST",headers:hubHeaders(FACTS.hub),body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok && !j.status) throw new Error(j.refused||"the hub refused"); return j; }
+/* @sms @order — marks an order that has just become ready for an automatic text, when the shop asked for those; orders that were ready before are never marked */
+function autoText(r){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(n && n.auto && r.customer && r.customer.phone && !r.notified && !r.autoTextAt) r.autoTextAt=Date.now(); }
+/* @sms @order — texts one customer that their order is ready, through the hub; the order carries what became of it, so every device shows the same */
+function textReady(id){ DB=loadDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.customer||!r.customer.phone) return;
+  const n=r.notified={ to:r.customer.phone, body:composeNotify(r), key:"ready:"+r.id+":"+(r.ts||0), status:"sending", sent:false, at:Date.now() }; saveDB(DB); if(!typingNow()) render();
+  textsAsk("/v2/text",{ key:n.key, kind:"ready", to:n.to, body:n.body }).then(j=>textResult(id, j), ()=>textResult(id, { status:"unreached" })); }
+/* @sms @order — writes what the hub said about an order's text onto the order; saves and redraws only when it changed */
+function textResult(id, j){ DB=loadDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.notified||!j||!j.status) return; const n=r.notified; if(n.status===j.status && (n.why||"")===(j.why||"")) return;
+  n.status=j.status; n.why=j.why||""; n.sent=/^(sent|delivered)$/.test(j.status); saveDB(DB); if(!typingNow()) render(); }
+/* @sms @render — what the counter reads about an order's text; "texted" only once Twilio took it */
+function textWords(n){ const w=n.why?": "+n.why:"";
+  return { sending:"Sending the text to "+n.to+"…", sent:"✓ Texted "+n.to+". Waiting to hear that it arrived", delivered:"✓ Text delivered to "+n.to, held:"The text to "+n.to+" waits until 8 in the morning",
+    stopped:"Not sent"+w+". Call "+n.to+" instead", undelivered:"The text did not reach "+n.to+w+". Call them", failed:"Not sent to "+n.to+w, unknown:"This text may not have gone out"+w+". Check with the customer",
+    unreached:"Not sent yet: the hub cannot be reached. It is tried again by itself", cancelled:"The text was taken back before it went out" }[n.status] || ("Not sent"+w); }
+/* @sms @hub @sync — every few seconds: is texting on, what became of open texts, send automatic ones that are due, settle lost ones, take back a waiting one whose order is gone */
+async function textsTick(){ if(TEXTS.busy) return; if(!FACTS.ready || !(FLOW.endpoints&&FLOW.endpoints.notify)){ TEXTS.on=false; return; } TEXTS.busy=true;
+  try{ const now=Date.now(), recs=(loadDB().records||[]), open=recs.filter(r=>r.notified&&r.notified.key&&/^(sending|unreached|held|sent|unknown)$/.test(r.notified.status)&&now-(r.notified.at||0)<3*86400000).slice(-200);
+    const j=await textsAsk("/v2/text-status",{ keys:open.map(r=>r.notified.key) }), was=TEXTS.on, wrote=TEXTS.replies.length; TEXTS.on=!!j.on; TEXTS.replies=j.replies||[];
+    open.forEach(r=>{ const t=(j.texts||{})[r.notified.key]; if(t) textResult(r.id, t); else if(/^(sending|unreached)$/.test(r.notified.status) && now-r.notified.at>20000 && now-r.notified.at<TEXT_OLD && r.status==="READY" && hubTexts()) textReady(r.id);
+      if(r.notified.status==="held" && r.status!=="READY") textsAsk("/v2/text",{ cancel:r.notified.key }).catch(()=>{}); });
+    if(hubTexts()) recs.forEach(r=>{ if(r.autoTextAt && !r.notified && r.status==="READY" && now-r.autoTextAt>=TEXT_WAIT && now-r.autoTextAt<TEXT_OLD) textReady(r.id); });
+    if((was!==TEXTS.on || wrote!==TEXTS.replies.length) && !typingNow()) render();
+  }catch(e){} finally{ TEXTS.busy=false; } }
 /* @sms @employee — true when a safety alert can really reach a manager: a sender is connected and a manager phone is set */
 function canAlert(){ return textingOn() && !!(FLOW.safety && FLOW.safety.alertPhone); }
 /* @sms @port — picks the text sender named in the flow, falling back to one that records the message but sends nothing */
@@ -833,7 +879,7 @@ function fireNextCourse(r){ r.firedCourse=(r.firedCourse||1)+1; saveDB(DB); rend
 /* @station @order — the lines waiting at a station now: unfinished, course fired, and this station next on their path */
 function linesAtStation(r, stationId){ return r.lines.filter(l => !lineComplete(l) && courseReleased(r,l) && l.path[l.stage]===stationId); }
 /* @order @station — call after moving lines along: flips a finished order to READY, and always saves */
-function afterChange(r){ if(r.status==="INPROGRESS" && allComplete(r)) r.status="READY"; saveDB(DB); }
+function afterChange(r){ if(r.status==="INPROGRESS" && allComplete(r)){ r.status="READY"; autoText(r); } saveDB(DB); }
 
 /* --- TIMER / SLA service: one primitive, aging or back-scheduled-due, threshold colors --- */
 /* @render @clock — turns seconds into short h/m or m:ss text for timer badges, never negative */
@@ -986,6 +1032,15 @@ function applyBranding(){
   else { li.style.display='none'; dot.style.display='inline-flex'; dot.style.background=color; dot.textContent=((FLOW.branding.name||'C').trim()[0]||'C').toUpperCase(); }
   document.getElementById("bizName").textContent = FLOW.branding.name;
 }
+/* @render @hub @error — on every screen of a several-computers shop: says when this device is not sharing orders, and why, with a way to connect. Selling goes on. True when it drew the connect form instead of the screen */
+function connectNotice(app, station){
+  const lost=FACTS.on && FACTS.need==="connect", no=!lost && SYNC.on && SYNC.refused && !(FACTS.on && !FACTS.ready); if(!lost && !no){ return false; }
+  if(lost && FACTS.open) return stationGate(app, station, []);
+  if(lost && station && /^(timeclock|worker)$/.test(station.type)) return false;   // these show the connect form themselves
+  const c=document.createElement("div"); c.className="card"; c.id="connectNotice"; c.style.borderColor="var(--bad)"; const t=document.createElement("div");
+  t.textContent=lost ? "This device is not connected to your shop. Orders rung here stay on this device until it is." : "Your hub is not sharing orders with this device: "+SYNC.refused+". Orders rung here stay on this device.";
+  c.appendChild(t); if(FACTS.on){ const b=document.createElement("button"); b.className="primary"; b.style.marginTop="8px"; b.textContent="Connect this device"; b.onclick=()=>{ if(!lost) factsDisconnect(); FACTS.open=true; render(); }; c.appendChild(b); }
+  app.appendChild(c); return false; }
 /* @render @station @nav — reloads the data and redraws the page for this device's station type, or the station picker if none; called after nearly every change */
 function render(){
   DB = loadDB();
@@ -995,6 +1050,7 @@ function render(){
   document.getElementById("stationLabel").textContent = station ? "· "+station.label : "";
   const chg = document.getElementById("changeStation"); chg.style.display = station ? "" : "none"; chg.onclick = unbind;
   const app = document.getElementById("app"); app.innerHTML = "";
+  if(connectNotice(app, station)) return;
   if(!station){ renderPicker(app); return; }
   if(station.type==="intake")           renderIntake(app, station);
   else if(station.type==="production" || station.type==="staging") renderPipeline(app, station);
@@ -1357,11 +1413,18 @@ function renderReport(app, station){
       lapsed.slice(0,12).forEach(({c,last})=>{ const days=Math.floor((Date.now()-last)/86400000); const row=document.createElement("div"); row.className="line";
         row.innerHTML="<span>"+(c.name||c.phone)+" <small class='muted'>"+c.phone+" · "+days+" days</small></span>"; const sp=document.createElement("span"); sp.className="spacer"; row.appendChild(sp);
         if(c.winbackSent){ const s=document.createElement("span"); s.className="muted"; s.textContent=c.winbackText?"Not sent. Text it yourself: “"+c.winbackText+"”":"✓ invited"; row.appendChild(s); }
-        else { const ib=document.createElement("button"); ib.textContent=textingOn()?"📱 Invite back":"✏️ Write invite"; ib.onclick=()=>{ const body=tmpl.replace(/\{name\}/g,c.name||"there").replace(/\{biz\}/g,FLOW.branding.name); const res=notifyAdapter().send(c.phone, body); if(res && (res.status==="sent"||res.status==="recorded")){ c.winbackSent=Date.now(); if(res.status==="sent") delete c.winbackText; else c.winbackText=body; saveDB(DB); render(); } else flash("Text failed"); }; row.appendChild(ib); }
+        else { const ib=document.createElement("button"); ib.textContent=customSender()?"📱 Invite back":"✏️ Write invite"; ib.onclick=()=>{ const body=tmpl.replace(/\{name\}/g,c.name||"there").replace(/\{biz\}/g,FLOW.branding.name); const res=notifyAdapter().send(c.phone, body); if(res && (res.status==="sent"||res.status==="recorded")){ c.winbackSent=Date.now(); if(res.status==="sent") delete c.winbackText; else c.winbackText=body; saveDB(DB); render(); } else flash("Text failed"); }; row.appendChild(ib); }
         wb.appendChild(row); });
       app.appendChild(wb);
     }
   }
+  // ---- texts that need a person: one that did not arrive, and what customers wrote back ----
+  { const bad=(DB.records||[]).filter(r=>r.status==="READY"&&r.notified&&/^(failed|undelivered|unknown|stopped)$/.test(r.notified.status||""));
+    if(bad.length || TEXTS.replies.length){ const tc=document.createElement("div"); tc.className="card"; tc.id="textsCard"; tc.innerHTML="<div class='row'><b>Texts</b></div>";
+      const line=t=>{ const d=document.createElement("div"); d.className="line"; d.textContent=t; tc.appendChild(d); };
+      bad.forEach(r=>line("#"+r.number+" "+((r.customer&&r.customer.name)||"")+": "+textWords(r.notified)));
+      if(TEXTS.replies.length){ const h=document.createElement("div"); h.className="muted"; h.style.marginTop="8px"; h.textContent="Customers wrote back"; tc.appendChild(h); TEXTS.replies.slice(0,20).forEach(t=>line(t.from+": “"+t.body+"” · "+new Date(t.at).toLocaleString())); }
+      app.appendChild(tc); } }
   // ---- refunds (back-office: reverse a paid order to its original tender) ----
   const refundable=DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED") && recordPaid(r)>0.0001);
   const rc=document.createElement("div"); rc.className="card"; rc.innerHTML="<div class='row'><b>Refund an order</b></div>";
@@ -1508,8 +1571,11 @@ function fileIncident(staff, type, note, urgent){ DB=loadDB(); DB.incidents=DB.i
   const rec={ id:"I"+Date.now(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
   DB.incidents.push(rec);
   const phone=FLOW.safety && FLOW.safety.alertPhone;   // alert a manager if configured — never blocks the record
-  let sent=false;
-  if(phone && FLOW.endpoints && FLOW.endpoints.notify){ try{ const res=notifyAdapter().send(phone, (urgent?"🆘 HELP NOW — ":"⚠️ Incident — ")+rec.name+": "+type+(note?" — "+note:"")+" @ "+rec.at); sent=!!(res && res.status==="sent"); }catch(e){} }
+  let sent=false; const words=(urgent?"🆘 HELP NOW — ":"⚠️ Incident — ")+rec.name+": "+type+(note?" — "+note:"")+" @ "+rec.at;
+  if(phone && hubTexts()){ incidentSent=urgent?"sending":"filed"; saveDB(DB); render();
+    const said=ok=>{ if(incidentSent==="sending"){ incidentSent=ok?"help":"alone"; render(); } };
+    textsAsk("/v2/text",{ key:"alert:"+rec.id, kind:"alert", to:phone, body:words.slice(0,600) }).then(j=>said(/^(sent|delivered)$/.test(j.status)), ()=>said(false)); return; }
+  if(phone && FLOW.endpoints && FLOW.endpoints.notify){ try{ const res=notifyAdapter().send(phone, words); sent=!!(res && res.status==="sent"); }catch(e){} }
   incidentSent = urgent?(sent?"help":"alone"):"filed"; saveDB(DB); render();
 }
 /* ===================================================== THE STATION HOST, FACTS MODE (Stage 2 — docs/V2-MODULAR-IMPORT.md): this device on a hub.
@@ -1558,6 +1624,7 @@ async function factsBoot(token){
     st.setTransport(function(b){ b.grants = FACTS.passes; return remote.receive(b); });   // a hub-checked PIN pass rides with the facts that need one: { person: pass }, as the origin shop sends them
     FACTS.st = st; FACTS.remote = remote; FACTS.hub = cfg.hub.replace(/\/+$/,""); FACTS.ready = true; FACTS.need = null; FACTS.error = null; FACTS.last = "";
     FACTS.vw = factsViews(F);
+    SYNC.owed = true; SYNC.pull(); textsTick();   // orders rung before this device was connected go up now
     await factsPull(true);
     FACTS.timer = setInterval(factsPull, 5000);
   }catch(e){ FACTS.error = String(e && e.message || e); render(); }
@@ -1571,7 +1638,7 @@ async function factsConnect(hub, name, token){
     if(!r || r.refused){ FACTS.error = "The hub did not accept this device: " + ((r && r.refused) || "no answer"); FACTS.need = "connect"; render(); return; }
   }catch(e){ FACTS.error = "The hub at " + hub + " did not answer (" + (e && e.message || e) + ")"; FACTS.need = "connect"; render(); return; }
   localStorage.setItem(factsKey(), JSON.stringify({ hub: hub, station: name }));   // the address and the name only
-  FACTS.need = null; FACTS.error = null; factsBoot(token);
+  FACTS.need = null; FACTS.error = null; FACTS.pre = null; FACTS.open = false; factsBoot(token);
 }
 /* Disconnect: this device forgets the hub (asked first when punches are still waiting to send — they stay on the device) */
 /* @fact @hub @station — forgets the hub on this device; asks first when punches are still unsent, and keeps those punches here */
@@ -1756,10 +1823,10 @@ function stationGate(app, station, staff){
   if(!FACTS.on) return false;
   if(FACTS.need==="connect"){
     const c=document.createElement("div"); c.className="card"; c.style.maxWidth="440px";
-    c.innerHTML="<h2 style='margin:2px 0'>Connect this device</h2><p class='muted'>This time clock is shared through your hub, so every station sees the same punches. Ask whoever runs the hub for this device's name and setup token.</p>";
+    c.innerHTML="<h2 style='margin:2px 0'>Connect this device</h2><p class='muted'>Orders, customers and the time clock are shared through your hub, and it answers only devices the shop has connected. Ask whoever runs the hub for this device's name and setup token.</p>";
     if(FACTS.error){ const er=document.createElement("div"); er.id="factsError"; er.style.cssText="color:var(--bad);margin:6px 0"; er.textContent=FACTS.error; c.appendChild(er); }
     const f=(id,label,val,type)=>{ const l=document.createElement("label"); l.style.cssText="display:block;margin:6px 0"; l.textContent=label; const i=document.createElement("input"); i.id=id; i.value=val||""; if(type) i.type=type; i.autocomplete="off"; i.style.cssText="display:block;width:100%"; l.appendChild(i); c.appendChild(l); return i; };
-    const cfg=factsCfg()||{}, hub=f("factsHub","Hub address", cfg.hub||FLOW.factsHub||""), name=f("factsStation","Device name (as the hub knows it)", cfg.station||""), tok=f("factsToken","Setup token","","password");
+    const cfg=factsCfg()||{}, pre=FACTS.pre||{}, here=/^https?:$/.test(location.protocol)&&/^\/app\//.test(location.pathname)?location.origin:"", hub=f("factsHub","Hub address", pre.name?here:(cfg.hub||here||FLOW.factsHub||"")), name=f("factsStation","Device name (as the hub knows it)", pre.name||cfg.station||""), tok=f("factsToken","Setup token",pre.token||"","password");
     const go=document.createElement("button"); go.className="primary"; go.textContent="Connect"; go.style.marginTop="8px";
     go.onclick=()=>{ const h=hub.value.trim(), n=name.value.trim(), t=tok.value.trim();
       if(!/^https?:\/\/[^\s"'<>]+$/.test(h) || !/^[A-Za-z0-9][A-Za-z0-9 _.:-]{0,63}$/.test(n) || t.length<20){ flash("Enter the hub address (https://…), the device name and its setup token"); return; }
@@ -1864,6 +1931,8 @@ function renderTimeclock(app, station){
     const safe=document.createElement("div"); safe.style.cssText="margin-top:12px;border-top:1px solid var(--line);padding-top:10px";
     if(incidentSent){ safe.innerHTML = incidentSent==="help"
         ? "<div style='color:#ffb3b3'><b>🆘 Your alert was texted to a manager</b> and logged. In danger, call 911 or your local emergency number too.</div>"
+        : incidentSent==="sending"
+        ? "<div style='color:#ffb3b3'><b>Sending your alert to a manager…</b> In danger, call 911 or your local emergency number now.</div>"
         : incidentSent==="alone"
         ? "<div style='color:#ffb3b3'><b>🆘 Nobody has been alerted.</b> This is saved for the manager to read later, but this device did not call or text anyone. In danger, call 911 or your local emergency number now."+((FLOW.safety&&FLOW.safety.alertPhone)?" Manager: "+factsEsc(FLOW.safety.alertPhone)+".":"")+"</div>"
         : "<div class='muted'>✓ Incident filed and logged. Thank you for reporting.</div>";
@@ -1911,7 +1980,7 @@ function checkInBooking(bk){
   DB=loadDB(); DB.seq++;
   const item=FLOW.catalog.find(i=>i.id===bk.service);
   const line={ id:"L"+DB.seq, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
+  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
   if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
   if(storesOn()) rec.storeId = homeStore() || defaultStoreId();
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
@@ -2006,7 +2075,7 @@ function renderRoute(app, station){
 /* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
+  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
   const on=customerOf(rec.customer); if(on || s.phone) rec.customer=keepCustomer(on ? {...on, id:custKey(on)} : rec.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec);
@@ -2194,8 +2263,12 @@ function setShift(id, day, start, end){
 /* @schedule @sms — stamps the week as posted and texts each scheduled worker their shifts when a sender is connected; only names whose text really went are kept */
 function publishSchedule(){
   DB=loadDB(); DB.schedule=DB.schedule||{}; DB.schedule.published=Date.now(); DB.schedule.notified=[];
+  const at=DB.schedule.published, notes=DB.schedule.texts={};
   if(FLOW.endpoints && FLOW.endpoints.notify){ (FLOW.staff||[]).forEach(w=>{ const sh=staffShifts(w.id); if(sh.length){
     const body="Hi "+w.name+", your shifts are posted — "+sh.sort((a,b)=>a.day-b.day).map(s=>SCHED_DAYS[s.day]+" "+s.start+"–"+s.end).join(", ")+".";
+    if(hubTexts()){ if(!w.phone){ notes[w.name]="no phone number"; return; } notes[w.name]="sending";
+      const said=j=>{ DB=loadDB(); if(!DB.schedule||DB.schedule.published!==at) return; DB.schedule.texts[w.name]=/^(sent|delivered)$/.test(j.status)?"texted":j.status==="held"?"gets it after 8 in the morning":"not texted"+(j.why?" ("+j.why+")":""); saveDB(DB); if(!typingNow()) render(); };
+      textsAsk("/v2/text",{ key:"shifts:"+at+":"+w.id, kind:"schedule", to:w.phone, body:body }).then(said, ()=>said({ why:"the hub could not be reached" })); return; }
     const res=notifyAdapter().send(w.phone||"", body); if(res && res.status==="sent") DB.schedule.notified.push(w.name); } }); }
   saveDB(DB); render();
 }
@@ -2274,7 +2347,7 @@ function renderSchedule(app, station){
   const pub=document.createElement("div"); pub.className="card";
   const total=staff.reduce((h,w)=>h+weeklyHours(w.id),0);
   pub.innerHTML="<div class='line'><span>Scheduled this week</span><span class='spacer'></span><b>"+total.toFixed(1)+" h</b></div>";
-  if(DB.schedule && DB.schedule.published){ const pl=document.createElement("div"); pl.className="muted"; pl.style.margin="6px 0"; pl.textContent="✓ Published"+((DB.schedule.notified&&DB.schedule.notified.length)?" · texted "+DB.schedule.notified.join(", "):(textingOn()?"":" · nobody was texted, so let the team know")); pub.appendChild(pl); }
+  if(DB.schedule && DB.schedule.published){ const pl=document.createElement("div"); pl.className="muted"; pl.style.margin="6px 0"; const said=Object.entries(DB.schedule.texts||{}).map(e=>e[0]+": "+e[1]).join(", "); pl.textContent="✓ Published"+(said?" · "+said:(DB.schedule.notified&&DB.schedule.notified.length)?" · texted "+DB.schedule.notified.join(", "):(textingOn()?"":" · nobody was texted, so let the team know")); pub.appendChild(pl); }
   const pb=document.createElement("button"); pb.className="primary"; pb.textContent=(DB.schedule&&DB.schedule.published)?"Re-publish":"📣 Publish schedule"; pb.style.marginTop="6px"; pb.onclick=()=>{ publishSchedule(); }; pub.appendChild(pb);
   app.appendChild(pub);
 }
@@ -2735,7 +2808,7 @@ function priceItem(item){
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
+  const rec={ id:orderId(DB.seq), number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
   if(draft.tableId){ rec.tableId = draft.tableId;   // ring the check to its table; nudge an empty table to "occupied"
     DB.tables=DB.tables||{}; const cur=DB.tables[draft.tableId]; if(!cur || cur.state==="empty" || !cur.state){ DB.tables[draft.tableId]={ state:"ordered", since:Date.now(), seatedTs:(cur&&cur.seatedTs)||Date.now() }; } }
@@ -2759,7 +2832,7 @@ function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
+  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec); saveDB(DB);
@@ -2867,7 +2940,7 @@ function renderDetail(app, station){
   app.appendChild(c);
   if(printOn() && rec.lines.some(l=>l.serialized)){ const pg=document.createElement("button"); pg.textContent="🖨 Print tags"; pg.style.marginRight="8px"; pg.onclick=()=>rec.lines.filter(l=>l.serialized).forEach(l=>printDoc("tag",docTag(rec,l),{storeId:rec.storeId,number:rec.number,tag:l.tag})); app.appendChild(pg); }
   const done=document.createElement("button"); done.className="good"; done.textContent="Done detailing"; done.disabled=!rec.lines.length||!!pending;
-  done.onclick=()=>{ delete rec.undetailed; delete rec.dropCount; rec.detailedAt=nowHM(); rec.status=allComplete(rec)?"READY":"INPROGRESS"; editingId=null; pending=null; saveDB(DB); render(); };
+  done.onclick=()=>{ delete rec.undetailed; delete rec.dropCount; rec.detailedAt=nowHM(); rec.status=allComplete(rec)?"READY":"INPROGRESS"; if(rec.status==="READY") autoText(rec); editingId=null; pending=null; saveDB(DB); render(); };
   app.appendChild(done);
   const back=document.createElement("button"); back.textContent="← Back"; back.style.marginLeft="8px"; back.onclick=()=>{ editingId=null; pending=null; render(); }; app.appendChild(back);
 }
@@ -3074,7 +3147,9 @@ function renderCheckout(app, station){
     // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
     if(FLOW.endpoints.notify && r.customer && r.customer.phone && (r.status==="READY"||r.status==="PAID")){
       if(!r.notified){ const nb=document.createElement("button"); nb.textContent=textingOn()?"📱 Text ready":"✏️ Write ready text"; nb.style.margin="10px 0 0 8px";
-        nb.onclick=()=>{ const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
+        nb.onclick=()=>{ if(hubTexts()){ textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
+      else if(r.notified.status){ const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; nl.textContent=textWords(r.notified)+": “"+r.notified.body+"”"; c.appendChild(nl);
+        if(r.notified.status==="failed" && hubTexts()){ const ab=document.createElement("button"); ab.textContent="Try the text again"; ab.style.marginTop="6px"; ab.onclick=()=>textReady(r.id); c.appendChild(ab); } }
       else { const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; const went=r.notified.sent===undefined?textingOn():r.notified.sent; nl.textContent=(went?"✓ Texted "+r.notified.to:"Not sent. Text this to "+r.notified.to+" yourself")+": “"+r.notified.body+"”"; c.appendChild(nl); }
     }
     if(receiptOpen[r.id]) c.appendChild(receiptPanel(r));
@@ -3084,7 +3159,10 @@ function renderCheckout(app, station){
 }
 
 window.addEventListener("storage",(e)=>{ if(e.key===dkey()||e.key===skey()||e.key==="custompos_flow") render(); });
-if(SYNC.on){ SYNC.pull(); setInterval(()=>SYNC.pull(), 3000); }   // poll the hub when configured
+SYNC.pull(); setInterval(()=>SYNC.pull(), 3000);   // poll the hub when one is configured (a device can be connected after the page opens)
+/* @startup @hub @identity — a device's own connect link (#connect=name~token): it fills in the connect form, and leaves the address bar at once */
+(function(){ const m=/^#connect=([^~]+)~([A-Za-z0-9]{20,})$/.exec(location.hash||""); if(!m) return; try{ FACTS.pre={ name:decodeURIComponent(m[1]), token:m[2] }; FACTS.open=true; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();
+setInterval(textsTick, 5000);
 if(factsWanted()) factsBoot();   // Stage 2: the time clock on the shared v2 engine (FACTS above)
 // scaffold notice — set the expectation up front (a foundation to build on, not a turnkey product), remembered once
 (function(){ try{ const bar=document.getElementById("scaffoldBar"); if(!bar) return;

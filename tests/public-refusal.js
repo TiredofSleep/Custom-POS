@@ -16,7 +16,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SCOPE = ['facts', 'packs'];
+const SCOPE = ['facts', 'packs', 'texts'];
 const BINARY_EXT = /\.(png|jpe?g|gif|ico|webp|woff2?|ttf|otf|db|sqlite|zip|gz|pdf)$/i;
 const SEP = '[-.\\s/\\u2010-\\u2015]';
 const OK_MAIL = /@(example\.(com|org|net)|[a-z0-9.-]+\.(example|test|invalid|localhost))$/i;

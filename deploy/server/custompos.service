@@ -1,0 +1,23 @@
+# The shop's server program: starts with the machine, comes back by itself after a crash. Goes in /etc/systemd/system/
+[Unit]
+Description=customPOS shop server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=custompos
+WorkingDirectory=/opt/custompos
+EnvironmentFile=/etc/custompos.env
+ExecStart=/usr/bin/node facts/server.js --db /var/lib/custompos/facts.db --with-blob --app /etc/custompos-shop.html
+Restart=always
+RestartSec=3
+UMask=0077
+StateDirectory=custompos
+StateDirectoryMode=0700
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

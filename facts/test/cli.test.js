@@ -59,7 +59,8 @@ H.testAsync('the documented command runs the modules, refuses a reserved name, s
     H.ok(!(await put('clock.edit', 'clk', { empId: 'clk', shiftId: inn.id, in: Date.now() - 7200000 }, 'clk')).ok, 'a clerk\'s correction is refused: the rules are on');
     /* the allow-list: records and the app's files only */
     H.eq((await fetch(hub.url + '/pos.html')).status, 200, 'the app itself is served');
-    H.eq((await fetch(hub.url + '/api/db')).status, 200, 'and the shared records');
+    H.eq((await fetch(hub.url + '/api/db')).status, 401, 'the shared records refuse a stranger');
+    H.eq((await fetch(hub.url + '/api/db', { headers: { 'x-custompos-token': tok } })).status, 200, 'and answer the shop\'s own device');
     H.eq((await fetch(hub.url + '/package.json')).status, 404, 'but not the folder\'s other files');
     H.eq((await fetch(hub.url + '/facts/hub/pingrant.js')).status, 404, 'nor the hub\'s own code');
     H.ok([400, 404].indexOf(await rawGet(port, '/%E0%A4%A')) >= 0, 'a malformed escape is refused');

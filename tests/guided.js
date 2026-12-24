@@ -93,7 +93,7 @@ function serve() {
   const appText = await p.locator('#app').innerText();
   const ready = /your pos is ready/i.test(appText);
   // the deployment answer ("several computers") produced real run-it guidance, on-screen and in CLAUDE.md
-  const runGuidance = /how to run it/i.test(appText) && /sync hub/i.test(appText);
+  const runGuidance = /how to run it/i.test(appText) && /small rented server/i.test(appText);
   const claudeMd = await p.evaluate(() => window.__build.claudeMd);
   const mdGuidance = /How you'll run it/.test(claudeMd) && /Several computers/.test(claudeMd);
 

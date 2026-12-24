@@ -26,7 +26,7 @@ let ok = true;
 function assert(name, cond){ console.log((cond ? '\u2713 ' : '\u2717 ') + name); if (!cond) ok = false; }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 function freePort(){ return new Promise(res => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }); }
-function health(port){ return new Promise(res => { const req = http.get({ host:'127.0.0.1', port, path:'/api/health' }, r => { r.resume(); res(r.statusCode === 200); }); req.on('error', () => res(false)); req.setTimeout(500, () => { req.destroy(); res(false); }); }); }
+function health(port){ return new Promise(res => { const req = http.get({ host:'127.0.0.1', port, path:'/v2/health' }, r => { r.resume(); res(r.statusCode === 200); }); req.on('error', () => res(false)); req.setTimeout(500, () => { req.destroy(); res(false); }); }); }
 async function waitHealthy(port){ for (let i = 0; i < 100; i++){ if (await health(port)) return true; await sleep(100); } return false; }
 function enroll(port, station){ return new Promise((res, rej) => {
   const body = JSON.stringify({ station });

@@ -10,7 +10,7 @@
    - Disconnect forgets the hub and a reconnect works; a tablet's punches from before it joined the hub are kept;
    - THE GATE: the tip pool, labor cost and every shift time from the shared punches equal what blob mode's own clock functions record
      for the same actions at the same moments (an independent run under a fixed browser clock, not the same punches fed back in);
-   - the negative control: blob mode through the same real hub carries a record between two tablets, but NOT a clock-in.
+   - the negative control: blob mode through the plain hub carries a record between two tablets, but NOT a clock-in.
    Zero console errors on every page. Needs Node 22+ (the hub's node:sqlite) and CHROMIUM_EXE. */
 'use strict';
 const { chromium } = require('playwright-core');
@@ -178,8 +178,9 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     await connect(D, 'clock-d', tokD);
     check(await waitFor(D, /Enter your PIN/), 'a tablet that ran on its own connects');
     check(await until(async () => { const ps = await D.evaluate(() => loadDB().punches); return ps.some(p => p.staffId === 'old1') && ps.filter(p => p.staffId !== 'old1').length === 3; }), 'and keeps its punches from before, beside the hub\'s three');
-    /* the negative control: blob mode through the same real hub carries a record, but not a clock-in */
-    const X = await tablet('X', BLOB, { hub: srv.url }), Y = await tablet('Y', BLOB, { hub: srv.url });
+    /* the negative control: blob mode through the plain hub carries a record, but not a clock-in */
+    const plain = require('../hub.js').server; await new Promise(r => plain.listen(0, '127.0.0.1', r)); plain.unref(); const plainUrl = 'http://127.0.0.1:' + plain.address().port;   // the hub with no login, for a shop on its own network
+    const X = await tablet('X', BLOB, { hub: plainUrl }), Y = await tablet('Y', BLOB, { hub: plainUrl });
     await X.evaluate(() => { DB = loadDB(); DB.seq = (DB.seq || 0) + 1; DB.records.push({ id: 'Rneg', number: DB.seq, lines: [], tenders: [], createdAt: '09:00', ts: Date.now() }); saveDB(DB); });
     check(await until(async () => (await Y.evaluate(() => loadDB().records)).some(r => r.id === 'Rneg')), 'blob mode: a record made on X reaches Y through the hub (the hub is live)');
     await enterPin(X, PINS.e2); await X.getByRole('button', { name: /Start shift/ }).click();

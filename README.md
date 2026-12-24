@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
-> record-only card payments are all live and tested (**146 test suites, zero console errors**). Star/watch to follow along.
+> record-only card payments are all live and tested (**148 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -140,7 +140,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
     tables, salon chairs, auto bays, spa rooms), **quotes/estimates**, **checklists**, capacity/pacing,
     per-item routing & fan-out, timers/SLAs, flags, modifiers, 86 counts.
   - **People & customers:** **staff time-clock + PIN + clock-in welcome**, roles/tips/commission, customer
-    profiles + "the usual", **loyalty + gift cards**, **ready messages** (written for you to send; no text sender yet), status board + in-store order screen.
+    profiles + "the usual", **loyalty + gift cards**, **ready messages** (send them yourself, or through your own server and Twilio: [docs/SETUP.md](docs/SETUP.md)), status board + in-store order screen.
   - **Worker rights** (defaults tilt toward the worker): **staff scheduling** (weekly grid, OT flag,
     publish), **breaks + real-time earnings** with meal/rest reminders, **time-off requests**, **shift
     coverage** (no double-book / no hidden OT), **incident reports** a manager must acknowledge, **tip pooling by hours**,
@@ -183,7 +183,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   ([`packs/auction/catalog.html`](packs/auction/catalog.html) + [`hibid.js`](packs/auction/hibid.js)): an auctioneer
   who already pays for HiBid keeps it, but clerks lots across **unlimited free workstations** (live hub sync) and
   exports **one** configurable HiBid / Auction Flex upload through their single paid account.
-- ✅ **Tested** — 117 browser test suites (plus 29 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 118 browser test suites (plus 30 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.
@@ -200,8 +200,9 @@ The whole build story is in [JOURNAL.md](JOURNAL.md).
   (publish a site → cross-site search → board → pipeline → settlement).
 - **The Single-PC Edition:** open [`single-pc/ozark-pos-single-pc.html`](single-pc/ozark-pos-single-pc.html) directly
   (Chrome or Edge) — a real dry cleaner's POS, one file, one computer.
-- **Share a POS across devices:** `node hub.js` then open `http://<host>:8090/pos.html?hub=http://<host>:8090`
-  on each device.
+- **Set up a real shop on several computers, or with automatic texts:** follow [docs/SETUP.md](docs/SETUP.md).
+- **Try sharing on your own network:** `node hub.js` then open `http://<host>:8090/pos.html?hub=http://<host>:8090`
+  on each device. This hub has no login, so it does not answer the internet.
 
 ### Run the tests
 ```bash

@@ -255,8 +255,12 @@ H.testAsync('one hub for both: with the repo’s hub.js mounted, /api/db (record
   const both = await startHubServer({ db: f, adminKey: ADMIN, fallback: function (req, res) { h(req, res); } });
   const f2 = dbFile('w14b'); const only = await startHubServer({ db: f2, adminKey: ADMIN });
   try {
-    const r = await fetch(both.url + '/api/db'); H.eq(r.status, 200, 'the blob hub answers /api/db through the facts hub'); const j = await r.json();
+    for (const door of [['GET', '/api/db'], ['GET', '/api/db?since=0'], ['POST', '/api/db'], ['GET', '/api/health'], ['POST', '/api/verify'], ['POST', '/api/crash']]) for (const key of [{}, { 'x-custompos-token': 'f'.repeat(48) }])
+      H.eq((await fetch(both.url + door[1], { method: door[0], headers: key, body: door[0] === 'POST' ? '{}' : undefined })).status, 401, door.join(' ') + ' refuses a caller ' + (key['x-custompos-token'] ? 'with a made-up key' : 'with no key'));
+    const tk = both.hub.enroll('till', { by: 'test' }), mine = { 'x-custompos-token': tk };
+    const r = await fetch(both.url + '/api/db', { headers: mine }); H.eq(r.status, 200, 'the blob hub answers an enrolled device through the facts hub'); const j = await r.json();
     H.ok(j && typeof j === 'object' && (Array.isArray(j.records) || (j.db && Array.isArray(j.db.records))), 'with the shared records');
+    both.hub.revoke('till'); H.eq((await fetch(both.url + '/api/db', { headers: mine })).status, 401, 'and stops answering it the moment it is revoked (a lost tablet)');
     H.eq((await (await fetch(both.url + '/v2/health')).json()).ok, true, 'and the facts doors are still the facts hub’s');
     H.eq((await fetch(both.url + '/v2/nothing-here', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 404, 'an unknown /v2/ door is never handed to the blob hub');
     /* the negative control: a facts hub with nothing mounted has no /api/db */

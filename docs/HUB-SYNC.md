@@ -54,19 +54,18 @@ no-upd fallback, customer upsert, seq-max) and end-to-end in [`tests/sync.js`](.
 
 ## Security & auth
 
-The **reference hub ships open** (no auth) so it's trivial to run on a trusted LAN: `node hub.js`, point devices
-at `http://<host>:8090`. It already refuses path traversal on static files and caps request bodies.
+There are two ways to run a hub, and only one belongs on the internet.
 
-**Before exposing a hub to the internet, you must add two things:**
+- **`node hub.js`** has no login. It answers only the shop's own network (this computer, private addresses, and Tailscale) and gives anyone
+  else, or anything passed on by a web proxy, a 403. It never serves its own data folder.
+- **`node facts/server.js --db <file> --with-blob`** is the one for the internet. Everything under `/api/` needs the key of a connected device,
+  sent as `x-custompos-token`. Each device has its own key, so a lost tablet is turned off without touching the others. The one exception is
+  `GET /api/blob/<hash>`: a picture is asked for by a 64-character hash nobody can guess. Put it behind HTTPS. [SETUP.md](SETUP.md) has the steps.
 
-1. **HTTPS** — put it behind a TLS-terminating reverse proxy (Caddy, nginx, a cloud load balancer). Caddy will
-   even get and renew the certificate automatically.
-2. **An access key** — gate `/api/db` on a shared secret (e.g. require an `Authorization: Bearer <key>` header or
-   a `?key=` that matches an env var), and send that key from each device. The production origin app this project
-   was generalized from uses exactly this pattern (a hub key held only in the server's env, never in the
-   browser bundle). Keep the key in the hub's environment (`HUB_KEY=…`), not in the repo or the downloaded file.
+A device sends its key only to the hub it was connected to, never to another address. When the hub refuses a device, the screen says so, and the
+orders rung on it stay on it until it is connected again.
 
-**Secrets never live in the hub or the browser.** Card-processor credentials belong only to a payments adapter's
+**Secrets never live in the browser or the downloaded file.** Twilio's keys sit in the server's own settings file. Card-processor credentials belong only to a payments adapter's
 own server environment (see [PAYMENTS-MODULE.md](PAYMENTS-MODULE.md)); the hub only ever holds business data, and
 that business data belongs to the owner — export it any time from the back office (Data & backup).
 

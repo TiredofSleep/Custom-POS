@@ -2312,3 +2312,24 @@ starter finally has a page. Every trade page lists what customPOS cannot do yet,
 The launch posts were rewritten as notes, not text to paste. Hacker News does not accept AI-written comments, and the small-business group on
 Reddit allows promotion only in its weekly thread. The best first step turned out to be plainer: the software directories, because that is
 what a cleaner looking for a free system finds today.
+
+---
+
+### 2026-12-24 — "Let's just assume Twilio"
+
+The owner described setup in one line: have Claude Code download it, set up a DigitalOcean server, and register with Twilio if you want automatic
+texts. That is now the guide, and most shops stop after the first step.
+
+Writing the second step turned up a reason not to publish it yet. The shared server had no lock on orders and customers. That was fine inside a
+shop and wrong on the internet, so the lock came first. Each device now has its own key, and a lost tablet can be turned off by itself. The older
+hub, which has no login, now refuses to answer the internet at all.
+
+Testing two tablets at once found something worse. Both could ring ticket 12 in the same moment, and the server kept one order and dropped the
+other without a word. Orders now carry their own hidden id, so both survive. Two tickets can still show the same number.
+
+The nightly backup would have failed every night: the running server keeps its database locked to itself. A test tried it against a live server and
+found out. The server now makes the copy itself, then opens it to check.
+
+Then the texts. One order is one text, even with two tablets pressing at once, a crash in the middle, or an answer that never comes back. STOP is
+remembered, nights are quiet, and "texted" appears only after Twilio takes the message. All of it is proven against a stand-in. No real text has
+been sent, and no real server has been set up from the guide.

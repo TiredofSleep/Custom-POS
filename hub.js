@@ -20,8 +20,9 @@
   Point a device at it:  open  http://<host>:8090/pos.html?hub=http://<host>:8090
   (A downloaded POS can also set window.CUSTOMPOS_HUB or localStorage 'custompos_hub'.)
 
-  SECURITY NOTE: this reference hub is open (no auth) for local/LAN use. Before exposing it to the
-  internet, put it behind HTTPS + an access key (see the origin app's hub for the pattern). Card
+  SECURITY NOTE: this hub has no login, so it answers only the shop's own network: a caller from the
+  internet, or through a web proxy, gets a 403. For the internet use facts/server.js --with-blob, where
+  every device has its own key (docs/SETUP.md). Card
   secrets NEVER live here or in the browser — only in a payments adapter's own server env.
 */
 'use strict';
@@ -35,9 +36,10 @@ const DATA = process.env.DATA || path.join(ROOT, 'hub-data', 'db.json');
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdown', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
 
 /* @hub @storage — the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub */
-function load(){ try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { return { records:[], seq:0, customers:[] }; } }
-/* @hub @storage — write the whole shared data to disk; a failed write is swallowed, the devices still hold their copies */
-function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); fs.writeFileSync(DATA, JSON.stringify(db)); } catch (e) {} }
+function load(){ if (!fs.existsSync(DATA)) return { records:[], seq:0, customers:[] };
+  try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { throw new Error('the shop\'s orders cannot be read (' + DATA + '). Nothing was changed. Restore a copy, or move that file away to start empty.'); } }
+/* @hub @storage — write the whole shared data to disk: a new file renamed over the old, so a power cut never leaves half a shop; a failed write is said in the log, the devices still hold their copies */
+function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); const tmp = DATA + '.new'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DATA); } catch (e) { console.error('the shared data could not be saved: ' + e.message); } }
 
 /* ===== SYNC CONTRACT v1 — generalized from the Ozark reference (docs/PHASE-2-SUBSTRATE.md, Stage A) =====
    The three laws a multi-station POS (a cleaner with a counter, a plant and a van) cannot run without:
@@ -316,13 +318,18 @@ function handle(req, res) {
   let f = path.join(ROOT, dec);
   const rel = path.relative(ROOT, f);   // no path traversal — and no SIBLING folder whose name merely starts like this one (startsWith was not enough)
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) { res.statusCode = 403; return res.end('forbidden'); }
+  if (/(^|[\/\\])(\.|hub-data|pay-data|node_modules)/i.test(rel)) { res.statusCode = 404; return res.end('not found'); }   // the shop's data and hidden files are never pages
   fs.readFile(f, (e, buf) => {
     if (e) { res.statusCode = 404; return res.end('not found'); }
     res.setHeader('Content-Type', TYPES[path.extname(f)] || 'text/plain');
     res.end(buf);
   });
 }
+/* @hub @permission — true for a caller on this computer or the shop's own network, and false for one from the internet or passed on by a web proxy */
+function fromHere(req){ if (req.headers['x-forwarded-for'] || req.headers['forwarded']) return false; const a = String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+  return a === '::1' || /^(127|10)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^f[cd][0-9a-f]{2}:|^fe80:/i.test(a); }
 const server = http.createServer((req, res) => {
+  if (!fromHere(req)) { res.statusCode = 403; return res.end('This hub has no login, so it answers only the shop\'s own network. See docs/SETUP.md.'); }
   try { handle(req, res); }
   catch (e) { if (!res.headersSent) { res.statusCode = 400; res.end('bad request'); } else { try { res.destroy(); } catch (e2) {} } }
 });
@@ -330,4 +337,4 @@ const server = http.createServer((req, res) => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`customPOS hub on http://localhost:${PORT}  (data: ${DATA})`));
 }
-module.exports = { server, merge, mergeArr, custKey, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };
+module.exports = { server, handle, fromHere, merge, mergeArr, custKey, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };

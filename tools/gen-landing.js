@@ -50,7 +50,7 @@ const TRADES = [
     sub:'Take intakes, quote and collect a deposit, move jobs from bench to ready, and see what is waiting — in a repair POS you download and own.',
     feats:[['Intake to ready','Diagnose → repair → ready shelf, tracked on a job board.'],
       ['Quotes & deposits','Estimate the job and collect a deposit up front.'],
-      ['Ready messages','Writes the "it is ready" text for each job, for you to send from your own phone.'],
+      ['Ready messages','Writes the "it is ready" text for each job. Send it from your own phone, or set up a server and Twilio to send it.'],
       ['Waivers & flags','Mark a job with a data-loss waiver or a condition note at intake.'],
       ['Job board','See every open ticket and how long it has been in shop.'],
       ['Own it forever','One file, your data, no lock-in or monthly bill.']] },
@@ -63,7 +63,7 @@ const TRADES = [
       ['Promise dates','Each order counts down to its ready date and turns red when it is late.'],
       ['House accounts','Put an order on a customer\'s account and record the payment later.'],
       ['Stains, damage & starch','Note a stain or damage at intake, and pick the starch for every shirt.'],
-      ['Ready messages','Writes the "your order is ready" text for each order, for you to send from your own phone.'],
+      ['Ready messages','Writes the "your order is ready" text for each order. Send it from your own phone, or set up a server and Twilio to send it.'],
       ['Made by a working cleaner','It grew out of the first system our own two-store wet cleaner built and ran on.']],
     steps:{ h2:'How an order moves through it', items:[
       ['Front counter','Find the customer by phone, tap in the pieces, and note stains, damage and starch.'],
@@ -81,7 +81,7 @@ const TRADES = [
       p:'The point of sale that ran a two-store wet cleaner from June to September 2026 is now a free, single file: the <b>Single-PC Edition</b>. Download it, double-click it, and run a one-counter shop — drop-off to pickup, house accounts, cash drawers, payroll. No server, no account, no internet. Texting, a connected card reader and sharing across computers need a server, so that edition hides them and says so.',
       href:'single-pc.html', cta:'See the Single-PC Edition' },
     faq:[
-      ['Is it a real replacement for SPOT?','For a small shop with one counter, it can be. For a busy plant that leans on automatic texts, connected card readers or online order lookup, not yet. The list above says what is missing. customPOS is independent and has no connection to SPOT or Xplor.'],
+      ['Is it a real replacement for SPOT?','For a small shop with one counter, it can be. For a busy plant that leans on connected card readers or online order lookup, not yet. Automatic texts are new here, and need your own server and a Twilio account. The list above says what is missing. customPOS is independent and has no connection to SPOT or Xplor.'],
       ['Can I bring my customers and prices with me?','Yes, if your current system can export them to a spreadsheet file (CSV). The builder brings in your price list, customers and staff. Past orders do not come across.'],
       ['Does it work for wet cleaning and wash and fold?','Yes. The steps are the same, and you name the services and set the prices. For a shop that is mostly wash and fold by the pound, the laundromat version is a closer start.'],
       ['What do I need to run it?','A computer or tablet with Chrome. Everything is one file that opens in the browser. A receipt printer is optional.'],
@@ -196,7 +196,7 @@ function extraSection(t){
 /* what customPOS cannot do yet, the same on every trade page: nobody should find these out after downloading */
 const LIMITS = [
   ['Cards','You run cards on your own card machine, and customPOS records the sale. It does not charge the card.'],
-  ['Texts','It writes the message. You send it from your own phone.'],
+  ['Texts','It writes the message, and you send it from your own phone. To have ready texts go out by themselves, you need a small server and a Twilio account. That part is new and has not run in a real shop yet.'],
   ['Online lookup','Customers cannot check an order from home.'],
   ['More than one computer','One computer needs nothing else. Sharing between several needs a small server that you run.'],
   ['Backups','Your data lives on your own computer. Save a backup copy often, and keep it somewhere else.'] ];

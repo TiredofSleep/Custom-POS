@@ -1,0 +1,5 @@
+# The secure front door: Caddy gets and renews the https certificate by itself. Goes in /etc/caddy/Caddyfile
+# Put the shop's own address here. The server program itself is never reachable from outside.
+pos.example.com {
+	reverse_proxy 127.0.0.1:8790
+}

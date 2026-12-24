@@ -16,11 +16,18 @@
                               the origin shop's own door and pass, facts/hub/pingrant.js)
      POST /v2/admin/enroll    the OPERATOR enrols a device             header x-custompos-admin; body { station, by }
      POST /v2/admin/revoke    the OPERATOR ends a device's access      header x-custompos-admin; body { station }
+     POST /v2/admin/copy      a checked copy of the shop's data, beside it  header x-custompos-admin (tools/copy-shop.js)
      GET  /v2/admin/watch     who is behind, refusing or revoked       header x-custompos-admin
+     POST /v2/text            a device asks for one text               header x-custompos-token; body { key, kind, to, body } or { cancel: key }
+     POST /v2/text-status     what became of its texts, and whether texting is on, and what customers wrote back   header x-custompos-token
+     POST /v2/twilio/…        Twilio's own two calls back, believed only with its signature (texts/texts.js)
+   THE SHARED RECORDS NEED A DEVICE KEY TOO: with --with-blob, everything under /api/ (orders, customers) answers only an enrolled device
+   (header x-custompos-token). The one exception is a stored picture, asked for by its own 64-character hash, because an <img> sends no header.
+     GET  /app/<code>         the shop's own app (--app <file>), at an address that cannot be guessed; its first customer list is taken out
    Tokens ride in the body, never the URL. Every refusal is a JSON answer that says why: malformed 400, a sender with no key and a
    body over 64 KB 401, no or wrong operator key 403, no such route 404, too large 413.
    It listens on 127.0.0.1 by default; put a TLS proxy in front for anything beyond this machine (docs/HUB-SYNC.md).
-   usage:  CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db ../custompos-hub-data/facts.db [--port 8790] [--host 127.0.0.1] [--with-blob]
+   usage:  CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db ../custompos-hub-data/facts.db [--port 8790] [--host 127.0.0.1] [--with-blob] [--app <the shop's downloaded .html>]
            (--with-blob: the repo's hub.js also answers here — /api/db for records and the app's files — so a shop runs ONE hub)
            (--office: the OFFICE hub instead — the merchant book only, and the three office screens served from here. A hub hands every
             fact to every enrolled device, so the book has its own hub: a shop hub refuses merchant facts, this one refuses all others)
@@ -33,6 +40,7 @@ const { openSqliteStore } = require('./hub/sqlite-store');
 const path = require('path');
 const fs = require('fs');
 const { assemble } = require('./modules/define');
+const { openTexts, settingsFrom } = require('../texts/texts');
 const { grantsFor } = require('./hub/pingrant');   /* the origin shop's own PIN pass (imported, unedited) */
 const staffRules = require('./core/staff');
 require('./aggregates/timeclock');   /* the fact types this hub knows; in Stage 2 each module registers its own */
@@ -74,6 +82,19 @@ function serveOffice(req, res, url) {
   res.writeHead(200, { 'Content-Type': (/\.js$/.test(rel) ? 'text/javascript' : 'text/html') + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': body.length }); res.end(body);
 }
 
+/* @facts @hub @permission — the code in the shop app's address: made from the operator key, so it stays the same and nobody can work it out */
+function appCode(adminKey) { return crypto.createHmac('sha256', String(adminKey)).update('custompos app address').digest('hex').slice(0, 32); }
+/* @facts @hub @customer — the shop's own downloaded app, ready to hand out: the customer list a build can carry is taken out (devices get customers
+   from the hub, with their key). Refuses a file that is not a "several computers" build, or that still holds the list or a PIN */
+function readApp(file) {
+  const html = fs.readFileSync(file, 'utf8').replace(/<script>window\.CUSTOMPOS_SEED = [^\n]*?<\/script>\n?/g, '');
+  const m = /window\.CUSTOMPOS_FLOW = (.*?); window\.CUSTOMPOS_BUILD = /.exec(html); let flow = null; try { flow = JSON.parse(m[1]); } catch (e) {}
+  if (!flow || flow.storage !== 'facts') throw new Error('--app needs the file the builder made for "Several computers"');
+  if (/window\.CUSTOMPOS_SEED = /.test(html)) throw new Error('--app: that file still holds a customer list, so it was not put online');
+  if ((flow.staff || []).some(function (s) { return s && s.pin != null; })) throw new Error('--app: that file holds staff PINs, so it was not put online');
+  return Buffer.from(html, 'utf8');
+}
+
 /* @facts @hub — start a hub on a database file: resolves {url, port, hub, store, server, close}; rejects when another hub holds the file */
 function startHubServer(opts) {
   opts = opts || {};
@@ -102,6 +123,9 @@ function startHubServer(opts) {
   } catch (e) { if (store && !opts.store) store.close(); return Promise.reject(e); }
   const staffSource = mods.filter(function (m) { return typeof m.provides.staff === 'function'; })[0] || null;
   const hub = makeHub({ persist: store, authority: A ? A.judge : null, notify: hubAlert, now: opts.now });
+  const texts = opts.texts || null, app = opts.app || null, code = appCode(adminKey);
+  /* @facts @hub @permission — the enrolled device behind a request's x-custompos-token header, or null */
+  const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };
 
   /* @facts @hub — the body as JSON, with the front door's limits: a sender with no known key (device token or operator key) gets 64 KB */
@@ -119,6 +143,13 @@ function startHubServer(opts) {
     });
   }
 
+  /* @facts @hub @sms — a small web form (how Twilio calls back), as plain names and values */
+  function readForm(req, res, then) {
+    req.setTimeout(PREAUTH_MS, function () { req.destroy(); }); let t = '', over = false;
+    req.on('data', function (c) { if (over) return; t += c; if (t.length > PREAUTH_MAX) { over = true; refuse(req, res, 413, { refused: 'too large' }); } });
+    req.on('end', function () { if (over) return; const p = {}; new URLSearchParams(t).forEach(function (v, k) { p[k] = v; }); try { then(p); } catch (e) { if (!res.headersSent) send(res, 500, { refused: 'the hub could not answer' }); } });
+  }
+
   const server = http.createServer(function (req, res) {
     const url = String(req.url || '').split('?')[0];
     /* CORS (Unit 2.4): a downloaded POS page is opened from a file or another host and talks to this hub across origins. Any origin may
@@ -132,7 +163,10 @@ function startHubServer(opts) {
     /* stage-2 review: only an allow-list reaches it (its records and the app's files — never the folder's other files, which held the
        database and the PIN-pass key), and a request that throws inside it is a 400, never a dead hub (a bad % escape killed the process) */
     if (opts.office && url.indexOf('/v2/') !== 0) { try { serveOffice(req, res, url); } catch (e) { if (!res.headersSent) send(res, 500, { refused: 'the hub could not read that file' }); else req.socket.destroy(); } return; }
+    if (app && req.method === 'GET' && url === '/app/' + code) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Content-Length': app.length }); res.end(app); return; }
     if (opts.fallback && url.indexOf('/v2/') !== 0) {
+      /* the shop's orders and customers are for its own devices: this hub is meant to be reachable from the internet */
+      if (/^\/api\//.test(url) && !(req.method === 'GET' && /^\/api\/blob\//.test(url)) && !deviceIn(req)) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
       if (!FALLBACK_OK.test(url)) { refuse(req, res, 404, { refused: 'no such file here' }); return; }
       try { opts.fallback(req, res); } catch (e) { if (!res.headersSent) refuse(req, res, 400, { refused: 'malformed request' }); else req.socket.destroy(); }
       return;
@@ -146,7 +180,22 @@ function startHubServer(opts) {
         send(res, bad ? 503 : 200, { ok: !bad, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', modules: mods.map(function (m) { return m.name; }) }); return;
       }
       if (req.method === 'GET' && url === '/v2/admin/watch') { if (!operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; } send(res, 200, hub.watch()); return; }
-      if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
+      if (texts && req.method === 'POST' && (url === '/v2/twilio/status' || url === '/v2/twilio/reply')) { readForm(req, res, function (p) {
+        const n = texts.callback(url, p, req.headers['x-twilio-signature']);
+        if (n >= 400) { refuse(req, res, n, { refused: n === 403 ? 'not signed by Twilio' : 'not now' }); return; }
+        if (n === 200) { const x = '<?xml version="1.0" encoding="UTF-8"?><Response></Response>'; res.writeHead(200, { 'Content-Type': 'text/xml', 'Content-Length': x.length }); res.end(x); } else { res.writeHead(204); res.end(); }
+      }); return; }
+      if (req.method === 'POST' && (url === '/v2/text' || url === '/v2/text-status')) {
+        if (!deviceIn(req)) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
+        readJson(req, res, function (j) {
+          if (url === '/v2/text-status') { send(res, 200, texts ? Object.assign(texts.status(j.keys), { replies: texts.replies().slice(0, 50) }) : { on: false, texts: {}, replies: [] }); return; }
+          if (!texts) { send(res, 200, { status: 'off', why: 'texting is not switched on' }); return; }
+          if (j.cancel) { send(res, 200, texts.cancel(j.cancel)); return; }
+          texts.send(j).then(function (r) { send(res, 200, r); }, function (e) { console.error('[texts] ' + (e && e.stack || e)); send(res, 500, { status: 'unknown', why: 'the server had a problem, so it may or may not have gone out' }); });
+        });
+        return;
+      }
+      if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke', '/v2/admin/copy'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
       if (url.indexOf('/v2/admin/') === 0 && !operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; }
       readJson(req, res, function (j) {
         try {
@@ -174,6 +223,11 @@ function startHubServer(opts) {
               .then(function (r) { send(res, 200, r); }, function () { send(res, 500, { ok: false, refused: 'the PIN could not be checked' }); });
             return;
           }
+          if (url === '/v2/admin/copy') {   /* only this program can copy its database: it holds the file locked */
+            if (!store || !opts.db) { send(res, 503, { refused: 'there is no database to copy' }); return; }
+            try { const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { console.error('[copy] ' + e.message); send(res, 500, { refused: String(e.message) }); }
+            return;
+          }
           if (url === '/v2/admin/enroll') {
             /* a name the judge trusts (or a service's own) is never a device's: enrolled as one, a device would pass every rule (stage-2 review) */
             if (RESERVED.test(String(j.station || ''))) { send(res, 400, { refused: 'that station name is reserved for the hub\'s own services' }); return; }
@@ -197,33 +251,40 @@ function startHubServer(opts) {
     server.once('error', function (e) { if (store && !opts.store) store.close(); reject(e); });
     server.listen(opts.port || 0, opts.host || '127.0.0.1', function () {
       const host = opts.host || '127.0.0.1', port = server.address().port;
-      resolve({ url: 'http://' + host + ':' + port, port: port, hub: hub, store: store, server: server,
+      resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server,
         /* @hub @shell — stop answering, and close the database only if this server opened it */
-        close: function () { return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
+        close: function () { return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (texts) texts.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
     });
   });
 }
 
-module.exports = { startHubServer: startHubServer, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
+module.exports = { startHubServer: startHubServer, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = function (n, d) { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
   const db = opt('--db', null), port = opt('--port', '8790'), host = opt('--host', '127.0.0.1');
-  const usage = function (why) { console.error((why ? why + '\n' : '') + 'usage: CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db <file> [--port 8790] [--host 127.0.0.1] [--with-blob | --office]'); process.exit(2); };
+  const usage = function (why) { console.error((why ? why + '\n' : '') + 'usage: CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db <file> [--port 8790] [--host 127.0.0.1] [--with-blob [--app <file>] | --office]'); process.exit(2); };
   if (!db || db[0] === '-') usage('--db needs a file');
   if (!/^\d{1,5}$/.test(String(port)) || +port < 1 || +port > 65535) usage('--port needs a number from 1 to 65535');   /* never a random port a proxy cannot find */
   if (!host || host[0] === '-') usage('--host needs an address');
-  /* --office and --with-blob are two different hubs: the blob API is open to anyone who can reach it, and has no place beside the book */
+  /* --office and --with-blob are two different hubs: the shop's orders have no place beside the book */
   const office = a.indexOf('--office') >= 0;
   if (office && a.indexOf('--with-blob') >= 0) usage('--office is its own hub — run it without --with-blob');
   /* --with-blob: the repo's hub.js answers everything outside /v2/ (records as blobs, and the app's files) — one hub for both */
-  const fallback = a.indexOf('--with-blob') >= 0 ? (function () { const blob = require('../hub.js'), h = blob.server.listeners('request')[0]; return function (req, res) { h(req, res); }; })() : null;
+  const fallback = a.indexOf('--with-blob') >= 0 ? (function () {
+    /* the orders sit beside the database, outside the served folder, unless a shop already keeps them in the old place */
+    if (!process.env.DATA && !fs.existsSync(path.join(SERVED_ROOT, 'hub-data', 'db.json'))) process.env.DATA = path.join(path.dirname(path.resolve(db)), 'orders.json');
+    return require('../hub.js').handle; })() : null;
+  const stop = function (why) { console.error('the hub did not start: ' + why); process.exit(1); };
+  let app = null, texts = null;
+  if (a.indexOf('--app') >= 0) { if (!fallback) usage('--app goes with --with-blob'); try { app = readApp(String(opt('--app', ''))); } catch (e) { stop(e.message); } }
+  if (!office) { try { const st = settingsFrom(process.env); texts = openTexts({ file: path.join(path.dirname(path.resolve(db)), 'texts.json'), settings: st }); console.log('texts: ' + (st.on ? 'on' : 'off')); } catch (e) { stop(e.message); } }
   /* the modules this hub runs — the staff (with the PIN the hub checks), the time clock, and the auction lots (the one hub judges all
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
     : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/lots').LOTS];
-  startHubServer({ db: db, port: +port, host: host, fallback: fallback, office: office, modules: modules })
-    .then(function (s) { console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); })
+  startHubServer({ db: db, port: +port, host: host, fallback: fallback, office: office, modules: modules, app: app, texts: texts })
+    .then(function (s) { console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });
 }

@@ -1,0 +1,118 @@
+# Setting up your shop
+
+Three steps. Most shops with one counter need only the first.
+
+| Step | You need it when | It costs |
+|---|---|---|
+| 1. Get your POS | always | nothing |
+| 2. A small server | you have more than one computer, or want automatic texts | a few dollars a month |
+| 3. Twilio | you want "your order is ready" texts to go out by themselves | a small registration fee, a small monthly fee, and about a cent a text |
+
+You do not need to know how to code. You need [Claude Code](https://claude.com/claude-code), and you tell it what you want. The parts marked
+**You** are yours alone: accounts, passwords, payment cards and keys. Do not paste a password or a key into the chat.
+
+> **How far this has been tested.** The server, its locks and the texting are tested automatically on every change, with a stand-in for Twilio.
+> They have not yet been run in a real shop, on a real rented server, or with a real Twilio account. Try it for a week beside what you use now.
+
+---
+
+## 1. Get your POS
+
+Say this to Claude Code:
+
+> Download https://github.com/TiredofSleep/Custom-POS and read docs/SETUP.md. Then open the builder and help me set up my shop.
+
+Pick your trade, enter your prices and your team, and at the last question choose how you will run it.
+
+- **Just one computer:** download the file, open it in Chrome, and you are done. Export a backup often and keep it somewhere else.
+- **Several computers:** first choose the web address your POS will have, for example `pos.yourshop.com`, and type it in with `https://` in front.
+  Download the file and go on to step 2.
+
+## 2. Set up the server
+
+One small rented computer holds the shop's orders so every counter sees the same thing. These steps use DigitalOcean. Any Ubuntu server works.
+
+**You**
+1. Make an account at [digitalocean.com](https://www.digitalocean.com/) and turn on two-step login.
+2. Create a Droplet: Ubuntu 24.04 (LTS), the Basic plan with 1 GB of memory, in the region nearest you. Choose **SSH key** to sign in, and let
+   Claude Code make the key on your computer.
+3. Turn on **automated backups**, daily if you can. They add 20% (weekly) or 30% (daily) to the price
+   ([their prices](https://docs.digitalocean.com/products/backups/details/pricing/)).
+4. Where your web address is managed, **add** one `A` record for `pos` that points to the server's number. Do not change or delete any other
+   record: your email depends on them.
+
+Then say:
+
+> Set up my server by following "For Claude Code: the server" in docs/SETUP.md. The server's number is ___ and the address is ___.
+
+When it is done you get one link for each device. Open each link once on its own device and press **Connect**. A link works like a door key, so do
+not post it. On the first device, open the time clock and set up your team's PINs.
+
+**If a tablet is lost,** say: "Turn off the device called ___." It stops seeing the shop at once.
+
+## 3. Turn on automatic texts
+
+Leave this out if you are happy to send the ready message from your own phone.
+
+**You**
+1. Make an account at [twilio.com](https://www.twilio.com/), turn on two-step login, and add a payment card. A trial account can text only numbers
+   you have confirmed.
+2. Buy a local phone number that can send texts.
+3. Register your business for texting. US phone companies require it (Twilio calls it
+   [A2P 10DLC](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc)) and unregistered texts get blocked. Have your legal business name, address
+   and tax number (EIN) ready. Describe what you send: "Tells a customer their order is ready for pickup." Twilio shows the fees before you pay, and
+   approval can take days or longer.
+4. Ask before you text. When you take a phone number, say it is used to text them when the order is ready, and put that on a sign at the counter.
+   Twilio will ask how customers agree.
+5. Type the account's three values into the settings file on the server yourself. Claude Code can open the file for you. It does not need to see them.
+
+Then say:
+
+> Twilio has approved my shop. Turn on texts by following "For Claude Code: texts" in docs/SETUP.md.
+
+**What it does.** Two minutes after an order is marked ready, the customer gets one text. The two minutes let you undo a slip. Nobody is texted between
+9 at night and 8 in the morning. Anyone who replies STOP is not texted again unless they reply START. If a text does not arrive, the office
+screen says so and asks you to call. It does not send marketing.
+
+---
+
+## For Claude Code: the server
+
+Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.com` with the shop's address everywhere.
+
+1. Check that the address points to the server before going on. Caddy cannot get a certificate until it does. **Add DNS records only. Never edit or delete one.**
+2. Update Ubuntu, turn on `unattended-upgrades`, and allow only OpenSSH, 80 and 443 in `ufw`. Allow OpenSSH before enabling it.
+3. Install Node 22 or newer so that `/usr/bin/node` exists, and Caddy, each from its own official package source.
+4. Make a system user `custompos` with no login. Put this repository in `/opt/custompos`, owned by root, with no filled-in secrets in it.
+5. Copy `custompos.env.example` to `/etc/custompos.env`, owned by root, mode 600. Fill in the operator key (`openssl rand -hex 32`, written straight
+   into the file and never printed) and the address. Leave texts off.
+6. Copy the shop's downloaded file to `/etc/custompos-shop.html`, readable by `custompos`. The server refuses a file that holds PINs or was not
+   made for several computers, and it takes out any customer list.
+7. Install `custompos.service` and the `Caddyfile`, start both, and enable the service.
+8. Check from **your own computer**, not the server: `https://<address>/v2/health` answers ok, `https://<address>/api/db` answers 401, and port
+   8790 does not answer at all. Do not go on until all three are true.
+9. Add each device, with the settings loaded for that one command:
+   `sudo bash -c 'set -a; . /etc/custompos.env; node /opt/custompos/tools/add-device.js "Front counter"'`.
+   Give the owner each link privately. To turn one off, put `--off` before the name.
+10. Backups. Install `custompos-copy.service` and `custompos-copy.timer`, enable the timer, and run the service once. It makes a checked copy each
+    night in `/var/lib/custompos/copies`. Then have the owner's own computer fetch the newest copy each day, so one exists away from the server.
+    Fetch one now and open it. Tell the owner plainly if any part of this is not working.
+11. Restart the machine once, and check that the shop comes back by itself.
+
+**To restore a copy:** stop the service, move the current data folder aside (do not delete it), put the copy's files in `/var/lib/custompos` owned by
+`custompos`, and start the service.
+
+**To change the POS or update:** make a copy first, replace the file or the repository, restart the service, and repeat the checks in point 8.
+
+## For Claude Code: texts
+
+1. The owner fills in the Twilio lines of `/etc/custompos.env`. Check that they are filled in without printing them. Set `CUSTOMPOS_TZ` to the shop's
+   time zone.
+2. On the Twilio number, set "A message comes in" to `https://<address>/v2/twilio/reply`, method POST. If the shop uses a Messaging Service, set
+   it there instead. Delivery reports need no setup.
+3. In the builder, "text customers when ready" and "send it by itself" must both be on. If they were not, change the shop's file and replace it.
+4. Set `CUSTOMPOS_TEXTS=on` and restart the service. Its log says `texts: on`, or says what is missing.
+5. Try it with the owner's own phone. Mark a test order ready, wait two minutes, and check that one text arrives and the order says it was delivered.
+   Reply STOP, and check that a second test order is refused. Reply START, and check that a third arrives. Reply with a question, and check that it
+   shows in the office. Do not call it done until all of these have happened.
+6. To stop all texts at any time, set `CUSTOMPOS_TEXTS=off` and restart the service.

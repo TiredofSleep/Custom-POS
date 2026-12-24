@@ -44,6 +44,7 @@ const AREAS = [
   ['The app a shop runs', 'One file each. `pos.html` is the engine; `builder.html` writes a shop\'s settings into it and hands over the finished file.', /^(pos|builder|migrate)\.html$/],
   ['The facts engine', 'Everything more than one computer shares. Files marked *imported* come from the origin shop and are never edited here.', /^facts\/(?!test\/)/],
   ['The first hub, its backups and payments', 'The original sync hub (whole records) and the programs around it.', /^(hub|hub-replay|backup|backup-verify|check-invariants)\.js$|^payments\//],
+  ['Texts to customers', 'The shop\'s texts, sent by its server through its own Twilio account.', /^texts\//],
   ['The auction pack: pages', 'Open one in a browser; each works on its own.', /^packs\/auction\/.*\.html$/],
   ['The auction pack: libraries', 'Plain rules with no screen, usable from a page or from Node.', /^packs\/auction\/.*\.js$/],
   ['Shared libraries', 'Used by more than one page.', /^packs\/shared\//],

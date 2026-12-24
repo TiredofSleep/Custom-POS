@@ -1,0 +1,10 @@
+# Each night, or as soon as the machine is back on if it was off
+[Unit]
+Description=customPOS nightly copy
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
