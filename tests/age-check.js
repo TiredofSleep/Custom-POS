@@ -1,3 +1,4 @@
+/* @proof @order @audit — an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

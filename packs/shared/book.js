@@ -1,3 +1,4 @@
+/* @crm @storage — the merchant book the three office screens read: this browser's own, or the office hub's last copy; neither ever overwrites the other */
 /* ============================================================================================
    @book @crm @storage — the merchant book (shared lib, unit A8): ONE source of truth for the acquisition screens. The CRM (crm.html)
    edits the book; the pipeline (pipeline.html) and the settlement reconciliation (reconcile.html) READ it, so the
@@ -26,25 +27,25 @@
     catch (e) { return null; }
   }
 
-  /* @book — this browser's own book as an array, always (hub or no hub). Missing, garbage or not a list reads as []. */
+  /* @crm — this browser's own book as an array, always (hub or no hub). Missing, garbage or not a list reads as []. */
   function local(s) { var v = read(KEY, s); return Array.isArray(v) ? v : []; }
 
-  /* @book @sync — the office hub connection and its last copy: {url, station, book, notes, owed}, or null when not connected */
+  /* @crm @sync — the office hub connection and its last copy: {url, station, book, notes, owed}, or null when not connected */
   function hub(s) {
     var v = read(HUB_KEY, s);
     return (v && typeof v === "object" && typeof v.url === "string" && typeof v.station === "string" && Array.isArray(v.book)) ? v : null;
   }
-  /* @book @sync — keep the hub's copy (office.js, after a sync); null disconnects, and this browser's own book is back untouched */
+  /* @crm @sync — keep the hub's copy (office.js, after a sync); null disconnects, and this browser's own book is back untouched */
   function setHub(rec, s) {
     s = store(s); if (!s) return false;
     try { if (rec) s.setItem(HUB_KEY, JSON.stringify(rec)); else s.removeItem(HUB_KEY); return true; }
     catch (e) { return false; }
   }
 
-  /* @book — the book the screens show: the hub's copy while connected, else this browser's own. */
+  /* @crm — the book the screens show: the hub's copy while connected, else this browser's own. */
   function load(s) { var h = hub(s); return h ? h.book : local(s); }
 
-  /* @book — save this browser's own book (only ever an array). False when nothing was written: no storage, a full one,
+  /* @crm — save this browser's own book (only ever an array). False when nothing was written: no storage, a full one,
      or a connected hub (its book is changed by facts, so a whole-list save would quietly go nowhere). */
   function save(book, s) {
     s = store(s); if (!s || hub(s)) return false;
@@ -52,7 +53,7 @@
     catch (e) { return false; }
   }
 
-  /* @book — is there a real book to show? A connected hub counts even when it is empty: its book is empty, not a demo. */
+  /* @crm — is there a real book to show? A connected hub counts even when it is empty: its book is empty, not a demo. */
   function has(s) { return !!hub(s) || local(s).length > 0; }
 
   var api = { KEY: KEY, HUB_KEY: HUB_KEY, load: load, local: local, save: save, has: has, hub: hub, setHub: setHub };

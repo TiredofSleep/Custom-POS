@@ -1,3 +1,4 @@
+/* @proof @hub @validate — the hub repairs and logs a record missing its lines at the door, never inside the merge, and refuses a flood of broken ones without changing anything */
 // Stage C1 (shapeGuard at the door): a record can arrive missing a required array (a truncated push, an old
 // client) — later `r.lines.map(...)` throws and a screen dies. The hub fills it at the door, once, on the way
 // in; a flood of repairs (a corrupt bulk push) is refused loudly. The load-bearing assertion is the NEGATIVE

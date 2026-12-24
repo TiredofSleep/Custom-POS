@@ -1,3 +1,4 @@
+/* @proof @tax @delivery — an order is taxed at the shop's own rate until a delivery town is chosen, then at that town's, and switching back restores the shop's */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

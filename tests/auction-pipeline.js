@@ -1,3 +1,4 @@
+/* @proof @auction @pipeline — referrals roll up by stage and source with won volume and conversion; bad records are skipped and counted, never crash the board */
 /* Pipeline roll-up (pack: auction, unit A5): the proofs. Pure Node, no browser.
    The library is packs/shared/pipeline.js: aggregate boarding referrals into stage counts, volume by stage,
    attribution by source, the won total and conversion rate — forgivingly (skip + count bad records, never throw).

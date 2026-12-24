@@ -1,4 +1,4 @@
-/* @proof — the switch wizard (migrate.html) over the import core (packs/shared/import.js).
+/* @proof @import — the switch wizard (migrate.html) over the import core (packs/shared/import.js).
    Proves the real user path: paste a CSV whose columns are named like a DIFFERENT system, see them auto-mapped,
    adjust a mapping and watch the preview change, import a second entity, then build a data bundle that carries clean
    customPOS records (dollar prices). Negative guards: the preview/bundle must be non-empty where expected, a dropped

@@ -1,3 +1,4 @@
+/* @proof @price @order — a by-weight item asks for the amount and rings unit price times weight rounded to the cent; a zero amount adds no line, fixed prices ring flat */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

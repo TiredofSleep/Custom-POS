@@ -1,3 +1,4 @@
+/* @proof @builder @station — moving a workstation earlier in the builder changes its place in the generated flow, all the way to the front */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

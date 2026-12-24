@@ -1,3 +1,4 @@
+/* @proof @store @portal — an order belongs to the device's store and the customer keeps it; drop-store orders say where they are assembled, and the tracker shows no prices */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

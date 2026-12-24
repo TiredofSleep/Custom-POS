@@ -1,3 +1,4 @@
+/* @proof @startup @settings — the first-visit branding prompt never blocks the app; skip and apply both dismiss it for good, and apply saves the brand color */
 // First-run prompt: the very first screen invites a shop to make it theirs (logo + brand color) — but it's
 // OPTIONAL and skippable, and never blocks the app. This proves it appears once, that Skip and Apply both
 // dismiss it (and Apply saves the brand color), and that it stays gone after.

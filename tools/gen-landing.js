@@ -1,3 +1,4 @@
+/* @website @seo @build — writes the public page for each trade; add a trade to the list and run it again */
 /* gen-landing.js — generate per-trade SEO landing pages into the repo root.
    Run: node tools/gen-landing.js   (also run by the Pages workflow so they stay fresh)
    Each page targets "<trade> POS" search intent and links straight into the builder
@@ -75,6 +76,7 @@ const TRADES = [
       ['Your data, secured','Local-first, exportable, nothing held hostage.']] },
 ];
 
+/* @website @seo — what search engines read about one trade's page */
 function ld(t){
   return JSON.stringify([
     { "@context":"https://schema.org","@type":"SoftwareApplication",
@@ -131,10 +133,12 @@ function extraSection(t){
 `;
 }
 
+/* @website @render — one trade's whole page */
 function page(t){
   const feats = t.feats.map(f=>`<div class="card"><h3>${f[0]}</h3><p>${f[1]}</p></div>`).join('\n    ');
   const others = TRADES.filter(x=>x.slug!==t.slug).map(x=>`<a class="pill" href="${x.slug}.html">${x.name}</a>`).join('');
   return `<!doctype html>
+<!-- @website @seo — the public page for one trade (${t.name}), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there -->
 <html lang="en">
 <head>
 <meta charset="utf-8">

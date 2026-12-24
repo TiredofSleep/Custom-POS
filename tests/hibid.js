@@ -1,3 +1,4 @@
+/* @proof @auction @import — lot CSVs from any system map themselves, rows with no lot number are skipped, many stations' lots merge, and duplicates are flagged before upload */
 /* HiBid / Auction Flex interchange (auction pack): the proofs. Pure Node, no browser.
    The library is packs/auction/hibid.js — the bridge that lets an auctioneer keep ONE paid HiBid upload account and
    feed it from unlimited free customPOS workstations. Headline guards: P1 (a real CSV parser), P2 (foreign lot

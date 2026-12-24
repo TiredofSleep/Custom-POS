@@ -1,3 +1,4 @@
+/* @proof @mirror @hub — station and hub share one byte-identical fingerprint, so silent drift is named by collection and healed even when revision numbers agree */
 // Stage D1 (the mirror): delta sync trusts `rev`, but a dropped push or a bug can leave two stations silently
 // out of agreement with their rev counters still looking fine. Each station fingerprints its keyed collections
 // (order-independent) and the hub NAMES which disagree; a heal is a full re-pull of the named collection. The

@@ -1,3 +1,4 @@
+/* @proof @money @sms — a deposit is taken at intake, the ready text carries what is still owed, and the staff board shows the balance due */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

@@ -1,3 +1,4 @@
+/* @proof @screen @error — every station screen is drawn against one rich, realistic shop, and none may throw or leave anything in the crash reporter */
 // Stage D3 (render every screen against REAL, seeded data): the gate that catches "passes every other gate and
 // still dies on the real data." Per-feature tests render one screen against the data that feature makes; this
 // seeds ONE rich shop — a paid order with a customer, tenders and change; a live order; a booking; a route stop;

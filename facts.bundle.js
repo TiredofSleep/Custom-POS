@@ -3161,7 +3161,7 @@ function staffNow(master, staged) {
    the tablet's order, not the order made, so it is never told as outranked — as at the shop */
 function outrankedTell(e, staff, bundle) { return (bundle && bundle.lost > 0) ? null : AGG.outrankedAlert(memo.facts, e, staff); }
 
-/* the shop's list of facts its hub PIN-checks decides which of these need a pass, so the two can never disagree */
+/* @fact @permission — the shop's list of facts its hub PIN-checks decides which of these need a pass, so the two can never disagree */
 const pinned = function (t) { return S.PIN_CHECKED.indexOf(t) >= 0; };
 const STAFF = defineModule({
   name: 'staff', version: 3, layer: 'core',
@@ -3199,6 +3199,7 @@ __def("modules/timeclock.js", {"./define":"modules/define.js","../aggregates/tim
 const { defineModule } = require('./define');
 const TC = require('../aggregates/timeclock');
 
+/* @fact @validate — a real moment in milliseconds */
 const isMs = function (v) { return typeof v === 'number' && Number.isFinite(v) && v > 0; };
 /* @facts @timeclock — why a break fact is malformed, or null */
 function vBreak(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.shiftId !== 'string' || !p.shiftId) return 'a break names its shift'; return isMs(p.at) ? null : 'at is a real time'; }
@@ -3360,6 +3361,7 @@ function blank(lotId, at) { return { lotId: lotId, lotNo: '', title: '', descrip
    lot.withdraw / lot.restore (latest of the two wins), never by a lot.set, so a late edit cannot bring a lot back by accident. */
 const INC = {
   init: function () { return { byId: new Map(), order: [] }; },
+  /* @fact @fold @auction — one fact onto the lots: set field by field, withdraw, restore; nothing is ever removed */
   step: function (s, e) {
     const p = e.payload || {};
     let x = s.byId.get(p.lotId);
@@ -3464,7 +3466,7 @@ function vStage(p) {
 /* @facts @crm @validate — a merchant.note's shape: words, 1..2000 characters */
 function vNote(p) { return common(p, ['text']) || (isStr(p.text, 2000) ? null : 'text is a note of 1..2000 characters'); }
 
-/* @facts @crm @match — a name as the settlement statement matches it (identical to nameKey in packs/shared/reconcile.js) */
+/* @facts @crm @reconcile — a name as the settlement statement matches it (identical to nameKey in packs/shared/reconcile.js) */
 function nameKey(s) { return String(s || '').toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim(); }
 /* @facts @crm @fold — when a fact happened, as an ISO date: its own `when`, or the moment it was recorded */
 function whenOf(e) { const w = e.payload && e.payload.when; return new Date(w != null ? w : e.at).toISOString(); }
@@ -3472,6 +3474,7 @@ function whenOf(e) { const w = e.payload && e.payload.when; return new Date(w !=
 /* @facts @crm @fold — the book from the facts, one fact at a time, in the engine's one order */
 const INC = {
   init: function () { return { byId: new Map(), order: [] }; },
+  /* @fact @fold @crm — one fact onto the book: a field set, a stage move, a note; a move to the stage it is already in says nothing */
   step: function (s, e) {
     const p = e.payload || {}, when = whenOf(e);
     let x = s.byId.get(p.merchantId);

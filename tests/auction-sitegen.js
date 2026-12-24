@@ -1,3 +1,4 @@
+/* @proof @auction @seo — each lot becomes a crawlable page at a stable address, a sold lot stays up as sold and in the sitemap, and hostile lot text cannot break out as script */
 /* Static site generator (auction pack): the proofs. Pure Node, no browser.
    The library is packs/auction/sitegen.js — it turns a site's feed into REAL, crawlable static pages so an
    auctioneer's lots are indexed by Google (the SEO precondition for the open-network flywheel). Headline guards:

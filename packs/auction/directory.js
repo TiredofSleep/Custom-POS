@@ -1,3 +1,4 @@
+/* @website @auction — the public list of auction sites that link to each other, so each one lifts the others in search */
 /* ============================================================================================
    Network directory (auction pack) — the light hub that links the sites together (the "webring").
 
@@ -21,20 +22,27 @@
   var DIRECTORY = "custompos-auction-directory", VERSION = "0.1";
   var WELL_KNOWN = "/.well-known/custompos-auction.json";
 
+  /* @website @error — a refusal, with the field it is about */
   function DirectoryError(message, path) { this.name = "DirectoryError"; this.message = message; this.path = path; this.code = "DIRECTORY_REFUSED"; }
   DirectoryError.prototype = Object.create(Error.prototype);
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — a web address; nothing else may become a link */
   function isHttpUrl(v) { return isStr(v) && /^https?:\/\/[^\s]+$/.test(v); }
+  /* @website @parse — the site a web address belongs to, or null */
   function hostOf(url) { try { return new URL(url).host.toLowerCase(); } catch (e) { return null; } }
+  /* @parse — a web address without its trailing slashes */
   function trimEnd(u) { return String(u || "").replace(/\/+$/, ""); }
+  /* @render — text made safe to put inside a page */
   function escHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  /* @website @feed — where a site's feed is when it does not say otherwise */
   function defaultFeedUrl(url) { return trimEnd(url) + WELL_KNOWN; }
 
-  /* @build — make OUR OWN directory doc from a list of sites. STRICT: a malformed site throws (caught before we
+  /* @website @build — make OUR OWN directory doc from a list of sites. STRICT: a malformed site throws (caught before we
      publish). feedUrl defaults to the site's well-known path; duplicate hosts are refused. */
   function buildDirectory(sites, opts) {
     opts = opts || {};
@@ -77,18 +85,19 @@
     return { ok: problems.length === 0, problems: problems, sites: sites };
   }
 
+  /* @website @parse — the list of sites from a whole directory or from a bare list */
   function sitesOf(dirOrSites) {
     if (Array.isArray(dirOrSites)) return dirOrSites;
     if (dirOrSites && Array.isArray(dirOrSites.sites)) return dirOrSites.sites;
     return [];
   }
 
-  /* @feeds — the feed URLs a cross-site discovery page should load. Ties the directory to discover.html. */
+  /* @website @feed — the feed URLs a cross-site discovery page should load. Ties the directory to discover.html. */
   function feedUrls(dirOrSites) {
     return sitesOf(dirOrSites).map(function (s) { return s.feedUrl || defaultFeedUrl(s.url); });
   }
 
-  /* @related — pick the peers THIS site should cross-link to. Excludes self (by host). Ranks: verified first, then
+  /* @website — pick the peers THIS site should cross-link to. Excludes self (by host). Ranks: verified first, then
      same category as self, then same region, then by name — deterministic, so the link graph is stable. `self` is a
      url or host; opts.category / opts.region bias the match; opts.limit caps the list (default 6). */
   function relatedTo(dirOrSites, self, opts) {

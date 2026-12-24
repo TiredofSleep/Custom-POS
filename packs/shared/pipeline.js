@@ -1,3 +1,4 @@
+/* @pipeline @report — every merchant rolled up for the office: how many at each stage, how much card volume, and where they came from */
 /* ============================================================================================
    Pipeline roll-up (shared lib, unit A5) — aggregate boarding referrals (from lead.js) into the deal-flow
    picture the processing partner never builds for themselves: how many merchants are in each stage, how much
@@ -15,16 +16,18 @@
   var WON = { boarded: 1, live: 1 };          /* a merchant that is (or is about to be) processing = revenue */
   var ACTIVE = { new: 1, submitted: 1 };       /* still in flight */
 
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
 
-  /* a record is usable if it carries a whole-cents monthly forecast and a status string. */
+  /* @pipeline @validate — a record is usable if it carries a whole-cents monthly forecast and a status string. */
   function usable(r) {
     return r && typeof r === "object" && r.volume && isInt(r.volume.monthlyCardVolumeCents) && r.volume.monthlyCardVolumeCents >= 0
       && isStr(r.status) && r.status.length > 0;
   }
 
-  /* @summarize — roll a list of referrals into stage counts, volume by stage, attribution by source, the won
+  /* @pipeline @report — roll a list of referrals into stage counts, volume by stage, attribution by source, the won
      total and the conversion rate. Never throws; unusable records are skipped and counted in `dropped`. */
   function summarize(leads) {
     var byStage = {}, bySource = {}, dropped = 0, count = 0;
@@ -57,7 +60,7 @@
     };
   }
 
-  /* @toSend — the actionable slice: the new referrals not yet handed to the partner, newest-volume first. */
+  /* @pipeline — the actionable slice: the new referrals not yet handed to the partner, newest-volume first. */
   function toSend(leads) {
     return (Array.isArray(leads) ? leads : []).filter(function (r) { return usable(r) && r.status === "new"; })
       .sort(function (x, y) { return y.volume.monthlyCardVolumeCents - x.volume.monthlyCardVolumeCents; });

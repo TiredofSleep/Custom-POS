@@ -1,3 +1,4 @@
+/* @proof @error @hub — a screen crash reaches the hub's crash log but never the synced data; a repeated fault counts once and a storm of faults is capped */
 // Stage D4 (crash reporter): a station that throws on load is otherwise SILENT — a blank screen and a driver
 // who says "it's broken." The reporter captures window.onerror + unhandledrejection, DEDUPES by fault (a render
 // that throws on every 3s poll is ONE fault, not 400), CAPS per page-load, and batches to a hub endpoint

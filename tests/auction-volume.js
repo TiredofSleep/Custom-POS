@@ -1,3 +1,4 @@
+/* @proof @auction @money — the card-volume forecast matches hand-worked figures and shows its assumptions; it refuses to invent a sales cadence from a single sale */
 /* Volume estimator (pack: auction, unit A3): the proofs. Pure Node, no browser.
    The library is packs/shared/volume.js: a site's sales -> estimated monthly/annual CARD-PROCESSING VOLUME, the
    number a processing partner underwrites on.

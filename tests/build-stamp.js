@@ -1,3 +1,4 @@
+/* @proof @build @builder — every download carries its engine version and build details in the page and its guide file, and the running POS shows the version at setup */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

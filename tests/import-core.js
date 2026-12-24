@@ -1,3 +1,4 @@
+/* @proof @import @switch — another system's export maps its own columns and coerces its values; rows missing a required field are skipped, repeats merge, and mess never throws */
 /* Import / migration core (shared lib): the proofs. Pure Node, no browser.
    The library is packs/shared/import.js: parse a merchant's CSV export from any system, auto-map its columns to
    customPOS fields, and normalize + validate into clean records so they can switch. Headline guards: P1 (a real CSV

@@ -1,3 +1,4 @@
+/* @proof @website @seo — the showcase page's links, FAQ data and figures hold true, it stays readable on a phone, and planted private data trips its privacy guard */
 /* claude-spotlight.js — the "Built with Claude" page (built-with-claude.html) and its spotlight band on the home page
    tell the truth, link only to things that exist, and carry nothing private.
    1. The page loads over http with 0 console / page errors; title, description, canonical, OG/Twitter and a WebPage

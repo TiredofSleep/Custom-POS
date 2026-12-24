@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* @seo @publish — tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now
+/* @seo @website — tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now
    instead of whenever they next crawl. The key is PUBLIC by design: IndexNow proves you own the site by fetching
    https://<host>/<key>.txt, which the Pages workflow publishes. Google does not use IndexNow (it reads the sitemap and
    Search Console's "Request indexing"), so this is the Bing side of getting found.
@@ -20,7 +20,7 @@ function urlsToSend(argv) {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1].trim());
 }
 
-/* @seo @publish — one POST to the shared IndexNow endpoint; any participating engine shares it with the others */
+/* @seo @website — one POST to the shared IndexNow endpoint; any participating engine shares it with the others */
 function send(urlList) {
   const body = JSON.stringify({ host: HOST, key: KEY, keyLocation: 'https://' + HOST + '/' + KEY + '.txt', urlList });
   return new Promise((resolve, reject) => {

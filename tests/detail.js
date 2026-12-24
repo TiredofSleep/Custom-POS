@@ -1,3 +1,4 @@
+/* @proof @detail @garment — a quick drop holds only a piece count until the detail bench itemizes it; each piece gets its price and tag, then the order moves on to assembly */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

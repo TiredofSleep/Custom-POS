@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @auction @money @report — settlement sheet: type in a sale's lots and get buyer invoices and consignor statements with the math shown; nothing is saved -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -101,7 +102,9 @@
 
   // ---------- lot rows ----------
   var CLASSES = ["general","farm","titled","other"], CHANNELS = ["floor","online","phone","absentee"];
+  /* @render @auction — builds the choices for a lot's tax class or bidding channel with the current one selected */
   function opt(list, sel){ return list.map(function(v){ return '<option'+(v===sel?' selected':'')+'>'+v+'</option>'; }).join(''); }
+  /* @auction @input — adds one lot line to the entry table; its values go into the HTML unescaped, so pass only the built-in examples or nothing */
   function addRow(d){ d = d || {};
     var tr = document.createElement("tr");
     tr.innerHTML =
@@ -127,10 +130,14 @@
   ].forEach(addRow);
 
   // ---------- read the form ----------
+  /* @money @parse — typed dollars to whole cents; anything not a number stops the settlement and names the field */
   function dollarsToCents(v, path){ var n = Number(v); if(!(n===n) || !isFinite(n)) throw new F.FeeMathError("not a number", path); return Math.round(n*100); }
+  /* @money @parse — typed percent to basis points for premium and commission; text that is not a number stops the settlement */
   function pctToBp(v, path){ var n = Number(v); if(!(n===n)) throw new F.FeeMathError("not a number", path); return Math.round(n*100); }
+  /* @tax @parse — typed percent to thousandths of a percent, the finer unit the fee math uses for sales tax */
   function pctToMilli(v, path){ var n = Number(v); if(!(n===n)) throw new F.FeeMathError("not a number", path); return Math.round(n*1000); }
 
+  /* @auction @input @parse — reads the lot table into cents, skipping blank rows; a missing buyer or consignor is grouped as unassigned */
   function readLots(){
     var rows = [].slice.call($("lotsBody").children), out = [];
     rows.forEach(function(tr, i){
@@ -150,6 +157,7 @@
     });
     return out;
   }
+  /* @auction @settings @parse — reads the sale-wide rates, lot fee and premium-taxed choice in the units the fee math wants; the date defaults to today */
   function setup(){
     return {
       saleDate: $("saleDate").value || new Date().toISOString().slice(0,10),
@@ -161,6 +169,7 @@
       premiumTaxed: $("premiumTaxed").checked
     };
   }
+  /* @auction @tax @money — turns the form into fee-math terms: one flat premium per channel, farm and titled lots exempt, tax rounded once per invoice */
   function termsFor(s){
     return { v:1,
       premium:{ floor:{ brackets:[{uptoCents:null, bp:s.floorBp}] }, online:{ brackets:[{uptoCents:null, bp:s.onlineBp}] } },
@@ -169,8 +178,10 @@
   }
 
   // ---------- compute ----------
+  /* @auction @report — gathers lots by buyer or by consignor, the two ways one sale is settled */
   function groupBy(arr, key){ var m={}; arr.forEach(function(x){ (m[x[key]] = m[x[key]] || []).push(x); }); return m; }
 
+  /* @auction @money @fold — settles the sale through the shared fee math, one invoice per buyer and one statement per consignor; assumes every buyer paid */
   function compute(){
     $("computeErr").textContent = ""; $("results").innerHTML = "";
     var s, lots, terms;
@@ -198,9 +209,12 @@
     render(invoices, statements);
   }
 
+  /* @render @money — one label-and-amount line in an invoice or statement; the label goes in unescaped, so only fixed text is passed */
   function line(label, cents, cls){ return '<div class="line"><span>'+label+'</span><b class="'+(cls||'')+'">'+fmt(cents)+'</b></div>'; }
+  /* @money @render — unused leftover that returns the cents it was given; amounts are formatted by the shared fee math instead */
   function money(el, cents){ return cents; }
 
+  /* @screen @report @money — draws the results: sale totals, each buyer's amount due, and each consignor's net with the working behind it */
   function render(invoices, statements){
     var out = [], H = 0, P = 0, T = 0, GT = 0, HC = 0, NET = 0;
     Object.keys(invoices).forEach(function(b){ var iv=invoices[b]; H+=iv.hammerCents; P+=iv.premiumCents; T+=iv.taxCents; GT+=iv.totalCents; });
@@ -238,6 +252,7 @@
 
     $("results").innerHTML = out.join("");
   }
+  /* @render @auction — escapes typed names and math text, quotes included, before they go into the results */
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]; }); }
 
   $("compute").onclick = compute;

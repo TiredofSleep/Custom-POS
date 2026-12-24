@@ -1,3 +1,4 @@
+/* @proof @employee @report — a worker files an injury report or sends a panic alert from the shift screen; the manager's report counts them open until acknowledged */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

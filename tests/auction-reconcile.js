@@ -1,3 +1,4 @@
+/* @proof @auction @reconcile — only a recent matching settlement marks a site verified, never its own claim; the residual is read off the statement and a missing merchant is flagged */
 /* Reconciliation (pack: auction, unit A6): the proofs. Pure Node, no browser.
    The library is packs/shared/reconcile.js: read settlement records, set `verified` STRICTLY from them, record
    measured volume, advance the stage, and report variance.

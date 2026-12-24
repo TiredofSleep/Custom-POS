@@ -1,3 +1,4 @@
+/* @proof @builder @build — pick a trade, name it, build: the download is the engine plus that flow, a guide file is written for the business, and the live preview really runs */
 const { chromium } = require('playwright-core');
 const http = require('http');
 const fs = require('fs');

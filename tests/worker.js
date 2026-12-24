@@ -1,3 +1,4 @@
+/* @proof @employee @schedule — behind a PIN, a worker sees their own week, claims a shift a co-worker offered, and asks for a day off without a manager's screen */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

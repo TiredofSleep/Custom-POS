@@ -1,3 +1,4 @@
+/* @proof @employee — a shout-out sent from one worker's portal shows on the teammate's portal and greets them when they clock in */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

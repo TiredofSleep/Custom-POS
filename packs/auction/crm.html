@@ -112,7 +112,7 @@
 <script src="../shared/office.js"></script>
 <script>
 "use strict";
-/* @crm @lookup — an element by its id */
+/* @crm @search — an element by its id */
 var $ = function(id){ return document.getElementById(id); };
 /* @crm @render — text made safe to put in the page */
 var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML.replace(/"/g,"&quot;"); };
@@ -124,7 +124,7 @@ var STAGES = HubCRM.STAGES, WON = HubPipeline.WON;
 
 /* ===== THE BOOK: this browser's own, or the office hub's (book.js decides which) ===== */
 var book = [];
-/* @crm @book — read the current book */
+/* @crm — read the current book */
 function load(){ book = HubBook.load(); }
 /* @crm @sync — is this browser connected to an office hub? */
 function shared(){ return !!HubBook.hub(); }
@@ -145,7 +145,7 @@ function seedIfEmpty(){
   });
   HubBook.save(book);
 }
-/* @crm @add — a new merchant's record from the form's values (the lead.js shape). No website typed = none, never an invented one */
+/* @crm — a new merchant's record from the form's values (the lead.js shape). No website typed = none, never an invented one */
 function mkRecord(name, vertical, monthlyCents, source, site){
   site = String(site||"").trim(); if(site && !/^https?:\/\//i.test(site)) site = "https://"+site;
   return { business:{ name:name, vertical:vertical, email:"", siteUrl:site, location:"" },
@@ -154,20 +154,20 @@ function mkRecord(name, vertical, monthlyCents, source, site){
 }
 
 /* ===== THE THREE CHANGES: each saves to the book in use — one fact on the hub, or this browser's own list ===== */
-/* @crm @add @fact — put a merchant in the book; returns its id */
+/* @crm @fact — put a merchant in the book; returns its id */
 function addMerchant(name, vertical, cents, source, site){
   var r = mkRecord(name, vertical, cents, source, site), id = HubCRM.mint();
   if(shared()) HubOffice.record("merchant.set", id, { set:{ name:name, vertical:vertical, monthlyCardVolumeCents:cents, cardSharePct:85, source:r.attribution.source, partner:r.referralPartner.name, siteUrl:r.business.siteUrl } });
   else { HubCRM.add(book, r, { id:id }); HubBook.save(book); }
   load(); renderAll(); return id;
 }
-/* @crm @stage @fact — move a merchant in the funnel (to where it already is: nothing happens) */
+/* @crm @pipeline @fact — move a merchant in the funnel (to where it already is: nothing happens) */
 function moveMerchant(id, stage){
   if(shared()){ var r = HubCRM.get(book, id); if(r && r.status !== stage) HubOffice.record("merchant.stage", id, { to:stage }); }
   else { HubCRM.setStage(book, id, stage); HubBook.save(book); }
   load(); renderAll();
 }
-/* @crm @note @fact — write a dated note on a merchant */
+/* @crm @trail @fact — write a dated note on a merchant */
 function noteMerchant(id, text){
   if(shared()) HubOffice.record("merchant.note", id, { text:text });
   else { HubCRM.addNote(book, id, text); HubBook.save(book); }
@@ -177,7 +177,7 @@ function noteMerchant(id, text){
 function attempt(fn){ $("listMsg").textContent = ""; try{ fn(); return true; }catch(e){ load(); renderAll(); $("listMsg").textContent = "Not saved: " + e.message; return false; } }
 
 /* ===== WHAT THE SCREEN SHOWS ===== */
-/* @crm @render @kpi — the four tiles, computed from this same book by pipeline.js */
+/* @crm @render @report — the four tiles, computed from this same book by pipeline.js */
 function renderKpis(){
   var S = HubPipeline.summarize(book);
   var tiles = [
@@ -189,7 +189,7 @@ function renderKpis(){
   $("kpis").innerHTML = tiles.map(function(t){ return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>'; }).join("");
 }
 
-/* @crm @render @history — one line of a merchant's trail (on a shared book, with the computer it was written on) */
+/* @crm @render @trail — one line of a merchant's trail (on a shared book, with the computer it was written on) */
 function trailLine(e){
   var when = String(e.at||"").slice(0,10), by = e.by ? ' <span style="opacity:.7">· '+esc(e.by)+'</span>' : '';
   if(e.kind==="stage") return '<div>'+when+' — moved '+esc(e.from)+' → '+esc(e.to)+(e.note?' ('+esc(e.note)+')':'')+by+'</div>';

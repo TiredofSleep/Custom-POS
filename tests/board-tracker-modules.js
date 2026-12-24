@@ -1,3 +1,4 @@
+/* @proof @portal @module — the staff board shows where an order is while the customer tracker shows no prices, modifiers or station names; stations switch on their modules */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

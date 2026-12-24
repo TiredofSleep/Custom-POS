@@ -1,3 +1,4 @@
+/* @proof @report — the report opens with one plain-language verdict that joins sales, margin and labor share, right for a known good day */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

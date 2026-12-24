@@ -1,3 +1,4 @@
+/* @proof @sync @delta — a fresh device pulls everything, a caught-up one only the record that changed, and a pull never wipes the device's own local punches */
 // Stage B1 (engine half): a station must PULL only what moved since the rev it holds, and MERGE it in — not
 // re-download and overwrite the whole shop every 3s. This test watches the actual wire: a fresh device
 // bootstraps with `?since=0` (the whole set), then a caught-up device that polls again asks `?since=<rev>`

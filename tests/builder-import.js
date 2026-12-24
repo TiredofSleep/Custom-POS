@@ -1,4 +1,4 @@
-/* @proof — the builder's "Bring your data" step (builder.html) wired to the shared import core (HubImport),
+/* @proof @builder @import — the builder's "Bring your data" step (builder.html) wired to the shared import core (HubImport),
    plus the engine's first-run customer seed (pos.html seedFirstRun + window.CUSTOMPOS_SEED).
 
    Proves the real switch path end to end: pick a trade, open "Bring data from another POS", paste CSVs whose

@@ -1,3 +1,4 @@
+/* @proof @hub @merge — the newer edit wins and a stale push is refused; new records are added, customers match by phone, and the order counter keeps the highest */
 // Pure-Node unit test for the hub's conflict resolution (no browser). Verifies version-aware last-write-wins.
 const { merge } = require('../hub.js');
 let ok = true;

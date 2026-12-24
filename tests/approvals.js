@@ -1,3 +1,4 @@
+/* @proof @permission @refund — a refund stays blocked on a staff PIN and goes through on an owner PIN, and the audit log says who approved what */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

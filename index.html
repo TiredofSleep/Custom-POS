@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @website @seo — the public home page: what the project is, the trades it covers, and links into the builder and demo -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -333,7 +334,9 @@
 <script>(function(){
   var btn=document.getElementById('themeToggle'); if(!btn) return;
   var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: light)');
+  /* @website @screen — the theme in effect: the visitor's saved choice first, then their device setting, else dark */
   function cur(){ return document.documentElement.getAttribute('data-theme') || (mq&&mq.matches?'light':'dark'); }
+  /* @website @render — sets the theme button's picture and spoken label to the theme it will switch to */
   function paint(){ var d=cur()==='dark'; btn.textContent=d?'☀️':'🌙'; btn.setAttribute('aria-label', d?'Switch to light theme':'Switch to dark theme'); btn.setAttribute('title', d?'Switch to light':'Switch to dark'); }
   paint();
   btn.addEventListener('click', function(){ var next=cur()==='dark'?'light':'dark'; document.documentElement.setAttribute('data-theme',next); try{ localStorage.setItem('cpos_theme',next); }catch(e){} paint(); });

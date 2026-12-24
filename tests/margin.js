@@ -1,3 +1,4 @@
+/* @proof @report @money — items with a cost give the report a margin card: cost of goods, gross profit and margin, matched to hand-worked figures */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

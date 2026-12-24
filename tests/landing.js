@@ -1,3 +1,4 @@
+/* @proof @website — the home page states the pitch, the cost and the trust answers, its buttons lead to the builder and the demo, and it fits a phone */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'index.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

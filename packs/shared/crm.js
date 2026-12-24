@@ -1,3 +1,4 @@
+/* @crm @office — the merchant record and the only ways to change it: add, move through the stages with a dated history, note, search */
 /* ============================================================================================
    Merchant CRM (shared lib, unit A7) — the system of record for the acquisition side: a BOOK of merchants, each
    carried from first contact through the boarding funnel, with a dated activity trail. lead.js makes one routeable
@@ -27,19 +28,26 @@
   var STAGES = ["new", "submitted", "boarded", "live", "declined"];   /* identical to HubPipeline.STAGES */
   var STAGE_OK = {}; STAGES.forEach(function (s) { STAGE_OK[s] = 1; });
 
+  /* @crm @error — a refusal, with the field it is about */
   function CrmError(message, path) { this.name = "CrmError"; this.message = message; this.path = path; this.code = "CRM_REFUSED"; }
   CrmError.prototype = Object.create(Error.prototype);
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — text with something in it */
   function nonEmpty(v) { return isStr(v) && v.trim().length > 0; }
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @clock — this moment, as stored in the history */
   function nowIso() { return new Date().toISOString(); }
+  /* @crm @clock — the date the caller gave, or now */
   function at(opts) { return (opts && nonEmpty(opts.at)) ? String(opts.at).trim() : nowIso(); }
 
   var _seq = 0;
-  /* a stable, unique merchant id. Caller may pass its own via opts.id (e.g. to key off an existing record). */
+  /* @crm @identity — a stable, unique merchant id. Caller may pass its own via opts.id (e.g. to key off an existing record). */
   function mint() { _seq = (_seq + 1) % 1000000; return "m_" + Date.now().toString(36) + "_" + _seq.toString(36) + Math.random().toString(36).slice(2, 6); }
 
+  /* @crm @validate — why a record cannot go in the book, in words, or null */
   function recordProblem(lead) {
     if (!lead || typeof lead !== "object") return "a merchant record is required";
     if (!lead.business || !nonEmpty(lead.business.name)) return "business.name is required";
@@ -47,13 +55,14 @@
     return null;
   }
 
+  /* @crm @search — the live record (not a copy) by id, or null */
   function getRec(book, id) {
     if (!Array.isArray(book) || !nonEmpty(id)) return null;
     for (var i = 0; i < book.length; i++) { if (book[i] && book[i].id === id) return book[i]; }
     return null;
   }
 
-  /* @add — put a merchant into the book (STRICT). Mints a stable id (unless one is given), defaults the stage to
+  /* @crm — put a merchant into the book (STRICT). Mints a stable id (unless one is given), defaults the stage to
      "new" unless it is already a valid stage, and opens the activity trail with a dated "created" entry. Mutates and
      returns the stored record. Refuses a record with no business name or no whole-cents volume. */
   function add(book, lead, opts) {
@@ -72,7 +81,7 @@
     return rec;
   }
 
-  /* @setStage — move a merchant to a new stage (STRICT), appending a dated history entry {from,to,note}. Moving to
+  /* @crm @pipeline — move a merchant to a new stage (STRICT), appending a dated history entry {from,to,note}. Moving to
      the stage it is already in is a no-op (returns the record unchanged, no activity added). Refuses an unknown
      stage or an id not in the book — the stage vocabulary is the pipeline's, and a typo must not invent a stage. */
   function setStage(book, id, stage, opts) {
@@ -88,7 +97,7 @@
     return rec;
   }
 
-  /* @addNote — append a dated note to a merchant's activity trail (STRICT: refuses an empty note or a missing id). */
+  /* @crm @trail — append a dated note to a merchant's activity trail (STRICT: refuses an empty note or a missing id). */
   function addNote(book, id, note, opts) {
     opts = opts || {};
     var rec = getRec(book, id);
@@ -100,17 +109,17 @@
     return rec;
   }
 
-  /* @get — a merchant by id, or null. FORGIVING. */
+  /* @crm @search — a merchant by id, or null. FORGIVING. */
   function get(book, id) { return getRec(book, id); }
 
-  /* @history — a merchant's activity, oldest-first, never throwing (reads a possibly-messy record). */
+  /* @crm @trail — a merchant's activity, oldest-first, never throwing (reads a possibly-messy record). */
   function history(rec) {
     var a = (rec && Array.isArray(rec.activity)) ? rec.activity.slice() : [];
     a.sort(function (x, y) { return String((x && x.at) || "") < String((y && y.at) || "") ? -1 : 1; });
     return a;
   }
 
-  /* @search — filter + rank the book (FORGIVING). `opts.stage` keeps only that stage; a text query matches ALL of
+  /* @crm @search — filter + rank the book (FORGIVING). `opts.stage` keeps only that stage; a text query matches ALL of
      its terms (AND) against name/vertical/source/email/location/contact. Most-recently-updated first. */
   function search(book, query, opts) {
     opts = opts || {};

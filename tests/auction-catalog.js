@@ -1,4 +1,4 @@
-/* @proof — the auction catalog page (packs/auction/catalog.html): the "one paid HiBid account, unlimited free
+/* @proof @auction — the auction catalog page (packs/auction/catalog.html): the "one paid HiBid account, unlimited free
    workstations" workflow, end to end.
 
    Proves the real path: two INDEPENDENT workstations (separate browser contexts = separate localStorage) point at

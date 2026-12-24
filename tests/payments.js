@@ -1,3 +1,4 @@
+/* @proof @card @money — with no processor connected a card sale is recorded as a card tender with no invented approval or card number, and the order still closes */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

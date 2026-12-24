@@ -1,3 +1,4 @@
+<!-- @build @station — the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional -->
 <!--
   customPOS — engine skeleton (v0.4)
   ==================================
@@ -125,8 +126,11 @@
    station). A re-entrancy guard (finally-cleared) means the reporter can never crash inside its own handler. */
 var CRASH = (function(){
   var seen = {}, queue = [], sent = 0, CAP = 25, reporting = false;
+  /* @error — makes the fault signature (message, file, line, column) that lets a repeating crash count as one */
   function sig(e){ return [ (e && e.message) || e, (e && e.source) || '', (e && e.line) || '', (e && e.col) || '' ].join('|'); }
+  /* @error @hub — finds the hub address for crash reports on its own, because it must work before the rest of the engine has loaded */
   function hubUrl(){ try{ var q=new URL(location.href).searchParams.get('hub'); return q || (typeof window!=='undefined'&&window.CUSTOMPOS_HUB) || localStorage.getItem('custompos_hub') || ''; }catch(_){ return ''; } }
+  /* @error @hub — sends each distinct fault once to the hub crash endpoint, capped per page load, and can never throw or re-enter itself */
   function record(e){
     if (reporting) return;                       // never re-enter (a throw inside here would loop)
     reporting = true;
@@ -340,12 +344,14 @@ const MODULES = {
   schedule:{ label:"Staff scheduling",        stationTypes:["schedule"] },
   worker:  { label:"Worker portal",           stationTypes:["worker"] }
 };
+/* @module @station — works out which modules a shop has purely from its station types, so nobody switches modules on by hand */
 function enabledModules(flow){ const types=new Set(flow.stations.map(s=>s.type)); return Object.keys(MODULES).filter(m=>MODULES[m].stationTypes.some(t=>types.has(t))); }
 const STATUS_LABEL = { INPROGRESS:"In progress", READY:"Ready for pickup", PAID:"Ready for pickup", CLOSED:"Picked up" };
 /* Config-driven NAMED LIFECYCLE STAGE for an order (e.g. Received → Detailing → Assembly → Racked → Ready → Picked up).
    Derives from the least-advanced incomplete line's current station, so the order reads as "where the slowest piece is."
    FLOW.lifecycle overrides the labels; FLOW.lifecycle.public overrides the customer-tracker phrasing. No trade code — pure config.
    Falls back to sensible defaults (station labels) when no lifecycle config is present, so every trade benefits. */
+/* @order @station — names where an order is by its least advanced unfinished line; pub gives the customer tracker wording from the flow's lifecycle labels */
 function stageOf(r, pub){
   const base = (FLOW.lifecycle) || {}; const L = (pub && base.public) ? Object.assign({}, base, base.public) : base;
   if(r.undetailed) return L.dropped || "Received — being itemized";
@@ -364,12 +370,17 @@ function stageOf(r, pub){
 /* ============================================================================ ENGINE */
 // A downloaded/built POS injects its single flow before this script runs — then there is no demo picker.
 if(typeof window!=="undefined" && window.CUSTOMPOS_FLOW){ const f=window.CUSTOMPOS_FLOW; FLOWS = {}; FLOWS[f.flowId||"business"] = f; }
+/* @settings @demo — picks which business this page runs: the flow in the link first, then the last one chosen here, then the first available */
 function flowId(){ try{ const u=new URL(location.href).searchParams.get("flow"); if(u&&FLOWS[u]) return u; }catch(e){}   // ?flow=cleaners → a shareable, trade-specific demo link
   const s=localStorage.getItem("custompos_flow"); return (s&&FLOWS[s]) ? s : Object.keys(FLOWS)[0]; }
 let FLOW = FLOWS[flowId()];
+/* @storage — the browser storage key for this business's whole database, one per flow so demos never mix */
 function dkey(){ return "custompos_demo_"+flowId(); }
+/* @storage @station — the storage key that remembers which station this device is */
 function skey(){ return "custompos_station_"+flowId(); }
+/* @storage @employee — the storage key that keeps a worker signed in to the worker portal on their own device */
 function wkey(){ return "custompos_worker_"+flowId(); }   // worker portal: who's signed in on THIS device (personal-device stay-signed-in)
+/* @storage — gives every collection an empty default so older or partial saved data loads without missing lists */
 function dbDefaults(d){ d=d||{}; d.records=d.records||[]; d.seq=d.seq||0; d.customers=d.customers||[]; d.punches=d.punches||[]; d.received=d.received||{}; d.bookings=d.bookings||[]; d.quotes=d.quotes||[]; d.adjustLog=d.adjustLog||[]; d.tables=d.tables||{}; d.turns=d.turns||[]; d.shifts=d.shifts||[]; d.schedule=d.schedule||{}; d.timeoff=d.timeoff||[]; d.incidents=d.incidents||[]; d.kudos=d.kudos||[]; d.ageLog=d.ageLog||[]; d.activity=d.activity||[]; d.expenses=d.expenses||[]; return d; }
 /* PER-COLLECTION MIRROR (Stage B3) — every save also writes each collection under its OWN key (dkey()+"::"+col).
    Two payoffs, both generalized from Ozark's worst failure (a station that opens on an EMPTY shop): (1) a torn
@@ -379,7 +390,9 @@ function dbDefaults(d){ d=d||{}; d.records=d.records||[]; d.seq=d.seq||0; d.cust
    and a mirror is consulted ONLY when the blob itself fails to parse. */
 // A DISTINCT prefix so a mirror key never collides with the blob's own key family — anything that enumerates
 // `custompos_*` keys (a backup/export, a flow switch, a test locating the blob) must not trip over the mirror.
+/* @storage @mirror — the key prefix for the per-collection safety copy, kept distinct so nothing listing the main keys trips over it */
 function mirrorPrefix(){ return "cpmirror::"+dkey()+"::"; }
+/* @mirror @storage @backup — reassembles the shop from its per-collection copies when the main save is corrupt, or returns null if there are no sound records */
 function rebuildFromMirror(){
   try{ if(localStorage.getItem(mirrorPrefix()+"records")===null) return null;   // no mirror -> a genuinely empty shop
     const out={}, pfx=mirrorPrefix();
@@ -388,11 +401,13 @@ function rebuildFromMirror(){
     return Array.isArray(out.records) ? out : null;   // records must be sane or it isn't a shop worth healing to
   }catch(e){ return null; }
 }
+/* @storage @mirror — reads the whole shop from this device, healing from the mirror copies when the main save is missing or damaged */
 function loadDB(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(dkey())); }catch(e){ d=null; }
   if(!d || typeof d!=="object" || !Array.isArray(d.records)) d=rebuildFromMirror();   // heal a corrupt/missing blob
   return dbDefaults(d);
 }
+/* @storage @mirror — writes the whole shop plus a copy of each changed collection, with no time stamping and no hub push; a full disk fails silently */
 function persistDB(db){
   try{ localStorage.setItem(dkey(), JSON.stringify(db)); }catch(e){}     // canonical whole-DB blob (compat + heal source)
   try{ const pfx=mirrorPrefix();                                          // mirror: rewrite only the parts that moved
@@ -451,8 +466,11 @@ const SYNC = {
    clock still supersedes the copy it replaces, and stampScale/stampNewer rank a bare-ms and a hybrid stamp
    on one number line without the 1000x error. */
 let _hlc=0;
+/* @clock @sync — gives an edit stamp that never goes backward, so a station with a wrong wall clock still supersedes the copy it edited */
 function hlcNow(){ _hlc=Math.max(Date.now()*1000, _hlc+1); return _hlc; }
+/* @clock @sync — puts old millisecond stamps and newer hybrid stamps on one scale so they can be compared; must match hub.js */
 function stampScale(t){ t=+t||0; return t<1e15 ? t*1000 : t; }
+/* @clock @sync @merge — decides which of two edits wins in a merge, with a tie going to the first; must match hub.js */
 function stampNewer(a,b){ return stampScale(a)>=stampScale(b); }
 // One-way status law (mirrors hub.js ORDER_RANK): a stale stamp can pick whose fields win, but it can never
 // roll an order's status below what this device already knows — a race the hub also refuses server-side.
@@ -460,6 +478,7 @@ const ORDER_RANK={ INPROGRESS:1, READY:2, PAID:3, CLOSED:4, REFUNDED:5 };
 // The client half of the hub's mergeArr: fold an incoming (delta or full) set into the base keyed by `key`.
 // The base is authoritative for what's PRESENT (absence never deletes — a delta only ever upserts); a record
 // replaces its stored copy only when stampNewer says so; with advanceOnly, a winner's status can't fall.
+/* @merge @sync — folds hub records into the local list: newer stamp wins, absence never deletes, and an order status cannot move backward if advanceOnly */
 function syncMergeArr(base, incoming, key, advanceOnly){
   const by=new Map((base||[]).map(r=>[r[key], r]));
   (incoming||[]).forEach(r=>{ const prev=by.get(r[key]);
@@ -471,9 +490,12 @@ function syncMergeArr(base, incoming, key, advanceOnly){
 // D1 — THE MIRROR. This fingerprint block MUST be byte-identical to the one in hub.js (a fingerprint that means
 // something different on each side would invent drift or hide it); tests/mirror-fingerprint.js gates the bytes.
 /*<<FP>>*/
+/* @mirror @sync — a small fast hash; this block is byte-for-byte the same in the register and the hub */
 function fpHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h;}
+/* @mirror @sync — one short value for a whole collection, the same whatever order it is in */
 function fingerprint(list,key){var a=(list||[]).map(function(r){return String(r&&r[key])+':'+fpHash(JSON.stringify(r));});a.sort();return{n:a.length,hash:fpHash(a.join('|'))};}
 /*<</FP>>*/
+/* @storage @sync @clock — the normal save: stamps every changed order with a new edit time, writes to the device, then pushes to the hub if one is set */
 function saveDB(db){
   // stamp a modification time on any record whose content changed, so hub merge keeps the newer copy
   try{ const prev=JSON.parse(localStorage.getItem(dkey())||"{}"); const norm=r=>JSON.stringify({...r, upd:0});
@@ -490,6 +512,7 @@ let DB = loadDB();
    localStorage flag) and ONLY into a brand-new empty shop, so it never overwrites real data or re-seeds after the
    owner has started working. Deduped by phone (else name), mirroring importCustomersCSV's shape. It is a no-op
    unless a build set CUSTOMPOS_SEED, so every demo/existing download behaves exactly as before. */
+/* @startup @customer @import — loads the customer list baked in by the builder, once per flow and only into an empty shop, so real data is never overwritten */
 function seedFirstRun(){
   try{
     if(typeof window==="undefined" || !window.CUSTOMPOS_SEED) return;
@@ -517,6 +540,7 @@ seedFirstRun();
    config or re-downloading. Saved settings live in DB.settings and OVERLAY the flow's defaults at load (and
    after every save), so the money math and header just read FLOW as before — no per-call lookup, and a reload
    re-applies them. Per-flow (DB is per-flow), logged like any other change. */
+/* @settings @admin — lays the owner's saved settings (name, colour, logo, tax, tips, labor target) over the flow so the rest of the engine just reads FLOW */
 function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(s.bizName) FLOW.branding.name=s.bizName;
     if(s.brandColor) FLOW.branding.brandColor=s.brandColor;
@@ -525,12 +549,17 @@ function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(Array.isArray(s.tipPresets) && FLOW.endpoints.payment){ FLOW.endpoints.payment.tip=Object.assign({}, FLOW.endpoints.payment.tip||{}, {presets:s.tipPresets}); }
     if(s.targetLaborPct!=null){ FLOW.labor=Object.assign({}, FLOW.labor||{}, {targetLaborPct:+s.targetLaborPct}); }
   }catch(e){} }
+/* @settings @admin @log — saves an owner's settings change, applies it at once and logs which settings were touched */
 function saveSettings(patch){ DB=loadDB(); DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
 applySettings();
 
+/* @demo @settings — switches this device to another business, dropping any half-built order and loading that business's own data */
 function setFlow(id){ localStorage.setItem("custompos_flow", id); FLOW=FLOWS[id]; draft=null; pending=null; DB=loadDB(); applySettings(); render(); }
+/* @station — tells which station this device is set up as, or null when it still needs to choose one */
 function boundStation(){ const id=localStorage.getItem(skey()); return FLOW.stations.find(s=>s.id===id)||null; }
+/* @station — makes this device a given station and remembers it across reloads */
 function bindStation(id){ localStorage.setItem(skey(), id); render(); }
+/* @station — forgets this device's station and returns to the picker; behind the change station link */
 function unbind(){ localStorage.removeItem(skey()); render(); }
 
 /* ===================================== MULTI-STORE (optional) =====================================
@@ -539,29 +568,47 @@ function unbind(){ localStorage.removeItem(skey()); render(); }
    store is a DROP store are produced at the PLANT and read "assembled at <plant>". Print routing (Stage 4)
    keys off the ORDER's storeId, never the workstation. Fully inert when a flow has no `stores` — a
    single-store business never sees any of it. Pure data-as-config, no per-trade code. */
+/* @store — the switch for multi-store features: false unless the flow lists stores, so a single shop sees none of it */
 function storesOn(){ return Array.isArray(FLOW.stores) && FLOW.stores.length>0; }
+/* @store — the shop's stores, or an empty list when multi-store is off, so callers need no check */
 function storeList(){ return storesOn() ? FLOW.stores : []; }
+/* @store — finds a store by id, or null when the id is unknown or multi-store is off */
 function storeById(id){ return storeList().find(s=>s.id===id) || null; }
+/* @store — the store's display name, or blank for an unknown store */
 function storeName(id){ const s=storeById(id); return s ? s.name : ""; }
+/* @store — true only for the store flagged as the plant, where drop-store orders are produced */
 function isPlantStore(id){ const s=storeById(id); return !!(s && s.plant); }
+/* @store — the store that does the production work: the one flagged plant, else the first listed, else null */
 function plantStore(){ return storeList().find(s=>s.plant) || storeList()[0] || null; }
+/* @store — the last-resort store for an order when neither the customer nor the device has one */
 function defaultStoreId(){ const p=plantStore(); return p ? p.id : null; }
+/* @store @storage — the storage key that remembers which store this device sits in */
 function stkey(){ return "custompos_store_"+flowId(); }               // which store THIS device is at
+/* @store @station — the store this device is set to, or null if unset or no longer in the store list */
 function homeStore(){ if(!storesOn()) return null; const id=localStorage.getItem(stkey()); return storeById(id) ? id : null; }
+/* @store @station — assigns this device to a store and remembers it; an empty id clears it */
 function setStore(id){ if(id) localStorage.setItem(stkey(), id); else localStorage.removeItem(stkey()); render(); }
+/* @store @order — decides which store owns an order: the customer's store, else this device's store, else the plant */
 function storeForOrder(cust){ return (cust && cust.storeId) || homeStore() || defaultStoreId(); }   // an order's home store
+/* @store @render — draws the store badge on an order card, and nothing for a single-store shop */
 function storeChip(r){ if(!storesOn() || !r.storeId) return ""; const nm=storeName(r.storeId); return nm ? " <span class='pill' title='Store'>🏬 "+nm+"</span>" : ""; }
+/* @floor @render — draws the table badge on an order, and nothing when it has no table */
 function tableChip(r){ return r.tableId ? " <span class='pill' title='Table'>🍽 "+tableLabel(r.tableId)+"</span>" : ""; }
+/* @store @garment — the assembled at plant note for a drop-store order, used on cards and tickets; blank if the order belongs to the plant */
 function assembledAt(r){ if(!storesOn() || !r.storeId) return ""; const p=plantStore(); return (p && r.storeId!==p.id) ? "assembled at "+p.name : ""; }   // a drop-store order is done at the plant
 
 /* ===================================== MONEY MATH ===================================== */
+/* @money — adds up price times quantity before discount and tax, and still counts returned lines */
 function lineSubtotal(r){ return r.lines.reduce((s,l)=> s + l.price*l.qty, 0); }
+/* @money @price — the discount in force, never more than the order's subtotal */
 function recordDiscount(r){ return Math.min(r.discount||0, lineSubtotal(r)); }
+/* @money @tax — says whether shelf prices already contain the tax, which flips how net and total are worked out */
 function taxIncluded(){ return !!(FLOW.endpoints.tax && FLOW.endpoints.tax.included); }
 /* Tax rate for an order. Default is the shop's own (origin) rate. When FLOW.endpoints.tax.zones is configured
    (destination-based sales tax — e.g. a delivery into another town/jurisdiction), an order tagged with a
    taxZone is taxed at that zone's rate instead. General: delivery, a truck that parks in different towns, a
    caterer billing the event's address. Backward-compatible — no zones ⇒ the flat rate, exactly as before. */
+/* @money @tax — the order's tax rate: its delivery zone's rate when zones are set up, else the shop's own rate */
 function orderTaxRate(r){ const t=FLOW.endpoints.tax; if(!t) return 0;
   if(r && r.taxZone && Array.isArray(t.zones)){ const z=t.zones.find(z=>z.name===r.taxZone); if(z) return +z.rate||0; }
   return +t.rate||0; }
@@ -569,11 +616,13 @@ function orderTaxRate(r){ const t=FLOW.endpoints.tax; if(!t) return 0;
    is configured (states that tax categories differently — grocery exempt, prepared food/soda taxed), an item's
    taxClass picks that class's rate; otherwise the order's default (zone-aware) rate applies. Lets a single
    basket mix rates line by line. Backward-compatible — no classes ⇒ every taxable line uses the default rate. */
+/* @money @tax @catalog — the tax rate for one line: zero if non-taxable or a gift card, then the item's tax class, then the order's rate */
 function lineTaxRate(l, r){ const t=FLOW.endpoints.tax; if(!t) return 0;
   if(l.taxable===false || l.category==="giftcard") return 0;
   const it=(FLOW.catalog||[]).find(i=>i.id===l.catId); const cls=(it&&it.taxClass)||l.taxClass;
   if(cls && t.classes && t.classes[cls]!=null) return +t.classes[cls]||0;
   return orderTaxRate(r); }
+/* @money @tax — the order's tax, worked line by line with any discount spread evenly, and pulled out of the price when tax is included */
 function recordTax(r){                                   // per-LINE rate (class/zone aware); non-taxable & gift cards excluded; discount prorated
   const t=FLOW.endpoints.tax; if(!t) return 0;
   const sub=lineSubtotal(r); if(sub<=0) return 0;
@@ -584,15 +633,23 @@ function recordTax(r){                                   // per-LINE rate (class
                : base*rate; });                                        // added on top
   return +tax.toFixed(2);
 }
+/* @money @report — sales excluding tax, tip and charity round-up: the figure the office report builds net sales on */
 function recordNet(r){ return +(lineSubtotal(r) - recordDiscount(r) - (taxIncluded()?recordTax(r):0)).toFixed(2); }   // sales excluding tax
+/* @money — what the customer owes in all: discounted lines, added tax, tip and charity round-up; line returns do not lower it */
 function recordTotal(r){ return +(lineSubtotal(r) - recordDiscount(r) + (taxIncluded()?0:recordTax(r)) + (r.tip||0) + (r.roundUp||0)).toFixed(2); }   // included tax is already inside the price; roundUp = optional charity add-on
 // age-restricted items (tobacco/alcohol/lottery): an item's ageRestricted (true→21, or a number) drives an ID-check gate at checkout
+/* @catalog @validate — the minimum age to buy a line's item, read from the live catalog, or zero when unrestricted */
 function lineAge(l){ const it=FLOW.catalog.find(i=>i.id===l.catId); const a=it&&it.ageRestricted; return a===true?21:(+a||0); }
+/* @order @validate — the strictest age limit among lines not returned, which drives the ID check at checkout */
 function orderAgeReq(r){ return Math.max(0, ...((r.lines||[]).filter(l=>!l.returned).map(lineAge))); }
+/* @money — net money taken on an order: all payments less refunds, since refunds are stored as negative tenders */
 function recordPaid(r){ return (r.tenders||[]).reduce((s,t)=> s + t.amount, 0); }
+/* @money — what is still owed on an order: total less net payments; checkout, tables and the status board read this */
 function recordBalance(r){ return +(recordTotal(r) - recordPaid(r)).toFixed(2); }
+/* @employee @order — the first staff member credited on an order's lines, or null; checkout uses it when a tip is added */
 function firstPerformer(r){ const l=r.lines.find(x=>x.performer); return l?l.performer:null; }
 // refund reverses every original tender back to itself (card → card, cash → cash) and marks the order REFUNDED
+/* @refund @money @ar — reverses every original tender to its own type, lowers the house-account balance, marks REFUNDED and logs it; the caller saves */
 function refundRecord(r){
   (r.tenders||[]).filter(t=>!t.refund).forEach(t=>{ if(t.type==="card" && payAdapter().refund){ payAdapter().refund(t.ref, Math.round(t.amount*100)); } });
   // reversing a house-account charge also credits the customer's balance (A/R)
@@ -602,8 +659,10 @@ function refundRecord(r){
   r.status="REFUNDED"; r.refundedAt=new Date().toISOString().slice(11,16);
   logActivity("refund", "full refund "+money(refunded)+" on #"+r.number+" — "+r.lines.length+" item(s)", r.number, refunded);
 }
+/* @refund @money — value of the lines already returned, before discount and tax, so reports can count only what stayed sold */
 function returnedSubtotal(r){ return (r.lines||[]).filter(l=>l.returned).reduce((s,l)=>s+l.price*l.qty,0); }
 // LINE-LEVEL return: refund selected lines' share of the total to the original tender(s), mark them returned
+/* @refund @money @ar — refunds the chosen lines' share of the total across the original tenders, flags them returned, logs and saves */
 function returnLines(r, lineIds){
   const allSub=lineSubtotal(r); if(allSub<=0) return;
   const retSub=r.lines.filter(l=>lineIds.includes(l.id)).reduce((s,l)=>s+l.price*l.qty,0); if(retSub<=0) return;
@@ -631,13 +690,16 @@ const PAYMENTS = {
     refund(ref, amountCents){ return { status:"refunded", recorded:true, ref:"" }; }  // records the reversal
   }
 };
+/* @card @port — picks the card processor named in the flow, falling back to one that only records the sale and charges nothing */
 function payAdapter(){ const pr=(FLOW.endpoints.payment&&FLOW.endpoints.payment.provider)||"record"; return PAYMENTS[pr]||PAYMENTS.record; }
+/* @card @money — the card payments on an order, leaving out refunds; their count is part of the double-charge key */
 function cardTenders(r){ return (r.tenders||[]).filter(t=>t.type==="card" && !t.refund); }
 /* IDEMPOTENT CARD CHARGE (Stage E3). A double-tapped Pay button or a retried request must never charge twice.
    The guard asks the APPEND-ONLY tender ledger, never a boolean flag (a flag gets rolled back by a merge and
    double-charges anyway): if a card tender already carries this idempotency key, this is a retry — return the
    existing tender WITHOUT charging again. The key is also forwarded to the processor, so the real seam dedups
    on its side too. The record is the source of truth. */
+/* @card @money — charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved */
 function chargeCardOnce(r, payAmt, idemKey){
   const dup=(r.tenders||[]).find(t=>t.idem===idemKey && !t.refund);
   if(dup) return { status:"approved", dedup:true, tender:dup };
@@ -646,32 +708,48 @@ function chargeCardOnce(r, payAmt, idemKey){
     (r.tenders=r.tenders||[]).push(tender); return { status:"approved", tender:tender }; }
   return res || { status:"error" };
 }
+/* @card @receipt — the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card */
 function cardLabel(t){ return t && t.brand ? ("💳 "+t.brand+" ••"+t.last4) : "💳 Card"; }   // real processor gives brand/last4; record-only just says "Card"
 
 /* NOTIFY — the same processor-agnostic shape as payments. With no hub connected the "record" adapter records
    the message so the POS works offline; a hub adapter (Twilio etc.) does the real send server-side. The
    browser never holds an API key. */
 const NOTIFY = { record: { label:"Record only (connect a hub to send)", send(to, body){ return { status:"sent", to, body }; } } };
+/* @sms @port — picks the text sender named in the flow, falling back to one that records the message but sends nothing */
 function notifyAdapter(){ const pr=(FLOW.endpoints.notify&&FLOW.endpoints.notify.provider)||"record"; return NOTIFY[pr]||NOTIFY.record; }
+/* @sms @order — fills the shop's ready-message template with name, order number, shop, status and balance due */
 function composeNotify(r){
   const t=(FLOW.endpoints.notify&&FLOW.endpoints.notify.template)||"Hi {name}, your order #{number} at {biz} is ready.";
   return t.replace(/\{name\}/g, (r.customer&&r.customer.name)||"there").replace(/\{number\}/g, r.number).replace(/\{biz\}/g, FLOW.branding.name).replace(/\{status\}/g, STATUS_LABEL[r.status]||r.status).replace(/\{balance\}/g, money(Math.max(0,recordBalance(r))));
 }
+/* @order @station — true once a line has passed every station on its path */
 function lineComplete(l){ return l.stage >= l.path.length; }
+/* @order @station — true when every line is finished; what allows an order to become READY */
 function allComplete(r){ return r.lines.every(lineComplete); }
 // COURSE PACING: with coursing on, only fired courses reach the line; later courses hold until "fired".
+/* @settings @order — tells whether this shop holds later courses back; off means everything goes to the kitchen at once */
 function coursingOn(){ return !!(FLOW.endpoints && FLOW.endpoints.coursing); }
+/* @order — which course a line belongs to, with first course assumed when none was chosen */
 function courseOf(l){ return l.course||1; }
+/* @order @station — says whether the kitchen may see a line yet: always when coursing is off, else only if its course has been fired */
 function courseReleased(r, l){ return !coursingOn() || courseOf(l) <= (r.firedCourse||1); }
+/* @order @settings — the course's name from the shop's own list, or a plain numbered label */
 function courseLabel(n){ const c=(FLOW.endpoints&&FLOW.endpoints.coursing&&FLOW.endpoints.coursing.labels)||FLOW.courses; return (c&&c[n-1]) || ("Course "+n); }
+/* @order — the highest course number on an order, at least one */
 function maxCourse(r){ return Math.max(1, ...r.lines.map(courseOf)); }
+/* @order — true while an in-progress order still has unfired courses; shows the fire button */
 function heldCourses(r){ return coursingOn() && (r.firedCourse||1) < maxCourse(r) && r.status==="INPROGRESS"; }
+/* @order @station — releases the next course to the kitchen, saves and redraws */
 function fireNextCourse(r){ r.firedCourse=(r.firedCourse||1)+1; saveDB(DB); render(); }
+/* @station @order — the lines waiting at a station now: unfinished, course fired, and this station next on their path */
 function linesAtStation(r, stationId){ return r.lines.filter(l => !lineComplete(l) && courseReleased(r,l) && l.path[l.stage]===stationId); }
+/* @order @station — call after moving lines along: flips a finished order to READY, and always saves */
 function afterChange(r){ if(r.status==="INPROGRESS" && allComplete(r)) r.status="READY"; saveDB(DB); }
 
 /* --- TIMER / SLA service: one primitive, aging or back-scheduled-due, threshold colors --- */
+/* @render @clock — turns seconds into short h/m or m:ss text for timer badges, never negative */
 function fmtDur(s){ s=Math.max(0,Math.round(s)); if(s>=3600){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h+"h "+m+"m"; } const m=Math.floor(s/60); return m+":"+String(s%60).padStart(2,"0"); }
+/* @render @clock @order — draws an order's green, amber or red timer, counting up its age or down to the promised time as the flow says */
 function clockChip(r){
   const t=FLOW.timer; if(!t||!r.ts) return "";
   let cls, txt;
@@ -682,19 +760,25 @@ function clockChip(r){
 }
 
 /* --- the RULES EVALUATOR: par/86 remaining, and modifier requirements --- */
+/* @inventory — counts units of an item sold across all saved orders plus the draft being rung; no daily reset, and returns are not put back */
 function soldOf(catId){
   let n = DB.records.reduce((s,r)=> s + r.lines.filter(l=>l.catId===catId).reduce((a,l)=>a+l.qty,0), 0);
   if(draft) n += draft.lines.filter(l=>l.catId===catId).reduce((a,l)=>a+l.qty,0);
   return n;
 }
+/* @inventory — how many are left of an item with a set count, or unlimited when it has none */
 function remainingOf(item){ return item.par==null ? Infinity : item.par - soldOf(item.id); }
+/* @inventory @catalog — true when a counted item has run out, which disables its tile at the counter */
 function is86(item){ return remainingOf(item) <= 0; }
 // INVENTORY: on-hand = starting stock + any received − everything sold. Tracked only when item.stock is set.
 /* ===================================== INVENTORY ===================================== */
+/* @inventory — an item is stock-tracked only if the catalog gives it a starting stock */
 function tracksStock(item){ return item.stock!=null; }
+/* @inventory — works out on-hand from starting stock plus adjustments less units sold; never stored as its own number */
 function stockOnHand(item){ return (item.stock||0) + ((DB.received||{})[item.id]||0) - soldOf(item.id); }
 // reason-coded stock change: receive/transfer add or remove, waste removes, recount sets the on-hand
 const STOCK_REASONS = { "Receive":1, "Transfer in":1, "Transfer out":-1, "Waste":-1, "Recount":0 };
+/* @inventory @log — the only way stock changes by hand: turns a reason and quantity into a signed change, with a recount setting the level, and logs it */
 function adjustStock(item, qty, reason){
   qty=Number(qty)||0; if(!qty && reason!=="Recount") return;
   const sign=STOCK_REASONS[reason]!=null?STOCK_REASONS[reason]:1;
@@ -703,15 +787,23 @@ function adjustStock(item, qty, reason){
   DB.adjustLog=DB.adjustLog||[]; DB.adjustLog.push({ catId:item.id, name:item.name, reason, delta, at:new Date().toISOString().slice(11,16), day:todayStr() });
   saveDB(DB); logActivity("stock", reason+" "+item.name+" "+(delta>0?"+":"")+delta); render();
 }
+/* @inventory — true when tracked stock is at or below its reorder point, or at zero when none is set */
 function isLowStock(item){ return tracksStock(item) && stockOnHand(item) <= (item.reorderAt!=null?item.reorderAt:0); }
+/* @inventory — true when tracked stock is at zero or below; items without stock tracking are never out */
 function isOutOfStock(item){ return tracksStock(item) && stockOnHand(item) <= 0; }
+/* @catalog @intake — says if tapping an item must open the options panel first: it has modifiers, add-ons, flags or needs a performer */
 function needsConfig(item){ return (item.modifiers&&item.modifiers.length) || (item.addons&&item.addons.length) || (item.flags&&item.flags.length) || item.performer; }
 
 /* ============================================================================ RENDER */
+/* @money @render — formats a number as dollars and cents; needs a real number and will throw on a missing one */
 function money(n){ return "$"+n.toFixed(2); }
+/* @clock — the local calendar day of a timestamp, used to group sales by business day; a missing time counts as today */
 function dayOf(ts){ return new Date(ts||Date.now()).toLocaleDateString("en-CA"); }   // local YYYY-MM-DD
+/* @clock — today's date in the device's own time zone, the day key used across the engine */
 function todayStr(){ return new Date().toLocaleDateString("en-CA"); }
+/* @clock — moves a day key forward or back by whole days, anchored at noon so daylight saving cannot skip one */
 function shiftDay(dstr, delta){ const d=new Date(dstr+"T12:00:00"); d.setDate(d.getDate()+delta); return d.toLocaleDateString("en-CA"); }
+/* @render @error — shows the bottom message bar, announced to screen readers; it stays until the page reloads or a new message replaces it */
 function flash(msg){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.setAttribute("role","status"); t.setAttribute("aria-live","polite"); t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600"; document.body.appendChild(t); } t.textContent=msg; t.style.display="block"; }
 /* ===================================== ACTIVITY LOG (audit trail) =====================================
    One durable stream of every meaningful action the POS takes — orders, money, overrides, voids, refunds,
@@ -720,7 +812,9 @@ function flash(msg){ let t=document.getElementById("toast"); if(!t){ t=document.
    clocked in), and a timestamp. Owner-facing, exportable, capped so localStorage never runs away.
    Categories: order · money · override · void · refund · discount · idcheck · stock · clock · access · admin. */
 const ACT_CAT = { order:"money", money:"money", refund:"money", discount:"money", override:"override", void:"override", idcheck:"access", clock:"access", access:"access", stock:"admin", admin:"admin" };
+/* @employee @audit — names who to credit for an action, only when exactly one person is clocked in; otherwise blank or a multiple-on-shift note */
 function actingStaff(){ try{ const on=(FLOW.staff||[]).filter(s=>openPunch(s.id)); return on.length===1?on[0].name:(on.length>1?"(multiple on shift)":""); }catch(e){ return ""; } }
+/* @audit @log — appends one event with station, staff, order and amount to the owner's activity trail, keeps the latest 3000 and saves the database */
 function logActivity(type, detail, orderNo, amt){
   try{ DB=DB||loadDB(); DB.activity=DB.activity||[];
     const st=(typeof boundStation==="function")?boundStation():null;
@@ -729,29 +823,41 @@ function logActivity(type, detail, orderNo, amt){
     saveDB(DB);
   }catch(e){}
 }
+/* @audit @archive — exports the activity trail as a spreadsheet file, for one day or all of it */
 function activityCSV(day){ const rows=[["time","type","detail","amount","order","station","staff"]];
   (loadDB().activity||[]).filter(a=>!day||a.day===day).forEach(a=>rows.push([a.at, a.type, a.detail, a.amt==null?"":a.amt, a.order==null?"":("#"+a.order), a.station, a.staff]));
   return csvRows(rows); }
 // data ownership: your data is yours to take out. Everything below builds plain files from the local DB.
 /* ===================================== DATA & BACKUP ===================================== */
+/* @archive — hands the user a file made in the browser, with no server involved */
 function downloadFile(name, text, type){ const blob=new Blob([text],{type:type||"text/plain"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
+/* @archive — quotes a value for CSV only when it contains a comma, quote or line break */
 function csvCell(v){ v=(v==null?"":String(v)); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+/* @archive — joins rows into CSV text with safe quoting; every export goes through it */
 function csvRows(rows){ return rows.map(r=>r.map(csvCell).join(",")).join("\n"); }
+/* @backup @archive — the whole shop's data as one readable file, wrapped with flow and date; restoreBackup reads it back */
 function backupJSON(){ return JSON.stringify({ app:"customPOS", flowId:flowId(), exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
+/* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
 function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["name","phone","points","gift","balance"], ...cs.map(c=>[c.name||"",c.phone||"",c.points||0,c.gift||0,c.balance||0])]); }
+/* @archive @money @report — exports one day's paid, closed and refunded orders with their money columns and tenders */
 function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED"||r.status==="REFUNDED") && dayOf(r.ts)===day);
   return csvRows([["order","time","status","items","subtotal","discount","tax","tip","total","tenders"],
     ...done.map(r=>[r.number, r.createdAt||"", r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+":"+t.amount).join("; ")])]); }
+/* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
+/* @customer @import — adds or updates customers by phone from a CSV file, skips rows without a phone, returns the count; does not understand quoted commas */
 function importCustomersCSV(text){ const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean); const d=loadDB(); const byPhone=new Map((d.customers||[]).map(c=>[c.phone,c])); let n=0;
   rows.forEach((row,i)=>{ const c=row.split(",").map(s=>s.trim()); if(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) return; const phone=c[1]; if(!phone) return;
     const cust=byPhone.get(phone)||{phone}; cust.name=c[0]||cust.name; if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; byPhone.set(phone,cust); n++; });
   d.customers=[...byPhone.values()]; saveDB(d); return n; }
+/* @archive — the shop's name made safe for use in download file names */
 function slug(){ return (FLOW.branding.name||"custompos").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+/* @backup @storage @validate — replaces all data on this device from a backup file, refusing anything without a records list; no edit stamps, no hub push */
 function restoreBackup(text){ const obj=JSON.parse(text); const db=obj&&obj.data?obj.data:obj; if(!db||!Array.isArray(db.records)) throw new Error("not a customPOS backup"); persistDB(db); }
 // install-as-app: brand the manifest + theme with the business so "Add to Home Screen" shows the shop's name/color
 let __installReady=false;
+/* @install @startup — gives the page the shop's own app name, colour and letter icon for Add to Home Screen; runs once per load */
 function setupInstall(){
   if(__installReady) return; __installReady=true;
   const name=FLOW.branding.name||"customPOS", color=FLOW.branding.brandColor||"#1f6feb";
@@ -765,8 +871,11 @@ function setupInstall(){
   const ai=document.createElement("link"); ai.rel="apple-touch-icon"; ai.href=icon; document.head.appendChild(ai);
 }
 // brand color → the whole accent; a light brand gets dark ink for contrast (WCAG-ish luminance test)
+/* @render @parse — reads a short or long hex colour into red, green and blue, or null if it is not one */
 function hexToRgb(h){ h=(h||"").replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return isNaN(n)?null:[(n>>16)&255,(n>>8)&255,n&255]; }
+/* @render — chooses dark or white text so buttons stay readable on the shop's brand colour */
 function readableInk(hex){ const c=hexToRgb(hex); if(!c) return "#ffffff"; const L=(0.299*c[0]+0.587*c[1]+0.114*c[2])/255; return L>0.62?"#111418":"#ffffff"; }
+/* @render @settings — paints the shop's colour, name and logo (or first-letter badge) onto the page header and accents */
 function applyBranding(){
   const color=FLOW.branding.brandColor||"#1f6feb"; const rs=document.documentElement.style;
   rs.setProperty('--brand', color); rs.setProperty('--brand-ink', readableInk(color));
@@ -776,6 +885,7 @@ function applyBranding(){
   else { li.style.display='none'; dot.style.display='inline-flex'; dot.style.background=color; dot.textContent=((FLOW.branding.name||'C').trim()[0]||'C').toUpperCase(); }
   document.getElementById("bizName").textContent = FLOW.branding.name;
 }
+/* @render @station @nav — reloads the data and redraws the page for this device's station type, or the station picker if none; called after nearly every change */
 function render(){
   DB = loadDB();
   setupInstall();
@@ -804,15 +914,22 @@ function render(){
 
 /* TIP POOLING — pooled tips shared fairly by hours worked (opt-in). Helps tipped hourly staff split evenly.
    On when FLOW.endpoints.payment.tipPool (or .tip.pool). Distribution is by each worker's recorded hours. */
+/* @payroll @settings — tells whether this shop shares tips by hours worked; off unless the flow asks for it */
 function tipPoolOn(){ const pay=FLOW.endpoints&&FLOW.endpoints.payment; return !!(pay && (pay.tipPool || (pay.tip&&pay.tip.pool))); }
+/* @payroll @timeclock — totals worked hours per person and overall for the tip split, across every saved punch and not just one day */
 function poolHours(){ const by={}; let tot=0; (DB.punches||[]).forEach(pn=>{ const h=workedMs(pn)/3600000; by[pn.name]=(by[pn.name]||0)+h; tot+=h; }); return {by, tot}; }
+/* @money @payroll @report — total tips on a day's paid and closed orders; refunded orders are left out */
 function tipsForDay(day){ return DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED") && dayOf(r.ts)===day).reduce((s,r)=>s+(r.tip||0),0); }
+/* @payroll @money — one worker's cut of a day's pooled tips, in proportion to their share of recorded hours; shown in the worker portal */
 function tipShareFor(name, day){ const t=tipsForDay(day); const {by,tot}=poolHours(); return (!tot||!t)?0:t*(by[name]||0)/tot; }
 
 /* WIN-BACK — regulars we haven't seen in a while. Bringing a lapsed customer back is cheaper than finding a new
    one; this surfaces them so the owner can invite them in one tap (over the notify seam). */
+/* @customer @settings — days without a visit before a customer counts as lapsed, thirty unless the shop sets its own */
 function winbackDays(){ return (FLOW.endpoints && FLOW.endpoints.winback && +FLOW.endpoints.winback.days) || 30; }
+/* @customer — the time of a customer's newest order, matched by phone, or zero if there is none; scans every order */
 function customerLastVisit(phone){ let mx=0; DB.records.forEach(r=>{ if(r.customer && r.customer.phone===phone && (r.ts||0)>mx) mx=r.ts; }); return mx; }
+/* @customer @report — lists customers who have ordered before but not within the win-back window, longest absent first */
 function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000; return (DB.customers||[]).map(c=>({c, last:customerLastVisit(c.phone)})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
 
 /* COMMISSION & TIPS report — money-math primitive: per-performer service sales, commission %, tips */
@@ -822,8 +939,11 @@ function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000; return 
    approve). Inert when unconfigured — a shop with no approver roles keeps the plain actions. The approver
    enters their PIN at the moment of the action; every approval is written to an audit log (DB.approvals).
    Generalizes "staff requests, owner approves" — the anti-theft gate — with no per-trade code. */
+/* @permission @employee — the staff whose role is owner or manager, the only people who may approve a gated action */
 function approvers(){ return (FLOW.staff||[]).filter(s=> s.role==="owner" || s.role==="manager"); }
+/* @permission — says whether an action needs a manager PIN; false when no manager or owner exists, so a small shop is never locked out */
 function needsApproval(action){ return !!(FLOW.endpoints && FLOW.endpoints.approvals && FLOW.endpoints.approvals[action]) && approvers().length>0; }
+/* @permission @identity @audit — runs an action only after a manager or owner PIN when the shop requires it, then records who approved it */
 async function withApproval(action, label, fn){
   if(!needsApproval(action)){ fn(null); render(); return; }
   const waiting = stationWaiting(); if(waiting){ flash(waiting); return; }
@@ -842,9 +962,13 @@ async function withApproval(action, label, fn){
    and every entry lands on the activity log like any other money edit. NOTE: entered on the office/report
    station; syncing the expense ledger across stations is a follow-up (the hub syncs orders + customers today). */
 const EXPENSE_CATS=["supplies","rent","utilities","equipment","fees","other"];
+/* @settings @report — the shop's own expense categories, or the built-in list when it has none */
 function expenseCats(){ return (FLOW.expenses&&FLOW.expenses.categories)||EXPENSE_CATS; }
+/* @money @report — the day's expenses, leaving out voided ones, which stay on file */
 function dayExpenses(day){ return (DB.expenses||[]).filter(e=>!e.void && e.day===day); }
+/* @money @report — the day's overhead total, subtracted in the office report to reach net profit */
 function dayExpenseTotal(day){ return dayExpenses(day).reduce((s,e)=>s+(+e.amount||0),0); }
+/* @office @money @audit — append-only overhead entry for today; refuses a non-positive amount and answers false; also writes the activity log */
 function addExpense(amount, category, vendor, note){
   amount=+amount; if(!(amount>0)) return false;
   DB=loadDB(); DB.expenses=DB.expenses||[];
@@ -852,10 +976,13 @@ function addExpense(amount, category, vendor, note){
   logActivity("money", "expense · "+(category||"other")+((vendor||"").trim()?" · "+vendor.trim():""), null, amount);
   saveDB(DB); return true;
 }
+/* @office @money @audit — marks an expense void and logs it, never deletes the row; a second void does nothing */
 function voidExpense(id){ DB=loadDB(); const e=(DB.expenses||[]).find(x=>x.id===id); if(e && !e.void){ e.void=true; logActivity("money", "voided expense · "+(e.category||"other"), null, e.amount); saveDB(DB); } }
 // labor cost for a day, from the punch clock × each person's wage (the same basis the day verdict uses)
+/* @payroll @timeclock @money — worked hours × wage over EVERY punch held, no day filter; the wage saved on the punch beats the one in setup */
 function dayLaborCost(){ let c=0; (DB.punches||[]).forEach(pn=>{ c += (workedMs(pn)/3600000)*((pn.wage!=null?pn.wage:staffWage(pn.staffId))||0); }); return c; }
 
+/* @report @screen @money — the office: day sales, margin, expenses, net profit, drawer count, labor, stock, house accounts, refunds, audit log and backup */
 function renderReport(app, station){
   const day = reportDay || todayStr(); const isToday = day===todayStr();
   app.innerHTML="<h2>"+station.label+" — "+(isToday?"today":day)+"</h2>";
@@ -1215,17 +1342,28 @@ function renderReport(app, station){
 const CLOCK_CHEERS = ["Have a great shift!","You've got this.","Thanks for being here.","Let's make it a good one.","The team's glad you're on today."];
 // worker-protective defaults — a shop that configures nothing still reminds workers of their breaks
 const LABOR_DEFAULTS = { mealAfterHrs:5, mealMins:30, restEveryHrs:4, restMins:10 };
+/* @timeclock @settings — meal and rest break rules: worker-protective defaults that the flow's labor config overrides, so an unconfigured shop still reminds */
 function laborRules(){ return Object.assign({}, LABOR_DEFAULTS, (FLOW.labor)||{}); }
+/* @timeclock — local 24-hour HH:MM, the wall clock a worker sees; order times elsewhere are stamped in UTC */
 const nowHM = () => new Date().toTimeString().slice(0,5);   // local HH:MM (matches the wall clock the worker sees)
+/* @timeclock — a person's punch with no clock-out, or undefined; this is what "on the clock" means everywhere, who the activity log credits included */
 function openPunch(staffId){ return (DB.punches||[]).find(p=>p.staffId===staffId && !p.out); }
+/* @timeclock — true while the punch has a break with no end; safe to call with no punch */
 function onBreak(p){ return !!(p && (p.breaks||[]).some(b=>!b.end)); }
+/* @timeclock — the punch's unfinished break record, used to show when it began */
 function curBreak(p){ return p && (p.breaks||[]).find(b=>!b.end); }
+/* @timeclock @payroll — total unpaid break time on a punch in ms, a break still running counted up to now */
 function breakMs(p){ const now=Date.now(); return (p.breaks||[]).reduce((s,b)=> s + ((b.end?b.endTs:now)-b.startTs), 0); }
+/* @timeclock @payroll — paid time in ms: clocked span minus breaks, an open punch counted to now, never negative; labor cost, tips and pay all rest on it */
 function workedMs(p){ const now=Date.now(); return Math.max(0, ((p.out?p.outTs:now)-p.inTs) - breakMs(p)); }  // paid time = clocked minus unpaid breaks
+/* @timeclock @payroll — a person's paid hours summed over every punch held; despite the name there is no day filter */
 function hoursToday(staffId){ return (DB.punches||[]).filter(p=>p.staffId===staffId).reduce((s,p)=> s + workedMs(p), 0)/3600000; }
+/* @payroll @employee — hourly wage from the setup's staff list, 0 when unset; a zero hides every earnings figure */
 function staffWage(staffId){ const s=(FLOW.staff||[]).find(x=>x.id===staffId); return (s&&+s.wage)||0; }
+/* @payroll @money @timeclock — live pay estimate, hours held × setup wage, with no overtime premium */
 function earnedToday(staffId){ return hoursToday(staffId) * staffWage(staffId); }
 // worker-protective reminder: due a meal break once past mealAfterHrs with none taken yet
+/* @timeclock @schedule — the reminder text when a meal or rest break is due, else null; silent while on break, and a short break does not count as the meal */
 function breakDue(p){ if(!p) return null; const r=laborRules(); if(onBreak(p)) return null;
   const worked=workedMs(p)/3600000;
   const tookMeal=(p.breaks||[]).some(b=> b.end && (b.endTs-b.startTs)/60000 >= r.mealMins*0.6 );
@@ -1238,9 +1376,13 @@ function breakDue(p){ if(!p) return null; const r=laborRules(); if(onBreak(p)) r
 }
 // --- worker safety: file an incident / injury report, or a panic "get help now" alert (rides the notify seam) ---
 const INCIDENT_TYPES = ["Injury","Safety hazard","Harassment","Near miss","Other"];
+/* @employee @settings — the choices in the safety report form: the flow's own list, else the built-in one */
 function incidentTypes(){ return (FLOW.safety && FLOW.safety.types) || INCIDENT_TYPES; }
+/* @employee @report — safety incidents nobody has acknowledged; nothing calls it, the office screen filters its own list */
 function openIncidents(){ return (DB.incidents||[]).filter(i=>!i.ack); }
+/* @employee @report — the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept */
 function ackIncident(id){ DB=loadDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i) i.ack=true; saveDB(DB); render(); }
+/* @employee @sms @report — saves a safety report or panic alert, then texts the configured manager phone; a failed text never blocks the record */
 function fileIncident(staff, type, note, urgent){ DB=loadDB(); DB.incidents=DB.incidents||[];
   const rec={ id:"I"+Date.now(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
   DB.incidents.push(rec);
@@ -1264,15 +1406,21 @@ function fileIncident(staff, type, note, urgent){ DB=loadDB(); DB.incidents=DB.i
    added only once; a mistyped device name could not be undone; staff names were drawn as HTML; the clock redrew every 5 s over typing;
    punches were not on the Activity log. */
 const FACTS = { on:false, ready:false, need:null, error:null, st:null, remote:null, hub:"", passes:{}, staff:null, timer:null, busy:false, last:"", vw:null };
+/* @fact @startup — true only when the flow asks for facts storage AND the engine bundle is on the page; decides if this device uses a hub time clock */
 function factsWanted(){ return !!(FLOW && FLOW.storage==="facts" && typeof globalThis.CustomPOSFacts==="object" && globalThis.CustomPOSFacts); }
+/* @fact @storage — the per-flow localStorage key that holds this device's hub address and station name, never its token */
 function factsKey(){ return "custompos_facts_"+flowId(); }
+/* @fact @storage — this device's saved hub address and station name, or null when never connected or unreadable */
 function factsCfg(){ try{ return JSON.parse(localStorage.getItem(factsKey())||"null"); }catch(e){ return null; } }
 /* a name from the hub is never drawn as HTML (whoever may change staff could otherwise run script on every tablet) */
+/* @render @fact — escapes text for HTML; any name that may come from a hub must pass through here, or it could run script on every tablet */
 function factsEsc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 /* stop this device's station: the pull timer and the station itself (which releases this tab's lease) */
+/* @fact @station — ends the pull timer and closes the station so the tab's write lease is released; also runs on pagehide so a reload can write at once */
 function factsStop(){ if(FACTS.timer){ clearInterval(FACTS.timer); FACTS.timer=null; } if(FACTS.st){ try{ FACTS.st.close(); }catch(e){} } FACTS.st=null; FACTS.remote=null; FACTS.ready=false; }
 if(typeof window!=="undefined") window.addEventListener("pagehide", factsStop);   // a reload is the writer again at once, never read-only
 /* start this device's station: its log from IndexedDB, its token (handed over in memory, once, by Connect), the hub over HTTP, a pull every few seconds */
+/* @fact @startup @station — opens the device's local fact log and starts the hub pull; with no saved hub or token it asks to connect; the token stays in the log store */
 async function factsBoot(token){
   FACTS.on = factsWanted(); if(!FACTS.on) return;
   factsStop();
@@ -1294,6 +1442,7 @@ async function factsBoot(token){
 }
 /* Connect: the hub is asked first whether this token belongs to this device name (an empty send it judges whole), so a mistype is said now,
    not discovered later as punches that never arrive */
+/* @fact @hub @identity — tests the token and device name on the hub with an empty send before saving, so a mistype is refused now rather than lost punches later */
 async function factsConnect(hub, name, token){
   try{
     const r = await fetch(hub.replace(/\/+$/,"") + "/v2/receive", { method:"POST", headers:{ "content-type":"application/json", "x-custompos-token": token }, body: JSON.stringify({ station: name, token: token, events: [] }) }).then(x=>x.json());
@@ -1303,6 +1452,7 @@ async function factsConnect(hub, name, token){
   FACTS.need = null; FACTS.error = null; factsBoot(token);
 }
 /* Disconnect: this device forgets the hub (asked first when punches are still waiting to send — they stay on the device) */
+/* @fact @hub @station — forgets the hub on this device; asks first when punches are still unsent, and keeps those punches here */
 function factsDisconnect(){
   const owed = factsOwedCount();
   if(owed && !confirm(owed + " punch" + (owed===1?"":"es") + " on this device have not reached the hub yet. Disconnect anyway? They stay on this device and are sent if it connects again with the same name.")) return;
@@ -1315,8 +1465,10 @@ function factsDisconnect(){
 function factsViews(F){
   return F.views.make({ V2: { staff: { fold: F.staff.fold, AGG: "staff" }, incfold: F.incfold, registry: F.registry }, log: function(){ return FACTS.st ? FACTS.st.log : null; },
     follow: { lazy: true, keep: 2 }, checkOn: function(){ try{ return localStorage.getItem("custompos-freeze-views")==="1"; }catch(e){ return false; } },
+    /* @fact @error — sends a warning from the fold screen check to the console and never throws */
     say: function(w){ try{ console.error(w); }catch(e){} }, setTimeout: setTimeout, clearTimeout: clearTimeout });
 }
+/* @fact @sync @hub — one round trip every few seconds: retake the lease, send what waits, pull what is new, refresh; each step may fail alone */
 async function factsPull(first){
   if(!FACTS.ready) return;
   try{ FACTS.st.tick(); }catch(e){}   // a reload after a crash takes the lease back once a full lease has passed
@@ -1324,9 +1476,11 @@ async function factsPull(first){
   try{ await globalThis.CustomPOSFacts.sync.pullAsync(FACTS.st, FACTS.remote); }catch(e){}
   factsRefresh(first===true);
 }
+/* @fact @sync — waits, about 8 seconds at most, for a send in flight to finish, so the next refresh shows the hub's answer */
 async function factsSettle(){ for(let i=0; i<400 && FACTS.st && FACTS.st.inFlight; i++) await new Promise(r=>setTimeout(r,20)); }
 /* DB.punches from the facts — and the punches this device held before it joined the hub, kept beside them (connecting never wipes a
    one-computer shop's history) — written and redrawn only when something changed, and never redrawn while someone is typing here */
+/* @fact @fold @timeclock — rebuilds the page's punches from facts plus those held before joining; writes only on change and never redraws while someone types */
 function factsRefresh(force){
   if(!FACTS.ready) return;
   const F = globalThis.CustomPOSFacts, all = FACTS.st.log.all();
@@ -1362,14 +1516,20 @@ function factsCloseHistory(db, hubPunches){
 }
 /* record now (the fact is in this device's log at once) and show it at once; send, then refresh again. Never a "Welcome" for a punch that
    was not recorded: a refusal becomes the error card */
+/* @fact @log — puts one fact in this device's log at once through the shared record door; a refusal becomes the error card, never a false welcome */
 function factsRecordNow(type, key, payload, actor){
   return globalThis.CustomPOSFacts.record.put(FACTS.st, type, key, payload, actor, function(why){ FACTS.error = String(why); render(); });   // the shop's one door (station/record.js)
 }
+/* @fact @sync — after recording: refresh now so the screen is right at once, wait for the send to settle, refresh again */
 async function factsAfter(){ factsRefresh(true); await factsSettle(); factsRefresh(true); }
+/* @fact @sync @employee — records one fact and waits for its send; answers false at once when the device refused it */
 async function factsRecord(type, key, payload, actor){ if(!factsRecordNow(type, key, payload, actor)) return false; await factsAfter(); return true; }
+/* @fact @employee — active staff as the hub knows them, PIN hashes included; empty until the first fold */
 function factsStaff(){ return FACTS.staff ? Array.from(FACTS.staff.byId.values()).filter(s=>s.active!==false) : []; }
+/* @fact @sync — how many facts on this device the hub does not have yet; 0 on any error */
 function factsOwedCount(){ try{ const o = FACTS.st && FACTS.st.outbox(); return o && Array.isArray(o.events) ? o.events.length : 0; }catch(e){ return 0; } }
 /* what the status line says — never "up to date" while something is wrong (an error never renders as good news) */
+/* @fact @sync @error — the hub status line; read-only, refused device and refused punches come before "up to date", so trouble never reads as good news */
 function factsStatusText(){
   const st = FACTS.st; if(!st) return "";
   if(st.readOnly) return "This device is read-only here (" + (st.halted||"another window holds it") + "). It takes over by itself about 30 seconds after the other window is gone.";
@@ -1379,10 +1539,12 @@ function factsStatusText(){
   return n ? n + " punch" + (n===1?"":"es") + " waiting to send (kept on this device until the hub has them)" : "up to date";
 }
 /* who from setup the hub is missing (everyone, on a brand-new hub) */
+/* @fact @employee — setup staff the hub does not know yet, by id; everyone on a brand-new hub */
 function factsMissing(){ const on = new Set(FACTS.staff ? Array.from(FACTS.staff.byId.keys()) : []); return (FLOW.staff||[]).filter(s=>s && s.id && s.name && !on.has(String(s.id))); }
 /* the team onto the hub: each PIN is TYPED here and leaves only as a hash. A brand-new hub takes its owner first; everyone after is added
    under an owner's or manager's PIN, checked BY THE HUB for a short pass. It writes only who is missing, so it runs again after a hire or an
    interrupted try (facts/modules/staff.js — a staff change needs the right and that pass; the facts are the origin shop's employee.set) */
+/* @fact @employee @permission — puts missing staff on the hub with PINs sent only as hashes; first the owner, then others under a hub-checked approver PIN; safe to rerun */
 async function factsAddTeam(form){
   if(FACTS.busy || !FACTS.ready) return;
   const F = globalThis.CustomPOSFacts, missing = factsMissing(), empty = !(FACTS.staff && FACTS.staff.byId.size);
@@ -1451,6 +1613,7 @@ function stationStatus(app){
 }
 /* @timeclock @employee @render — on a hub that is connected: the team card for whoever the hub is missing (nothing on one computer) */
 function stationTeam(app){ if(FACTS.on && FACTS.ready) renderFactsTeam(app); }
+/* @employee @render @fact — the card that takes a PIN for each person the hub is missing, plus an approver when it has staff; false when nobody is missing */
 function renderFactsTeam(app){
   const missing = factsMissing(), empty = !(FACTS.staff && FACTS.staff.byId.size); if(!missing.length) return false;
   const c = document.createElement("div"); c.className = "card"; c.id = "factsTeam";
@@ -1504,6 +1667,7 @@ async function pinOwner(pin, ok, slow){
 function stationWaiting(){ return (FACTS.on && !FACTS.ready) ? "A manager PIN is checked against your hub, and this device is not connected to it yet — switch it to the Time clock once to connect" : null; }
 /* the PIN pad's ✓: whose PIN it is (pinOwner — a hub's PIN hashes take a moment, so it says "Checking…") — one ✓ at a time */
 let clockChecking = false;
+/* @timeclock @identity @permission — the PIN pad's check mark: one check at a time; someone already on shift gets the action screen, anyone else is clocked in */
 async function clockEnter(staff){
   if(clockChecking) return;
   const buf=pinBuf; let who=null;
@@ -1528,10 +1692,15 @@ function clockKit(env){
 }
 /* @timeclock — the kit for this device: on a hub its adapter (clockKitFor), else the page's own DB */
 function clockNow(){ return FACTS.on ? clockKitFor() : clockKit({ DB: DB, saveDB: function(){ saveDB(DB); } }); }
+/* @timeclock — page-level door to the kit, so the same button works on one computer or on a hub */
 function clockIn(staff){ clockNow().clockIn(staff); }
+/* @timeclock — page-level door to the kit, hub or not; ends a running break too */
 function clockOut(staff){ clockNow().clockOut(staff); }
+/* @timeclock — page-level door to the kit for the on-shift screen's break button, hub or not */
 function startBreak(staff){ clockNow().startBreak(staff); }
+/* @timeclock — page-level door to the kit for the on-shift screen's end-break button, hub or not */
 function endBreak(staff){ clockNow().endBreak(staff); }
+/* @timeclock @screen @employee — PIN pad, welcome or goodbye, on-shift actions with live pay and safety report, and who is on; hub connection problems come first */
 function renderTimeclock(app, station){
   const staff=clockStaff();   // the hub's staff (PIN hashes) on a hub; the setup's on one computer
   if(!clockWelcome && !clockAction && stationGate(app, station, staff)) return;
@@ -1610,7 +1779,9 @@ function renderTimeclock(app, station){
 /* APPOINTMENTS — book a customer + service + time; check-in turns a booking into a real order in the pipeline.
    Bookings live in DB.bookings; services are the catalog items. Staff options come from FLOW.staff/performers. */
 let bookForm = { name:"", service:"", time:"", staff:"" };
+/* @booking @employee — who can be booked: the flow's performers, else every staff name */
 function providerNames(){ return (FLOW.performers) || (FLOW.staff||[]).map(s=>s.name); }
+/* @booking @order @intake — turns a booking into a one-line order at list price on its normal path and marks the booking with its order number */
 function checkInBooking(bk){
   DB=loadDB(); DB.seq++;
   const item=FLOW.catalog.find(i=>i.id===bk.service);
@@ -1623,6 +1794,7 @@ function checkInBooking(bk){
   const b=(DB.bookings||[]).find(x=>x.id===bk.id); if(b){ b.status="CHECKEDIN"; b.orderNo=rec.number; }
   saveDB(DB); render();
 }
+/* @booking @screen — new appointment form and the whole booking list sorted by time; bookings hold a time but no date */
 function renderBooking(app, station){
   app.innerHTML="<h2>"+station.label+"</h2>";
   const services=FLOW.catalog;
@@ -1653,12 +1825,14 @@ function renderBooking(app, station){
 
 /* KITCHEN DISPLAY (KDS) — interactive: live tickets with a prep timer that ages green→yellow→red, oldest first,
    and a Bump that fires the whole ticket ready. Thresholds from FLOW.kds {warnSec,badSec} (default 5/10 min). */
+/* @order @render @clock — the kitchen ticket's age pill; its thresholds come from the kds config, separate from the shop's order timer */
 function kdsChip(r){
   const k=FLOW.kds||{warnSec:300,badSec:600}; const el=(Date.now()-(r.ts||Date.now()))/1000;
   const cls = el>=k.badSec ? "bad" : el>=k.warnSec ? "warn" : "good";
   return "<span class='pill clock "+cls+"'>"+fmtDur(el)+"</span>";
 }
 // bump only fires the released (current-course) lines; held courses wait until fired
+/* @order @assemble — finishes every released line at all its stations at once, held courses untouched, then may mark the order ready */
 function bumpRecord(r){ r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.path||[]).length; }); r.bumpedAt=new Date().toISOString().slice(11,16); afterChange(r); render(); }
 /* ===================================== DELIVERY ROUTE (optional) =====================================
    A `route` station is a driver's manifest. Schedule stops (a customer, a day, pickup and/or delivery), then
@@ -1666,6 +1840,7 @@ function bumpRecord(r){ r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.
    at the plant); "Delivered" closes that customer's ready orders. Stops live in DB.stops (a top-level
    collection, like bookings). General — any business that runs a pickup/delivery route. Enabled by a route
    station; FLOW.route.days seeds the day chips. Inert without a route station. */
+/* @route @screen @driver — driver's manifest: schedule stops, filter by day, mark picked up or delivered; ready orders match a stop by phone, else name */
 function renderRoute(app, station){
   DB=loadDB(); DB.stops=DB.stops||[];
   app.innerHTML="<h2>"+station.label+"</h2>";
@@ -1699,6 +1874,7 @@ function renderRoute(app, station){
     const rm=document.createElement("button"); rm.textContent="✕"; rm.title="Remove stop"; rm.style.cssText="margin-left:8px;padding:4px 10px"; rm.onclick=()=>{ DB=loadDB(); DB.stops=(DB.stops||[]).filter(x=>x.id!==s.id); saveDB(DB); render(); }; c.appendChild(rm);
     app.appendChild(c); });
 }
+/* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
   DB=loadDB(); DB.seq++;
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ name:s.name, phone:s.phone } };
@@ -1708,10 +1884,12 @@ function routePickup(s){
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.pickedUp=true; st.pickupOrder=rec.number; }
   saveDB(DB); render();
 }
+/* @route @delivery @order — closes the ready orders handed over and marks the stop delivered; does not check for an unpaid balance */
 function routeDeliver(s, ids){
   DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(r){ r.status="CLOSED"; r.deliveredAt=new Date().toISOString().slice(11,16); } });
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.delivered=true; } saveDB(DB); render();
 }
+/* @order @screen @assemble — kitchen display: tickets in progress oldest first with released lines only, plus Bump and Fire next course */
 function renderKDS(app, station){
   app.innerHTML="<h2>"+station.label+"</h2><p class='muted'>Oldest first. Bump a ticket when it's up.</p>";
   const live=DB.records.filter(r=>r.status==="INPROGRESS").sort((a,b)=>(a.ts||0)-(b.ts||0));
@@ -1743,10 +1921,14 @@ const FLOOR_STATES = [
   { id:"paid",     label:"Paid",     color:"#9a5314", next:"bussing"  },
   { id:"bussing",  label:"Bussing",  color:"#6f42c1", next:"empty"    }
 ];
+/* @floor @settings — table states in order: the flow's own list, else the restaurant service cycle; the first one always means empty */
 function floorStates(){ return (FLOW.floor && FLOW.floor.states) || FLOOR_STATES; }
+/* @floor — looks up a table state, falling back to the first one so an unknown id still draws */
 function floorStateById(id){ return floorStates().find(s=>s.id===id) || floorStates()[0]; }
+/* @floor — a table's live state with its timestamps, defaulted to empty; config holds the layout, the DB holds only this */
 function tableRec(t){ const r=(DB.tables||{})[t.id]; return { state:(r&&r.state)||floorStates()[0].id, since:(r&&r.since)||null, seatedTs:(r&&r.seatedTs)||null }; }
 // state change also drives turn-time analytics: a "turn" runs from leaving Empty until returning to Empty
+/* @floor @report — saves a table's state; leaving empty starts a turn and returning to empty logs it for turn-time stats */
 function setTableState(id, state){ DB=loadDB(); DB.tables=DB.tables||{}; DB.turns=DB.turns||[];
   const emptyId=floorStates()[0].id; const now=Date.now(); const prev=DB.tables[id]||{}; let seatedTs=prev.seatedTs||null;
   const wasEmpty=!prev.state || prev.state===emptyId;
@@ -1754,13 +1936,20 @@ function setTableState(id, state){ DB=loadDB(); DB.tables=DB.tables||{}; DB.turn
   if(state===emptyId){ if(seatedTs) DB.turns.push({ table:id, seatedTs, clearedTs:now, dur:now-seatedTs, day:todayStr() }); seatedTs=null; }  // cleared — turn ends, logged
   DB.tables[id]={ state, since:now, seatedTs }; saveDB(DB); render();
 }
+/* @floor — seat count from the layout, 0 when unset; multiplies turns into covers */
 function tableSeats(id){ const t=((FLOW.floor&&FLOW.floor.tables)||[]).find(x=>x.id===id); return (t&&+t.seats)||0; }
+/* @floor — the table's display name from the layout, or its id when the layout no longer has it */
 function tableLabel(id){ const t=((FLOW.floor&&FLOW.floor.tables)||[]).find(x=>x.id===id); return (t&&(t.label||t.id))||id; }
 // a check belongs to a table (restaurants): open orders tagged with tableId, and their running balance
+/* @floor @order — checks still on a table: everything not closed or refunded, so a paid one stays until it is closed */
 function tableOpenOrders(id){ return DB.records.filter(r=>r.tableId===id && r.status!=="CLOSED" && r.status!=="REFUNDED"); }
+/* @floor @money @order — what is still owed across a table's open checks, shown on the floor tile and the register's table buttons */
 function tableOpenTotal(id){ return tableOpenOrders(id).reduce((s,r)=>s+recordBalance(r),0); }
+/* @floor @report — seatings completed today, counted by the day the table was cleared */
 function turnsToday(){ return (DB.turns||[]).filter(x=>x.day===todayStr()); }
+/* @floor @report — today's completed turns, average length, and covers assuming every seat was filled */
 function turnStats(){ const ts=turnsToday(); const n=ts.length; return { n, avgMs:n?ts.reduce((s,x)=>s+x.dur,0)/n:0, covers:ts.reduce((s,x)=>s+tableSeats(x.table),0) }; }
+/* @floor @screen @money — table map by state, spatial when tables carry x and y, with turn stats, open checks, and advance or jump for the chosen table */
 function renderFloor(app, station){
   const cfg=FLOW.floor||{ tables:[] };
   app.innerHTML="<h2>"+station.label+"</h2>";
@@ -1821,18 +2010,27 @@ function renderFloor(app, station){
    Shifts live in DB.shifts; DB.schedule holds the published stamp. Defaults tilt toward the worker. */
 const SCHED_DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const OT_THRESHOLD = 40;   // weekly hours over this flag as overtime (US federal default)
+/* @schedule @parse — HH:MM to minutes since midnight, null when blank */
 function parseHM(s){ if(!s) return null; const [h,m]=String(s).split(":").map(Number); return h*60+(m||0); }
+/* @schedule — length of a shift in hours; an end at or before the start counts as 0, so overnight shifts are not supported */
 function shiftHrs(s){ const a=parseHM(s.start), b=parseHM(s.end); if(a==null||b==null||b<=a) return 0; return (b-a)/60; }
+/* @schedule — every shift held for one person; shifts carry a weekday, not a date, so this is one standing week */
 function staffShifts(id){ return (DB.shifts||[]).filter(s=>s.staffId===id); }
+/* @schedule — the one shift in a person × weekday cell of the grid, if any */
 function cellShift(id, day){ return (DB.shifts||[]).find(s=>s.staffId===id && s.day===day); }
+/* @schedule @payroll — scheduled hours for the week, not worked ones; compared with the overtime threshold to raise the OT flag */
 function weeklyHours(id){ return staffShifts(id).reduce((h,s)=>h+shiftHrs(s),0); }
 // --- time off: a worker requests a day, a manager approves; approved days block scheduling (worker-protective) ---
+/* @schedule @employee — a person's live day-off request, pending or approved; denied ones are ignored so they can ask again */
 function timeoffReq(id, day){ return (DB.timeoff||[]).find(t=>t.staffId===id && t.day===day && t.status!=="denied"); }
+/* @schedule @employee — requests waiting for a manager, shown as a queue under the schedule grid */
 function pendingTimeoff(){ return (DB.timeoff||[]).filter(t=>t.status==="pending"); }
+/* @schedule @employee — files a pending day-off request; a second one for the same day is ignored */
 function requestTimeoff(id, name, day, reason){ DB=loadDB(); DB.timeoff=DB.timeoff||[];
   if(DB.timeoff.some(t=>t.staffId===id && t.day===day && t.status!=="denied")){ render(); return; }   // one open request per day
   DB.timeoff.push({ id:"T"+Date.now()+day, staffId:id, name, day, reason:reason||"", status:"pending", ts:Date.now() }); saveDB(DB); render();
 }
+/* @schedule @permission @employee — a manager's decision; approving deletes that day's shift and un-publishes the week, denying also cancels an approved day */
 function setTimeoff(reqId, status){ DB=loadDB(); const t=(DB.timeoff||[]).find(x=>x.id===reqId); if(!t) return;
   t.status=status;
   if(status==="approved"){ DB.shifts=(DB.shifts||[]).filter(s=>!(s.staffId===t.staffId && s.day===t.day));   // can't be both off and scheduled
@@ -1840,9 +2038,13 @@ function setTimeoff(reqId, status){ DB=loadDB(); const t=(DB.timeoff||[]).find(x
   saveDB(DB); render();
 }
 // --- shift coverage: a worker offers a shift, the manager reassigns it to an eligible co-worker ---
+/* @schedule — shifts put up for coverage, listed in the worker portal for others to claim */
 function offeredShifts(){ return (DB.shifts||[]).filter(s=>s.offered); }
+/* @schedule — puts a shift up for coverage; it stays with its owner until someone takes it */
 function offerShift(shiftId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) s.offered=true; saveDB(DB); render(); }
+/* @schedule — takes a shift back off the coverage list; its owner never changed */
 function cancelOffer(shiftId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) delete s.offered; saveDB(DB); render(); }
+/* @schedule @employee — moves a shift to another person; refuses if they are approved off or already working that day, and un-publishes the week */
 function coverShift(shiftId, toId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(!s) return;
   if((DB.timeoff||[]).some(t=>t.staffId===toId && t.day===s.day && t.status==="approved")){ flash("They're approved off that day"); render(); return; }
   if((DB.shifts||[]).some(x=>x.staffId===toId && x.day===s.day)){ flash("They're already scheduled that day"); render(); return; }
@@ -1850,6 +2052,7 @@ function coverShift(shiftId, toId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=
   DB.schedule=DB.schedule||{}; delete DB.schedule.published; delete DB.schedule.notified;   // reassignment un-publishes
   saveDB(DB); render();
 }
+/* @schedule — replaces a person's shift for a day, or clears it with no times; refuses on an approved day off, and any edit un-publishes the week */
 function setShift(id, day, start, end){
   DB=loadDB();
   if(start && end && (DB.timeoff||[]).some(t=>t.staffId===id && t.day===day && t.status==="approved")){
@@ -1859,6 +2062,7 @@ function setShift(id, day, start, end){
   DB.schedule=DB.schedule||{}; delete DB.schedule.published; delete DB.schedule.notified;   // any edit un-publishes (change requires re-publish)
   saveDB(DB); render();
 }
+/* @schedule @sms — stamps the week as posted and texts each scheduled worker their shifts when notify is configured */
 function publishSchedule(){
   DB=loadDB(); DB.schedule=DB.schedule||{}; DB.schedule.published=Date.now(); DB.schedule.notified=[];
   if(FLOW.endpoints && FLOW.endpoints.notify){ (FLOW.staff||[]).forEach(w=>{ const sh=staffShifts(w.id); if(sh.length){
@@ -1866,6 +2070,7 @@ function publishSchedule(){
     notifyAdapter().send(w.phone||"", body); DB.schedule.notified.push(w.name); } }); }
   saveDB(DB); render();
 }
+/* @schedule @screen — the manager's staff × weekday grid with OT flags, shift editor, coverage, day-off queue and publish */
 function renderSchedule(app, station){
   app.innerHTML="<h2>"+station.label+"</h2><p class='muted'>Set each shift, then publish. Editing a published week un-publishes it until you re-post — staff never get a silent change.</p>";
   const staff=FLOW.staff||[];
@@ -1947,12 +2152,15 @@ function renderSchedule(app, station){
 
 /* SHOUT-OUTS (kudos) — recognition is free and it matters most when money's tight. Anyone can hand a teammate a
    kudos; it shows on their portal and greets them at clock-in. Lives in DB.kudos. */
+/* @employee — shout-outs received by a person, newest first; the portal and the clock-in welcome show them */
 function kudosFor(id){ return (DB.kudos||[]).filter(k=>k.to===id).sort((a,b)=>(b.ts||0)-(a.ts||0)); }
+/* @employee — saves a thank-you note to a teammate; ignored without a recipient or a note */
 function giveKudos(fromName, toId, toName, note){ if(!toId||!note) return; DB=loadDB(); DB.kudos=DB.kudos||[];
   DB.kudos.push({ id:"K"+Date.now(), from:fromName||"A teammate", to:toId, toName, note, ts:Date.now(), day:todayStr() }); saveDB(DB); render(); }
 
 /* WORKER PORTAL — the worker's own view: log in by PIN, see your week, hours, and pay, claim open shifts
    yourself (self-serve coverage), and request time off. Everything rides the same synced DB the manager uses. */
+/* @employee @screen @schedule — worker portal behind a PIN: hours, pay estimate with overtime, week, open shifts to claim, day-off requests and shout-outs */
 function renderWorker(app, station){
   const staff=FLOW.staff||[];
   app.innerHTML="<h2>"+station.label+"</h2>";
@@ -2037,6 +2245,7 @@ function renderWorker(app, station){
 }
 
 /* STATUS BOARD — internal broadcast: every live record by status, read-only, with location + clock */
+/* @order @screen — read-only staff board of every order by status, showing where each piece is and any balance left after a deposit */
 function renderBoard(app, station){
   app.innerHTML="<h2>"+station.label+"</h2>";
   ["In progress","Ready","Completed"].forEach(lbl=>{
@@ -2056,6 +2265,7 @@ function renderBoard(app, station){
 }
 
 /* CUSTOMER TRACKER — external projection: order # + status label + item names ONLY. No money, no internal detail. */
+/* @portal @screen @order — customer-facing board of open orders: number, stage and item names only, never prices or customer details */
 function renderTracker(app, station){
   app.innerHTML="<h2>"+station.label+"</h2><p class='muted'>Your order status</p>";
   const recs=DB.records.filter(r=>r.status!=="CLOSED");
@@ -2069,6 +2279,7 @@ function renderTracker(app, station){
     app.appendChild(c); });
 }
 
+/* @station @screen @startup — device setup when no station is bound: branding on first run, sample businesses in the demo, store and workstation choice */
 function renderPicker(app){
   // FIRST-RUN — invite the shop to make it theirs (logo + brand color) right away. Non-blocking + skippable.
   if(localStorage.getItem("custompos_firstrun_done")!=="1"){
@@ -2143,6 +2354,7 @@ let reportStore = null;       // multi-store report: which store the report is s
 let selTable = null;   // floor plan: the table currently opened
 let floorSection = null; // floor plan: active section filter (null = all)
 let selCell = null;    // scheduling: the {staffId, day} cell being edited
+/* @customer @intake — puts a customer on the draft by exact phone match, else a new one that is saved only when the order is sent */
 function attachCustomer(phone, name){
   phone=(phone||"").trim(); if(!phone) return;
   DB=loadDB(); const found=(DB.customers||[]).find(c=>c.phone===phone);
@@ -2150,6 +2362,7 @@ function attachCustomer(phone, name){
   render();
 }
 /* loyalty + gift card settlement, applied once when a record is paid */
+/* @customer @credit @money — settles loyalty points and gift balance; does not guard against repeats, so callers run it once as the order turns paid */
 function onPaid(r){
   if(!r.customer) return;
   const loy=FLOW.endpoints.loyalty;
@@ -2161,6 +2374,7 @@ function onPaid(r){
   if(r.redeemPts) c.points = Math.max(0, c.points - r.redeemPts);                       // spend redeemed points
   if(r.giftUsed)  c.gift   = Math.max(0, c.gift - r.giftUsed);                          // spend gift balance
 }
+/* @customer @render @intake — look up or add a customer on the draft, with points, gift balance and one-tap usual order; hidden unless the flow keeps customers */
 function renderCustomerBar(app, station){
   if(!(FLOW.endpoints.customer.persist && station.view.money)) return;   // only where a customer is kept
   const c=document.createElement("div"); c.className="card";
@@ -2187,6 +2401,7 @@ function renderCustomerBar(app, station){
   app.appendChild(c);
 }
 /* ===================================== INTAKE ===================================== */
+/* @intake @screen @catalog — builds the draft order: search or scan, item tiles, price edits, table, deposit, capacity hold, quick drop and saved quotes */
 function renderIntake(app, station){
   if(!draft) draft = { lines:[] };
   renderCustomerBar(app, station);
@@ -2286,6 +2501,7 @@ function renderIntake(app, station){
   }
 }
 
+/* @intake @render @catalog — modifiers, add-ons, flags and performer for the item being added; Add stays locked until every required choice is made */
 function configPanel(station){
   const item=pending.item; const c=document.createElement("div"); c.className="card"; c.style.borderColor="var(--brand)";
   c.innerHTML="<b>"+item.name+"</b>";
@@ -2329,10 +2545,14 @@ function configPanel(station){
    durable tag (HSL for a cleaner, serial for jewelry, IMEI for a repair). Each unit is its own line and flows
    through the item's stops before it's fulfilled. Generalizes per-piece garment tracking — it's just unique
    inventory with stops before it sells. `tagLabel` names the tag; history recall keys off the tag across visits. */
+/* @garment @identity — short random-looking tag for one serialized unit; not checked for uniqueness, and staff can overwrite it by scan */
 function genUnitTag(){ return (Math.floor(performance.now()).toString(36) + Math.floor(Math.random()*46656).toString(36)).toUpperCase().slice(-7); }
+/* @garment @search — every saved order carrying this tag, the current one included; parses the whole DB on each call */
 function unitHistory(tag){ if(!tag) return []; try{ return (loadDB().records||[]).filter(r => (r.lines||[]).some(l => l.tag===tag)); }catch(e){ return []; } }
+/* @garment @render — tag pill for a serialized piece plus a "returning" count from its history; empty for ordinary items */
 function tagChip(l){ if(!l||!l.serialized) return ""; const lbl=l.tagLabel||"Tag"; const seen=unitHistory(l.tag).length;
   return " <span class='pill' title='"+lbl+"'>🏷 "+(l.tag||"—")+"</span>" + (seen?" <span class='pill' style='border-color:var(--good);color:var(--good)'>↩ returning ×"+(seen+1)+"</span>":""); }
+/* @intake @price @order — prices an item with its options and adds it to the draft, or to the order being detailed; gives a serialized unit its tag */
 function addLine(item, choices, addons, flags, performer){
   const mods=[...Object.values(choices||{}), ...(addons||[])];
   const price=item.price + mods.reduce((s,m)=>s+(m.price||0),0);
@@ -2349,6 +2569,7 @@ function addLine(item, choices, addons, flags, performer){
      price = unitPrice × amount, and annotate the name with the math so the ticket reads "2.4 lb × $8.99".
    • customPrice — item priced per sale (quote/haggle): ask the total.
    Returns a possibly-modified clone, or null if the clerk cancels. One place, so intake + detail agree. */
+/* @price @catalog @intake — asks for the amount or price when an item is sold by weight or priced at ring; returns a copy, null if cancelled or invalid */
 function priceItem(item){
   if(item.byWeight){
     const unit=item.unit||"lb"; const per=Number(item.price)||0;
@@ -2365,6 +2586,7 @@ function priceItem(item){
   }
   return item;
 }
+/* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
   DB=loadDB(); DB.seq++;
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now() };
@@ -2390,6 +2612,7 @@ function sendDraft(){
 /* QUICK DROP — take an order now as a piece count, itemize it later at a detail station ("drop now, detail
    later"): a cleaner counts bags at the counter and details at the plant; a repair shop takes the device and
    quotes after diagnosis. General — enabled just by having a `detail` station in the flow. */
+/* @quick @intake @order — takes an order as a piece count with no lines or prices; it waits at the detail station; exists only when the flow has one */
 function quickDrop(){
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
   DB=loadDB(); DB.seq++;
@@ -2408,6 +2631,7 @@ function quickDrop(){
    across bags), the rest fill bags up to `max`. Pure + general — any trade that bags/boxes/totes an order.
    station.reconcile = true — every piece must be counted out before the order can leave the station:
    count-in (pieces that arrived) must equal count-out. A loss-prevention gate, keyed per station. */
+/* @bag @split @assemble — splits pieces into numbered bags in place, solo ones alone and spread ones apart; returns the bag count, saves nothing */
 function bagLines(units, cfg){
   const max=Math.max(1, (cfg&&cfg.max)||4), solo=new Set((cfg&&cfg.solo)||[]), spread=new Set((cfg&&cfg.spread)||[]);
   const bags=[]; const openBag=(isSolo)=>{ const b={items:[], spread:new Set(), solo:!!isSolo}; bags.push(b); return b; };
@@ -2420,12 +2644,18 @@ function bagLines(units, cfg){
   bags.forEach((b,i)=> b.items.forEach(u=> u.bag=i+1));
   return bags.length;
 }
+/* @bag @assemble — bags the order's pieces now at this station and keeps the count per station; running it again re-bags */
 function bagOrder(r, station){ const n=bagLines(linesAtStation(r, station.id), station.bag||{}); r.bagsAt=r.bagsAt||{}; r.bagsAt[station.id]=n; saveDB(DB); render(); }
+/* @bag @render — the bag number pill on a line; empty until the piece has been bagged */
 function bagChip(l){ return l.bag ? " <span class='pill' title='Bag'>🧺 bag "+l.bag+"</span>" : ""; }
+/* @reconcile @assemble — whether a piece was counted out at this station; counts are kept per station, so each one starts over */
 function reconChecked(r, station, l){ return !!(r.recon && r.recon[station.id] && r.recon[station.id][l.id]); }
+/* @reconcile @assemble — flips one piece's counted-out mark at this station; every mark must be on before the order can leave */
 function reconToggle(r, station, l){ r.recon=r.recon||{}; r.recon[station.id]=r.recon[station.id]||{}; r.recon[station.id][l.id]=!r.recon[station.id][l.id]; saveDB(DB); render(); }
+/* @garment @assemble — pieces rather than lines: adds up quantities, a missing one counting as 1 */
 function pieceCount(lines){ return lines.reduce((s,l)=>s+(l.qty||1),0); }
 
+/* @assemble @rack @screen — one screen for every production and staging station; flags, checklist and piece count must clear before work moves on */
 function renderPipeline(app, station){
   app.innerHTML="<h2>"+station.label+"</h2>";
   const recs=DB.records.filter(r=> r.status==="INPROGRESS" && linesAtStation(r, station.id).length);
@@ -2464,6 +2694,7 @@ function renderPipeline(app, station){
 /* DETAIL STATION — itemize a "quick drop" order: reuses the intake catalog + config panel (via addLine's
    activeCart hook) to add/price/tag real pieces onto the dropped order, then "Done detailing" releases it
    onto its normal path. Generalizes a cleaner's quick→detail two-step to any drop-now/itemize-later trade. */
+/* @detail @screen @order — lists dropped orders, then itemizes one with the intake catalog; Done releases it onto its normal path */
 function renderDetail(app, station){
   if(editingId && !(DB.records||[]).find(r=>r.id===editingId)) editingId=null;
   const rec = editingId ? (DB.records||[]).find(r=>r.id===editingId) : null;
@@ -2505,8 +2736,11 @@ function renderDetail(app, station){
    routing follows the ORDER, never the workstation (kernel invariant). Templates: ticket, tag (per serialized
    unit), bagLabel. Templated-print buttons are opt-in via FLOW.endpoints.print; the on-screen receipt Print is
    always available. Inert (no buttons) unless a flow turns it on. */
+/* @print @settings — whether templated ticket, tag and bag label buttons show; off unless the flow turns print on, receipts print regardless */
 function printOn(){ return !!(FLOW.endpoints && FLOW.endpoints.print); }
+/* @print @agent — the local print agent's hook if one is installed on this computer, else null and the browser prints */
 function printHook(){ return (typeof window!=="undefined" && typeof window.CUSTOMPOS_PRINT==="function") ? window.CUSTOMPOS_PRINT : null; }
+/* @print @store @agent — the one door for templated prints: hands the job, with the order's store, to the print agent, else opens a browser print window */
 function printDoc(kind, text, meta){
   const job = Object.assign({ kind, text, biz:(FLOW.branding&&FLOW.branding.name)||"", storeName:(meta&&meta.storeId)?storeName(meta.storeId):"" }, meta||{});
   const hook = printHook();
@@ -2517,8 +2751,11 @@ function printDoc(kind, text, meta){
   }catch(e){ try{ window.print(); }catch(_){} }
   return job;
 }
+/* @order @print — the promised-by time for printed tickets, blank unless the timer is due-date based; formatted in UTC, not shop time */
 function dueDateText(r){ const t=FLOW.timer; if(!t||t.mode!=="due"||!r.ts) return ""; return new Date(r.ts + t.promiseSec*1000).toISOString().slice(0,16).replace("T"," "); }
+/* @print @garment — one ticket line as plain text: quantity, options, tag and bag number, never a price */
 function docLineText(l){ return "  "+(l.qty||1)+"x "+l.name+(l.modLabel?" ("+l.modLabel+")":"")+(l.serialized&&l.tag?"  ["+(l.tagLabel||"Tag")+" "+l.tag+"]":"")+(l.bag?"  bag "+l.bag:""); }
+/* @print @order — the work ticket as plain text: store, customer, pieces and promise time, with no prices */
 function docTicket(r){
   const L=[]; L.push(((FLOW.branding&&FLOW.branding.name)||"Order").toUpperCase());
   if(storesOn()&&r.storeId){ L.push(storeName(r.storeId)); const aa=assembledAt(r); if(aa) L.push(aa); }
@@ -2527,17 +2764,20 @@ function docTicket(r){
   L.push("------------------------------"); const dd=dueDateText(r); if(dd) L.push("Promised: "+dd);
   return L.join("\n");
 }
+/* @print @garment — the tag for one piece as plain text: order, customer, item, unit tag, bag and due time */
 function docTag(r, l){
   const L=[]; if(storesOn()&&r.storeId) L.push(storeName(r.storeId));
   L.push("#"+r.number+(r.customer?"  "+r.customer.name:"")); L.push(l.name+(l.modLabel?" ("+l.modLabel+")":""));
   if(l.serialized&&l.tag) L.push((l.tagLabel||"Tag")+": "+l.tag); if(l.bag) L.push("Bag "+l.bag); const dd=dueDateText(r); if(dd) L.push("Due "+dd);
   return L.join("\n");
 }
+/* @print @bag — one bag's label as plain text, with its piece count and where it was assembled for a drop store */
 function docBagLabel(r, bagNo, count){
   const L=[]; if(storesOn()&&r.storeId){ L.push(storeName(r.storeId)); const aa=assembledAt(r); if(aa) L.push(aa.toUpperCase()); }
   L.push("#"+r.number+(r.customer?"  "+r.customer.name:"")); L.push("BAG "+bagNo+"   ("+count+" piece"+(count===1?"":"s")+")");
   return L.join("\n");
 }
+/* @receipt @money @render — on-screen receipt with tax, tip and every tender, refunds as negatives; its Print button prints the page, not the print agent */
 function receiptPanel(r){
   const sub=lineSubtotal(r), disc=recordDiscount(r), tax=recordTax(r), tip=r.tip||0, tot=recordTotal(r);
   const line=(l,v,b)=>"<div class='line'>"+(b?"<b>":"<span class='muted'>")+l+(b?"</b>":"</span>")+"<span class='spacer'></span>"+(b?"<b>":"<span>")+v+(b?"</b>":"</span>")+"</div>";
@@ -2551,6 +2791,7 @@ function receiptPanel(r){
   return wrap;
 }
 /* ===================================== CHECKOUT ===================================== */
+/* @money @screen @card — pickup and payment: tips, discounts, tax area, ID check before any tender, split, cash, card, house account, then close and text */
 function renderCheckout(app, station){
   const h=document.createElement("h2"); h.textContent=station.type==="central"?"Ready for pickup":station.label; app.appendChild(h);
   const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID");

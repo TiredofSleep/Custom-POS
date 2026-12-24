@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @card @install — run the processor's whole validation list against the TEST system and print every reference number their form asks for */
 'use strict';
 /*
  * validate-cardconnect.js — CardConnect / CardPointe integration-validation runner
@@ -61,9 +62,12 @@ const CARDS = {
   amex: { pan: '371449635392376',  exp: '1226', cvv: '1234' }   // Amex CVV is 4 digits
 };
 
+/* @card — the processor's address: the test system unless the environment says prod */
 function gwHost(){ return CFG.env === 'prod' ? CFG.site + '.cardconnect.com' : CFG.site + '-uat.cardconnect.com'; }
+/* @card @permission — the processor login from the environment */
 function authHeader(){ return 'Basic ' + Buffer.from(CFG.user + ':' + CFG.pass).toString('base64'); }
 
+/* @card — one call to the processor; it always resolves, so one dead line does not lose the whole run */
 function httpJson(method, host, path, headers, body){
   return new Promise((resolve) => {
     const data = body ? JSON.stringify(body) : null;
@@ -76,21 +80,30 @@ function httpJson(method, host, path, headers, body){
   });
 }
 
+/* @card — a test card number swapped for a token */
 const tokenize = (pan, exp) => httpJson('POST', gwHost(), '/cardsecure/api/v1/ccn/tokenize', {}, { account: pan, expiry: exp }).then(r => r.json && r.json.token);
+/* @card — one authorization */
 const auth   = (body) => httpJson('PUT', gwHost(), '/cardconnect/rest/auth',   { Authorization: authHeader() }, Object.assign({ merchid: CFG.mid, currency: 'USD' }, body)).then(r => r.json || {});
+/* @card — cancel one before it settles */
 const voidTx = (ref)  => httpJson('PUT', gwHost(), '/cardconnect/rest/void',   { Authorization: authHeader() }, { merchid: CFG.mid, retref: ref }).then(r => r.json || {});
+/* @card @refund — give a settled amount back */
 const refund = (ref, amt) => httpJson('PUT', gwHost(), '/cardconnect/rest/refund', { Authorization: authHeader() }, { merchid: CFG.mid, retref: ref, amount: amt }).then(r => r.json || {});
 
 // Card-present terminal (Bolt)
 let _sk = null;
+/* @card — open a session with the card terminal */
 const termConnect = () => httpJson('POST', CFG.term.host, '/api/v2/connect', { Authorization: CFG.term.key }, { hsn: CFG.term.hsn, merchantId: CFG.mid, force: true })
   .then(r => { const raw = r.headers && r.headers['x-cardconnect-sessionkey']; _sk = raw ? String(raw).split(';')[0].trim() : null; return _sk; });
+/* @card — ask for a card to be tapped or dipped on the terminal */
 const termAuth = (cents) => httpJson('POST', CFG.term.host, '/api/v4/authCard', { Authorization: CFG.term.key, 'X-CardConnect-SessionKey': _sk }, { merchantId: CFG.mid, hsn: CFG.term.hsn, amount: Math.round(cents), capture: true }).then(r => r.json || {});
 
 const results = [];
+/* @card @report — keep one result under the box it fills on the form */
 function record(section, label, j, note){ results.push({ section, label, retref: (j && j.retref) || '', status: (j && j.respstat) || '', text: (j && j.resptext) || '', cvv: (j && j.cvvresp) || '', note: note || '' }); }
+/* @log — progress, silent when the output is JSON */
 function log(s){ if (!AS_JSON) console.log(s); }
 
+/* @card — the whole list, in the form's order */
 async function run(){
   if (!CFG.site || !CFG.mid || !CFG.user || !CFG.pass){
     console.error('Missing required env: CP_SITE, CP_MID, CP_USER, CP_PASS (and CP_ENV=uat|prod).');
@@ -145,7 +158,9 @@ async function run(){
   report();
 }
 
+/* @render — text padded into a column */
 function pad(s, n){ s = String(s); return s.length >= n ? s : s + ' '.repeat(n - s.length); }
+/* @card @report — every reference by form section, and a warning on anything not expected */
 function report(){
   if (AS_JSON){ console.log(JSON.stringify(results, null, 2)); return; }
   console.log('\n================= VALIDATION RESULTS =================');

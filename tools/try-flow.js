@@ -1,9 +1,11 @@
+/* @builder @audit — try a settings file in the real engine: does it load with no console errors, and can it ring up a sale */
 // try-flow.js — drive the customPOS engine with an arbitrary FLOW config and report whether it produces a
 // working POS (zero console errors + a sale can be rung). Usage: node tools/try-flow.js path/to/flow.json
 const { chromium } = require('playwright-core');
 const path = require('path');
 const fs = require('fs');
 
+/* @chrome — the installed browser, wherever this machine keeps it */
 function findChromium() {
   if (process.env.CHROMIUM_EXE && fs.existsSync(process.env.CHROMIUM_EXE)) return process.env.CHROMIUM_EXE;
   const roots = ['/opt/pw-browsers'];

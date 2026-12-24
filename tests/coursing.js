@@ -1,3 +1,4 @@
+/* @proof @station @order — the kitchen sees only the fired course; later courses wait as held on the display until someone fires them */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

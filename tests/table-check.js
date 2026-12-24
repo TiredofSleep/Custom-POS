@@ -1,3 +1,4 @@
+/* @proof @floor @order — a check tagged to a table shows its table, and the floor shows that table occupied with the open amount and the check behind it */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

@@ -1,3 +1,4 @@
+/* @proof @template @station — the burger restaurant template builds its real menu and one order fans out: the grill sees only the burger, the fryer only the rings */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

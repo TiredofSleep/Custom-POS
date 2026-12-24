@@ -1,3 +1,4 @@
+/* @pipeline @money — a site's own past sales turned into a monthly card volume, with every assumption named in the answer */
 /* ============================================================================================
    Volume estimator (shared lib, unit A3) — turn a site's own sales into an estimated monthly/annual
    CARD-PROCESSING VOLUME. This is the number a processing partner underwrites and prices on, so handing them a
@@ -16,19 +17,24 @@
   var MAX_CENTS = 100 * 1000 * 1000 * 100;        /* $100,000,000 per sale ceiling, same discipline as the others */
   var DAYS_PER_MONTH = 30.4375;                    /* 365.25 / 12 */
 
+  /* @pipeline @error — a refusal, with the field it is about */
   function VolumeError(message, path) { this.name = "VolumeError"; this.message = message; this.path = path; this.code = "VOLUME_REFUSED"; }
   VolumeError.prototype = Object.create(Error.prototype);
 
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @validate — a finite number */
   function isNum(v) { return typeof v === "number" && isFinite(v); }
+  /* @clock — a calendar date as a day number, or null */
   function dayNo(s) { var t = Date.parse(s + "T00:00:00Z"); return isNaN(t) ? null : Math.floor(t / 86400000); }
+  /* @render @money — whole cents as dollars */
   function fmt(cents) {
     var neg = cents < 0, n = Math.abs(cents);
     var s = (Math.floor(n / 100)).toLocaleString("en-US") + "." + ("0" + (n % 100)).slice(-2);
     return (neg ? "-$" : "$") + s;
   }
 
-  /* @estimate — forecast card-processing volume from a list of the site's sales.
+  /* @pipeline @money — forecast card-processing volume from a list of the site's sales.
        sales: [{ saleDate:"YYYY-MM-DD", grossCents:int>=0 }]  (grossCents = buyer-side gross for that sale)
        opts.cardSharePct: assumed share of gross paid by card, 0..100 (default 85, and SAID so in the output)
      Returns the totals, the inferred cadence, the monthly + annual card-volume estimate, the assumptions, and a

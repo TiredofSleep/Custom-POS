@@ -1,3 +1,4 @@
+/* @proof @timeclock @employee — hours worked with no break bring up a rest reminder, not a meal one, and taking a break clears it */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

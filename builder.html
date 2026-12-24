@@ -1,3 +1,4 @@
+<!-- @builder @wizard @template — the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md -->
 <!--
   customPOS — the builder (customPOS.com in one file)
   ===================================================
@@ -78,9 +79,12 @@
 <script src="packs/shared/import.js"></script>
 <script>
 /* tiny DOM helper */
+/* @render @builder — tiny element maker the whole page is built with; the html attribute is set raw, so callers must escape it, string children are safe text */
 function h(tag, attrs, kids){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.slice(0,2)==='on') e[k.toLowerCase()]=attrs[k]; else if(k==='style') e.style.cssText=attrs[k]; else if(e[k]!==undefined && k!=='list') e[k]=attrs[k]; else e.setAttribute(k,attrs[k]); } (kids||[]).forEach(c=>{ if(c==null) return; e.appendChild(typeof c==='string'?document.createTextNode(c):c); }); return e; }
+/* @builder @identity — random short id for new items, stations, tables and staff; not checked for clashes */
 const uid = () => 'x'+Math.random().toString(36).slice(2,8);
 /* a styled "choose a CSV" button that reads the picked file as text and hands it to cb — used by the data step */
+/* @import @media — hidden file input behind a button; hands the picked CSV's text to the callback, nothing leaves the browser */
 function fileToText(label, id, cb){
   const inp=h('input',{type:'file', id:id, accept:'.csv,.txt,text/csv', style:'display:none', onchange:function(ev){ const f=ev.target.files&&ev.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=function(){ cb(String(rd.result||'')); }; rd.readAsText(f); }});
   const btn=h('button',{onclick:function(){ inp.click(); }},[label]);
@@ -446,8 +450,10 @@ let gstep=1, guide={};   // guided-interview sub-wizard (Shape → Config → Pe
 let dataState = { catalog:{text:"",mapping:null}, customers:{text:"",mapping:null}, inventory:{text:"",mapping:null}, staff:{text:"",mapping:null} };
 let importedCustomers = [];
 let dataFrom = 2;   // which step the data screen returns to (2 = editor, 'guide' = guided interview)
+/* @render @builder — bottom-of-page message in the builder; it stays up until replaced because nothing hides it */
 function flashB(msg){ let t=document.getElementById('bToast'); if(!t){ t=document.createElement('div'); t.id='bToast'; t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600'; document.body.appendChild(t); } t.textContent=msg; t.style.display='block'; }
 // bulk item import: parse "name, price, category, barcode" rows (header auto-detected) into the catalog
+/* @import @catalog — quick paste of name, price, category, barcode rows added to the items; plain comma split, so quoted commas and a dollar sign are not understood */
 function importItemsCSV(text){
   const rows=(text||'').split(/\r?\n/).map(r=>r.trim()).filter(Boolean);
   let added=0;
@@ -461,6 +467,7 @@ function importItemsCSV(text){
   });
   return added;
 }
+/* @template @builder — starts the full editor from a fresh copy of a trade template, dropping any edits made to the last one */
 function chooseTrade(k){ tradeKey=k; cfg=JSON.parse(JSON.stringify(TEMPLATES[k])); selStation=-1; selItem=-1; step=2; render(); }
 
 /* ====================================================================================================
@@ -478,10 +485,13 @@ var DATA_HINT = {
   inventory:"Current stock counts. These attach to your catalog items by barcode or name (unmatched rows become new items).",
   staff:"Your employees — names, PINs, wages and roles for the time clock and permissions."
 };
+/* @import @builder — the shared import core, or null when packs/shared/import.js did not load, which makes the data step show a notice instead */
 function HI(){ return (typeof window!=="undefined") ? window.HubImport : null; }
+/* @parse @render — escapes imported text before the data step puts it in HTML; covers text only, not quotes inside attributes */
 function escD(s){ return String(s==null?"":s).replace(/[&<>]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
 
 /* parse the stored text for ONE entity, (re)build its mapping + report + preview — no full render() */
+/* @import @parse — re-reads one section's pasted CSV and redraws only that section so typing keeps focus; keeps the owner's column choices unless told to reset */
 function dataRecompute(e, resetMapping){
   var hi=HI(); if(!hi) return;
   var st=dataState[e];
@@ -490,6 +500,7 @@ function dataRecompute(e, resetMapping){
   st.headers=parsed.headers;
   dataBuildMaps(e); dataRenderResult(e); dataRefreshTabs();
 }
+/* @import @render — draws the column-matching dropdowns for one data section; a change re-runs that section's preview at once */
 function dataBuildMaps(e){
   var hi=HI(); var wrap=document.getElementById('d-maps-'+e); if(!wrap) return; wrap.innerHTML="";
   var st=dataState[e]; if(!st.headers || !st.headers.length) return;
@@ -502,6 +513,7 @@ function dataBuildMaps(e){
     box.appendChild(lab); box.appendChild(sel); wrap.appendChild(box);
   });
 }
+/* @import @render — runs the column mapping for one section, keeps the result for Apply, and shows counts, warnings and the first few rows */
 function dataRenderResult(e){
   var hi=HI(); var st=dataState[e];
   var rep=document.getElementById('d-report-'+e), prev=document.getElementById('d-prev-'+e), warn=document.getElementById('d-warn-'+e);
@@ -523,9 +535,11 @@ function dataRenderResult(e){
     prev.innerHTML=html;
   }
 }
+/* @import @render — updates the ready count beside each of the four data sections */
 function dataRefreshTabs(){ DATA_ORDER.forEach(function(e){ var c=document.getElementById('d-count-'+e); if(c){ var n=(dataState[e].result&&dataState[e].result.records.length)||0; c.textContent=n?(n+' ready'):'not started'; } }); }
 
 /* fold every non-empty import into the build, then go back to the editor */
+/* @import @switch @catalog — folds the imported lists into the build: items and staff replace what was there, stock attaches by barcode or name, customers become the seed */
 function applyImportedData(){
   var changed=[];
   var cat=(dataState.catalog.result&&dataState.catalog.result.records)||[];
@@ -568,10 +582,15 @@ const DEPLOY_NOTE = {
   several: "**Several computers.** Run one small sync hub on an always-on machine (a spare PC or a ~a-few-dollars/month cloud box): `CUSTOMPOS_ADMIN_KEY=<a long random key> node facts/server.js --db ../custompos-hub-data/facts.db --with-blob` (Node 22+; its data folder sits beside the app's folder, never inside it — the hub refuses that, since it serves the app's folder). It answers both the time clock, which runs on the v2 engine so every punch is on every station, and the shared records. Give each device a name and a setup token from the hub (`POST /v2/admin/enroll` with your key — ask Claude Code to do it for you); the time clock asks for them once. Each device keeps its own copy, so a dropped connection never stops a sale or a punch. The records part is open, as the sync hub always was: keep the hub on your own network, or put a proxy with a password in front before opening it to the internet.",
   backup:  "**Several computers + off-site backup.** As above with the sync hub, plus schedule the hub's rolling snapshots to copy off-site (another drive or cloud) on a timer — so a dead hard drive is never the end of your data. Ask Claude Code to set the backup schedule up for you."
 };
+/* @wizard @startup — opens the guided interview at its first question with its earlier answers cleared */
 function startGuide(){ step='guide'; gstep=1; guide={}; render(); }
+/* @wizard @template — picks the trade inside the guided interview; loads a fresh template copy, so choosing again discards edits */
 function guideTrade(k){ tradeKey=k; cfg=JSON.parse(JSON.stringify(TEMPLATES[k])); selStation=-1; selItem=-1; render(); }
+/* @station @wizard — adds a station of this type only if the build has none, so answering the team question twice makes no duplicates */
 function ensureStation(type,label){ if(!cfg.stations.some(s=>s.type===type)) cfg.stations.push({ id:uid(), type, label, view:{} }); }
+/* @station @wizard — removes every station of a type; does not clean item paths, so it is used only for staff screens items never pass through */
 function dropStation(type){ cfg.stations=cfg.stations.filter(s=>s.type!==type); }
+/* @wizard @employee @timeclock — the just-me or team answer: a team turns on time clock, schedule, worker portal and ready texts; solo removes those three stations */
 function guideTeam(has){ guide.team=has;
   if(has){ ensureStation('timeclock','Time Clock'); ensureStation('schedule','Schedule'); ensureStation('worker','My Portal');
     if(!cfg.staff||!cfg.staff.length) cfg.staff=[{ id:uid(), name:'You', pin:'1111', wage:0 }];
@@ -580,6 +599,7 @@ function guideTeam(has){ guide.team=has;
   render();
 }
 /* several stations → facts mode for the time clock, with the hub's address if it is known (the device asks for it otherwise) */
+/* @wizard @sync @hub — last guided step: several computers sets facts storage and the hub address, refusing a malformed one because it goes into the download */
 function guideFinish(){
   if(guide.deploy==='several' || guide.deploy==='backup'){
     const hub=(guide.hub||'').trim();
@@ -590,6 +610,7 @@ function guideFinish(){
 }
 
 /* ---- flow preview (clickable stations) ---- */
+/* @render @station — the customer-to-payment strip of stations; click one to edit it, and replaced in place while a name is being typed */
 function flowPreview(cfg, clickable){
   const intake = cfg.stations.find(s=>["intake","central"].includes(s.type)) || cfg.stations[0];
   const end = cfg.stations.find(s=>s.type==="fulfillment") || cfg.stations.find(s=>s.type==="central") || intake;
@@ -604,34 +625,59 @@ function flowPreview(cfg, clickable){
   wrap.appendChild(h('span',{class:'arrow'},['→'])); add('Payment',-1,true);
   return wrap;
 }
+/* @builder @catalog — item and station counts for a build; nothing in the page calls it now */
 function enabledCount(cfg){ return { items:cfg.catalog.length, stations:cfg.stations.length }; }
 
 /* ---- selection ---- */
+/* @station @nav — opens one station's editor and closes any open item editor */
 function selectStation(i){ selStation=i; selItem=-1; render(); }
+/* @catalog @nav — opens one item's editor and closes any open station editor */
 function selectItem(i){ selItem=i; selStation=-1; render(); }
 
 /* ---- business + payments controls ---- */
+/* @settings @money — shortcut to the build's payment settings, the object the tender, tip, split and deposit switches all change */
 function pay(){ return cfg.endpoints.payment; }
+/* @settings @money — whether the shop takes this way of paying, used to light the wizard's buttons */
 function hasTender(t){ return (pay().tenders||[]).includes(t); }
+/* @settings @money — turns a way of paying on or off for the shop; the screens never offer it for cash, which is always taken */
 function toggleTender(t){ const a=pay().tenders||(pay().tenders=[]); const i=a.indexOf(t); if(i<0)a.push(t); else a.splice(i,1); render(); }
+/* @settings @money — turns tip prompts on with starter presets, or off, which discards any presets the template had */
 function toggleTip(){ if(pay().tip) delete pay().tip; else pay().tip={presets:[15,18,20]}; render(); }
+/* @settings @payroll — turns on sharing tips by hours worked in the finished file */
 function toggleTipPool(){ if(pay().tipPool) delete pay().tipPool; else pay().tipPool=true; render(); }
+/* @settings @money — turns on round-up-for-charity with a placeholder cause the owner should rename later */
 function toggleRoundUp(){ if(pay().roundUp) delete pay().roundUp; else pay().roundUp={cause:"a local cause"}; render(); }
+/* @settings @customer — turns loyalty points on with starter earning and reward values, or removes the whole program */
 function toggleLoyalty(){ if(cfg.endpoints.loyalty) delete cfg.endpoints.loyalty; else cfg.endpoints.loyalty={earnPerDollar:1,redeemPoints:100,redeemValue:5}; render(); }
+/* @settings @money — sets the up-front deposit share and marks the deposit payment point; zero or blank removes the deposit */
 function setDeposit(v){ v=Number(v)||0; if(v>0){ pay().deposit={pct:v}; if(!(pay().points||[]).includes("deposit-balance")) pay().points=["deposit-balance"]; } else { delete pay().deposit; } }
+/* @settings @order — picks how orders age on screen: no timer, minutes since started, or a promised-by time, each with preset limits */
 function setTimer(mode){ if(mode==="off"){ delete cfg.timer; } else if(mode==="aging"){ cfg.timer={mode:"aging",warnSec:300,badSec:600,label:"prep"}; } else { cfg.timer={mode:"due",promiseSec:172800,warnSec:86400,label:"promise"}; } render(); }
+/* @settings @order — sets the most orders the queue should hold, keeping any minutes-per-order value; zero or blank means no limit */
 function setCapacity(v){ v=Number(v)||0; if(v>0) cfg.capacity={perOrderMins:(cfg.capacity&&cfg.capacity.perOrderMins)||4, max:v}; else delete cfg.capacity; }
+/* @settings @money — turns register discounts on or off; turning them off also throws away the shop's coupon codes */
 function toggleDiscounts(){ if(cfg.endpoints.discounts) delete cfg.endpoints.discounts; else cfg.endpoints.discounts=true; render(); }
+/* @settings @sms — turns on the order-ready text with a starter message; the finished file still needs a sender set up */
 function toggleNotify(){ if(cfg.endpoints.notify) delete cfg.endpoints.notify; else cfg.endpoints.notify={template:"Hi {name}, your order #{number} at {biz} is ready."}; render(); }
+/* @settings @split @money — turns splitting a check on or off in the finished file */
 function toggleSplit(){ if(pay().split) delete pay().split; else pay().split=true; render(); }
+/* @settings @scan — turns on barcode ringing, which matches the barcode typed on each item */
 function toggleScan(){ if(cfg.endpoints.scan) delete cfg.endpoints.scan; else cfg.endpoints.scan=true; render(); }
+/* @settings @quote — turns quotes and estimates on or off in the finished file */
 function toggleQuotes(){ if(cfg.endpoints.quotes) delete cfg.endpoints.quotes; else cfg.endpoints.quotes=true; render(); }
+/* @settings @order — turns on course pacing and supplies starter course names; the names stay behind if it is turned off */
 function toggleCoursing(){ if(cfg.endpoints.coursing) delete cfg.endpoints.coursing; else { cfg.endpoints.coursing=true; if(!cfg.courses) cfg.courses=["Appetizers","Entrées","Desserts"]; } render(); }
+/* @settings @money — the shop's named coupons, or an empty list when discounts are only the plain on switch */
 function couponList(){ return Array.isArray(cfg.endpoints.discounts)?cfg.endpoints.discounts:[]; }
+/* @settings @money — adds a sample coupon; the first named code replaces the register's quick discount buttons */
 function addCoupon(){ const list=couponList(); list.push({code:"SAVE10", pct:10}); cfg.endpoints.discounts=list; render(); }
+/* @settings @money — removes a coupon; removing the last one leaves discounts on with the quick buttons */
 function removeCoupon(i){ const list=couponList(); list.splice(i,1); cfg.endpoints.discounts=list.length?list:true; render(); }
+/* @tax @settings — sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them */
 function setTax(v){ v=Number(v)||0; const prev=cfg.endpoints.tax||{}; if(v>0){ cfg.endpoints.tax={rate:v/100}; if(prev.included) cfg.endpoints.tax.included=true; if(Array.isArray(prev.zones)&&prev.zones.length) cfg.endpoints.tax.zones=prev.zones; if(prev.classes&&Object.keys(prev.classes).length) cfg.endpoints.tax.classes=prev.classes; } else delete cfg.endpoints.tax; }
+/* @tax @settings — names of the shop's tax classes, which decide whether an item's editor offers a class choice */
 function taxClassNames(){ const t=cfg.endpoints.tax; return (t&&t.classes)?Object.keys(t.classes):[]; }
+/* @tax @render @settings — editor for charging different rates by kind of item; a class with a blank name is dropped, and items without a class use the shop rate */
 function taxClassesEditor(){   // per-category tax rates (grocery 0%, prepared food 8%, …)
   if(!cfg.endpoints.tax) return null;
   const cls=cfg.endpoints.tax.classes||{}; const entries=Object.keys(cls).map(k=>[k, cls[k]]);
@@ -644,8 +690,11 @@ function taxClassesEditor(){   // per-category tax rates (grocery 0%, prepared f
     h('div',{},[ h('span',{class:'flab'},['Tax classes']), h('span',{class:'hint'},['charge different rates for different kinds of item (e.g. grocery 0%, prepared food 8%) — then set each item’s class in its editor; items with no class use the rate above']) ]),
     ...rows, h('button',{onclick:()=>{ cfg.endpoints.tax.classes=cfg.endpoints.tax.classes||{}; let n=1; while(cfg.endpoints.tax.classes['class'+n]!=null) n++; cfg.endpoints.tax.classes['class'+n]=cfg.endpoints.tax.rate||0; render(); }},['+ Add a tax class']) ]);
 }
+/* @tax @delivery — adds a delivery area starting at the shop's own rate; does nothing until a sales tax is set */
 function addTaxZone(){ if(!cfg.endpoints.tax) return; cfg.endpoints.tax.zones=cfg.endpoints.tax.zones||[]; cfg.endpoints.tax.zones.push({name:"Delivery area", rate:cfg.endpoints.tax.rate||0}); render(); }
+/* @tax @delivery — removes a delivery area and drops the empty list, so deliveries fall back to the shop's own rate */
 function removeTaxZone(i){ if(!(cfg.endpoints.tax&&cfg.endpoints.tax.zones)) return; cfg.endpoints.tax.zones.splice(i,1); if(!cfg.endpoints.tax.zones.length) delete cfg.endpoints.tax.zones; render(); }
+/* @tax @delivery @render — editor for destination sales tax, one name and rate per town; shown when there is a delivery route or areas already exist */
 function taxZonesEditor(){   // destination sales tax for delivery: name + rate per area
   if(!cfg.endpoints.tax) return null;
   const zones=cfg.endpoints.tax.zones||[];
@@ -657,20 +706,31 @@ function taxZonesEditor(){   // destination sales tax for delivery: name + rate 
     h('div',{},[ h('span',{class:'flab'},['Delivery tax areas']), h('span',{class:'hint'},['deliveries are taxed at the destination\'s rate — add each town you deliver to (the shop\'s own rate above is the default)']) ]),
     ...rows, h('button',{onclick:addTaxZone},['+ Add a delivery area']) ]);
 }
+/* @tax @settings — switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set */
 function toggleTaxIncluded(){ if(!cfg.endpoints.tax) return; if(cfg.endpoints.tax.included) delete cfg.endpoints.tax.included; else cfg.endpoints.tax.included=true; render(); }
 /* ---- staff & time clock ---- */
+/* @employee @settings — adds a person with a starter PIN counted from the list length, so after a removal two people can get the same PIN */
 function addStaff(){ cfg.staff=cfg.staff||[]; cfg.staff.push({ id:uid(), name:"New person", pin:String(1000+cfg.staff.length) }); render(); }
+/* @employee @settings — removes a person from the build and drops the staff list entirely when it is empty */
 function removeStaff(i){ cfg.staff.splice(i,1); if(!cfg.staff.length) delete cfg.staff; render(); }
+/* @settings @timeclock — sets the note and daily specials staff see at clock-in, one special per line; empty parts are removed from the build */
 function setWelcome(field,v){ cfg.welcome=cfg.welcome||{}; if(field==='specials'){ cfg.welcome.specials=v.split('\n').map(s=>s.trim()).filter(Boolean); if(!cfg.welcome.specials.length) delete cfg.welcome.specials; } else { if(v) cfg.welcome[field]=v; else delete cfg.welcome[field]; } if(!Object.keys(cfg.welcome).length) delete cfg.welcome; }
 
 /* ---- stations ---- */
+/* @station @builder — adds a work station with prices hidden and opens its editor */
 function addStation(){ cfg.stations.push({ id:uid(), type:"production", label:"New station", view:{money:false} }); selStation=cfg.stations.length-1; selItem=-1; render(); }
+/* @station @catalog — deletes a station and takes it out of every item's path, so no item is sent to a screen that is gone */
 function removeStation(i){ const id=cfg.stations[i].id; cfg.stations.splice(i,1); cfg.catalog.forEach(it=>{ it.path=(it.path||[]).filter(p=>p!==id); }); selStation=-1; render(); }
+/* @station @builder — swaps a station with its neighbor to change the flow order and keeps it selected; stops at either end */
 function moveStation(i, dir){ const j=i+dir; if(j<0||j>=cfg.stations.length) return; const s=cfg.stations; const t=s[i]; s[i]=s[j]; s[j]=t; selStation=j; render(); }   // reorder the flow
 /* ---- floor plan designer (drag tables to lay out the room) ---- */
+/* @floor @builder — the build's table list, created on first use, so reading it can add an empty floor to the settings */
 function floorTables(){ cfg.floor=cfg.floor||{label:'Floor',tables:[]}; cfg.floor.tables=cfg.floor.tables||[]; return cfg.floor.tables; }
+/* @floor @builder — adds a two-seat table at the next open grid spot, numbered by count, and selects it */
 function addTable(){ const list=floorTables(); const n=list.length; list.push({ id:uid(), label:String(n+1), seats:2, section:'', x:10+(n%6)*96, y:10+Math.floor(n/6)*80 }); selFloorTable=list[list.length-1].id; render(); }
+/* @floor @builder — takes a table off the floor plan and closes its editor */
 function removeTable(id){ cfg.floor.tables=floorTables().filter(t=>t.id!==id); selFloorTable=null; render(); }
+/* @floor @render @input — drag-and-drop room layout; positions snap to a grid, a small movement counts as a click, and unplaced tables are placed first */
 function floorDesigner(){
   const list=floorTables();
   list.forEach((t,i)=>{ if(t.x==null) t.x=10+(i%6)*96; if(t.y==null) t.y=10+Math.floor(i/6)*80; });   // auto-place any without a position
@@ -696,6 +756,7 @@ function floorDesigner(){
   ])); }
   return wrap;
 }
+/* @station @render @checklist — editor for one station: name, role, whether prices show, order in the flow, and the checks that hold an order there until ticked */
 function stationEditor(i){
   const s=cfg.stations[i];
   const typeSel=h('select',{onchange:e=>{ s.type=e.target.value; if(!PATH_TYPES.includes(s.type)&&s.type!=='production') s.view=s.view||{money:false}; render(); }},
@@ -725,8 +786,11 @@ function stationEditor(i){
 }
 
 /* ---- items ---- */
+/* @catalog @builder — adds a blank zero-price item with no work stations and opens its editor */
 function addItem(){ cfg.catalog.push({ id:uid(), name:"New item", price:0, category:"item", path:[] }); selItem=cfg.catalog.length-1; selStation=-1; render(); }
+/* @catalog @builder — deletes an item from the build and closes its editor */
 function removeItem(i){ cfg.catalog.splice(i,1); selItem=-1; render(); }
+/* @catalog @render @price — editor for one item: price, path through stations, choices, add-ons, tax class, age check, stock and barcode; unset options are left out */
 function itemEditor(i){
   const it=cfg.catalog[i];
   const pathStations=cfg.stations.filter(s=>PATH_TYPES.includes(s.type));
@@ -803,6 +867,7 @@ function itemEditor(i){
 }
 
 /* ---- generated CLAUDE.md ---- */
+/* @docs @template @builder — writes the shop's own CLAUDE.md from its settings: stations, items with prices, how to run it; it lists no PINs */
 function genClaudeMd(cfg, build){
   const stations=cfg.stations.map(s=>"- **"+s.label+"** ("+s.type+")"+(s.checklist?" · checklist: "+s.checklist.join(", "):"")).join("\n");
   const items=cfg.catalog.map(i=>"- "+i.name+" — $"+i.price+(i.path&&i.path.length?" (flows: "+i.path.join(" → ")+")":"")+(i.performer?" · by staff":"")+(i.par!=null?" · 86 at "+i.par:"")).join("\n");
@@ -848,7 +913,9 @@ processor credentials live only on your own server.
 
 /* ---- assemble + download ---- */
 /* JSON that is safe inside a script tag: a name holding a closing script tag (or an HTML comment opener) can never end the tag early (stage-2 review) */
+/* @builder @validate — JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code */
 function jsonInScript(v){ return JSON.stringify(v).replace(new RegExp("[<" + String.fromCharCode(0x2028, 0x2029) + "]", "g"), function(c){ return String.fromCharCode(92) + "u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
+/* @build @builder @sync — puts settings, imported customers and, for several stations, the v2 engine into pos.html; strips PINs from a multi-station file */
 async function assemble(cfg){
   const engine = (typeof window!=="undefined" && window.__ENGINE_SRC__) ? window.__ENGINE_SRC__ : await fetch('pos.html').then(r=>r.text());
   const verM = engine.match(/CUSTOMPOS_VERSION\s*=\s*"([^"]+)"/);
@@ -876,10 +943,13 @@ async function assemble(cfg){
   window.__build = { flow:cfg, html, claudeMd, build };
   return { html, claudeMd };
 }
+/* @builder @media — makes a temporary download link for the finished files; the links are never released, the page is short-lived */
 function blobUrl(text, type){ return URL.createObjectURL(new Blob([text], {type:type||'text/plain'})); }
+/* @builder @nav — builds the file and moves to the download step; a failed build stops on the editor with no message on screen */
 async function buildAndShow(){ await assemble(cfg); step=3; render(); }
 
 /* ---- render ---- */
+/* @screen @wizard @builder — redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview */
 function render(){
   const app=document.getElementById('app'); app.innerHTML="";
   // ---- guided interview (opt-in from step 1) — plain-language questions for a non-technical owner ----
@@ -1000,6 +1070,7 @@ function render(){
         h('h2',{style:'text-transform:none;font-size:15px;color:var(--ink)'},[ DATA_TITLE[e], h('span',{class:'pill', id:'d-count-'+e, style:'margin-left:8px'},['not started']) ]),
         h('p',{class:'hint', style:'margin:0 0 8px'},[DATA_HINT[e]]),
         h('textarea',{id:'d-text-'+e, class:'nm', style:'width:100%;min-height:80px;font:12.5px ui-monospace,Menlo,Consolas,monospace', placeholder:'Paste your exported '+DATA_TITLE[e].toLowerCase()+' CSV here…',
+          /* @import @input — as a CSV is typed or pasted, stores it and guesses the columns afresh, dropping any column choices made by hand */
           oninput:function(ev){ dataState[e].text=ev.target.value; dataRecompute(e,true); }}, [dataState[e].text||'']),
         h('div',{style:'margin-top:6px'},[ fileToText('Choose a CSV file…', 'd-file-'+e, function(txt){ dataState[e].text=txt; var ta=document.getElementById('d-text-'+e); if(ta) ta.value=txt; dataRecompute(e,true); }) ]),
         h('div',{class:'maps', id:'d-maps-'+e, style:'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px'}),

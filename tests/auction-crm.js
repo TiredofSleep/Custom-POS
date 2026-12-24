@@ -1,3 +1,4 @@
+/* @proof @auction @crm — the merchant book keeps a dated trail of every stage and note, and refuses a nameless or volume-less record, an unknown stage or an empty note */
 /* Merchant CRM (pack: auction, unit A7): the proofs. Pure Node, no browser.
    The library is packs/shared/crm.js: a book of merchants carried through the boarding funnel with a dated activity
    trail — add (strict), setStage (dated history, same-stage no-op, stage vocabulary guarded), addNote (strict),

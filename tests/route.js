@@ -1,3 +1,4 @@
+/* @proof @route @order — marking a stop picked up opens an unitemized order for that customer, and marking it delivered closes their ready order */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

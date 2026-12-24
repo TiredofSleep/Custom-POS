@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @auction @search @feed — self-hosted search across many auction sites' feeds; it only finds lots, and bidding stays on each owning site -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -118,12 +119,16 @@ var DEMO_FEEDS = [
   ]}
 ];
 
+/* @feed @screen @auction — short lookup of a page element by id */
 var $ = function(id){ return document.getElementById(id); };
+/* @render @auction — escapes text from outside feeds before it is shown; quotes are left as they are, so it is weaker inside an attribute */
 var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+/* @feed @money @render — shows a bid in the lot's own currency, falling back to a plain dollar form if the currency code is not known */
 function money(cents, currency){
   try { return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format((cents||0)/100); }
   catch(e){ return "$" + ((cents||0)/100).toFixed(2); }
 }
+/* @render @auction — closing time in the viewer's own time zone; a missing or unreadable date gives nothing */
 function closeText(iso){
   if(!iso) return "";
   var t = Date.parse(iso); if(isNaN(t)) return "";
@@ -140,6 +145,7 @@ var SOURCES = [];       /* [{name, host, verified, count, ok, note}] for the sou
 var DEMO_AUTHORITY = ["ridgeline.example"];
 var authority = [];
 
+/* @feed @validate @permission — loads which sites the hub has verified; a missing or failed list verifies nobody, never trusting a site's own claim */
 function loadAuthority(){
   if(location.protocol === "file:"){ authority = DEMO_AUTHORITY.slice(); return Promise.resolve(); }
   var url = ($("authorityUrl").value || "").trim();
@@ -149,7 +155,7 @@ function loadAuthority(){
     .catch(function(){ authority = []; });
 }
 
-/* @discover — validate each feed, let the HUB AUTHORITY (not the feed) decide verified, remember what loaded, merge. */
+/* @feed @search — validate each feed, let the HUB AUTHORITY (not the feed) decide verified, remember what loaded, merge. */
 function ingest(feeds){
   var validated = [];
   SOURCES = [];
@@ -168,6 +174,7 @@ function ingest(feeds){
   window.__discover = { authority: authority.slice(), sources: SOURCES, all: ALL };
 }
 
+/* @feed @render — lists each source with its lot count, dropped lots, load state and whether the hub says its payments are secured */
 function renderSources(){
   var el = $("sources"); el.innerHTML = "";
   SOURCES.forEach(function(s){
@@ -179,7 +186,7 @@ function renderSources(){
   });
 }
 
-/* @discover — search + rank with the shared library, then paint. Every field is escaped; links open the owning site. */
+/* @feed @search — search + rank with the shared library, then paint. Every field is escaped; links open the owning site. */
 function render(){
   var lots = HubFeed.search(ALL, $("q").value, { verifiedOnly: $("verifiedOnly").checked, status: $("status").value || undefined });
   $("count").textContent = lots.length + " lot" + (lots.length===1?"":"s") + " from " + SOURCES.length + " site" + (SOURCES.length===1?"":"s");
@@ -203,7 +210,7 @@ function render(){
   });
 }
 
-/* @discover — fetch the listed feed URLs (http only), merge with the demo set. A failed URL is shown, not fatal. */
+/* @feed @search — fetch the listed feed URLs (http only), merge with the demo set. A failed URL is shown, not fatal. */
 function loadFromUrls(){
   var urls = $("urls").value.split(/\s+/).map(function(s){return s.trim();}).filter(Boolean);
   var fromFile = location.protocol === "file:";

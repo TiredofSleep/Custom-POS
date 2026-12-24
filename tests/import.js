@@ -1,3 +1,4 @@
+/* @proof @import @builder — a pasted item list becomes catalog items with price, category and barcode; the header row is skipped and a missing barcode is fine */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

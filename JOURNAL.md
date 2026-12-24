@@ -2169,3 +2169,23 @@ Three things turned up on the way:
 - The auction catalog only ever pulled. A lot entered while the hub was down waited for somebody's next edit before it was sent, and the
   "hub unreachable" light never came on, because the pull reports its failure instead of throwing it. The new outage step in
   `tests/auction-facts-catalog.js` failed on both before the fix.
+
+---
+
+### 2026-12-24 — A map of the whole thing
+
+The ask was to label and index the code so that a person or an AI can find their way around. The origin shop had already worked out how: one
+line above each function, starting with keywords from a closed list, and a tool that builds the index from those lines. The engine files
+imported from it carried such labels. Almost nothing written here did: about 200 of 800 functions, and the test list in `tests/README.md` had
+quietly missed half the tests.
+
+So every function has a label now, and every file. [CODEMAP.md](CODEMAP.md) starts with "I want to change X, start at Y" and goes on to every
+file, server address and proof. [docs/CODE-INDEX.md](docs/CODE-INDEX.md) lists every function by keyword. `node tools/code-index.js --find
+refund` answers from a terminal with today's line numbers, which is why the written files carry none.
+
+Two choices are worth keeping:
+- **The map is generated and a test guards it.** An unlabelled function, an invented keyword, a link that leads nowhere or a map behind the
+  code fails the build. A hand-kept index is right on the day it is written.
+- **Labelling touched some 170 files, and none of the code.** A parser compared every file's tokens before and after. Only comments differ.
+
+Reading every function to describe it honestly also turned up faults that a label could only record. They wait for their own change, each with a proof.

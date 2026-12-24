@@ -1,3 +1,4 @@
+/* @proof @customer @money — a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

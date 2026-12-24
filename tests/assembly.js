@@ -1,3 +1,4 @@
+/* @proof @assemble @bag — an order cannot leave assembly until every piece counted in is counted out, and pieces over the bag limit split into a second bag */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

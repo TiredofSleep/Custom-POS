@@ -3,6 +3,10 @@
 **Read this first.** Then read **[docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md)** (2026-12-23): what the generalized version should
 include, and what is already here.
 
+**To find code, use [CODEMAP.md](CODEMAP.md)**: a table of "I want to change X, start at Y", then every file, server address and test. From a
+terminal, `node tools/code-index.js --find refund` lists every function with that keyword. **New functions and files need a label** (the rule is in
+CODEMAP.md); then run `node tools/code-index.js --write`. A test enforces it.
+
 > ⚠️ **The target is the origin shop's v2, not v1.** Most of this file was written on day 1 (2026-07-06), when the origin app was one file
 > that saved whole records. The shop replaced that system on 2026-09-30. It now saves every change as a permanent fact through one hub.
 > That engine is in [`facts/`](facts/), and the plan is [docs/V2-MODULAR-IMPORT.md](docs/V2-MODULAR-IMPORT.md).

@@ -1,3 +1,4 @@
+/* @proof @card @money — a double tap or retry with the same key returns the first tender and never charges twice; a genuinely new charge still goes through */
 // Stage E3 (idempotency on the money path): a double-tapped Pay button or a retried request must never charge
 // twice. The guard asks the APPEND-ONLY tender ledger (never a boolean flag — a flag gets rolled back by a
 // merge and double-charges anyway): a card tender already carrying this idempotency key means it's a retry, so

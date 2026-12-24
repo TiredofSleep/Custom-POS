@@ -1,3 +1,4 @@
+/* @proof @backup @error — an encrypted backup returns byte-identical; a wrong passphrase or one flipped byte throws instead of handing back a plausible wrong shop */
 // Stage E1 (encrypted, tamper-evident backup): a backup that can silently restore to garbage is worse than
 // none. The format authenticates itself — gzip -> AES-256-GCM, scrypt-derived key, self-describing header —
 // so a wrong passphrase or a single flipped byte fails GCM authentication and THROWS rather than handing back

@@ -1,3 +1,4 @@
+/* @proof @clock @sync — the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does */
 // The engine's sync clock must be the SAME clock the hub uses, and it must never go backward even when the
 // station's wall clock does (a dead CMOS battery is a real shop scenario). Loads the app, compares its
 // stampScale/stampNewer to the hub's across a battery of inputs (drift guard), and proves hlcNow() stays

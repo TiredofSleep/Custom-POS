@@ -1,3 +1,4 @@
+/* @proof @hub @archive — any past revision is rebuilt byte-identical from checkpoint plus log, and a missing revision is refused by number rather than skipped */
 // Stage B4 (append-only delta log + checkpoints + replay): the hub logs every rev's delta and checkpoints on
 // an interval; hub-replay.js rebuilds any revision from the nearest checkpoint + the log, byte-identical to
 // what the hub held — and REFUSES on a hole rather than silently skipping a rev (a rebuild that quietly drops

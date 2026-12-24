@@ -1,3 +1,4 @@
+/* @proof @hub @clock — an edit stamped far in the future is kept but pulled back to now, while a future-dated delete is dropped so it cannot erase a live record */
 // Stage C2 (stampSanitize at the door): a device with a fast clock stamps edits in the future; because
 // stampNewer picks the higher stamp, that edit would beat every HONEST later edit until the wall clock catches
 // up — a poison pill. The hub clamps a future stamp to now (the work is real, only the `when` lies) but DROPS

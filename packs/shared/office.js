@@ -1,3 +1,4 @@
+/* @office @sync @crm — the connection that makes the merchant book one book on every office computer */
 /* ============================================================================================
    @office @crm @sync — THE OFFICE HUB CONNECTION (shared lib, unit A9): what makes the merchant book in book.js one book on every
    office computer. The hub is `node facts/server.js --office`; the facts are facts/modules/merchants.js; the engine

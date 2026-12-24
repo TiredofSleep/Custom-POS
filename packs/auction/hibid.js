@@ -1,3 +1,4 @@
+/* @auction @import — lots in and out of HiBid and Auction Flex as CSV, whatever each template calls its columns */
 /* ============================================================================================
    HiBid / Auction Flex interchange (auction pack) — the bridge that lets an auctioneer keep ONE paid HiBid upload
    account and feed it from as many free customPOS workstations as they want.
@@ -52,13 +53,18 @@
     generic: { lotNo: "Lot #", title: "Title", description: "Description", category: "Category", qty: "Qty", startBid: "Starting Bid", estLow: "Est. Low", estHigh: "Est. High", reserve: "Reserve", consignor: "Consignor" }
   };
 
+  /* @auction @parse — a column title or lot number with case, spaces and punctuation gone, for matching */
   function norm(h) { return String(h == null ? "" : h).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  /* @auction @parse — a cell as trimmed text */
   function clean(v) { return String(v == null ? "" : v).trim(); }
+  /* @auction @parse @money — an amount out of a cell with symbols in it, or null when there is none */
   function parseMoney(v) { var s = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); if (s === "" || s === "-" || s === ".") return null; var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+  /* @auction @parse — a whole number out of a cell, or null */
   function parseIntg(v) { var s = String(v == null ? "" : v).replace(/[^0-9\-]/g, ""); if (s === "" || s === "-") return null; var n = parseInt(s, 10); return isFinite(n) ? n : null; }
+  /* @auction @parse — a cell turned into the kind of value its field needs */
   function coerce(type, raw) { if (type === "money") return parseMoney(raw); if (type === "int") return parseIntg(raw); return clean(raw); }
 
-  /* @parseCSV — a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, a BOM.
+  /* @auction @parse — a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, a BOM.
      Returns { headers:[...strings], rows:[[...strings]] }. Never throws. */
   function parseCSV(text) {
     var s = String(text == null ? "" : text);
@@ -81,7 +87,7 @@
     return { headers: headers, rows: rows.slice(1) };
   }
 
-  /* @suggestMapping — guess which column feeds which lot field. Pass 1: exact normalized header == a synonym.
+  /* @auction @import — guess which column feeds which lot field. Pass 1: exact normalized header == a synonym.
      Pass 2: the header CONTAINS a synonym (>=3 chars). One column maps to at most one field. -1 = unmatched. */
   function suggestMapping(headers) {
     var H = (headers || []).map(norm), map = {}, used = {};
@@ -100,7 +106,7 @@
     return map;
   }
 
-  /* @applyMapping — build clean lots from parsed rows + a mapping. Skips rows missing a required field (counted),
+  /* @auction @import — build clean lots from parsed rows + a mapping. Skips rows missing a required field (counted),
      warns on values it couldn't read, dedupes by lot number (later non-empty fields merge in). Never throws. */
   function applyMapping(parsed, mapping) {
     var rows = (parsed && parsed.rows) || [];
@@ -129,7 +135,7 @@
     return { lots: out, report: { total: rows.length, imported: out.length, skipped: skipped, merged: merged, warnings: warnings, mapping: mapping || {} } };
   }
 
-  /* @fromCSV — the one-call import: parse -> suggest mapping -> (apply caller overrides) -> clean lots.
+  /* @auction @import — the one-call import: parse -> suggest mapping -> (apply caller overrides) -> clean lots.
      overrides is { fieldKey: columnIndex } to correct the auto-mapping. Returns { lots, report, headers, mapping }. */
   function fromCSV(text, overrides) {
     var parsed = parseCSV(text);
@@ -140,10 +146,12 @@
     return res;
   }
 
+  /* @auction @parse — one value quoted for a CSV only when it has to be */
   function csvCell(v) { v = (v == null ? "" : String(v)); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  /* @auction @money — an amount as HiBid reads it: no symbol, and cents only when there are some */
   function fmtMoney(n) { if (n == null || n === "") return ""; var r = Math.round(Number(n) * 100) / 100; if (!isFinite(r)) return ""; return (r === Math.floor(r)) ? String(r) : r.toFixed(2); }
 
-  /* @toCSV — write a HiBid/Auction-Flex-shaped CSV. opts:
+  /* @auction @import — write a HiBid/Auction-Flex-shaped CSV. opts:
        preset    : "auctionflex" | "hibid" | "generic" (default "auctionflex"); pass null to start from NO columns
                    and use only `columns`.
        columns   : { fieldKey: "Header" } — overrides/augments the preset; a field absent from the final map is
@@ -172,7 +180,7 @@
     return [header].concat(body).join("\n");
   }
 
-  /* @mergeLots — fold many workstations' lot lists into one catalog, deduped by lot number (normalized). Later
+  /* @auction @merge — fold many workstations' lot lists into one catalog, deduped by lot number (normalized). Later
      lists win per non-empty field (so a station that filled in the description augments an earlier bare row).
      Lots with no lot number are kept as-is (can't dedupe them). Order: first-seen lot number order. */
   function mergeLots() {
@@ -195,7 +203,7 @@
     return out;
   }
 
-  /* @photoNames — the lot-numbered filenames HiBid/Auction Flex expect for a lot's images. The first photo is
+  /* @auction @media — the lot-numbered filenames HiBid/Auction Flex expect for a lot's images. The first photo is
      "<lotNo>.<ext>"; extras are "<lotNo><sep><n>.<ext>" (n from 2). pad zero-pads the lot number. */
   function photoNames(lotNo, n, opts) {
     opts = opts || {};
@@ -207,7 +215,7 @@
     return names;
   }
 
-  /* @photoPlan — for each lot, the expected primary photo filename and the pattern for extras, so an auctioneer
+  /* @auction @media — for each lot, the expected primary photo filename and the pattern for extras, so an auctioneer
      can assemble the image ZIP HiBid/Auction Flex read by lot number. If opts.photosByLot ({ lotNo: count }) is
      given, `missing` lists lots with no photos. */
   function photoPlan(lots, opts) {
@@ -223,7 +231,7 @@
     return { plan: plan, missing: missing, ext: ext, sep: sep };
   }
 
-  /* @validateLots — honest guards before an upload: a lot needs a number and a title, and lot numbers must be
+  /* @auction @validate — honest guards before an upload: a lot needs a number and a title, and lot numbers must be
      unique. Returns { ok, issues:[{lotNo?, msg}] }. Never throws. */
   function validateLots(lots) {
     var issues = [], seen = {};

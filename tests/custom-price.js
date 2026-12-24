@@ -1,3 +1,4 @@
+/* @proof @price @order — an open-price item asks for its price, a line's price and quantity can be changed on the draft, and minus at one removes the line */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

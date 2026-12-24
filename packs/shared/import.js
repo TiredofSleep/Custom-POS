@@ -1,3 +1,4 @@
+/* @import @switch — bring another system's export in: guess which column is which, let a person correct it, then clean and check every row */
 /* ============================================================================================
    Import / migration core (shared lib) — take a merchant's data export from WHATEVER they use now (Square, Clover,
    Shopify, SPOT/Xplor, a spreadsheet, anything that exports CSV) and turn it into clean customPOS records so they can
@@ -57,14 +58,20 @@
     ]
   };
 
+  /* @import @parse — a column title or name with case, spaces and punctuation gone, for matching */
   function norm(h) { return String(h == null ? "" : h).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  /* @import @parse — a cell as trimmed text */
   function clean(v) { return String(v == null ? "" : v).trim(); }
+  /* @import @parse — only the digits, so one phone number matches however it was typed */
   function digits(v) { return String(v == null ? "" : v).replace(/[^0-9]/g, ""); }
+  /* @import @parse @money — an amount out of a cell with symbols in it, or null when there is none */
   function parseMoney(v) { var s = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); if (s === "" || s === "-" || s === ".") return null; var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+  /* @import @parse — a whole number out of a cell, or null */
   function parseIntg(v) { var s = String(v == null ? "" : v).replace(/[^0-9\-]/g, ""); if (s === "" || s === "-") return null; var n = parseInt(s, 10); return isFinite(n) ? n : null; }
-  /* default TRUE: most items are taxable, and only an explicit no/false/exempt turns it off. */
+  /* @import @parse — default TRUE: most items are taxable, and only an explicit no/false/exempt turns it off. */
   function parseBool(v) { var s = clean(v).toLowerCase(); if (s === "") return null; return !/^(n|no|false|0|nontaxable|non-taxable|nottaxable|exempt)$/.test(s); }
 
+  /* @import @parse — a cell turned into the kind of value its field needs */
   function coerce(type, raw) {
     if (type === "money") return parseMoney(raw);
     if (type === "int") return parseIntg(raw);
@@ -73,7 +80,7 @@
     return clean(raw);
   }
 
-  /* @parseCSV — a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, and a BOM.
+  /* @import @parse — a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, and a BOM.
      Returns { headers:[...strings], rows:[[...strings]] }. Never throws. */
   function parseCSV(text) {
     var s = String(text == null ? "" : text);
@@ -96,7 +103,7 @@
     return { headers: headers, rows: rows.slice(1) };
   }
 
-  /* @suggestMapping — guess which column feeds which field. Pass 1: exact normalized header == a synonym. Pass 2:
+  /* @import @parse — guess which column feeds which field. Pass 1: exact normalized header == a synonym. Pass 2:
      the header CONTAINS a synonym (>=3 chars, to avoid noise). One column maps to at most one field. Unmatched
      fields map to -1. Returns { fieldKey: columnIndex }. */
   function suggestMapping(headers, entityKey) {
@@ -118,6 +125,7 @@
     return map;
   }
 
+  /* @import @merge — what makes two rows the same customer (phone), item (barcode, else name) or worker (name) */
   function dedupeKey(entityKey, rec) {
     if (entityKey === "customers") return rec.phone ? "p:" + digits(rec.phone) : (rec.name ? "n:" + norm(rec.name) : "");
     if (entityKey === "catalog" || entityKey === "inventory") return rec.barcode ? "b:" + norm(rec.barcode) : (rec.name ? "n:" + norm(rec.name) : "");
@@ -125,7 +133,7 @@
     return "";
   }
 
-  /* @applyMapping — build normalized records from parsed rows + a mapping. Skips rows missing a required field
+  /* @import @validate — build normalized records from parsed rows + a mapping. Skips rows missing a required field
      (counted), warns on values it couldn't read, and collapses duplicates by the entity's natural key (customers by
      phone, catalog/inventory by barcode or name, staff by name), merging non-empty fields. Never throws. */
   function applyMapping(parsed, entityKey, mapping) {
@@ -158,7 +166,7 @@
     return { records: out, report: { entity: entityKey, total: rows.length, imported: out.length, skipped: skipped, merged: merged, warnings: warnings, mapping: mapping || {} } };
   }
 
-  /* @importCSV — the one-call convenience: parse -> suggest mapping -> (apply caller overrides) -> normalize.
+  /* @import — the one-call convenience: parse -> suggest mapping -> (apply caller overrides) -> normalize.
      overrides is { fieldKey: columnIndex } to correct the auto-mapping. Returns { records, report, headers }. */
   function importCSV(text, entityKey, overrides) {
     var parsed = parseCSV(text);

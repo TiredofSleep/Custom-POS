@@ -1,3 +1,4 @@
+/* @feed @auction — the Open Auction Feed: strict when it writes a site's own feed, forgiving when it reads somebody else's */
 /* ============================================================================================
    Open Auction Feed (shared lib) — the small, frozen interface for an owned network.
    Spec: docs/OPEN-AUCTION-FEED.md. A site publishes a tiny JSON feed of its lots; anyone can run a search site
@@ -15,15 +16,20 @@
   var FEED = "custompos-auction", VERSION = "0.1", MAX_CENTS = 100 * 1000 * 1000 * 100;  /* $100,000,000 ceiling */
   var STATUSES = { open: 1, closed: 1, sold: 1 };
 
+  /* @feed @error — a refusal, with the field it is about */
   function FeedError(message, path) { this.name = "FeedError"; this.message = message; this.path = path; this.code = "FEED_REFUSED"; }
   FeedError.prototype = Object.create(Error.prototype);
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — a web address; nothing else may become a link */
   function isHttpUrl(v) { return isStr(v) && /^https?:\/\/[^\s]+$/.test(v); }
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @feed @parse — the site a web address belongs to, or null */
   function hostOf(url) { try { return new URL(url).host.toLowerCase(); } catch (e) { return null; } }
 
-  /* @build — make a canonical, valid feed from a site's lots. STRICT: throws FeedError on anything malformed. */
+  /* @feed @build — make a canonical, valid feed from a site's lots. STRICT: throws FeedError on anything malformed. */
   function buildFeed(site, lots, opts) {
     opts = opts || {};
     if (!site || !isStr(site.name) || !site.name.trim()) throw new FeedError("site.name is required", "site.name");
@@ -78,6 +84,7 @@
     });
     return { ok: problems.length === 0, problems: problems, site: site, lots: lots, cursor: isInt(feed.cursor) ? feed.cursor : 0 };
   }
+  /* @feed @validate — why a lot read from a feed is dropped, in words, or null */
   function lotProblem(l) {
     if (!l || typeof l !== "object") return "not an object";
     if (!isStr(l.id) || l.id.indexOf(":") < 0) return "id must be <host>:<lot> (globally unique)";
@@ -90,7 +97,7 @@
     return null;
   }
 
-  /* @delta — only the lots that changed after `cursor` (the engine's deltaSince, read-only and outward). */
+  /* @feed @delta — only the lots that changed after `cursor` (the engine's deltaSince, read-only and outward). */
   function deltaSince(feed, cursor) {
     cursor = isInt(cursor) ? cursor : 0;
     var v = validateFeed(feed);
@@ -98,7 +105,7 @@
       cursor: v.cursor, lots: v.lots.filter(function (l) { return l.upd > cursor; }) };
   }
 
-  /* @merge — fold many (already-validated) feeds into one lot list, keyed by global id, newest `upd` winning, and
+  /* @feed @merge — fold many (already-validated) feeds into one lot list, keyed by global id, newest `upd` winning, and
      carry each lot's site + verified so a page can badge and rank it. A lot with no valid site is skipped. */
   function mergeFeeds(validated) {
     var by = {};
@@ -113,7 +120,7 @@
     return Object.keys(by).map(function (k) { return by[k]; });
   }
 
-  /* @authorize — trust is EXTERNAL. A site is verified only because the HUB's authority list (the settlement-derived
+  /* @feed @permission — trust is EXTERNAL. A site is verified only because the HUB's authority list (the settlement-derived
      verified-sites.json from reconcile.js) carries its host — NEVER because the site's own feed says so. Pass the
      validated feeds and the list of hub-verified hosts; this OVERWRITES each site's self-declared `verified` with the
      authoritative answer, so mergeFeeds/search then rank and badge by real settlement. The anti-fraud anchor of the
@@ -125,7 +132,7 @@
     return validated;
   }
 
-  /* @search — filter + rank. Verified sites first, then open lots, then most-recently-updated. A query matches
+  /* @feed @search — filter + rank. Verified sites first, then open lots, then most-recently-updated. A query matches
      title, description, lotNo, category or site name (all case-folded). `opts.status` and `opts.verifiedOnly` filter. */
   function search(lots, query, opts) {
     opts = opts || {};
@@ -145,10 +152,11 @@
     return out;
   }
 
-  /* @jsonld — one lot as schema.org Product + Offer, so a site's HTML can carry the same data in <script
+  /* @feed @seo — one lot as schema.org Product + Offer, so a site's HTML can carry the same data in <script
      type="application/ld+json"> and be indexed by Google for free. The feed stays compact; the HTML carries this.
      availability maps: open -> InStock, sold -> SoldOut, closed -> OutOfStock. Price is dollars as a string. */
   var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/SoldOut", closed: "https://schema.org/OutOfStock" };
+  /* @feed @seo — one lot in the form search engines read */
   function toJsonLd(lot) {
     if (!lot || typeof lot !== "object") throw new FeedError("a lot is required", "lot");
     if (!isInt(lot.currentBidCents) || lot.currentBidCents < 0) throw new FeedError("currentBidCents must be whole cents", "currentBidCents");

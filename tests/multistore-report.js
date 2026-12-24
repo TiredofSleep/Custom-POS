@@ -1,3 +1,4 @@
+/* @proof @report @store — sales and order counts roll up by store, and choosing one store scopes the whole report to it */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

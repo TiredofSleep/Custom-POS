@@ -1,3 +1,4 @@
+/* @proof @builder — the guided interview bakes the owner's own menu, team, manager role, refund gate, pooled tips and ready text into the download, with how-to-run advice */
 const { chromium } = require('playwright-core');
 const http = require('http');
 const fs = require('fs');

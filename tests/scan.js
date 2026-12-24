@@ -1,3 +1,4 @@
+/* @proof @scan @search — a scanned barcode rings its item, a partial name with Enter rings the first match, and the list hides everything that does not match */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

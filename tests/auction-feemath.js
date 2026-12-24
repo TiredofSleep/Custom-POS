@@ -1,3 +1,4 @@
+/* @proof @auction @money — commission, fees, premium and tax to the cent, each rule with a broken copy that must fail; forgiveness is not payment and guesses are refused */
 /* Auction fee math (pack: auction, unit A1): the proofs. Pure Node, no browser.
    The library is packs/auction/feemath.js: the consignor's commission and fees, the buyer's premium, tax by class, the
    buyer's invoice and the consignor's statement, in whole cents.

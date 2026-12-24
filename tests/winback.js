@@ -1,3 +1,4 @@
+/* @proof @customer @sms — the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

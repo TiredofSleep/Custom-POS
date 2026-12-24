@@ -59,7 +59,7 @@ function vStage(p) {
 /* @facts @crm @validate — a merchant.note's shape: words, 1..2000 characters */
 function vNote(p) { return common(p, ['text']) || (isStr(p.text, 2000) ? null : 'text is a note of 1..2000 characters'); }
 
-/* @facts @crm @match — a name as the settlement statement matches it (identical to nameKey in packs/shared/reconcile.js) */
+/* @facts @crm @reconcile — a name as the settlement statement matches it (identical to nameKey in packs/shared/reconcile.js) */
 function nameKey(s) { return String(s || '').toLowerCase().replace(/[.,]/g, '').replace(/\s+/g, ' ').trim(); }
 /* @facts @crm @fold — when a fact happened, as an ISO date: its own `when`, or the moment it was recorded */
 function whenOf(e) { const w = e.payload && e.payload.when; return new Date(w != null ? w : e.at).toISOString(); }
@@ -67,6 +67,7 @@ function whenOf(e) { const w = e.payload && e.payload.when; return new Date(w !=
 /* @facts @crm @fold — the book from the facts, one fact at a time, in the engine's one order */
 const INC = {
   init: function () { return { byId: new Map(), order: [] }; },
+  /* @fact @fold @crm — one fact onto the book: a field set, a stage move, a note; a move to the stage it is already in says nothing */
   step: function (s, e) {
     const p = e.payload || {}, when = whenOf(e);
     let x = s.byId.get(p.merchantId);

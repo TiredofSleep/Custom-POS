@@ -1,3 +1,4 @@
+/* @pipeline @office — one merchant's opt-in made ready to register: who they are, the volume estimate, and which partner referred them */
 /* ============================================================================================
    Boarding lead (shared lib, unit A4) — assemble a merchant's opt-in into an underwriting-ready LEAD for the
    processing partner: business identity + the volume forecast (from volume.js) + the referral-partner identity +
@@ -25,16 +26,23 @@
   var VERSION = "0.2";
   var VERTICALS = { auction: 1, retail: 1, services: 1, estate: 1, other: 1 };
 
+  /* @pipeline @error — a refusal, with the field it is about */
   function LeadError(message, path) { this.name = "LeadError"; this.message = message; this.path = path; this.code = "LEAD_REFUSED"; }
   LeadError.prototype = Object.create(Error.prototype);
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — text with something in it */
   function nonEmpty(v) { return isStr(v) && v.trim().length > 0; }
+  /* @validate — a web address */
   function isHttpUrl(v) { return isStr(v) && /^https?:\/\/[^\s]+$/.test(v); }
+  /* @validate — shaped like an email address */
   function isEmail(v) { return isStr(v) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
 
   /* a value is a volume estimate (an HubVolume.estimate result) if it carries the whole-cents forecast. */
+  /* @pipeline @validate — why a volume estimate cannot be used, in words, or null; it must carry the assumption it rests on */
   function volumeProblem(vol) {
     if (!vol || typeof vol !== "object") return "a volume estimate is required (run HubVolume.estimate first)";
     if (!isInt(vol.monthlyCardVolumeCents) || vol.monthlyCardVolumeCents < 0) return "volume.monthlyCardVolumeCents must be whole cents >= 0";
@@ -43,7 +51,7 @@
     return null;
   }
 
-  /* normalise the referral partner: a bare string is the partner name; an object may carry name + id. The NAME is
+  /* @pipeline — normalise the referral partner: a bare string is the partner name; an object may carry name + id. The NAME is
      required — a lead with no partner to attribute the residual to is worthless, so buildLead refuses it. */
   function normalizePartner(p) {
     if (nonEmpty(p)) return { name: String(p).trim(), id: "" };
@@ -51,7 +59,7 @@
     return null;
   }
 
-  /* @build — STRICT. business identity + a volume estimate + a referral partner -> a routeable lead. Throws on
+  /* @pipeline @build — STRICT. business identity + a volume estimate + a referral partner -> a routeable lead. Throws on
      anything incomplete. The lead starts "new" (captured, not yet registered with the processor); call
      markSubmitted() to stake the referral claim. opts.partner is required; opts.source/campaign feed attribution. */
   function buildLead(business, volume, opts) {
@@ -99,7 +107,7 @@
     };
   }
 
-  /* @markSubmitted — stake the referral claim: record WHEN and HOW this merchant was registered with the processor
+  /* @pipeline — stake the referral claim: record WHEN and HOW this merchant was registered with the processor
      in writing, and advance "new" -> "submitted". Returns a NEW lead (does not mutate). This dated, attributed
      stamp is the thing that earns the residual, so it refuses a lead that names no referral partner.
      opts: { at (ISO, default now), ref (the submission/confirmation reference), via (channel, default "written") }. */

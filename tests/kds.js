@@ -1,3 +1,4 @@
+/* @proof @station @order — the kitchen display shows live tickets with a running prep timer, and bumping one clears it and makes the order ready to pay */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

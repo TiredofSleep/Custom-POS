@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @build @builder — make the one-file builder: the engine and the facts bundle packed inside it, so it works with no server */
 /*
   Build the SELF-CONTAINED builder: dist/custompos.html
   =====================================================

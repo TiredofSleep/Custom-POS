@@ -1,3 +1,4 @@
+/* @proof @timeclock @employee — a PIN clocks a worker in with the day's message and out again; a wrong PIN is refused and the pad stays up */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

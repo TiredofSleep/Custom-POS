@@ -1,3 +1,4 @@
+/* @website @seo @auction — a plain page for every lot, plus the index and site map, so a search engine sees an auction before it closes */
 /* ============================================================================================
    Static site generator (auction pack) — turns a site's feed into REAL, Google-indexable pages.
 
@@ -23,42 +24,55 @@
   var AVAIL = { open: "https://schema.org/InStock", sold: "https://schema.org/SoldOut", closed: "https://schema.org/OutOfStock" };
   var SYM = { USD: "$", CAD: "$", AUD: "$", NZD: "$", GBP: "\u00a3", EUR: "\u20ac", JPY: "\u00a5" };
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — a web address; nothing else may become a link */
   function isHttpUrl(v) { return isStr(v) && /^https?:\/\/[^\s]+$/.test(v); }
 
   /* HTML/XML escaping — the whole point is that untrusted lot text (titles, descriptions) lands in static files,
      so every value is escaped at the boundary. `<` becomes an entity (and \u003c inside JSON-LD) so no lot text can
      break out of an attribute, an element, or the <script type="application/ld+json"> block. */
+  /* @website @render — lot text made safe for a page, so nobody's title can break out of it */
   function escHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  /* @website @render — lot text made safe for the site map */
   function escXml(s) { return escHtml(s); }
+  /* @website @seo — search-engine data made safe inside a script tag */
   function jsonLd(obj) { return JSON.stringify(obj).replace(/</g, "\\u003c"); }
 
+  /* @website @parse — a lot number as part of a web address */
   function slug(lotNo) {
     var s = String(lotNo == null ? "" : lotNo).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     return s || "lot";
   }
+  /* @website — where a lot's page lives */
   function lotPath(lotNo) { return "lot/" + slug(lotNo) + ".html"; }
+  /* @parse — a web address without its trailing slashes */
   function trimEnd(u) { return String(u || "").replace(/\/+$/, ""); }
+  /* @website @parse — a full address from the site's own and a path */
   function absUrl(base, p) { base = trimEnd(base); return p ? base + "/" + String(p).replace(/^\/+/, "") : base + "/"; }
 
+  /* @render @money — whole cents in the feed's currency */
   function money(cents, cur) {
     cur = cur || "USD";
     var n = (Number(cents) || 0) / 100, sym = SYM[cur];
     return sym ? sym + n.toFixed(2) : n.toFixed(2) + " " + cur;
   }
+  /* @render — text cut to a length, on one line */
   function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trim() + "\u2026" : s; }
+  /* @clock @parse — a date in standard form, or null when it is not one */
   function iso(d) { var t = Date.parse(d); return isNaN(t) ? null : new Date(t).toISOString(); }
 
+  /* @website @auction — what the price is called while a lot is open, sold or closed */
   function statusWords(status) {
     if (status === "sold") return { price: "Sold for", note: "This lot has sold." };
     if (status === "closed") return { price: "Final bid", note: "Bidding has closed." };
     return { price: "Current bid", note: "" };
   }
 
-  /* @jsonld — one lot as schema.org Product + Offer (same shape as feed.js's toJsonLd, inlined so this file stands
+  /* @website @seo — one lot as schema.org Product + Offer (same shape as feed.js's toJsonLd, inlined so this file stands
      alone). availability: open -> InStock, sold -> SoldOut, closed -> OutOfStock; price is dollars as a string. */
   function lotJsonLd(lot, canonical) {
     var o = { "@context": "https://schema.org", "@type": "Product", name: String(lot.title || ""),
@@ -72,6 +86,7 @@
     if (lot.category) o.category = String(lot.category);
     return o;
   }
+  /* @website @seo — the site, category and lot trail that search results show above a link */
   function breadcrumbJsonLd(base, siteName, lot, canonical) {
     var items = [{ "@type": "ListItem", position: 1, name: siteName, item: absUrl(base, "") }];
     if (lot.category) items.push({ "@type": "ListItem", position: 2, name: String(lot.category) });
@@ -79,7 +94,7 @@
     return { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items };
   }
 
-  /* @related — a crawlable "Related auctions" footer baked into each page (opts.related = [{name,url}], typically
+  /* @website — a crawlable "Related auctions" footer baked into each page (opts.related = [{name,url}], typically
      from HubDirectory.relatedTo). DOFOLLOW links: the point is to pass link equity between network sites. */
   function relatedFooter(opts) {
     var items = ((opts && opts.related) || []).filter(function (s) { return s && isHttpUrl(s.url) && s.name; });
@@ -88,7 +103,7 @@
     return '<nav class="related-auctions" aria-label="Related auctions"><h2>Related auctions</h2><ul>' + lis + "</ul></nav>";
   }
 
-  /* @lotpage — the full static HTML for one lot. Everything a crawler needs is in the markup, not in a script run. */
+  /* @website @render — the full static HTML for one lot. Everything a crawler needs is in the markup, not in a script run. */
   function renderLotPage(lot, site, opts) {
     opts = opts || {};
     var base = trimEnd(opts.baseUrl || (site && site.url) || "");
@@ -134,7 +149,7 @@
     return head + "\n" + body + "\n";
   }
 
-  /* @index — the catalog page: links every lot (the internal links a crawler follows) + an ItemList. */
+  /* @website @render — the catalog page: links every lot (the internal links a crawler follows) + an ItemList. */
   function renderIndexPage(feed, opts) {
     opts = opts || {};
     var site = (feed && feed.site) || {};
@@ -166,7 +181,7 @@
     ].join("\n");
   }
 
-  /* @sitemap — every page with a lastmod; SOLD and closed lots stay in it (that is the durable long-tail). */
+  /* @website @seo — every page with a lastmod; SOLD and closed lots stay in it (that is the durable long-tail). */
   function renderSitemap(feed, opts) {
     opts = opts || {};
     var site = (feed && feed.site) || {};
@@ -182,13 +197,14 @@
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + "\n</urlset>\n";
   }
 
+  /* @website @seo — let every crawler in, and point it at the site map */
   function renderRobots(feed, opts) {
     opts = opts || {};
     var base = trimEnd(opts.baseUrl || (feed && feed.site && feed.site.url) || "");
     return "User-agent: *\nAllow: /\nSitemap: " + absUrl(base, "sitemap.xml") + "\n";
   }
 
-  /* @generate — the whole static site as a { path: contents } map. Forgiving (never throws on lot content): a lot
+  /* @website @build — the whole static site as a { path: contents } map. Forgiving (never throws on lot content): a lot
      with no lotNo or title is skipped and reported; colliding slugs get a numeric suffix. Writes nothing itself. */
   function generate(feed, opts) {
     opts = opts || {};
@@ -226,14 +242,16 @@
     return { files: files, report: { pages: Object.keys(files).length - 2, lots: lots.length, open: open, sold: sold, warnings: warnings } };
   }
 
-  /* generate() honors de-duped slugs, so these thin wrappers let the renderers use the resolved path. The public
+  /* @website — generate() honors de-duped slugs, so these thin wrappers let the renderers use the resolved path. The public
      render* functions above use the plain lotPath (the common, collision-free case). */
   function renderLotPageWith(lot, site, opts, pathFor) {
     var saved = lotPath; try { lotPath = function (n) { return pathFor(n); }; return renderLotPage(lot, site, opts); } finally { lotPath = saved; }
   }
+  /* @website — the index, linking to the paths really used when two lot numbers collide */
   function renderIndexPageWith(feed, opts, pathFor) {
     var saved = lotPath; try { lotPath = function (n) { return pathFor(n); }; return renderIndexPage(feed, opts); } finally { lotPath = saved; }
   }
+  /* @website @seo — the site map, listing the paths really used when two lot numbers collide */
   function renderSitemapWith(feed, opts, pathFor) {
     var saved = lotPath; try { lotPath = function (n) { return pathFor(n); }; return renderSitemap(feed, opts); } finally { lotPath = saved; }
   }

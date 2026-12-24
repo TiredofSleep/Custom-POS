@@ -14,6 +14,7 @@
 const { defineModule } = require('./define');
 const TC = require('../aggregates/timeclock');
 
+/* @fact @validate — a real moment in milliseconds */
 const isMs = function (v) { return typeof v === 'number' && Number.isFinite(v) && v > 0; };
 /* @facts @timeclock — why a break fact is malformed, or null */
 function vBreak(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.shiftId !== 'string' || !p.shiftId) return 'a break names its shift'; return isMs(p.at) ? null : 'at is a real time'; }

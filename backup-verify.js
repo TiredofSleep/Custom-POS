@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @backup @audit — prove the newest backup restores to a sound shop: decrypt it, count it against the live data, check its rules, and publish the result with its age */
 /*
   customPOS — backup-verify: prove the newest backup actually restores to a sound shop.
   ====================================================================================
@@ -22,6 +23,7 @@ const path = require('path');
 const { decrypt, readHeader } = require('./backup.js');
 const { checkInvariants } = require('./check-invariants.js');
 
+/* @backup — the most recent snapshot in a folder, or null */
 function newestBackup(dir){
   let best = null;
   for (const f of (fs.existsSync(dir) ? fs.readdirSync(dir) : [])){
@@ -32,6 +34,7 @@ function newestBackup(dir){
   return best ? best.file : null;
 }
 
+/* @backup @audit — restore a snapshot in memory and judge it: age, records lost against the live shop, broken rules; null means it never ran */
 function verifyBackup(opts){
   opts = opts || {};
   const maxAgeMs = opts.maxAgeMs != null ? opts.maxAgeMs : 24*3600*1000;
@@ -58,7 +61,9 @@ function verifyBackup(opts){
   return report;
 }
 
+/* @backup @report — the last result; with none on file it says never run, not a green tick */
 function readStatus(file){ try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e){ return { ok:null, reasons:['the backup verify has never run'] }; } }
+/* @backup @report — keep the result beside the backups for a screen to show */
 function writeStatus(file, report){ try { fs.writeFileSync(file, JSON.stringify(report, null, 2)); } catch (e){} }
 
 module.exports = { verifyBackup, newestBackup, readStatus, writeStatus };

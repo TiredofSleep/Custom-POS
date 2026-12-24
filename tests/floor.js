@@ -1,3 +1,4 @@
+/* @proof @floor — a table moves through its service states or jumps to any of them, sections filter the plan, and table state is still there after a redraw */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

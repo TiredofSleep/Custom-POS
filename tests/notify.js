@@ -1,3 +1,4 @@
+/* @proof @sms — a ready order with a customer offers a text, filled with their name, order number and shop name, and is marked sent so it is not offered again */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

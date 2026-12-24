@@ -1,0 +1,43 @@
+/* @proof @docs — THE MAP IS TRUE: every function and file in this repo's own source carries a label from the closed keyword list, and CODEMAP.md and docs/CODE-INDEX.md are what those labels say today. Pure Node.
+   Every rule is also shown failing on a planted mistake, so a check that stopped looking would be seen. If this fails after a change:
+   label what you added, run node tools/code-index.js --write, and commit the two files.
+   node tests/code-index.js */
+'use strict';
+const fs = require('fs'), path = require('path');
+const C = require('../tools/code-index.js');
+const ROOT = path.resolve(__dirname, '..'), read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
+let ok = true;
+/* @proof — one check, said */
+function assert(name, cond, got) { console.log((cond ? '\u2713 ' : '\u2717 ') + name); if (!cond) { ok = false; [].concat(got || []).slice(0, 25).forEach((g) => console.log('    ' + g)); } }
+
+const map = C.survey(), files = Object.keys(map), bad = C.problems(map), stale = C.staleness(map);
+const own = files.filter((f) => !map[f].imported && !map[f].proof).reduce((a, f) => a.concat(map[f].functions), []);
+assert('it really read the code: ' + files.length + ' files, ' + own.length + ' functions of our own', files.length > 200 && own.length > 700 && map['pos.html'].functions.length > 200);
+assert('every function and every file is labelled, with keywords from the list', bad.length === 0, bad);
+assert('CODEMAP.md and docs/CODE-INDEX.md match the code, and every link and name() in the map exists', stale.length === 0, stale);
+const code = read('CODEMAP.md');
+const pay = C.doorsIn(map['payments/pay-server.js'].text);
+assert('a server\'s addresses are the ones it answers, not the processor\'s it calls', pay.indexOf('/charge') >= 0 && !pay.some((d) => /api\/v/.test(d)), pay);
+assert('every proof says what it is about, not only that it is one', code.indexOf('| **other** |') < 0);
+assert('every proof run-tests.js runs is in the map', fs.readdirSync(__dirname).filter((f) => /\.js$/.test(f)).every((f) => code.indexOf('](tests/' + f + ')') > 0));
+
+// ---------- the same rules on planted mistakes ----------
+const HEAD = '/* @hub — a planted file */\n', FN = 'function planted() { return 1; }\n', LAB = '/* @money — what it is for */\n';
+const one = (text, f) => C.problems(C.survey({ [f || 'tools/planted.js']: text }));
+assert('control: a labelled file and function pass', one(HEAD + LAB + FN).length === 0, one(HEAD + LAB + FN));
+[['a function with no label', HEAD + '\n' + FN, /planted has no label/],
+  ['a comment without a keyword is not a label', HEAD + '/* what it is for */\n' + FN, /planted has no label/],
+  ['a label with a line between it and its function', HEAD + LAB + 'const spacer = 0;\n' + FN, /planted has no label/],
+  ['an invented keyword', HEAD + '/* @monies — what it is for */\n' + FN, /@monies/],
+  ['an async function', HEAD + '\nasync ' + FN, /planted has no label/],
+  ['a top-level arrow function', HEAD + '\nconst arrow = (a) => a;\n', /arrow has no label/],
+  ['a file that does not say what it is', FN, /does not start with a label/]
+].forEach((c) => assert('refused: ' + c[0], one(c[1]).some((p) => c[2].test(p)), one(c[1])));
+assert('refused: a file no part of the map covers', one(HEAD, 'elsewhere/planted.js').some((p) => /no area of the map/.test(p)));
+const at = code.indexOf(C.TOP), CODE = { 'CODEMAP.md': code, 'docs/CODE-INDEX.md': read('docs/CODE-INDEX.md') };
+const staleWith = (change) => C.staleness(map, (p) => Object.assign({}, CODE, change)[p]);
+assert('refused: a map somebody edited by hand below the line', staleWith({ 'CODEMAP.md': code + 'x' }).some((s) => /CODEMAP.md is behind/.test(s)));
+assert('refused: an index left behind', staleWith({ 'docs/CODE-INDEX.md': CODE['docs/CODE-INDEX.md'].replace('renderCheckout', 'renderTill') }).some((s) => /CODE-INDEX.md is behind/.test(s)));
+assert('refused: a link that leads nowhere', staleWith({ 'CODEMAP.md': code.slice(0, at) + '[gone](tools/gone.js)\n' + code.slice(at) }).some((s) => /tools\/gone\.js/.test(s)));
+assert('refused: a function name that no longer exists', staleWith({ 'CODEMAP.md': code.slice(0, at) + '`goneAway()`\n' + code.slice(at) }).some((s) => /goneAway/.test(s)));
+console.log(ok ? '\nALL PASS' : '\nFAILED'); process.exit(ok ? 0 : 1);

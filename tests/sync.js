@@ -1,3 +1,4 @@
+/* @proof @sync @hub — an order rung on one device reaches the hub and appears on a second, separate device */
 const path = require('path'), fs = require('fs'), os = require('os');
 const DATA = path.join(os.tmpdir(), 'custompos-hub-test-' + process.pid + '.json');
 try { fs.unlinkSync(DATA); } catch (e) {}

@@ -1,3 +1,4 @@
+/* @proof @backup @import — the owner downloads the whole shop as JSON and CSV, merges customers back in from CSV, and restoring a backup replaces the data */
 const { chromium } = require('playwright-core');
 const fs = require('fs'), path = require('path');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));

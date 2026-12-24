@@ -1,3 +1,4 @@
+/* @proof @build @website — the one-computer edition asks for nothing but its own file, from disk or served, never syncs, and its landing page states its limits */
 /* single-pc.js — the Single-PC Edition (single-pc/ozark-pos-single-pc.html) is truly standalone, and its landing page
    (single-pc.html) tells the truth to people and to search engines.
    1. Opened from disk (file://): every request is recorded; the only one allowed is the file itself. No console

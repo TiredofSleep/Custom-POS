@@ -1,3 +1,4 @@
+/* @proof @report @drawer — the end-of-day report agrees by tender, category, tax and labor hours, calls the drawer short or over, and backs a refund out of its own tender */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

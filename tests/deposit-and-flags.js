@@ -1,3 +1,4 @@
+/* @proof @order @money — an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

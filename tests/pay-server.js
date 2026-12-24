@@ -1,3 +1,4 @@
+/* @proof @card — the payments service refuses a charge without the key or a card token, and approves, declines, refunds, voids and looks up on the simulator */
 // Pure-Node test for the standalone payments service (sim provider — no processor, CI-safe).
 process.env.PAY_PROVIDER = 'sim';
 process.env.PAY_KEY = 'testkey';

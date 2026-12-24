@@ -1,3 +1,4 @@
+/* @proof @builder — items, prices, routing, flags, loyalty and a station checklist edited in the builder all land in the config, which still builds a running POS */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

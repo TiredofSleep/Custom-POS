@@ -1,3 +1,4 @@
+/* @proof @build @startup — a downloaded POS opens as its own single business, with its branding and no demo picker, and runs an order end to end */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

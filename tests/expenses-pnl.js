@@ -1,3 +1,4 @@
+/* @proof @report @money — net profit is sales less goods, labor and recorded expenses; voiding an expense gives the money back, and both entries are logged */
 // Expenses integration: the report used to stop at gross margin ("what's left to cover rent, labor and
 // everything else"). Now an owner records the overhead they actually pay (supplies, rent, utilities…) and the
 // Bottom-line card carries the whole money story down to NET profit: Net sales − COGS − Labor − Expenses.

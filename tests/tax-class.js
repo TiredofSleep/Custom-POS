@@ -1,3 +1,4 @@
+/* @proof @tax — each line is taxed by its own class: exempt groceries add nothing, and a mixed basket taxes only the rest, unclassed items at the default */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

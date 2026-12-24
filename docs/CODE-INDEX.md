@@ -1,0 +1,1623 @@
+# Every function, by keyword and by file
+
+**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. 1155 functions.
+
+From a terminal, with today's line numbers: `node tools/code-index.js --find money refund`. For where things live, see [CODEMAP.md](../CODEMAP.md).
+
+## By keyword
+
+### Money, and everything that can move it
+
+- **`@money`** — `builder.html`: pay, hasTender, toggleTender, toggleTip, toggleRoundUp, setDeposit, toggleDiscounts, toggleSplit, couponList, addCoupon, removeCoupon · `migrate.html`: money · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, termsFor, compute, line, money, render · `packs/auction/board.html`: readSales, currentEstimate, money · `packs/auction/catalog.html`: toCents, centsToDollars · `packs/auction/crm.html`: money, toCents · `packs/auction/discover.html`: money · `packs/auction/feemath.js`: FeeMathError, refuse, show, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, div, roundNum, roundBp, roundMilliPct, sumCents, fmt, fmtExact, pct, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, checkLines, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, taxOf, tax, checkTerms, premFor, checkPayments, checkFees, checkAdjustments, invoice, checkDeductions, extraHoldback, statement · `packs/auction/hibid.js`: parseMoney, fmtMoney · `packs/auction/pipeline.html`: money · `packs/auction/reconcile.html`: money, dollarsToCents · `packs/auction/site.html`: money · `packs/auction/sitegen.js`: money · `packs/shared/import.js`: parseMoney · `packs/shared/reconcile.js`: optCents · `packs/shared/submit.js`: money · `packs/shared/volume.js`: fmt, estimate · `payments/pay-server.js`: dollars · `pos.html`: lineSubtotal, recordDiscount, taxIncluded, orderTaxRate, lineTaxRate, recordTax, recordNet, recordTotal, recordPaid, recordBalance, refundRecord, returnedSubtotal, returnLines, cardTenders, chargeCardOnce, money, salesCSV, tipsForDay, tipShareFor, dayExpenses, dayExpenseTotal, addExpense, voidExpense, dayLaborCost, renderReport, earnedToday, tableOpenTotal, renderFloor, onPaid, sendDraft, receiptPanel, renderCheckout
+- **`@card`** — `payments/pay-server.js`: gwHost, authHeader, dollars, normalize, httpsJson, cors, send, authed, readBody · `pos.html`: payAdapter, cardTenders, chargeCardOnce, cardLabel, renderCheckout · `tools/validate-cardconnect.js`: gwHost, authHeader, httpJson, tokenize, auth, voidTx, refund, termConnect, termAuth, record, run, report
+- **`@ar`** — `packs/auction/feemath.js`: checkAdjustments, invoice · `pos.html`: refundRecord, returnLines
+- **`@credit`** — `pos.html`: onPaid
+- **`@refund`** — `packs/auction/feemath.js`: checkPayments · `pos.html`: refundRecord, returnedSubtotal, returnLines · `tools/validate-cardconnect.js`: refund
+- **`@price`** — `builder.html`: itemEditor · `packs/auction/feemath.js`: roundNum, roundBp, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, premFor · `packs/auction/reconcile.html`: variancePct · `pos.html`: recordDiscount, addLine, priceItem
+- **`@tax`** — `builder.html`: setTax, taxClassNames, taxClassesEditor, addTaxZone, removeTaxZone, taxZonesEditor, toggleTaxIncluded · `packs/auction/auction-sheet.html`: pctToMilli, termsFor · `packs/auction/feemath.js`: isoDate, roundMilliPct, pctMilli, checkTaxTerms, certStatus, taxOf, tax · `pos.html`: taxIncluded, orderTaxRate, lineTaxRate, recordTax
+- **`@payroll`** — `builder.html`: toggleTipPool · `facts/aggregates/timeclock.js`: shiftStore, storeRules · `facts/modules/timeclock.js`: wageRule, punches · `pos.html`: tipPoolOn, poolHours, tipsForDay, tipShareFor, dayLaborCost, breakMs, workedMs, hoursToday, staffWage, earnedToday, clockKit, weeklyHours
+
+### An order, from the counter to the customer
+
+- **`@order`** — `builder.html`: setTimer, setCapacity, toggleCoursing · `facts/core/staff.js`: setsTicketCustomer · `facts/hub/hub.js`: bandOf · `pos.html`: stageOf, storeForOrder, orderAgeReq, firstPerformer, composeNotify, lineComplete, allComplete, coursingOn, courseOf, courseReleased, courseLabel, maxCourse, heldCourses, fireNextCourse, linesAtStation, afterChange, clockChip, checkInBooking, kdsChip, bumpRecord, routePickup, routeDeliver, renderKDS, tableOpenOrders, tableOpenTotal, renderBoard, renderTracker, addLine, sendDraft, quickDrop, renderDetail, dueDateText, docTicket
+- **`@intake`** — `pos.html`: needsConfig, checkInBooking, attachCustomer, renderCustomerBar, renderIntake, configPanel, addLine, priceItem, sendDraft, quickDrop
+- **`@quick`** — `pos.html`: quickDrop
+- **`@detail`** — `pos.html`: renderDetail
+- **`@assemble`** — `pos.html`: bumpRecord, renderKDS, bagLines, bagOrder, reconChecked, reconToggle, pieceCount, renderPipeline
+- **`@rack`** — `pos.html`: renderPipeline
+- **`@pickup`** — `pos.html`: routePickup
+- **`@quote`** — `builder.html`: toggleQuotes
+- **`@garment`** — `pos.html`: assembledAt, genUnitTag, unitHistory, tagChip, pieceCount, docLineText, docTag
+- **`@bag`** — `pos.html`: bagLines, bagOrder, bagChip, docBagLabel
+- **`@split`** — `builder.html`: toggleSplit · `pos.html`: bagLines
+- **`@floor`** — `builder.html`: floorTables, addTable, removeTable, floorDesigner · `pos.html`: tableChip, floorStates, floorStateById, tableRec, setTableState, tableSeats, tableLabel, tableOpenOrders, tableOpenTotal, turnsToday, turnStats, renderFloor
+- **`@booking`** — `pos.html`: providerNames, checkInBooking, renderBooking
+
+### The delivery route
+
+- **`@route`** — `pos.html`: renderRoute, routePickup, routeDeliver
+- **`@driver`** — `pos.html`: renderRoute
+- **`@delivery`** — `builder.html`: addTaxZone, removeTaxZone, taxZonesEditor · `pos.html`: routeDeliver
+
+### Keeping every device the same
+
+- **`@sync`** — `builder.html`: guideFinish, assemble · `facts/core/event.js`: newId, verify · `facts/core/log.js`: goodAck, goodUnack, goodAdopt, goodMark, ackRow · `facts/core/registry.js`: effectsDigest · `facts/core/station.js`: strip, makeStation, markAt, restoreMark, witnessed, atCursor, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, refusedLast, outbox, setEpoch, applyAcks, failCommit, commit, withTile · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: howFar, newEpoch, makeHub, bytesOf, rescueOver, handInDevice, tooLarge, pullSlice, stranded, countRefused, dayOf, aheadOf, noteClock, takeNewEpoch, restamp, factAt, rewound, rewindCheck, receive, reseed, pull, pullInfo, buildNote, note, changesSince, status, stationCounts, watch · `facts/hub/sqlite-store.js`: hashById · `facts/station/record.js`: saver · `facts/store/browser.js`: makeStore, markRow · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, detach, newPullOut, applyAnswer, pullFailed, atOf, pull, pullAsync, home, homeAsync · `hub.js`: fpHash, fingerprint · `packs/auction/catalog.html`: status, schedulePush, start, stop, pull, pushField · `packs/auction/crm.html`: shared, renderShare · `packs/auction/pipeline.html`: renderBar, renderSend · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: hub, setHub · `packs/shared/office.js`: sync, beat · `pos.html`: hlcNow, stampScale, stampNewer, syncMergeArr, fpHash, fingerprint, saveDB, factsPull, factsSettle, factsAfter, factsRecord, factsOwedCount, factsStatusText, stationStatus, stationGate, stationWaiting
+- **`@hub`** — `builder.html`: guideFinish · `facts/aggregates/staff.js`: outrankedAlert · `facts/core/staff.js`: settingsRuled, settingsPinChecked, pinChecked · `facts/core/station.js`: setEpoch · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: clone, newEpoch, tokenHash, deepFreeze, goodStationId, makeHub, bytesOf, snapshot, saveOnce, save, retrySave, tell, stageAlert, applyAlerts, unapplyAlerts, raise, activeDevices, enroll, revoke, enrolled, bandOf, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf, accessRefusal, strangerKnocked, tooLarge, pullSlice, countRefused, takeNewEpoch, restamp, factAt, factsBetween, rewound, rewindCheck, receive, checkConflicts, conflictsOf, conflictsLater, flushConflicts, fileByAgg, unfileByAgg, facts, freezeAll, aggHead, reseed, pull, scopeNote, scopeOf, buildNote, note, changesSince, get, eventsOf, stationsKnown, status, stationCounts, watch · `facts/hub/pingrant.js`: grantsFor, key, current, genuine, verify, check, door, renew · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/server.js`: sameKey, send, refuse, serveOffice, startHubServer, readJson, close · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, pull, pullAsync, home, homeAsync · `hub-replay.js`: readLog, newestCheckpointAtOrBefore, replay · `hub.js`: load, save, merge, deltaSince, ckptPath, appendLog, writeCheckpoint, shapeGuard, stampSanitize, blobStore, walkBlobs, blobGuard, commit, verifyFingerprints, cors, handle · `packs/auction/catalog.html`: wanted, loadBundle · `packs/shared/office.js`: connect · `pos.html`: hubUrl, record, factsConnect, factsDisconnect, factsPull · `tools/code-index.js`: doorsIn
+- **`@merge`** — `hub.js`: stampScale, stampNewer, mergeArr, merge, commit · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer, newLot · `packs/auction/hibid.js`: mergeLots · `packs/shared/feed.js`: mergeFeeds · `packs/shared/import.js`: dedupeKey · `pos.html`: stampNewer, syncMergeArr
+- **`@delta`** — `hub.js`: bare, deltaSince · `packs/auction/catalog.html`: pull · `packs/shared/feed.js`: deltaSince
+- **`@mirror`** — `hub.js`: fpHash, fingerprint, verifyFingerprints · `pos.html`: mirrorPrefix, rebuildFromMirror, loadDB, persistDB, fpHash, fingerprint
+- **`@storage`** — `facts/core/log.js`: makeLog, drain, journalRow, snapshotSave · `facts/core/station.js`: loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, restoreMark, effectRow, loadEffects, effectRows, saveEffects, checkPersist, relistOrphans · `facts/hub/hub.js`: makeHub, snapshot, saveOnce, save, retrySave · `facts/hub/pingrant.js`: key · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, copyTo, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/store/browser.js`: clone, openBrowserStore, makeStore, markRow, lastFlush, load · `hub.js`: load, save · `packs/auction/catalog.html`: loadLocal, saveLocal, schedulePush · `packs/shared/book.js`: store, read · `packs/shared/office.js`: open, release · `pos.html`: dkey, skey, wkey, dbDefaults, mirrorPrefix, rebuildFromMirror, loadDB, persistDB, saveDB, stkey, restoreBackup, factsKey, factsCfg
+- **`@clock`** — `facts/core/event.js`: validStamp · `facts/core/hlc.js`: sane, makeClock, wallOk, compare, compareEvents, newer · `facts/core/station.js`: hostMono, mono, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, seedClock · `facts/hub/hub.js`: howFar, dayOf, aheadOf, noteClock, pullInfo · `hub.js`: stampScale, stampNewer, hlcNow, stampSanitize · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer · `packs/auction/sitegen.js`: iso · `packs/shared/crm.js`: nowIso, at · `packs/shared/reconcile.js`: dayNo · `packs/shared/volume.js`: dayNo · `pos.html`: hlcNow, stampScale, stampNewer, saveDB, fmtDur, clockChip, dayOf, todayStr, shiftDay, kdsChip
+
+### Facts: every change kept (facts/)
+
+- **`@fact`** — `facts/aggregates/staff.js`: isStr, permsErr, pinErr · `facts/aggregates/timeclock.js`: keepFact, factOf · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/event.js`: newId, wire, canonical, canonFast, stable, hashOf, validStamp, shapeError, makeEvent, verify · `facts/core/incfold.js`: acceptsOf, makeInc, feed, follower · `facts/core/log.js`: makeLog, adopt, keepSorted, goodEvent, goodAck, goodUnack, goodAdopt, goodMark, drain, journalRow, snapshotSave, ackRow, mine, lastOf, since · `facts/core/registry.js`: idRefusal, atPath, withIdRule, heldIn, registerType, registerAggregate, knows, typeDef, allTypes, effectsDigest, catalogMarkdown · `facts/core/station.js`: strip, makeStation, mine, markAt, keyOf, witnessed, effectsOf, atCursor, outbox, runEffects, applyAcks, commit, seedClock · `facts/hub/hub.js`: deepFreeze, checkConflicts, conflictsLater, freezeAll, reseed, changesSince, get, eventsOf, status · `facts/hub/sqlite-store.js`: factOf, quarantined, pageAfter, range, byId, typesAfter, heldIn · `facts/modules/define.js`: parseAuthority, defineModule, refusal, said, alertOf, assemble, judge · `facts/modules/lots.js`: isStr, isCents, vSet, vWithdraw, vRestore, clone, blank, step, view, fold · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote, nameKey, whenOf, step, view, record, fold, factsOf · `facts/modules/staff.js`: employeeRule, firstOk, staffNow, outrankedTell, pinned, can · `facts/modules/timeclock.js`: isMs, vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift · `facts/server.js`: sameKey, send, refuse, serveOffice, startHubServer, readJson · `facts/station/record.js`: put, saver · `facts/sync/sync.js`: applyAnswer · `packs/auction/catalog.html`: factSet, wanted, loadBundle, start, stop, pull, record, pushLot, pushField, withdraw, render · `packs/auction/crm.html`: addMerchant, moveMerchant, noteMerchant · `packs/shared/office.js`: record · `pos.html`: factsWanted, factsKey, factsCfg, factsEsc, factsStop, factsBoot, factsConnect, factsDisconnect, factsViews, say, factsPull, factsSettle, factsRefresh, factsCloseHistory, factsRecordNow, factsAfter, factsRecord, factsStaff, factsOwedCount, factsStatusText, factsMissing, factsAddTeam, clockKitFor, renderFactsTeam · `tools/import-facts.js`: isProof, proofsWrong, own, shaLF, walk, ownAnyCase, importFrom, verify
+- **`@fold`** — `facts/aggregates/staff.js`: step, view, fold, outranked, sameText · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, detectConflicts · `facts/core/hlc.js`: compareEvents · `facts/core/incfold.js`: cloneState, acceptsOf, foldVia, placeOf, makeInc, snap, maybeSnap, append, replayFrom, feed, maintain, view, reset, held, peek, follower · `facts/core/log.js`: keepSorted, since · `facts/core/registry.js`: heldIn, registerAggregate, aggregate, allAggregates · `facts/core/station.js`: rebuildVersions, noteVersion · `facts/hub/hub.js`: conflictsOf, fileByAgg, unfileByAgg, facts · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: aggAfter, aggCountAfter, aggKeys, bodiesAt · `facts/modules/lots.js`: blank, step, view, fold · `facts/modules/merchants.js`: whenOf, step, view, record, fold · `facts/modules/staff.js`: staffNow · `facts/modules/timeclock.js`: foldBreaks · `facts/station/views.js`: make, memo, logFold, foldOnce, followMaintSoon, followerOf · `packs/auction/auction-sheet.html`: compute · `packs/auction/catalog.html`: render · `packs/shared/office.js`: keep · `pos.html`: factsViews, factsRefresh
+- **`@module`** — `facts/modules/define.js`: parseAuthority, defineModule, refusal, alertOf, assemble · `pos.html`: enabledModules
+- **`@port`** — `pos.html`: payAdapter, notifyAdapter
+- **`@switch`** — `builder.html`: applyImportedData · `migrate.html`: buildBundle
+
+### Talking to people
+
+- **`@sms`** — `builder.html`: toggleNotify · `facts/core/station.js`: effectRowValid, loadEffects, effectRows, saveEffects, effectsOf, holdEffectsOf, relistOrphans, reconcileRegistry, settleEffect, fire, runEffects · `pos.html`: notifyAdapter, composeNotify, fileIncident, publishSchedule
+- **`@email`** — `facts/core/staff.js`: setsSavedAddress
+- **`@print`** — `packs/auction/feemath.js`: fmt, fmtExact, pct, pctMilli, bracketsText, minCapText, chargeText · `pos.html`: printOn, printHook, printDoc, dueDateText, docLineText, docTicket, docTag, docBagLabel
+- **`@portal`** — `pos.html`: renderTracker
+- **`@receipt`** — `pos.html`: cardLabel, receiptPanel
+
+### Who is allowed to do what
+
+- **`@employee`** — `builder.html`: guideTeam, addStaff, removeStaff · `facts/aggregates/staff.js`: isStr, permsErr, pinErr, step, view, fold, emp, outranked, outrankedAlert, sameText · `facts/aggregates/timeclock.js`: mainOf · `facts/core/staff.js`: abilitiesFrom, addAbility, rolePerms, can, pinIter, pinStale, pinText, pinValid, hexBytes, toHex, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, pinChecked · `facts/hub/pingrant.js`: pinPrint, passPrint, check · `facts/modules/staff.js`: employeeRule, firstOk, outrankedTell · `facts/station/record.js`: put, saver · `pos.html`: wkey, firstPerformer, actingStaff, approvers, staffWage, incidentTypes, openIncidents, ackIncident, fileIncident, factsRecord, factsStaff, factsMissing, factsAddTeam, stationTeam, renderFactsTeam, clockStaff, renderTimeclock, providerNames, timeoffReq, pendingTimeoff, requestTimeoff, setTimeoff, coverShift, kudosFor, giveKudos, renderWorker
+- **`@permission`** — `facts/aggregates/staff.js`: permsErr, pinErr, step, view, fold, outranked, outrankedAlert · `facts/core/registry.js`: idRefusal, withIdRule · `facts/core/staff.js`: addOne, abilitiesFrom, addAbility, rolePerms, can, isOwner, pinIter, pinStale, pinValid, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, setsSavedAddress, settingsRuled, settingsPinChecked, setsTicketCustomer, pinChecked · `facts/hub/hub.js`: tokenHash, enroll, revoke, deviceOf, allowedDevice, handInDevice, accessRefusal, strangerKnocked, receive · `facts/hub/pingrant.js`: pinPrint, passPrint, grantsFor, key, current, genuine, verify, check, door, renew · `facts/modules/define.js`: refusal, assemble, judge · `facts/modules/staff.js`: employeeRule, staffNow, outrankedTell, pinned, can · `packs/auction/discover.html`: loadAuthority · `packs/shared/feed.js`: authorize · `packs/shared/office.js`: connect · `payments/pay-server.js`: authHeader, authed · `pos.html`: approvers, needsApproval, withApproval, factsAddTeam, pinOwner, clockEnter, setTimeoff · `tools/validate-cardconnect.js`: authHeader
+- **`@timeclock`** — `builder.html`: guideTeam, setWelcome · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, openShiftId, sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules, detectConflicts · `facts/modules/timeclock.js`: vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift · `pos.html`: poolHours, dayLaborCost, laborRules, nowHM, openPunch, onBreak, curBreak, breakMs, workedMs, hoursToday, earnedToday, breakDue, factsRefresh, factsCloseHistory, clockKitFor, stationStatus, stationTeam, stationGate, clockStaff, pinOwner, stationWaiting, clockEnter, clockKit, clockNow, clockIn, clockOut, startBreak, endBreak, renderTimeclock
+- **`@schedule`** — `pos.html`: breakDue, parseHM, shiftHrs, staffShifts, cellShift, weeklyHours, timeoffReq, pendingTimeoff, requestTimeoff, setTimeoff, offeredShifts, offerShift, cancelOffer, coverShift, setShift, publishSchedule, renderSchedule, renderWorker
+- **`@owner`** — `facts/aggregates/staff.js`: view · `facts/core/staff.js`: addAbility, can, isOwner, employeeSaveCheck · `facts/modules/staff.js`: employeeRule
+- **`@identity`** — `builder.html`: uid · `facts/core/station.js`: loadAccessNow, saveAccessNow · `facts/hub/hub.js`: activeDevices, rescueOver, enroll, revoke, enrolled, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf · `packs/auction/catalog.html`: uid · `packs/shared/crm.js`: mint · `packs/shared/office.js`: tidyUrl · `pos.html`: withApproval, factsConnect, clockEnter, genUnitTag
+
+### The record of what happened
+
+- **`@log`** — `hub-replay.js`: readLog · `hub.js`: appendLog · `pos.html`: saveSettings, adjustStock, logActivity, factsRecordNow · `tools/validate-cardconnect.js`: log
+- **`@trail`** — `packs/auction/crm.html`: noteMerchant, trailLine · `packs/shared/crm.js`: addNote, history
+- **`@audit`** — `backup-verify.js`: verifyBackup · `check-invariants.js`: checkInvariants · `facts/core/station.js`: auditSlice · `facts/hub/hub.js`: factsBetween, checkConflicts, conflictsOf, conflictsLater, flushConflicts · `pos.html`: actingStaff, logActivity, activityCSV, withApproval, addExpense, voidExpense
+- **`@error`** — `backup.js`: decrypt · `facts/core/station.js`: noteFailure, failMsg, halt, rehalt, loadEffects, checkPersist, holdEffectsOf, settleEffect, failCommit · `facts/hub/hub.js`: save, tell, stageAlert, applyAlerts, unapplyAlerts, raise, tooLarge · `facts/hub/projections.js`: refuseChange · `facts/modules/define.js`: said · `facts/station/views.js`: checkSay · `facts/sync/sync.js`: pullFailed · `hub-replay.js`: replay · `hub.js`: handle · `packs/auction/catalog.html`: record · `packs/auction/crm.html`: attempt · `packs/auction/directory.js`: DirectoryError · `packs/auction/feemath.js`: FeeMathError, refuse, show · `packs/shared/crm.js`: CrmError · `packs/shared/feed.js`: FeedError · `packs/shared/lead.js`: LeadError · `packs/shared/submit.js`: SubmitError · `packs/shared/volume.js`: VolumeError · `pos.html`: sig, hubUrl, record, flash, say, factsStatusText
+- **`@invariant`** — `check-invariants.js`: checkInvariants · `facts/core/station.js`: validMs, effectRowValid, applyAcks · `hub.js`: mergeArr · `packs/auction/feemath.js`: FeeMathError, refuse, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, isoDate, div, roundBp, roundMilliPct, sumCents, checkBrackets, optCap, checkBuyback, optTitledFee, checkSched, checkLines, checkPrem, checkTaxTerms, checkTerms, checkPayments, checkFees, checkAdjustments, checkDeductions, extraHoldback · `packs/shared/reconcile.js`: isVerified
+- **`@archive`** — `hub-replay.js`: newestCheckpointAtOrBefore, replay · `hub.js`: ckptPath, writeCheckpoint · `pos.html`: activityCSV, downloadFile, csvCell, csvRows, backupJSON, customersCSV, salesCSV, catalogCSV, slug
+- **`@docs`** — `builder.html`: genClaudeMd · `facts/core/registry.js`: allTypes, allAggregates, catalogMarkdown · `packs/shared/submit.js`: renderDocument · `tools/code-index.js`: commentEnding, readLabel, fileLabel, functionsIn, listFiles, survey, problems, keywords, cell, at, mapText, indexText, staleness, find
+- **`@proof`** — `facts/core/event.js`: canonFast · `facts/hub/projections.js`: stats · `facts/station/views.js`: memoCheck, checkSay, canonOf · `tools/import-facts.js`: isProof, proofsWrong, verify
+
+### Running the business
+
+- **`@customer`** — `builder.html`: toggleLoyalty · `facts/core/staff.js`: setsTicketCustomer · `packs/auction/board.html`: business · `pos.html`: seedFirstRun, customersCSV, importCustomersCSV, winbackDays, customerLastVisit, lapsedCustomers, attachCustomer, onPaid, renderCustomerBar
+- **`@store`** — `facts/aggregates/timeclock.js`: sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules · `facts/hub/hub.js`: scopeNote, scopeOf · `pos.html`: storesOn, storeList, storeById, storeName, isPlantStore, plantStore, defaultStoreId, stkey, homeStore, setStore, storeForOrder, storeChip, assembledAt, printDoc
+- **`@inventory`** — `pos.html`: soldOf, remainingOf, is86, tracksStock, stockOnHand, adjustStock, isLowStock, isOutOfStock, catalogCSV
+- **`@catalog`** — `builder.html`: importItemsCSV, applyImportedData, enabledCount, selectItem, removeStation, addItem, removeItem, itemEditor · `pos.html`: lineTaxRate, lineAge, is86, needsConfig, catalogCSV, renderIntake, configPanel, priceItem
+- **`@checklist`** — `builder.html`: stationEditor
+- **`@report`** — `backup-verify.js`: readStatus, writeStatus · `packs/auction/auction-sheet.html`: groupBy, render · `packs/auction/crm.html`: renderKpis · `packs/auction/feemath.js`: statement · `packs/auction/pipeline.html`: renderKpis · `packs/shared/pipeline.js`: summarize · `pos.html`: recordNet, salesCSV, tipsForDay, lapsedCustomers, expenseCats, dayExpenses, dayExpenseTotal, renderReport, openIncidents, ackIncident, fileIncident, setTableState, turnsToday, turnStats · `tools/validate-cardconnect.js`: record, report
+- **`@settings`** — `builder.html`: pay, hasTender, toggleTender, toggleTip, toggleTipPool, toggleRoundUp, toggleLoyalty, setDeposit, setTimer, setCapacity, toggleDiscounts, toggleNotify, toggleSplit, toggleScan, toggleQuotes, toggleCoursing, couponList, addCoupon, removeCoupon, setTax, taxClassNames, taxClassesEditor, toggleTaxIncluded, addStaff, removeStaff, setWelcome · `facts/core/staff.js`: setsSavedAddress, settingsRuled, settingsPinChecked · `packs/auction/auction-sheet.html`: setup · `pos.html`: flowId, applySettings, saveSettings, setFlow, coursingOn, courseLabel, applyBranding, tipPoolOn, winbackDays, expenseCats, laborRules, incidentTypes, floorStates, printOn
+- **`@admin`** — `facts/hub/hub.js`: stranded, watch · `pos.html`: applySettings, saveSettings
+
+### Auctions, and the office that signs merchants up
+
+- **`@auction`** — `facts/modules/lots.js`: isStr, isCents, vSet, vWithdraw, vRestore, clone, blank, step, view, fold · `packs/auction/auction-sheet.html`: opt, addRow, readLots, setup, termsFor, groupBy, compute, esc · `packs/auction/catalog.html`: $, uid, norm, esc, loadLocal, saveLocal, newLot, lotFieldsOnly, factSet, pushLot, pushField, withdraw, renderLots, cleanLotsForExport, refreshSummary, refreshHeaderPreview, refreshExportNotes, recomputeImport, recomputeImportReportOnly, colOverrides, buildColMaps, download, saleSlug · `packs/auction/discover.html`: $, esc, closeText · `packs/auction/hibid.js`: norm, clean, parseMoney, parseIntg, coerce, parseCSV, suggestMapping, applyMapping, fromCSV, csvCell, fmtMoney, toCSV, mergeLots, photoNames, photoPlan, validateLots · `packs/auction/site.html`: $, esc, renderBrowse, show, relatedList · `packs/auction/sitegen.js`: statusWords
+- **`@feed`** — `packs/auction/catalog.html`: lotFieldsOnly, cleanLotsForExport, colOverrides, buildColMaps, saleSlug · `packs/auction/directory.js`: defaultFeedUrl, feedUrls · `packs/auction/discover.html`: $, money, loadAuthority, ingest, renderSources, render, loadFromUrls · `packs/auction/site.html`: $, money, renderBrowse, renderFeed, show, relatedList, renderRelated, dl, renderSeo · `packs/shared/feed.js`: FeedError, hostOf, buildFeed, lotProblem, deltaSince, mergeFeeds, authorize, search, toJsonLd
+- **`@office`** — `packs/auction/board.html`: $, addRow, readSales, currentEstimate, recompute, business, create, register · `packs/shared/office.js`: tidyUrl, say, engine, open, release, keep, sync, beat, start, connect, disconnect, record, waiting, sendLocal · `packs/shared/submit.js`: deliver · `pos.html`: addExpense, voidExpense
+- **`@crm`** — `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote, nameKey, whenOf, step, view, record, fold, factsOf · `facts/server.js`: serveOffice · `packs/auction/board.html`: create, register · `packs/auction/crm.html`: $, esc, money, toCents, load, shared, seedIfEmpty, mkRecord, addMerchant, moveMerchant, noteMerchant, attempt, renderKpis, trailLine, renderList, renderShare, renderAll · `packs/auction/pipeline.html`: current, renderSources · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: local, hub, setHub, load, save, has · `packs/shared/crm.js`: CrmError, at, mint, recordProblem, getRec, add, setStage, addNote, get, history, search
+- **`@pipeline`** — `packs/auction/crm.html`: moveMerchant · `packs/auction/pipeline.html`: $, esc, money, lead, current, renderBar, renderKpis, renderFunnel, renderSources, renderSend, renderAll · `packs/shared/crm.js`: setStage · `packs/shared/lead.js`: LeadError, volumeProblem, normalizePartner, buildLead, markSubmitted · `packs/shared/pipeline.js`: usable, summarize, toSend · `packs/shared/submit.js`: SubmitError, slug, normalizeChannel, makeRef, registrableProblem, renderDocument, buildRegistration, deliver · `packs/shared/volume.js`: VolumeError, estimate
+- **`@reconcile`** — `facts/modules/merchants.js`: nameKey · `packs/auction/reconcile.html`: $, esc, money, dollarsToCents, lead, takeBook, splitCsvLine, parseStatement, variancePct, render, verifiedSites · `packs/shared/reconcile.js`: hostOf, dayNo, nameKey, optCents, statementOK, leadOK, nonEmptyName, reconcile, isVerified · `pos.html`: reconChecked, reconToggle
+- **`@demo`** — `packs/auction/crm.html`: seedIfEmpty · `packs/auction/pipeline.html`: lead · `packs/auction/reconcile.html`: lead · `pos.html`: flowId, setFlow
+
+### The app itself
+
+- **`@screen`** — `builder.html`: render · `built-with-claude.html`: cur · `index.html`: cur · `migrate.html`: $ · `packs/auction/auction-sheet.html`: render · `packs/auction/board.html`: $ · `packs/auction/catalog.html`: $ · `packs/auction/discover.html`: $ · `packs/auction/site.html`: $ · `pos.html`: renderReport, renderTimeclock, renderBooking, renderRoute, renderKDS, renderFloor, renderSchedule, renderWorker, renderBoard, renderTracker, renderPicker, renderIntake, renderPipeline, renderDetail, renderCheckout
+- **`@nav`** — `builder.html`: selectStation, selectItem, buildAndShow · `migrate.html`: renderTabs, switchEntity · `packs/auction/site.html`: show · `pos.html`: render
+- **`@render`** — `builder.html`: h, flashB, escD, dataBuildMaps, dataRenderResult, dataRefreshTabs, flowPreview, taxClassesEditor, taxZonesEditor, floorDesigner, stationEditor, itemEditor · `built-with-claude.html`: paint · `facts/station/views.js`: make, memo, logFold, followMaintSoon, memoCheck, freshTop · `index.html`: paint · `migrate.html`: money, esc, renderTabs, buildMapSelects, renderResult · `packs/auction/auction-sheet.html`: opt, line, money, esc · `packs/auction/board.html`: money, recompute · `packs/auction/catalog.html`: esc, status, centsToDollars, render, renderLots, refreshSummary, refreshHeaderPreview, buildImpMaps, buildColMaps · `packs/auction/crm.html`: esc, renderKpis, trailLine, renderList, renderShare, renderAll · `packs/auction/directory.js`: escHtml, renderCrossLinks · `packs/auction/discover.html`: esc, money, closeText, renderSources · `packs/auction/pipeline.html`: esc, renderBar, renderKpis, renderFunnel, renderSources, renderSend, renderAll · `packs/auction/reconcile.html`: esc, render · `packs/auction/site.html`: esc, money, renderFeed, renderRelated, renderSeo · `packs/auction/sitegen.js`: escHtml, escXml, money, clip, renderLotPage, renderIndexPage · `packs/shared/office.js`: say · `packs/shared/submit.js`: money, dateOnly · `packs/shared/volume.js`: fmt · `pos.html`: storeChip, tableChip, fmtDur, clockChip, money, flash, hexToRgb, readableInk, applyBranding, render, factsEsc, factsViews, stationStatus, stationTeam, renderFactsTeam, stationGate, kdsChip, renderCustomerBar, configPanel, tagChip, bagChip, receiptPanel · `tools/code-index.js`: cell, at, mapText, indexText · `tools/gen-landing.js`: extraSection, page · `tools/validate-cardconnect.js`: pad
+- **`@input`** — `builder.html`: floorDesigner, oninput · `facts/core/staff.js`: pinText · `packs/auction/auction-sheet.html`: addRow, readLots · `packs/auction/board.html`: addRow, business · `packs/auction/catalog.html`: renderLots
+- **`@scan`** — `builder.html`: toggleScan
+- **`@search`** — `packs/auction/catalog.html`: norm · `packs/auction/crm.html`: $, renderList · `packs/auction/discover.html`: ingest, render, loadFromUrls · `packs/auction/pipeline.html`: $ · `packs/auction/reconcile.html`: $ · `packs/shared/crm.js`: getRec, get, search · `packs/shared/feed.js`: search · `pos.html`: unitHistory · `tools/code-index.js`: keywords, find
+- **`@startup`** — `builder.html`: startGuide · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: buildNote · `packs/auction/catalog.html`: loadBundle · `packs/shared/office.js`: engine, start · `pos.html`: seedFirstRun, setupInstall, factsWanted, factsBoot, renderPicker
+- **`@media`** — `builder.html`: fileToText, blobUrl · `hub.js`: blobStore, walkBlobs, blobGuard · `migrate.html`: download · `packs/auction/catalog.html`: refreshExportNotes, download · `packs/auction/hibid.js`: photoNames, photoPlan · `packs/auction/site.html`: dl
+- **`@validate`** — `builder.html`: jsonInScript · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote · `facts/modules/timeclock.js`: isMs · `hub.js`: shapeGuard, stampSanitize, blobGuard · `migrate.html`: renderResult · `packs/auction/board.html`: create · `packs/auction/catalog.html`: toCents, factSet, refreshSummary, refreshExportNotes · `packs/auction/directory.js`: isStr, isHttpUrl, validateDirectory · `packs/auction/discover.html`: loadAuthority · `packs/auction/hibid.js`: validateLots · `packs/auction/sitegen.js`: isStr, isHttpUrl · `packs/shared/crm.js`: isStr, nonEmpty, isInt, recordProblem · `packs/shared/feed.js`: isStr, isHttpUrl, isInt, validateFeed, lotProblem · `packs/shared/import.js`: applyMapping · `packs/shared/lead.js`: isStr, nonEmpty, isHttpUrl, isEmail, isInt, volumeProblem, validateLead · `packs/shared/pipeline.js`: isInt, isStr, usable · `packs/shared/reconcile.js`: isInt, isStr, statementOK, leadOK, nonEmptyName, nonEmpty · `packs/shared/submit.js`: isStr, nonEmpty, isInt, registrableProblem · `packs/shared/volume.js`: isInt, isNum · `pos.html`: lineAge, orderAgeReq, restoreBackup · `tools/code-index.js`: problems, staleness
+- **`@parse`** — `builder.html`: escD, dataRecompute · `migrate.html`: recomputeFromText, csvCell, toCsv · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, pctToMilli, readLots, setup · `packs/auction/board.html`: readSales · `packs/auction/catalog.html`: recomputeImport · `packs/auction/directory.js`: hostOf, trimEnd, sitesOf · `packs/auction/hibid.js`: norm, clean, parseMoney, parseIntg, coerce, parseCSV, csvCell · `packs/auction/reconcile.html`: splitCsvLine, parseStatement · `packs/auction/sitegen.js`: slug, trimEnd, absUrl, iso · `packs/shared/book.js`: read · `packs/shared/feed.js`: hostOf · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping · `packs/shared/reconcile.js`: hostOf, nameKey · `packs/shared/submit.js`: slug · `payments/pay-server.js`: normalize, readBody · `pos.html`: hexToRgb, parseHM · `tools/code-index.js`: readLabel, fileLabel, functionsIn, doorsIn
+
+### Making a POS, and the public site
+
+- **`@builder`** — `builder.html`: h, uid, flashB, chooseTrade, HI, enabledCount, addStation, moveStation, floorTables, addTable, removeTable, addItem, removeItem, genClaudeMd, jsonInScript, assemble, blobUrl, buildAndShow, render
+- **`@wizard`** — `builder.html`: startGuide, guideTrade, ensureStation, dropStation, guideTeam, guideFinish, render
+- **`@build`** — `builder.html`: assemble · `packs/auction/directory.js`: buildDirectory · `packs/auction/sitegen.js`: generate · `packs/shared/feed.js`: buildFeed · `packs/shared/lead.js`: buildLead
+- **`@template`** — `builder.html`: chooseTrade, guideTrade, genClaudeMd
+- **`@import`** — `builder.html`: fileToText, importItemsCSV, HI, dataRecompute, dataBuildMaps, dataRenderResult, dataRefreshTabs, applyImportedData, oninput · `facts/modules/merchants.js`: factsOf · `migrate.html`: $, esc, renderTabs, switchEntity, recomputeFromText, buildMapSelects, renderResult, csvCell, toCsv, buildBundle, download · `packs/auction/catalog.html`: recomputeImport, buildImpMaps, recomputeImportReportOnly · `packs/auction/hibid.js`: suggestMapping, applyMapping, fromCSV, toCSV · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping, dedupeKey, applyMapping, importCSV · `packs/shared/office.js`: waiting, sendLocal · `pos.html`: seedFirstRun, importCustomersCSV · `tools/import-facts.js`: importFrom
+- **`@website`** — `built-with-claude.html`: cur, paint · `index.html`: cur, paint · `packs/auction/directory.js`: DirectoryError, hostOf, defaultFeedUrl, buildDirectory, sitesOf, feedUrls, relatedTo · `packs/auction/site.html`: renderBrowse, renderRelated, dl, renderSeo · `packs/auction/sitegen.js`: escHtml, escXml, jsonLd, slug, lotPath, absUrl, statusWords, lotJsonLd, breadcrumbJsonLd, relatedFooter, renderLotPage, renderIndexPage, renderSitemap, renderRobots, generate, renderLotPageWith, renderIndexPageWith, renderSitemapWith · `tools/gen-landing.js`: ld, page · `tools/indexnow.js`: send
+- **`@seo`** — `packs/auction/site.html`: renderBrowse, relatedList, renderRelated, renderSeo · `packs/auction/sitegen.js`: jsonLd, lotJsonLd, breadcrumbJsonLd, renderSitemap, renderRobots, renderSitemapWith · `packs/shared/feed.js`: toJsonLd · `tools/gen-landing.js`: ld · `tools/indexnow.js`: urlsToSend, send
+
+### The computer it runs on
+
+- **`@station`** — `builder.html`: ensureStation, dropStation, flowPreview, selectStation, addStation, removeStation, moveStation, stationEditor · `facts/aggregates/timeclock.js`: storeByName, plantByName, plantHomeAt · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/hlc.js`: makeClock · `facts/core/log.js`: mine, lastOf · `facts/core/station.js`: hostMono, makeStation, validMs, noteFailure, mono, halt, rehalt, loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, mine, rebuildVersions, noteVersion, clockWrongWords, stampAheadWords, refusedLast, withTile, auditSlice · `facts/hub/hub.js`: goodStationId, activeDevices, rescueOver, enroll, revoke, enrolled, bandOf, stationTrust, stranded, noteClock, pullInfo, scopeNote, scopeOf, eventsOf, stationsKnown, stationCounts, watch · `facts/store/browser.js`: openBrowserStore, lastFlush · `facts/sync/http.js`: attach · `facts/sync/sync.js`: attach, detach · `packs/auction/catalog.html`: start · `pos.html`: enabledModules, stageOf, skey, boundStation, bindStation, unbind, homeStore, setStore, lineComplete, allComplete, courseReleased, fireNextCourse, linesAtStation, afterChange, render, factsStop, factsBoot, factsDisconnect, renderPicker
+- **`@shell`** — `facts/server.js`: close
+- **`@install`** — `pos.html`: setupInstall
+- **`@deploy`** — `facts/core/station.js`: reconcileRegistry
+- **`@watchdog`** — `facts/aggregates/staff.js`: outrankedAlert · `facts/hub/hub.js`: callerOf, stationCounts · `facts/modules/define.js`: alertOf · `facts/modules/staff.js`: outrankedTell
+- **`@chrome`** — `tools/try-flow.js`: findChromium
+- **`@backup`** — `backup-verify.js`: newestBackup, verifyBackup, readStatus, writeStatus · `backup.js`: encrypt, decrypt, readHeader · `facts/hub/hub.js`: takeNewEpoch, restamp, rewindCheck, reseed · `facts/hub/sqlite-store.js`: copyTo, rawRange · `pos.html`: rebuildFromMirror, backupJSON, restoreBackup
+- **`@agent`** — `pos.html`: printHook, printDoc
+
+## By file
+
+### backup-verify.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `newestBackup` | the most recent snapshot in a folder, or null | `@backup` |
+| `verifyBackup` | restore a snapshot in memory and judge it: age, records lost against the live shop, broken rules; null means it never ran | `@backup` `@audit` |
+| `readStatus` | the last result; with none on file it says never run, not a green tick | `@backup` `@report` |
+| `writeStatus` | keep the result beside the backups for a screen to show | `@backup` `@report` |
+
+### backup.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `encrypt` | zip and lock the data under a passphrase; the header carries everything needed to open it except the passphrase | `@backup` |
+| `decrypt` | open a snapshot; throws on a wrong passphrase or any changed byte, so a bad copy is never handed back | `@backup` `@error` |
+| `readHeader` | read a backup's header without the passphrase (backup-verify uses this for age/metadata) | `@backup` |
+
+### builder.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `h` | tiny element maker the whole page is built with; the html attribute is set raw, so callers must escape it, string children are safe text | `@render` `@builder` |
+| `uid` | random short id for new items, stations, tables and staff; not checked for clashes | `@builder` `@identity` |
+| `fileToText` | hidden file input behind a button; hands the picked CSV's text to the callback, nothing leaves the browser | `@import` `@media` |
+| `flashB` | bottom-of-page message in the builder; it stays up until replaced because nothing hides it | `@render` `@builder` |
+| `importItemsCSV` | quick paste of name, price, category, barcode rows added to the items; plain comma split, so quoted commas and a dollar sign are not understood | `@import` `@catalog` |
+| `chooseTrade` | starts the full editor from a fresh copy of a trade template, dropping any edits made to the last one | `@template` `@builder` |
+| `HI` | the shared import core, or null when packs/shared/import.js did not load, which makes the data step show a notice instead | `@import` `@builder` |
+| `escD` | escapes imported text before the data step puts it in HTML; covers text only, not quotes inside attributes | `@parse` `@render` |
+| `dataRecompute` | re-reads one section's pasted CSV and redraws only that section so typing keeps focus; keeps the owner's column choices unless told to reset | `@import` `@parse` |
+| `dataBuildMaps` | draws the column-matching dropdowns for one data section; a change re-runs that section's preview at once | `@import` `@render` |
+| `dataRenderResult` | runs the column mapping for one section, keeps the result for Apply, and shows counts, warnings and the first few rows | `@import` `@render` |
+| `dataRefreshTabs` | updates the ready count beside each of the four data sections | `@import` `@render` |
+| `applyImportedData` | folds the imported lists into the build: items and staff replace what was there, stock attaches by barcode or name, customers become the seed | `@import` `@switch` `@catalog` |
+| `startGuide` | opens the guided interview at its first question with its earlier answers cleared | `@wizard` `@startup` |
+| `guideTrade` | picks the trade inside the guided interview; loads a fresh template copy, so choosing again discards edits | `@wizard` `@template` |
+| `ensureStation` | adds a station of this type only if the build has none, so answering the team question twice makes no duplicates | `@station` `@wizard` |
+| `dropStation` | removes every station of a type; does not clean item paths, so it is used only for staff screens items never pass through | `@station` `@wizard` |
+| `guideTeam` | the just-me or team answer: a team turns on time clock, schedule, worker portal and ready texts; solo removes those three stations | `@wizard` `@employee` `@timeclock` |
+| `guideFinish` | last guided step: several computers sets facts storage and the hub address, refusing a malformed one because it goes into the download | `@wizard` `@sync` `@hub` |
+| `flowPreview` | the customer-to-payment strip of stations; click one to edit it, and replaced in place while a name is being typed | `@render` `@station` |
+| `enabledCount` | item and station counts for a build; nothing in the page calls it now | `@builder` `@catalog` |
+| `selectStation` | opens one station's editor and closes any open item editor | `@station` `@nav` |
+| `selectItem` | opens one item's editor and closes any open station editor | `@catalog` `@nav` |
+| `pay` | shortcut to the build's payment settings, the object the tender, tip, split and deposit switches all change | `@settings` `@money` |
+| `hasTender` | whether the shop takes this way of paying, used to light the wizard's buttons | `@settings` `@money` |
+| `toggleTender` | turns a way of paying on or off for the shop; the screens never offer it for cash, which is always taken | `@settings` `@money` |
+| `toggleTip` | turns tip prompts on with starter presets, or off, which discards any presets the template had | `@settings` `@money` |
+| `toggleTipPool` | turns on sharing tips by hours worked in the finished file | `@settings` `@payroll` |
+| `toggleRoundUp` | turns on round-up-for-charity with a placeholder cause the owner should rename later | `@settings` `@money` |
+| `toggleLoyalty` | turns loyalty points on with starter earning and reward values, or removes the whole program | `@settings` `@customer` |
+| `setDeposit` | sets the up-front deposit share and marks the deposit payment point; zero or blank removes the deposit | `@settings` `@money` |
+| `setTimer` | picks how orders age on screen: no timer, minutes since started, or a promised-by time, each with preset limits | `@settings` `@order` |
+| `setCapacity` | sets the most orders the queue should hold, keeping any minutes-per-order value; zero or blank means no limit | `@settings` `@order` |
+| `toggleDiscounts` | turns register discounts on or off; turning them off also throws away the shop's coupon codes | `@settings` `@money` |
+| `toggleNotify` | turns on the order-ready text with a starter message; the finished file still needs a sender set up | `@settings` `@sms` |
+| `toggleSplit` | turns splitting a check on or off in the finished file | `@settings` `@split` `@money` |
+| `toggleScan` | turns on barcode ringing, which matches the barcode typed on each item | `@settings` `@scan` |
+| `toggleQuotes` | turns quotes and estimates on or off in the finished file | `@settings` `@quote` |
+| `toggleCoursing` | turns on course pacing and supplies starter course names; the names stay behind if it is turned off | `@settings` `@order` |
+| `couponList` | the shop's named coupons, or an empty list when discounts are only the plain on switch | `@settings` `@money` |
+| `addCoupon` | adds a sample coupon; the first named code replaces the register's quick discount buttons | `@settings` `@money` |
+| `removeCoupon` | removes a coupon; removing the last one leaves discounts on with the quick buttons | `@settings` `@money` |
+| `setTax` | sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them | `@tax` `@settings` |
+| `taxClassNames` | names of the shop's tax classes, which decide whether an item's editor offers a class choice | `@tax` `@settings` |
+| `taxClassesEditor` | editor for charging different rates by kind of item; a class with a blank name is dropped, and items without a class use the shop rate | `@tax` `@render` `@settings` |
+| `addTaxZone` | adds a delivery area starting at the shop's own rate; does nothing until a sales tax is set | `@tax` `@delivery` |
+| `removeTaxZone` | removes a delivery area and drops the empty list, so deliveries fall back to the shop's own rate | `@tax` `@delivery` |
+| `taxZonesEditor` | editor for destination sales tax, one name and rate per town; shown when there is a delivery route or areas already exist | `@tax` `@delivery` `@render` |
+| `toggleTaxIncluded` | switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set | `@tax` `@settings` |
+| `addStaff` | adds a person with a starter PIN counted from the list length, so after a removal two people can get the same PIN | `@employee` `@settings` |
+| `removeStaff` | removes a person from the build and drops the staff list entirely when it is empty | `@employee` `@settings` |
+| `setWelcome` | sets the note and daily specials staff see at clock-in, one special per line; empty parts are removed from the build | `@settings` `@timeclock` |
+| `addStation` | adds a work station with prices hidden and opens its editor | `@station` `@builder` |
+| `removeStation` | deletes a station and takes it out of every item's path, so no item is sent to a screen that is gone | `@station` `@catalog` |
+| `moveStation` | swaps a station with its neighbor to change the flow order and keeps it selected; stops at either end | `@station` `@builder` |
+| `floorTables` | the build's table list, created on first use, so reading it can add an empty floor to the settings | `@floor` `@builder` |
+| `addTable` | adds a two-seat table at the next open grid spot, numbered by count, and selects it | `@floor` `@builder` |
+| `removeTable` | takes a table off the floor plan and closes its editor | `@floor` `@builder` |
+| `floorDesigner` | drag-and-drop room layout; positions snap to a grid, a small movement counts as a click, and unplaced tables are placed first | `@floor` `@render` `@input` |
+| `stationEditor` | editor for one station: name, role, whether prices show, order in the flow, and the checks that hold an order there until ticked | `@station` `@render` `@checklist` |
+| `addItem` | adds a blank zero-price item with no work stations and opens its editor | `@catalog` `@builder` |
+| `removeItem` | deletes an item from the build and closes its editor | `@catalog` `@builder` |
+| `itemEditor` | editor for one item: price, path through stations, choices, add-ons, tax class, age check, stock and barcode; unset options are left out | `@catalog` `@render` `@price` |
+| `genClaudeMd` | writes the shop's own CLAUDE.md from its settings: stations, items with prices, how to run it; it lists no PINs | `@docs` `@template` `@builder` |
+| `jsonInScript` | JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code | `@builder` `@validate` |
+| `assemble` | puts settings, imported customers and, for several stations, the v2 engine into pos.html; strips PINs from a multi-station file | `@build` `@builder` `@sync` |
+| `blobUrl` | makes a temporary download link for the finished files; the links are never released, the page is short-lived | `@builder` `@media` |
+| `buildAndShow` | builds the file and moves to the download step; a failed build stops on the editor with no message on screen | `@builder` `@nav` |
+| `render` | redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview | `@screen` `@wizard` `@builder` |
+| `oninput` | as a CSV is typed or pasted, stores it and guesses the columns afresh, dropping any column choices made by hand | `@import` `@input` |
+
+### built-with-claude.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `cur` | the theme in effect: the visitor's saved choice first, then their device setting, else dark | `@website` `@screen` |
+| `paint` | sets the theme button's picture and spoken label to the theme it will switch to | `@website` `@render` |
+
+### check-invariants.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `checkInvariants` | every record that breaks a structural rule; it checks what goes INTO the money math and never recomputes a total | `@invariant` `@audit` |
+
+### facts/aggregates/staff.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isStr` | a staff fact's required text: non-empty and no longer than max (64 unless told) | `@employee` `@fact` |
+| `permsErr` | a person's own permissions: only abilities the rules know, each true or false | `@employee` `@permission` `@fact` |
+| `pinErr` | a PIN as the log keeps it: {salt, hash}, or (E65, 9/25 — widened, never tightened) {salt, hash, iter} with the rounds it was made at, from the old cost up to PIN_ITER_MAX so no record can make a PIN box… | `@employee` `@permission` `@fact` |
+| `step` | one fact: the role lists set whole, a refusal written down, or a person changed field by field (a cleared PIN stays cleared) | `@employee` `@permission` `@fold` |
+| `view` | the people in the order first seen, the role lists, the refusals; a note (fresh each time) when no active owner is left | `@employee` `@permission` `@owner` `@fold` |
+| `fold` | each person field by field (latest wins; a cleared PIN stays cleared), the role lists, the refused PINs; a note when no active owner is left | `@employee` `@permission` `@fold` |
+| `emp` | one person by id from the staff fold, or null | `@employee` |
+| `outranked` | what a staff change will NOT decide, because a change dated later in the one order already does: [{field, by: that fact}] — an employee.set's PIN, on/off, role or permissions, or a staff.roles's lists; []… | `@employee` `@permission` `@fold` |
+| `outrankedAlert` | 11/2 (a Custom POS skeptic, round 2): the hub's word on a staff change that a change dated later already decides (outranked) — null, or the alert | `@permission` `@employee` `@hub` `@watchdog` |
+| `sameText` | a value as text with every object's keys in order, so {a, b} and {b, a} read the same (perms, role lists, a PIN record) | `@employee` `@fold` |
+
+### facts/aggregates/timeclock.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isClose` | is this fact a close: a punch out, the system's autoclose, a manager's edit | `@timeclock` `@fold` |
+| `closeTime` | when a close says its shift ended: an edit's out, anything else's at | `@timeclock` `@fold` |
+| `effective` | a shift's current close: the highest rank; among equals, the LATER stamp in the one order (never push order) | `@timeclock` `@fold` |
+| `byStart` | two shifts by when they began (a stable sort keeps the order they were made among equals) | `@timeclock` `@fold` |
+| `byKey` | two places in an employee's order by start: when the shift began, then the fact that made it | `@timeclock` `@fold` |
+| `keyAt` | where a place sits (or would sit) in an employee's order by start (binary search) | `@timeclock` `@fold` |
+| `placeOf` | where the shift made by fact number q sits in the shop's list (binary search: the list is in the order made) | `@timeclock` `@fold` |
+| `byWhen` | which of two moments an open shift changed hands came later: the loop (by fact), the voids, the orphan passes (by pass, then fact) | `@timeclock` `@fold` |
+| `runsPast` | does a shift (open: never ended) run past the moment the next one began? | `@timeclock` `@fold` |
+| `flag` | a shift (by the fact that made it) in or out of one of the answer's lists: disputed, invalid, suspect | `@timeclock` `@fold` |
+| `empState` | one employee's share of the fold: their facts in the one order as plain columns (kept so they alone can be replayed), their shifts and what the punches read (the open shift and since which fact, each in's… | `@timeclock` `@fold` |
+| `keepFact` | a fact kept in its employee's columns: what the fold reads of it and nothing else (its stamp as three numbers when it is the usual {t, c, id}); returns its place | `@timeclock` `@fold` `@fact` |
+| `factOf` | a kept fact as the fold's rules read it (for a replay and the closes waiting on a shift): id, type, payload, stamp, station, actor | `@timeclock` `@fold` `@fact` |
+| `openOf` | an employee's shifts that are open now, in the order they were made (a shift never reopens, so the list is pruned as it is read): a clock-out costs that person's open shifts, never every shift ever (audit… | `@timeclock` `@fold` |
+| `voidedSoFar` | has a void read so far named this shift? (a shift is never un-voided) | `@timeclock` `@fold` |
+| `fileShift` | a new shift, filed under its employee with the fact that made it, and (outside a replay) at the end of the shop's list | `@timeclock` `@fold` |
+| `settle` | a shift after a close: its current close decides out and status; the open shift closed hands over to the latest still open; disputed and out-before-in marked | `@timeclock` `@fold` |
+| `guessedFits` | the shifts the system closed that a punch at `at` fits (in &lt;= at &lt; the guess), in the order they were made: read from the employee's autoclosed shifts, never every shift (ov: the orphan passes' copies stand… | `@timeclock` `@fold` |
+| `target` | which shift a close belongs to: the in it names (the opener OR an extra tap), else the latest open shift that began before it (a close cannot precede the in it closes), else for a HUMAN punch the latest… | `@timeclock` `@fold` |
+| `applyClose` | a close put on its shift (an edit on the shift it names, a punch or an autoclose on its target); false when it fits no shift yet | `@timeclock` `@fold` |
+| `fitsOpen` | does this close fit the employee's OPEN shift, and did it happen no later than `before`? | `@timeclock` `@fold` |
+| `attachOrphansTo` | before a second in is demoted to an extra tap, the open shift gets every close already seen that fits it (an orphan).. | `@timeclock` `@fold` |
+| `closeAhead` | ...and every close still AHEAD in the order that fits it (a tablet a day ahead, a counter whose clock reset): applied now, skipped later | `@timeclock` `@fold` |
+| `processAt` | one of the employee's facts (e, kept at k) through the fold's rules (the old loop's body): an in opens a shift or, only by evidence, is an extra tap (a demotion and a rewound start written down, for a later… | `@timeclock` `@fold` |
+| `reopens` | would this close, had it been known then, have been applied AHEAD at an earlier in of this employee (it fits the shift that in was demoted onto and happened no later than it)? Then that in decided wrong | `@timeclock` `@fold` |
+| `replayEmp` | one employee folded again from their own first fact, because a later close overturned what an earlier in decided: their shifts rebuilt, put back in the shop's list where each was made, their answer worked… | `@timeclock` `@fold` |
+| `ovOwn` | a copy of a working shift for the orphan passes (its closes and edits its own), one per shift per answer | `@timeclock` `@fold` |
+| `ovTarget` | the shift a close belongs to in the orphan passes, read through their copies (target's rules exactly) | `@timeclock` `@fold` |
+| `ovSettle` | a copy settled as settle() settles a working shift; the open shift (o.open) hands over, and o.t says when | `@timeclock` `@fold` |
+| `ovApply` | a close tried again in the orphan passes (an out that sorted before its in attaches now), on copies: an edit on the shift it names, a punch or an autoclose on its target | `@timeclock` `@fold` |
+| `answer` | the employee's share of the answer after a fact (the old passes after the loop, for one person): the voids applied (a voided open shift hands over to the latest one still open and not voided), the closes… | `@timeclock` `@fold` |
+| `step` | one fact: kept under its employee; a close that names a rewound in, or overturns a demotion, replays that employee (rare, and only them); anything else goes through the fold's rules once and the employee's… | `@timeclock` `@fold` |
+| `view` | the answer as fold() has always given it: every shift in the order made, who is open (in the order the old fold's map gained them), the disputes, invalid and suspect shifts, the orphans — laid out from what… | `@timeclock` `@fold` |
+| `fold` | the shifts from every punch in the one order: a close finds the shift it names or the open one it fits, a second in is an extra tap only by evidence, a close that fits nothing stays an orphan; voids kept… | `@timeclock` `@fold` |
+| `openShiftId` | the id of the shift an employee has open now, or null when they are off the clock | `@timeclock` |
+| `sinceStart` | the first moment of a "since" day (YYYY-MM-DD) on the shop's clock; no day: since always | `@timeclock` `@store` |
+| `storeInForce` | the setting in force at moment t from a list of settings in the one order: each rules from its since day (none: always) and replaces every later-starting one before it; null when none rules then | `@timeclock` `@store` |
+| `storeByName` | §1060: the store a station's NAME names, '' for none: a name that says "phone" (any case) names none; else the store whose name, letters and digits only, is 4 or more long and found in the station's name,… | `@timeclock` `@store` `@station` |
+| `plantByName` | §1060 fix round 1 (N3; the old Devices card ticked "the plant" for these names, and the owner chose "name decides"): whether a station's NAME says it is the plant — "assembl" or "plant", any case (Assembly,… | `@timeclock` `@store` `@station` |
+| `plantHomeAt` | §1060 fix round 1 (N3): the store the saved plant home in force at moment t stands in — exactly one store among them, else '' (none saved, or plant homes in two stores: no guess). stationCfg: the price… | `@timeclock` `@store` `@station` |
+| `mainOf` | §1058 rule 2: the store a person's own hours go to at moment t — their MAIN STORE saved and in force then (§1060 fix round 3: picked by an owner on their staff form), '' when none | `@timeclock` `@store` `@employee` |
+| `shiftStore` | §1058: the store a shift's hours belong to — {store ('' when none yet), plant (clocked in at the plant's station), why: moved \| station \| name \| main \| none, station; plantHome: true when a plant name's… | `@timeclock` `@store` `@payroll` |
+| `storeRules` | §1060: the rules over what one side holds, ready to file the pay run's clock — {storeOf(entry) → shiftStore's answer, mainAt(employee, t) → the store their holiday, vacation and payout hours go to then (''… | `@timeclock` `@store` `@payroll` |
+| `detectConflicts` | what the hub alerts on: two human punches that disagree, an invalid or suspect shift, a human punch still fitting no shift six hours on | `@timeclock` `@fold` |
+
+### facts/bundle.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `resolveAll` | each module's requires, resolved: spec → module key; throws on anything the bundle cannot serve | `@fact` `@station` |
+| `build` | the bundle's text (opts.extra: more modules by key, for the proofs) | `@fact` `@station` |
+| `assemble` | the bundle's wrapper around its modules (gate: the build's own test copy also hands out its loader) | `@fact` `@station` |
+
+### facts/core/event.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `newId` | mints the id a fact keeps forever, inside its own station's namespace; that id is the retry key, so a re-offer or a restored backup can never make the fact twice | `@fact` `@sync` |
+| `wire` | a value exactly as JSON carries it; throws for what cannot travel (a BigInt, a cycle), so a fact never hashes one way in memory and another on the wire | `@fact` |
+| `canonical` | the one byte-for-byte form a fact is hashed in (keys sorted): the fast road when it can, the JSON round trip when it declines; every station and the hub must get the same bytes | `@fact` |
+| `canonFast` | the canonical form in ONE pass for plain wire data, byte for byte what stable(wire(v)) gives (batch `perf`, audit E59: the JSON round trip and the arrays of pieces were half of every hash — at boot, on… | `@fact` `@proof` |
+| `stable` | the slow road to the canonical form: keys sorted at every level over wire data; what the fast road must equal byte for byte | `@fact` |
+| `hashOf` | sha-256 over exactly the hashed fields (id through at); the hub's pos and epoch are never hashed, so filing a fact never changes its hash | `@fact` |
+| `validStamp` | refuses a stamp no real clock could issue (t past MAX_T, a counter past 2^32, no station id), because one absurd stamp would freeze every clock that saw it | `@fact` `@clock` |
+| `shapeError` | the ONE judgement of a well-formed event, used at every door: why it is not one (an id outside its station's namespace, a stamp from another station, a bad hash), or null | `@fact` |
+| `makeEvent` | mints a fact: everything is checked BEFORE an id is spent, the payload frozen through JSON, then hashed; a refused event costs the station nothing | `@fact` |
+| `verify` | well-formed and its content untouched since it was hashed; whether its station may write is the hub's call, not this one's | `@fact` `@sync` |
+
+### facts/core/hlc.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `sane` | a stamp a real clock could have issued (finite t below MAX_T, a whole counter 0..MAX_C); anything else is ignored, never observed | `@clock` |
+| `makeClock` | one station's clock: every stamp strictly after the last, a peer's stamp absorbed only if sane and at most a day ahead of the wall, a broken wall still ticking | `@clock` `@station` |
+| `wallOk` | the wall time, or null when the wall is broken (throws, NaN, zero, past MAX_T), so a bad wall clock never becomes a stamp | `@clock` |
+| `compare` | the ONE order of two stamps: time, then counter, then station id; nothing else may order stamps | `@clock` |
+| `compareEvents` | orders two facts with no tie ever (stamp, station, sseq, id), a malformed stamp sorting first, so arrival order never leaks into a fold and a bad row never crashes one | `@clock` `@fold` |
+| `newer` | stamp a is strictly later than b: the whole question a latest-wins fold asks | `@clock` |
+
+### facts/core/incfold.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `cloneState` | a copy of a state for a checkpoint | `@fold` |
+| `acceptsOf` | the facts an aggregate's fold reads: its own declaration, else its own aggregate's | `@fold` `@fact` |
+| `foldVia` | the full fold through the contract: the accepted facts in the fold's order, init, every step, view (an aggregate's fold() returns this) | `@fold` |
+| `placeOf` | the first place in a sorted list where a fact sorting after e sits (binary search on hlc.compareEvents) | `@fold` |
+| `makeInc` | one aggregate's fold kept up to date: feed(facts) takes new facts in any order, view() answers what fold() would over every fact fed so far. o: {every, keep (checkpoint spacing and how many are kept), lazy… | `@fold` `@fact` |
+| `snap` | a copy of the live state as the newest checkpoint (the oldest beyond `keep` let go) | `@fold` |
+| `maybeSnap` | after stepping to `count` of `finalLen`: a checkpoint only when one is due AND this same feed would not push it out again (loading five years copies the last `keep`, never the 98 before them); never on a… | `@fold` |
+| `append` | one fact stepped onto the end | `@fold` |
+| `replayFrom` | the state rebuilt for facts[from..]: the newest checkpoint at or before `from` is TAKEN as the live state (no copy on this path; its place is filled later), else the state starts again from nothing | `@fold` |
+| `feed` | new facts in: those this fold reads, once each by id; one step each when they come after everything held, else put in place and replayed | `@fold` `@fact` |
+| `maintain` | the idle moment's work (the tablet calls it when the screen is quiet): a checkpoint of the live state when none is kept, or when `every` facts have passed since the newest | `@fold` |
+| `view` | what fold() would answer over every fact fed so far; worked out once per change | `@fold` |
+| `reset` | start again with nothing held (the log it followed was replaced) | `@fold` |
+| `held` | how many checkpoints are held right now (10/18, tools/tablet-mem.js: what a follower's memory is, counted — never more than `keep`) | `@fold` |
+| `peek` | §1094 (12/12): the running state itself, as it stands — read, never kept or changed (a question like "is this id held" asks its own Map, with no view worked out) | `@fold` |
+| `follower` | a log followed one fact at a time: each call feeds only what the log gained since the last (a replaced log starts over). log: {size(), since(n)} (core/log.js) or anything with all(); returns the fold's… | `@fold` `@fact` |
+
+### facts/core/log.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `makeLog` | one station's log over its storage (whole-array snapshot or line-per-row journal): every row verified at load, nothing ever edited, a failed write left dirty and retried in order | `@fact` `@storage` |
+| `adopt` | takes a fact in once by its id; a second copy of a held id is refused (false), never a duplicate | `@fact` |
+| `keepSorted` | a fact that sorts after everything already in order joins the kept orders at their end (the order a full sort gives: the sort is stable); one that sorts earlier — a peer's fact arriving late — means a fresh… | `@fact` `@fold` |
+| `goodEvent` | a stored fact is loaded only if well-formed and its hash still matches; anything else is quarantined | `@fact` |
+| `goodAck` | a hub echo row is believed only whole: an id, a hash, a positive whole position, an epoch string or none | `@fact` `@sync` |
+| `goodUnack` | a re-offer row needs the fact's id and nothing more | `@fact` `@sync` |
+| `goodAdopt` | an adoption row (this copy took its own fact back from the hub) needs the fact's id | `@fact` `@sync` |
+| `goodMark` | a cursor mark is trusted only whole (a cursor of 0 or more, an epoch string or none); a torn mark means re-reading the hub, never skipping a fact | `@fact` `@sync` |
+| `drain` | writes the pending journal rows in order and stops at the first failure: the log goes dirty, nothing is lost or written twice | `@fact` `@storage` |
+| `journalRow` | queues one journal row behind any still waiting, then drains, so rows reach the disk strictly in order | `@fact` `@storage` |
+| `snapshotSave` | rewrites the whole snapshot; a failure marks the log dirty instead of being thrown at the operator | `@fact` `@storage` |
+| `ackRow` | the journal row that records where the hub filed a fact (id, hash, position, epoch) | `@fact` `@sync` |
+| `mine` | one station's own facts in its clock's order: kept as they arrive (keepSorted), sorted afresh only after one arrived out of order; each caller gets its own list (audit E15, batch `perf`: a sort of all… | `@fact` `@station` |
+| `lastOf` | one station's latest fact in its own clock's order, or null | `@fact` `@station` |
+| `since` | the facts taken in after the first n, in the order they came (core/incfold.js follows the log with this: a new fact costs its own step, never a copy of all history) | `@fact` `@fold` |
+
+### facts/core/registry.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `idRefusal` | why an id a new fact creates is refused, or null: letters, digits and _ . : - only, 1 to 64 of them | `@fact` `@permission` |
+| `atPath` | one dotted path's value inside a payload ('bag.orderId'), or undefined | `@fact` |
+| `withIdRule` | a type's admit with the id rule in front: each id it creates judged first (unless known(path, id) says a fact of this type already holds it — the shop's history), then the type's own new-facts rule | `@fact` `@permission` |
+| `heldIn` | whether any fact in a list is of this type and holds this id at that path (the id rule's "known" over a log or a hub's facts) | `@fact` `@fold` |
+| `registerType` | a fact type joins the spine once, with its one aggregate, tier, side effects and validator; a second registration, no aggregate or an unknown tier stops the start | `@fact` |
+| `registerAggregate` | an aggregate joins once, with the fold that turns its facts into state and how it words its own alerts; no fold, no aggregate | `@fact` `@fold` |
+| `knows` | is this a registered fact type; an unknown one is refused everywhere | `@fact` |
+| `typeDef` | one fact type's aggregate, tier, side effects and validator | `@fact` |
+| `aggregate` | one aggregate's fold, its conflict check and how it words an alert | `@fold` |
+| `allTypes` | every registered fact type, for the catalog and the effects digest | `@fact` `@docs` |
+| `allAggregates` | every aggregate, for the catalog | `@fold` `@docs` |
+| `effectsDigest` | a short hash of which fact types owe side effects, so a station can tell a deploy changed them; a new effect is never fired blind over old history | `@fact` `@sync` |
+| `catalogMarkdown` | docs/EVENT-CATALOG.md from the registry itself; a type not listed there is refused | `@fact` `@docs` |
+
+### facts/core/staff.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `addOne` | one ability onto a set of lists: a short key (a letter, then letters, digits or _) and its words, never twice | `@permission` |
+| `abilitiesFrom` | a business's list as this file holds it: its abilities in its order, then each role's defaults in its order; anything the file gets wrong (a key, its words, a role, a default naming no ability) stops the… | `@permission` `@employee` |
+| `addAbility` | a module's new ability: its key, the words the Admin screen shows, and the roles that have it until the shop changes them (the owner always). ⚠️ Call it where the HUB loads it too — from the module's… | `@permission` `@employee` `@owner` |
+| `rolePerms` | v1 rolePerms: what a role may do — the shop's own list for it, else v1's built-in default | `@permission` `@employee` |
+| `can` | v1 can(): may this person do this — the owner always, then their own override, then their role | `@permission` `@employee` `@owner` |
+| `isOwner` | v1 isOwner: is this person an owner (the role, never a per-person override) | `@permission` `@owner` |
+| `pinIter` | E65: the rounds a PIN record was made with (an old record, or a nonsense one, is the old cost) | `@employee` `@permission` |
+| `pinStale` | E65: a PIN hash made at less than today's cost, to be made again on that person's next good PIN | `@employee` `@permission` |
+| `pinText` | a PIN as typed, trimmed (v1 empByPin / saveEmployee trim what was TYPED, never what is stored) | `@employee` `@input` |
+| `pinValid` | v1 saveEmployee's rule: a PIN is at least 4 digits, digits only | `@employee` `@permission` |
+| `hexBytes` | hex text to bytes (a PIN record's salt, for the browser's PBKDF2) | `@employee` |
+| `toHex` | bytes to hex text (a PIN hash as the record keeps it) | `@employee` |
+| `pinHashSync` | a PIN's hash at the record's own cost (E65: iter; none is the old 20,000); costs one PBKDF2 | `@employee` `@permission` |
+| `pinHash` | the same hash on a tablet (the browser's own PBKDF2), at the record's own cost (E65) | `@employee` `@permission` |
+| `newSalt` | 16 random bytes for a new PIN record's salt (the browser's crypto, else Node's) | `@employee` `@permission` |
+| `pinRecord` | a new PIN record {salt, hash, iter} at today's cost (E65); never the PIN | `@employee` `@permission` |
+| `pinRecordSync` | the same record, in Node (the feed, the proofs) | `@employee` `@permission` |
+| `hasPin` | does this person have a PIN on file (a salted hash, never the PIN) | `@employee` `@permission` |
+| `pinCandidates` | who a typed PIN may belong to: active people with a PIN on file (owners only when asked), in v1's order | `@employee` `@permission` |
+| `empByPin` | v1 empByPin: who this PIN is, each record checked at its own cost, all at once (E65); v1's first match wins | `@employee` `@permission` |
+| `empByPinSync` | the same, in Node (the proofs against v1's own empByPin) | `@employee` `@permission` |
+| `pinTaken` | v1 saveEmployee's taken-PIN check, each record at its own cost (E65) | `@employee` `@permission` |
+| `pinLockLeft` | E65: how long this tablet's PIN boxes stay locked, in ms (0: open). g = the tablet's guard, or nothing | `@permission` `@employee` |
+| `pinGuardWrong` | E65: a wrong PIN on this tablet: the guard after it ({n, at, until, lockMs}) | `@permission` `@employee` |
+| `employeeSaveCheck` | v1 saveEmployee's refusals: a name, a 4-digit PIN nobody else has, and never the shop's last active owner removed | `@employee` `@permission` `@owner` |
+| `setsSavedAddress` | §1038: does this settings payload set a saved accountant, sales-tax or payroll address (any value, blank too — a blank clears it)? | `@permission` `@settings` `@email` |
+| `settingsRuled` | §1094: the privileged settings a settings payload sets, as [{key, right}] (right: an ability, 'owner', 'a\|b' for either, '' for any active person); [] for none | `@permission` `@settings` `@hub` |
+| `settingsPinChecked` | §1094: does this settings payload set one that travels with the PIN pass Admin's own PIN earned (every privileged key but the two written outside Admin)? | `@permission` `@settings` `@hub` |
+| `setsTicketCustomer` | §1094 skeptic round 2: does this order.set payload move the ticket to another customer (it sets custId)? | `@permission` `@order` `@customer` |
+| `pinChecked` | the PIN double check's one question, asked by the hub (hub/authority.js) and by the tablet that sends the passes (station/app.js grantsFor): a PIN_CHECKED fact type, or (§1038) a settings fact that sets a… | `@permission` `@hub` `@employee` |
+
+### facts/core/station.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `hostMono` | the device's monotonic clock (never set back by hand), bound so it can be called; none when the host has none | `@clock` `@station` |
+| `strip` | a fact without this copy's private marks (adopted, everPos), as it goes on the wire | `@fact` `@sync` |
+| `makeStation` | builds a station: its id, clock and append-only log, recording offline and proposing to the hub, which is the authority; refuses an id with a slash | `@station` `@fact` `@sync` |
+| `validMs` | a timing option in milliseconds, the default when unset; refuses anything that is not a positive number | `@station` `@invariant` |
+| `noteFailure` | remembers a failure with its time for the health line, keeping the newest 500 | `@station` `@error` |
+| `failMsg` | an error's message as words, never empty | `@error` |
+| `mono` | the monotonic clock's time, never going backwards; a reading that fails counts as no time passed (and is noted once) | `@clock` `@station` |
+| `halt` | makes this window read-only for good, keeping the first reason it stopped writing | `@station` `@error` |
+| `rehalt` | makes this window read-only with a new reason, replacing the old one | `@station` `@error` |
+| `loadAccessNow` | reads this device's access token from its store; a store that fails to read still records, it just cannot send | `@station` `@identity` `@storage` |
+| `saveAccessNow` | saves this device's access token; a failed save is noted and retried | `@station` `@identity` `@storage` |
+| `leaseFresh` | by my own clock, do I still hold this station's one-window lease | `@station` `@storage` |
+| `takeLease` | asks for this station's one-window lease; too short a grant counts as refused, and a service failing at boot fails closed | `@station` `@storage` |
+| `renewLease` | keeps the lease on every write; a lapsed one re-reads the store first, and a lease another window took makes this one read-only | `@station` `@storage` |
+| `sameLease` | a lapsed lease THIS window takes back when the store says nobody else held it meanwhile (the same generation): the log in memory is what is on disk, so it goes on without re-reading and re-hashing every… | `@station` `@storage` |
+| `mine` | this station's own facts in the log | `@fact` `@station` |
+| `markAt` | the cursor mark to save: never past a fact from the hub this copy could not apply yet, so the next boot reads it again | `@sync` `@fact` |
+| `restoreMark` | where I had read the hub up to, restored from the mark saved with my log | `@sync` `@storage` |
+| `effectRow` | one row of the effects store as {k}: a bare key, or a row with a key; anything else is junk | `@storage` |
+| `effectRowValid` | does a failed or in-flight text row name a fact of mine that really owes that text | `@invariant` `@sms` |
+| `loadEffects` | reads which texts were done, in flight or failed from disk; an unreadable store holds EVERY text until an operator resolves it | `@sms` `@storage` `@error` |
+| `keyOf` | the record a fact is about: its aggregate and key | `@fact` |
+| `rebuildVersions` | each key's newest fact (what a record is basedOn), rebuilt only when the log holds something new: an idle sync tick rebuilt it over all history every 5 seconds (audit E15, batch `perf`) | `@station` `@fold` |
+| `noteVersion` | a record's own fact becomes its key's newest (what the next record there is basedOn, as before); if a fact already held sorts after it, the map is no longer the log's own newest and the next pull rebuilds… | `@station` `@fold` |
+| `effectRows` | the effects store's rows to write: done keys, failed and in-flight rows, and the registry's digest | `@sms` `@storage` |
+| `saveEffects` | writes the effects store; never from a read-only window, and never over an unreadable one except when an operator resolves it | `@sms` `@storage` |
+| `checkPersist` | flushes the log and any effects or access store owed to disk, noting a save that failed | `@storage` `@error` |
+| `witnessed` | has the hub I last read witnessed this fact (a position under its identity) | `@sync` `@fact` |
+| `effectsOf` | the side-effects (texts) this fact's type owes | `@sms` `@fact` |
+| `holdEffectsOf` | marks a fact's texts done AND lists them for an operator, so a text this copy cannot account for never fires blind | `@sms` `@error` |
+| `relistOrphans` | failed-text rows kept aside because their fact had not arrived: listed for the operator once it has | `@sms` `@storage` |
+| `reconcileRegistry` | after an update added texts to a type, holds those texts on facts already witnessed for an operator, instead of texting all of history | `@sms` `@deploy` |
+| `atCursor` | the id of my fact at the hub position my cursor is on, remembered, for the hub's check that its store did not go back in time | `@sync` `@fact` |
+| `noteHubClock` | the hub's time from an answer (only with the guard on; anything that is not a time is ignored) | `@sync` `@clock` |
+| `clockSkew` | how far my wall clock is from the hub's now (+ fast, - slow), or null before the hub has answered | `@sync` `@clock` |
+| `clockWrongWords` | the words when my clock is more than the guard off (or my next stamp is: stampAheadWords), or null: nothing is recorded under a wrong clock | `@sync` `@clock` `@station` |
+| `stampAheadWords` | E35 skeptic (9/25): my wall clock is right, but my NEXT STAMP is not — this tablet recorded earlier under a clock that ran ahead (offline, before the hub answered), and its own history seeds its clock (hlc… | `@sync` `@clock` `@station` |
+| `refusedLast` | THE REFUSED GO LAST (E67, batch `sync` 9/25): a fact the hub refused (a validator tightened ahead of this tablet's build, a clock that ran ahead) moves behind every fact it has not refused, oldest first… | `@sync` `@station` |
+| `outbox` | what I owe the hub, oldest first; the bundle also says which identity I last read and how far, so a hub whose store went back in time learns it before it hands out a position a second time (E6) | `@sync` `@fact` |
+| `settleEffect` | records how a text attempt ended: failed (listed for the operator) or done, then saves the effects store if still the writer | `@sms` `@error` |
+| `fire` | sends one text through the hook, the done-mark already on disk; a throw or rejection is recorded as failed | `@sms` |
+| `runEffects` | fires each text owed by my witnessed facts at most once, the mark written to disk first; nothing from a read-only window or a held store | `@sms` `@fact` |
+| `setEpoch` | takes a new hub identity: the cursor starts over, and on a change everything of mine is owed to the new witness | `@sync` `@hub` |
+| `applyAcks` | applies the hub's answer (untrusted: its shape checked, never thrown on): acks, refusals, its clock and identity, then the owed texts | `@sync` `@fact` `@invariant` |
+| `failCommit` | a commit that did not land: noted and returned, everything it carried still owed | `@sync` `@error` |
+| `commit` | tile finished, sent: my unsent facts go to the hub oldest first in chunks of 200, one commit in flight and one queued, a hung one abandoned | `@sync` `@fact` |
+| `withTile` | a commit's outcome with the tile name, or the tile plus the pending answer when it is still in flight | `@sync` `@station` |
+| `auditSlice` | the next n facts of the rolling audit, wrapping to the start: every fact is reached once per lap (audit E27) | `@station` `@audit` |
+| `seedClock` | seeds my clock from the log: my own stamps adopted as they are, other stations' under the drift cap | `@clock` `@fact` |
+
+### facts/hub/buildwatch.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `buildVerdict` | one station's verdict: behind the served build for 45 minutes (or never saying its build) is OLD, with why; meanwhile 'updating' | `@sync` `@startup` `@hub` |
+
+### facts/hub/hub.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `clone` | a deep copy through JSON, so an answer never shares an object with the hub's own state | `@hub` |
+| `howFar` | how far, in words a person reads on an alert or a tablet ("20.0 hours") | `@sync` `@clock` |
+| `newEpoch` | a new identity for the hub's record (time and random), so every station reads from zero and re-offers what it holds | `@hub` `@sync` |
+| `tokenHash` | a device token's sha-256; the hub keeps only this, never the token itself | `@hub` `@permission` |
+| `deepFreeze` | freeze a fact and everything inside it (an admitted fact never changes) | `@hub` `@fact` |
+| `goodStationId` | a station id the hub accepts: non-empty text up to 64 characters, never a slash | `@hub` `@station` |
+| `makeHub` | the one authority: admits a fact, gives it a position, saves before it witnesses; keeps devices, cursors and alerts; judges who may write a privileged fact (E30), refuses an oversized one (E63), counts… | `@hub` `@sync` `@storage` |
+| `bytesOf` | E63: a fact's size as it travels (its JSON, in bytes), counted once per fact and remembered | `@hub` `@sync` |
+| `snapshot` | the whole state the hub saves: epoch, head, the facts, devices, cursors, alerts and their keys | `@hub` `@storage` |
+| `saveOnce` | one save of the hub's whole state; a refusal is kept in persistError (save() below says it out loud); only the newest ALERT_KEEP alerts stay in memory (E14) | `@hub` `@storage` |
+| `save` | E10 (9/25): every save goes through here | `@hub` `@storage` `@error` |
+| `retrySave` | E20 (9/25): after a refused save, try the store again with what the hub already holds (nothing new): true once it takes the write, which clears persistError — so a job that waits on the store learns it… | `@hub` `@storage` |
+| `tell` | each alert told out as a copy; a listener that throws never stops the rest | `@hub` `@error` |
+| `stageAlert` | stages an alert once: a key already raised or already staged is not staged again | `@hub` `@error` |
+| `applyAlerts` | staged alerts join the kept list, and their keys stop a repeat | `@hub` `@error` |
+| `unapplyAlerts` | staged alerts taken back out when the save that should have kept them failed | `@hub` `@error` |
+| `raise` | one alert staged, saved, then told; if the save fails it is taken back and never announced (it is raised again next time) | `@hub` `@error` |
+| `activeDevices` | the live devices enrolled as one station: not revoked, and a rescue device only while its window is open | `@hub` `@station` `@identity` |
+| `rescueOver` | a replaced tablet's hand-in window (E38) is over: it counts as retired | `@sync` `@station` `@identity` |
+| `enroll` | an operator makes a device this station: a fresh token shown once and kept only as a hash; a second enrolment replaces the old device (a rescue one revokes nobody and ends by itself); nothing if the save fails | `@hub` `@station` `@identity` `@permission` |
+| `revoke` | an operator ends a station's access (a sold or lost tablet), its facts still served; nothing changes if the save fails | `@hub` `@station` `@identity` `@permission` |
+| `enrolled` | whether any live device is enrolled as this station | `@hub` `@station` `@identity` |
+| `bandOf` | a tablet's order-number band, 1 to 9 by first enrolment and kept across a re-enrolment; 0 when none is left or the station takes no orders | `@hub` `@station` `@order` |
+| `deviceOf` | the enrolled device a token belongs to, found by its hash; null for anything else | `@hub` `@identity` `@permission` |
+| `allowedDevice` | THE ONE DEVICE CHECK (10/18, enterprise batch 1 — security): the device a token belongs to when it is allowed in — enrolled, not revoked, and (a rescue key) its hand-in window not over; else null | `@hub` `@identity` `@permission` |
+| `handInDevice` | §1091 THE HAND-IN CHECK: a device allowed in (allowedDevice), or a rescue key while its hand-in window is open (E38); else null | `@hub` `@identity` `@permission` `@sync` |
+| `stationTrust` | §1099 skeptic (12/21): may the hub act, now, on a fact a station handed in at `hubAt` (the hub's clock)? Its devices tell: none of that station's keys revoked since (a stolen tablet, revoked, stops its… | `@hub` `@station` `@identity` |
+| `callerOf` | WHO IS CALLING, for the tablets' watch only (hub/tabletfaults.js, 10/18 batch 2) and NEVER a door — a door asks allowedDevice: the station a key was enrolled as, a number for THIS device (an old tablet… | `@hub` `@identity` `@watchdog` |
+| `accessRefusal` | why this device may not send, or null: the store unreadable, a device never enrolled (one counted stranger alert, E32), a revoked one | `@hub` `@permission` |
+| `strangerKnocked` | a device this hub never enrolled knocked (E32 / E14, 9/25) | `@hub` `@permission` |
+| `tooLarge` | E63: a fact larger than factMax is refused at the door — never stored, never served — and makes ONE 'too-large' alert per tablet (a tablet can make up type names; the key never carries one) | `@hub` `@sync` `@error` |
+| `pullSlice` | E63: the facts one pull answer carries, from master[i]: at most `max`, and no more once PULL_BYTES is reached (the first fact always goes, however large, so a station never stalls) | `@hub` `@sync` |
+| `stranded` | a replaced (revoked) tablet that still tries to send: how many facts it holds, kept per station so Admin → Devices says so (E38) — its offline work is not lost, it is waiting for a rescue enrolment | `@sync` `@station` `@admin` |
+| `countRefused` | counts a station's refused facts, the total and the last batch, for Admin → Devices | `@hub` `@sync` |
+| `dayOf` | the hub's day an alert is keyed by (a wrong clock is told once a day, not once a sync) | `@sync` `@clock` |
+| `aheadOf` | a fact dated more than v1's 5 minutes past the hub's own clock is not admitted: its stamp would outrank every real later edit and file its money on a day that has not come | `@sync` `@clock` |
+| `noteClock` | what a tablet's clock read when it sent (its bundle's or pull's sentAt) against the hub's: kept per station for Admin → Devices, and an alert naming the station once a day while it is off by more than 5… | `@sync` `@clock` `@station` |
+| `takeNewEpoch` | THE HUB TAKES A NEW IDENTITY (E6, 9/25): a store that went back in time (a restored backup, a server image) must never hand a position out a second time under the same epoch — a tablet past it would skip… | `@hub` `@sync` `@backup` |
+| `restamp` | every fact stamped with an identity | `@hub` `@sync` `@backup` |
+| `factAt` | the fact this hub holds at a position (master is in position order), or null | `@hub` `@sync` |
+| `factsBetween` | copies of the facts after position `from` up to and including `to`, found by position (the anchor's running hash at a position the shop PC recorded, S80) | `@hub` `@audit` |
+| `rewound` | a device that read a position past this hub's head, under this hub's identity, saw a record this store no longer holds: the store went back in time (E6) | `@hub` `@sync` |
+| `rewindCheck` | the first device that shows the rewind makes the hub take a new identity before anything is served or admitted; false = the store refused the new identity (answer "retry", serve nothing). §1093: the same… | `@hub` `@sync` `@backup` |
+| `receive` | a device's facts, each judged in order (shape, size, hash, station, type, id, who may write it) and admitted durably or refused with its reason | `@hub` `@sync` `@permission` |
+| `checkConflicts` | what a person must see: each named aggregate's own conflict check over ITS facts, after they are durable | `@hub` `@fact` `@audit` |
+| `conflictsOf` | one aggregate's conflicts over ITS facts | `@hub` `@fold` `@audit` |
+| `conflictsLater` | a busy floor's receives coalesced into ONE check per aggregate a few seconds later, off the answer's path: a scan no longer costs a fold of the aggregate's whole history before the tablet hears back (audit… | `@hub` `@fact` `@audit` |
+| `flushConflicts` | run the checks that are waiting, now (the timer; a proof; a hub about to stop) | `@hub` `@audit` |
+| `fileByAgg` | a fact filed under its aggregate (the master's own object), and the aggregate's newest position | `@hub` `@fold` |
+| `unfileByAgg` | a refused save's facts taken back out of their aggregates' lists (newest last, so each is its list's tail); a followed conflict check on a shortened list starts over (its next check steps the list from the… | `@hub` `@fold` |
+| `facts` | the hub's facts for its OWN read-only readers (its folds, the tracking page, the automatic work, the backups): the master's objects themselves, frozen as they are first handed out (a fact never changes once… | `@hub` `@fold` |
+| `freezeAll` | every fact admitted so far frozen as facts() freezes it, without the list (10/18: the read model calls it before its follower steps them, so a shared view holds the facts' own frozen parts instead of copies… | `@hub` `@fact` |
+| `aggHead` | the newest position of each named aggregate's facts: a memo keyed on it refolds only when ITS facts moved | `@hub` |
+| `reseed` | RESEED (audit E1, an OPERATOR only): facts of ANY station from a copy somebody still holds — a tablet's ⬇ Full backup, after the server was lost — each checked exactly as a device's own (shape, hash,… | `@hub` `@sync` `@fact` `@backup` |
+| `pull` | what a device has not seen, after its cursor: at most PULL_MAX facts and PULL_BYTES (E63), always at least one, and whether more waits | `@hub` `@sync` |
+| `pullInfo` | what a tablet says about itself when it pulls (its clock now; more below): kept per station, an alert raised the way receive raises one (saved, then told) | `@sync` `@clock` `@station` |
+| `scopeNote` | S58: the store a PERSON chose on a tablet (v1 stationRemember: 'all', or a store) — the tablet says it on its pulls and the hub keeps it per station, so a cleared or replaced tablet under the same name gets… | `@store` `@station` `@hub` |
+| `scopeOf` | S58: the store the hub remembers for a station (undefined: nobody chose one there yet) | `@store` `@station` `@hub` |
+| `buildNote` | S19: which build a tablet's page runs, since when its page is open and whether its storage is kept (its pull says), judged against the build this hub serves by v1's own rule (hub/buildwatch.js: 45 minutes… | `@sync` `@startup` `@hub` |
+| `note` | a station's read cursor, moved forward only and stamped with when it last pulled | `@hub` `@sync` |
+| `changesSince` | every admitted fact after a position, each a copy | `@hub` `@sync` `@fact` |
+| `get` | the admitted facts with these ids, as copies; an unknown id is skipped | `@hub` `@fact` |
+| `eventsOf` | every admitted fact one station wrote, as copies | `@hub` `@fact` `@station` |
+| `stationsKnown` | every station the hub ever enrolled a device for, revoked ones included, sorted | `@hub` `@station` |
+| `status` | where one fact stands: which live stations have read it and which still miss it | `@hub` `@sync` `@fact` |
+| `stationCounts` | how many facts each station sent: only the facts that arrived since the last look are counted (§1088, owner 12/9: "the watch just needs to look for deltas ... it's not a full system scan") | `@hub` `@sync` `@station` `@watchdog` |
+| `watch` | every station at a glance for Admin → Devices: how far behind, refusing, revoked, its clock, its build, its store, facts still stranded on it | `@hub` `@sync` `@station` `@admin` |
+
+### facts/hub/pingrant.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `pinPrint` | a PIN record's fingerprint in a pass: the first 16 hex of its hash (the hash itself never leaves the hub in one) | `@permission` `@employee` |
+| `passPrint` | a person's print in a pass: their PIN's print, and (11/2, a Custom POS skeptic, round 2) how many times they were switched back on (aggregates/staff.js reactivated) — so switching a person off and on again… | `@permission` `@employee` |
+| `grantsFor` | the hub's PIN grants. o: {dataDir (the secret's folder), secret (a proof's own, instead of the file), now, alert(a)} | `@permission` `@hub` |
+| `key` | the hub's own secret: read from its file, or made once (32 random bytes, owner-only file). §1097 fix round 1 (the skeptic): a file that is there but cannot be read (EACCES: another user's file) is never… | `@permission` `@hub` `@storage` |
+| `current` | is the person this pass names still the one who earned it: active, with the same PIN? null, or why not. who: the caller's current record of that person (null: none); a caller that hands in nothing (a proof… | `@permission` `@hub` |
+| `genuine` | is this a grant the hub signed, for this person on this tablet? null, or why not | `@permission` `@hub` |
+| `verify` | may this fact (by emp, from station, dated at) pass on grant g? null, or why not | `@permission` `@hub` |
+| `check` | a PIN typed on a tablet, checked by the hub against the person's own record: a grant, or why not. staff: the hub's fold of the staff facts; pinHash(pin, salt, iter) → Promise&lt;hex> (core/staff.js) | `@permission` `@hub` `@employee` |
+| `door` | a RISKY DOOR (owner 10/18: "Server checks PIN on risky actions" — a card refund or void, a group text, a new device's setup code, a saved card erased; hub/riskdoors.js): a grant the hub signed, for this… | `@permission` `@hub` |
+| `renew` | a grant still good, renewed without the PIN (the person keeps working), up to 12 hours from the PIN | `@permission` `@hub` |
+
+### facts/hub/projections.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `refuseChange` | what a shared read says to a reader that tried to change it: copy it first | `@hub` `@fold` `@error` |
+| `lockDoors` | a Map or Set made read-only: its changing calls refuse (own, not enumerable — Object.keys and JSON never see them), then frozen | `@hub` `@fold` |
+| `frozenCopy` | a read-only copy of a fold's answer: every object, list, Map and Set copied once (a record in two lists stays one record; a null prototype stays null — incfold's cloneState rules) and frozen as it is made;… | `@hub` `@fold` |
+| `projectionsFor` | the hub's one read model: view(agg) frozen and shared, built once per move of that aggregate's facts — followed one fact at a time where the aggregate carries inc (the SAME follower the conflict check… | `@hub` `@fold` |
+| `ownFacts` | the aggregate's fold reads only its own facts (inc with no accepts of its own): its own head says when its answer moved | `@hub` `@fold` |
+| `fnsIn` | whether the aggregate's view hands out a function (asked once, of the view of nothing): a closure over the state it was made from | `@hub` `@fold` |
+| `follows` | whether an aggregate is followed one fact at a time: it carries inc, reads only its own facts and its view hands out no function | `@hub` `@fold` |
+| `countOf` | one aggregate's count of views built and handed out again | `@hub` `@fold` |
+| `live` | the follower's own answer now, every fact filed so far stepped in (frozen first); the state's own records: read, copied, never kept | `@hub` `@fold` |
+| `state` | §1094 (12/12): the follower's own running STATE, every fact filed so far stepped in, with no view worked out — for a question its own Maps answer at once (hub/authority.js orderHeld: is this ticket id… | `@hub` `@fold` |
+| `view` | what the aggregate's fold answers over every fact now, frozen and shared; worked out again only when its facts moved | `@hub` `@fold` |
+| `reset` | start one aggregate again (its list was shortened), or every one (the facts were swapped for copies) | `@hub` `@fold` |
+| `cutBack` | facts taken back off the end (a save the store refused): only what READ them starts again — a follower that read past its aggregate's list as it now stands, a view built at a head that is gone; what was… | `@hub` `@fold` |
+| `stats` | per aggregate: views built, views handed out again, followed or whole-folded | `@hub` `@fold` `@proof` |
+
+### facts/hub/sqlite-store.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `alertVersion` | an alert's version: a new one, or a counted one that counted again (the stranger's knock), is written again | `@hub` `@storage` |
+| `alertsIntoRows` | a store written before 9/25 kept every alert in one meta value, rewritten on each save: move them into the rows once, inside the opening transaction, and drop the old value (nothing is lost; the next open… | `@hub` `@storage` |
+| `openSqliteStore` | the hub's SQLite file, locked to one process; a store from before 9/25 has its alert list moved into rows once | `@hub` `@storage` |
+| `bodyOf` | a fact as stored in its row, without the position and epoch that have columns of their own | `@hub` `@storage` |
+| `load` | the store as the hub's snapshot (null when new): every fact, the meta, the newest ALERT_LOAD alert rows and every alert key | `@hub` `@storage` |
+| `factOf` | one row as a fact: its body with its position; a body that is not JSON comes back as a fact that cannot verify ({id, damaged}), so the hub sets it aside and counts it | `@hub` `@storage` `@fact` |
+| `alertRows` | the newest ALERT_LOAD alert rows and every alert key, as a load hands them; what the store holds of each is remembered, so a save writes only what is new or changed (E82) | `@hub` `@storage` |
+| `save` | one transaction: the new facts, the meta, and only a new or changed alert row and a new key (E82); a failure leaves nothing | `@hub` `@storage` |
+| `close` | closes the database once, releasing the lock that keeps a second hub off it | `@hub` `@storage` |
+| `quarantined` | the facts set aside because they could not verify, with the reason, in order | `@hub` `@storage` `@fact` |
+| `copyTo` | a consistent copy of the WHOLE database (facts, enrolments, cursors, alerts, quarantine) into a NEW file | `@storage` `@backup` |
+| `lim` | a read's row count as a whole number from 1 to READ_MAX (a wrong one refused, not guessed) | `@hub` `@storage` |
+| `fill` | a keyset read filled to n rows past the marked ones: fetch(after, limit) is asked again after the last row it gave until n are kept or it runs out | `@hub` `@storage` |
+| `pageAfter` | the facts after position p, in order, at most n (the boot stream's and a pull's page) | `@hub` `@storage` `@fact` |
+| `range` | the facts after p up to and including q, in order, at most n | `@hub` `@storage` `@fact` |
+| `rawRange` | the rows after p up to q as stored ({pos, id, body}: the body's text, never parsed — the hourly copy's read) | `@hub` `@storage` `@backup` |
+| `byId` | one fact by its id, or null | `@hub` `@storage` `@fact` |
+| `hashById` | a fact's position and hash by its id ({pos, hash}; hash null for a damaged body), or null — the idempotency key's look-up through the UNIQUE(id) index | `@hub` `@storage` `@sync` |
+| `idAt` | the id held at a position, or null | `@hub` `@storage` |
+| `aggAfter` | one aggregate's facts after p, in position order, at most n (through events_agg) | `@hub` `@storage` `@fold` |
+| `aggCountAfter` | how many of one aggregate's facts lie after p (marked rows not counted) | `@hub` `@storage` `@fold` |
+| `aggKeys` | one aggregate's facts after p up to q as ordering keys only ({pos, id, station, hlc, sseq — present only when the fact carries one, null kept apart from missing}), at most n: the first pass of a rebuild,… | `@hub` `@storage` `@fold` |
+| `bodiesAt` | the facts at these positions, in position order (the second pass of a rebuild); a position with no row is left out | `@hub` `@storage` `@fold` |
+| `typesAfter` | the facts of any of these types after p, in position order, at most n: one indexed read per type, merged by position (the skeptic's form, 12/11: one IN read over several types cannot hand rows back in… | `@hub` `@storage` `@fact` |
+| `heldIn` | THE ID RULE's "known" (core/registry.js heldIn) read from the file: does a fact of this type hold value v at this payload path? A text v is found through the type's index and json_extract, then confirmed in… | `@hub` `@storage` `@fact` |
+| `loadMeta` | the store's meta without its facts: identity, head, enrolments, cursors, the newest alerts and every key (null for a new store) — the boot's first read when it streams the facts in pages | `@hub` `@storage` |
+| `markPending` | positions the hub will not keep (a row that did not verify): every read skips them until the first save moves them to quarantine | `@hub` `@storage` |
+
+### facts/modules/define.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `parseAuthority` | an authority string, parsed: {kind, right} — or throws, naming the module and type | `@fact` `@module` |
+| `defineModule` | one module's manifest, checked; its own fact types registered (adopted ones left as imported) | `@fact` `@module` |
+| `refusal` | a module rule's refusal, always as words: the hub reads an object verdict as "admit (and tell)", so a rule that refused with an Error or an object would have let the fact in (skeptic 11/2 evening) | `@fact` `@module` `@permission` |
+| `said` | a thrown thing as short text, never throwing itself (a value whose message or text throws is said as such) | `@fact` `@error` |
+| `alertOf` | a tell's answer as one alert the hub can keep, or null: words to say (note) are required; the key is made per fact when the module gives none (the hub keeps one alert per key — a keyless one would have… | `@fact` `@module` `@watchdog` |
+| `assemble` | a set of modules, put together: requires closed, every type judged once, ONE staff source; → {rules, pinChecked, judge, config} | `@fact` `@module` `@permission` |
+| `judge` | the verdict on one fact: null (admit), why it is refused, or {alert} (admit, and a person is told) | `@fact` `@permission` |
+
+### facts/modules/lots.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isStr` | a lot field's text: non-empty allowed only where said, never longer than max | `@fact` `@auction` |
+| `isCents` | whole cents, zero or more, never a dollar decimal (the §1 rule: a price that is not an integer of cents is refused at the door) | `@fact` `@auction` |
+| `vSet` | a lot.set's shape, judged on every such fact ever written (law 1): a lotId, and a set naming only known fields, each well-formed | `@fact` `@auction` |
+| `vWithdraw` | a lot.withdraw's shape: the lot, an optional reason, and nothing else | `@fact` `@auction` |
+| `vRestore` | a lot.restore's shape: just the lot | `@fact` `@auction` |
+| `clone` | a fresh value copied in, so a step never keeps a reference into a payload the caller may reuse | `@fact` `@auction` |
+| `blank` | one lot's starting shape (no number yet, money zero cents, not withdrawn), before any field is set | `@fact` `@auction` `@fold` |
+| `step` | one fact onto the lots: set field by field, withdraw, restore; nothing is ever removed | `@fact` `@fold` `@auction` |
+| `view` | byId (every lot, withdrawn ones kept), lots (all), active (in the sale now), notes (two active lots sharing a number — both kept, a person shown the clash; nobody is ever silently merged) | `@fact` `@auction` `@fold` |
+| `fold` | the catalog over a set of facts (the full fold IS init + every step + view; one code path with the incremental one) | `@fact` `@auction` `@fold` |
+
+### facts/modules/merchants.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isStr` | text no longer than max (empty only where allowed) | `@fact` `@crm` `@validate` |
+| `common` | what every merchant fact shares: whose it is, an honest `when`, and no field nobody declared; null \| reason | `@fact` `@crm` `@validate` |
+| `vSet` | a merchant.set's shape: known fields only, each well-formed, volume in whole cents | `@fact` `@crm` `@validate` |
+| `vStage` | a merchant.stage's shape: one of the funnel's stages, never a typo's new one | `@fact` `@crm` `@validate` |
+| `vNote` | a merchant.note's shape: words, 1..2000 characters | `@fact` `@crm` `@validate` |
+| `nameKey` | a name as the settlement statement matches it (identical to nameKey in packs/shared/reconcile.js) | `@fact` `@crm` `@reconcile` |
+| `whenOf` | when a fact happened, as an ISO date: its own `when`, or the moment it was recorded | `@fact` `@crm` `@fold` |
+| `step` | one fact onto the book: a field set, a stage move, a note; a move to the stage it is already in says nothing | `@fact` `@fold` `@crm` |
+| `view` | book (the lead.js-shaped records every office screen reads, named merchants only), byId, and notes (two merchants under one name: both kept, a person shown the clash) | `@fact` `@crm` `@fold` |
+| `record` | one merchant as the record the screens already read (the lead.js shape: a CRM record IS a lead, no adapter) | `@fact` `@crm` `@fold` |
+| `fold` | the book over a set of facts (the full fold IS init + every step + view: one code path with the incremental one) | `@fact` `@crm` `@fold` |
+| `factsOf` | one CRM record as the facts that rebuild it, oldest first, its own dates kept: [{type, key, payload}] | `@fact` `@crm` `@import` |
+
+### facts/modules/staff.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `employeeRule` | employee.set, after self-or:employees passed: owners, a person's own few fields, and never the last active owner | `@fact` `@permission` `@employee` `@owner` |
+| `firstOk` | what a brand-new shop's first fact must be: its owner, active (define.js asks before anyone is on staff) | `@fact` `@employee` |
+| `staffNow` | the staff list as the hub judges by it: the shop's fold of its facts so far, with this send's own laid on top | `@fact` `@fold` `@permission` |
+| `outrankedTell` | a change to a person's PIN, on/off, role or permissions (or the role lists) that a change dated later already decides: admitted, and said (the shop's 56c2967f, its words: aggregates/staff.js outrankedAlert,… | `@fact` `@permission` `@employee` `@watchdog` |
+| `pinned` | the shop's list of facts its hub PIN-checks decides which of these need a pass, so the two can never disagree | `@fact` `@permission` |
+| `can` | may this person do this, by a staff fold's role lists (the owner always, then their own override, then the role) | `@fact` `@permission` |
+
+### facts/modules/timeclock.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isMs` | a real moment in milliseconds | `@fact` `@validate` |
+| `vBreak` | why a break fact is malformed, or null | `@fact` `@timeclock` |
+| `foldBreaks` | breaks by shift: { byShift: { shiftId: [{start, end\|null}] } }; an end closes that shift's open break | `@fact` `@fold` `@timeclock` |
+| `admitBreak` | a new break must name a real-looking shift id | `@fact` `@timeclock` |
+| `wageRule` | a wage on a clock-in is a pay figure, and a clock-in is never PIN-checked (nobody is kept off the clock), so no tablet writes one: the person's wage from setup applies, as the app has sent none since the… | `@fact` `@timeclock` `@payroll` |
+| `hm` | local HH:MM, as the clock station shows the wall clock | `@fact` `@timeclock` |
+| `punches` | DB.punches' exact shape from the facts: [{staffId, name, in, inTs, out, outTs, breaks:[{start,startTs,end,endTs}], wage}]. staff: { byId } (the staff module's list) for names; a voided shift never pays, so… | `@fact` `@timeclock` `@payroll` |
+| `openShift` | the open shift of a person (its id is the clock.in fact's), or null | `@fact` `@timeclock` |
+
+### facts/server.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `sameKey` | the operator key check: SHA-256 both sides, compared in constant time | `@fact` `@hub` |
+| `send` | one JSON answer, never cached | `@fact` `@hub` |
+| `refuse` | a refusal that also ENDS the connection: a refused sender is cut off, never left streaming a body for a minute (pre-push review: after a 401 the old answer kept reading — gigabytes in seconds from one client) | `@fact` `@hub` |
+| `serveOffice` | an --office hub's own page answers: the office screens (no merchant is in them — the book needs a device key), and / opens the CRM pointed at this hub | `@fact` `@hub` `@crm` |
+| `startHubServer` | start a hub on a database file: resolves {url, port, hub, store, server, close}; rejects when another hub holds the file | `@fact` `@hub` |
+| `readJson` | the body as JSON, with the front door's limits: a sender with no known key (device token or operator key) gets 64 KB | `@fact` `@hub` |
+| `close` | stop answering, and close the database only if this server opened it | `@hub` `@shell` |
+
+### facts/station/record.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `put` | records one fact on station S under actor (none: no actor on it); a refused fact goes to refused(why) and the answer is false, never a throw | `@fact` `@employee` |
+| `saver` | a kit's onSave: who() names the person once per save, every fact goes through rec under them, then sync(). o (each optional, each one kit's own need, named so the differences show): before(facts) runs… | `@fact` `@sync` `@employee` |
+
+### facts/station/views.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `make` | the folds a page reads, kept one fact at a time and reused until a fact arrives, with the screen check, over what the page hands in | `@fold` `@render` |
+| `memo` | a page's views made once per new fact: build() runs when the log grew (or was replaced) since the last answer; each call gets a fresh wrapper and fresh top-level lists, so a caller that sorts or reassigns… | `@render` `@fold` |
+| `logFold` | one aggregate's answer over this tablet's whole log (V2[name]: 'till', 'inbox', 'textLog', 'punches' …), for every screen, tick and kit that used to fold all history itself: its follower's answer, or a… | `@render` `@fold` |
+| `foldOnce` | one aggregate's answer over the whole log, worked out once per new fact: through its follower when the aggregate carries inc, else folded whole; the screen check looks it over (memoCheck) | `@fold` |
+| `followMaintSoon` | the idle moment's work for the followers (core/incfold.js maintain; lazy: no copy of a fold's state ever lands on a tap): 2.5 s after the last new fact, one aggregate's checkpoint per quiet moment, until… | `@fold` `@render` |
+| `followerOf` | the follower of one aggregate's fold over this tablet's log (core/incfold.js follower: fed only what the log gained since the last call; a replaced log, or a shorter one, starts it over), made on first use;… | `@fold` |
+| `memoCheck` | the SCREEN CHECK (localStorage custompos-freeze-views = 1, for whoever clicks through every screen before the switch) | `@render` `@proof` |
+| `checkSay` | the screen check's differences said once each, after the memo holds the answer (the page's say: the console, and the tablet's error log, 🩹 Errors) | `@proof` `@error` |
+| `canonOf` | a fold's answer as one text for the screen check | `@proof` |
+| `freshTop` | a fold's answer with its own top-level lists (what is inside them is shared, and read-only) | `@render` |
+
+### facts/store/browser.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `clone` | a deep copy through JSON, so nothing the station holds shares an object with the store; undefined stays undefined | `@storage` |
+| `openBrowserStore` | opens this tablet's IndexedDB and reads it all once, before the station is made; with no IndexedDB, no station id, or a store that cannot be opened or read, it refuses and replaces nothing | `@storage` `@station` |
+| `makeStore` | the synchronous store over what was read: every write joins one ordered, batched queue retried with backoff; a write is refused while the store is behind or closed, and a tab whose lease another tab took is… | `@storage` `@sync` |
+| `markRow` | the cursor mark is ONE row in meta, overwritten, in the same ordered queue as the facts (so it still lands only after the facts it covers): a pull that moves the cursor no longer adds a journal row forever… | `@storage` `@sync` |
+| `lastFlush` | E88 (batch `sync` 9/25): the page is going away | `@storage` `@station` |
+| `load` | the journal, read into the page | `@storage` |
+
+### facts/sync/http.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `httpHub` | a station's wire to the hub over fetch; the device key rides in a header as well as the body (E31) | `@sync` `@hub` |
+| `call` | one call to the hub; the device key rides in the x-custompos-token header too, so the hub's front door knows the sender before it reads a byte of the body (E31, 9/25); waitMs: a pull's own longer wait (E68)… | `@sync` `@hub` |
+| `paced` | E68: the weak-signal pace | `@sync` `@hub` |
+| `attach` | a station's commits go over the wire; enrolment stays the operator's step, so the station must already hold its access token | `@sync` `@hub` `@station` |
+
+### facts/sync/sync.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `attach` | wires a station's commits to an in-process hub, and enrols a first-boot station there as the operator would; never takes an id another device holds | `@sync` `@hub` `@station` |
+| `detach` | cuts a station off its hub: its commits have nowhere to go until it is attached again | `@sync` `@station` |
+| `newPullOut` | a pull's tally at zero: added, refused, acked, adopted, lost, epoch changed, chunks | `@sync` |
+| `applyAnswer` | one answer from the hub, applied: 'more' to ask again, 'stop' when done (or refused, or deferred) | `@sync` `@fact` |
+| `pullFailed` | a pull that threw: noted on the station and on the tally; the facts stay owed, nothing is lost | `@sync` `@error` |
+| `atOf` | the id of the fact the station holds at its cursor, for the hub's rewind check (E6); a station without it says nothing | `@sync` |
+| `pull` | everything after my cursor from an in-process hub, chunk by chunk, through the one answer-applier; a read-only window pulls nothing | `@sync` `@hub` |
+| `pullAsync` | the same pull against a hub that answers with a Promise (the wire); stops if the window went read-only while an answer was on its way | `@sync` `@hub` |
+| `home` | the back-to-Home cycle: commit, pull, and commit again at once when the hub is new or lost my facts | `@sync` `@hub` |
+| `homeAsync` | the back-to-Home cycle over the wire: commit, pull, and re-offer at once when the hub is new or lost my facts | `@sync` `@hub` |
+
+### hub-replay.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `readLog` | every line of the change log | `@hub` `@log` |
+| `newestCheckpointAtOrBefore` | the full copy to start a rebuild from, or an empty shop when there is none | `@hub` `@archive` |
+| `replay` | Rebuild the store exactly as the hub held it at `target` | `@hub` `@archive` `@error` |
+
+### hub.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `load` | the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub | `@hub` `@storage` |
+| `save` | write the whole shared data to disk; a failed write is swallowed, the devices still hold their copies | `@hub` `@storage` |
+| `stampScale` | put an old millisecond stamp and a hybrid stamp on one number line, so they can be compared | `@clock` `@merge` |
+| `stampNewer` | the ONLY winner-picker between two versions of a record; a tie goes to the newcomer | `@clock` `@merge` |
+| `hlcNow` | a stamp that never goes backward, even when the computer's clock does | `@clock` |
+| `bare` | Stage B — DELTA SYNC. The hub owns a monotonic `rev`; every record that actually changes in a push is stamped `_rev = &lt;this push's rev>`, so a device can pull only what moved since the rev it last held… | `@delta` |
+| `mergeArr` | upsert incoming into a COPY of the base keyed by `key`; the base is authoritative for what's present (absence never deletes); a record — real or tombstone — replaces only when stampNewer says so | `@merge` `@invariant` |
+| `merge` | fold one device's push into the store; the revision moves only when something really changed | `@merge` `@hub` |
+| `deltaSince` | only what changed after revision `since` — what a device pulls each tick instead of the whole DB | `@delta` `@hub` |
+| `ckptPath` | where the full copy for one revision is kept | `@hub` `@archive` |
+| `appendLog` | add one revision's exact changes to the permanent log | `@hub` `@log` |
+| `writeCheckpoint` | save a full copy, so a rebuild need not replay from the first revision | `@hub` `@archive` |
+| `shapeGuard` | fill in a missing list on the way in (never inside the merge); refuses the whole push when hundreds need it | `@hub` `@validate` |
+| `stampSanitize` | pull a stamp from the future back to now, and drop a future-dated delete, which would outrank real work | `@hub` `@clock` `@validate` |
+| `blobStore` | keep one inline picture as a file named by its content, and return the short reference; the same picture is stored once | `@hub` `@media` |
+| `walkBlobs` | swap every inline picture anywhere inside a record for its reference | `@hub` `@media` |
+| `blobGuard` | keep pictures out of the shared data, which every device downloads | `@hub` `@media` `@validate` |
+| `commit` | merge + record durably. The server calls this; `merge` stays pure so tests can drive it without side effects | `@hub` `@merge` |
+| `fpHash` | a small fast hash; this block is byte-for-byte the same in the register and the hub | `@mirror` `@sync` |
+| `fingerprint` | one short value for a whole collection, the same whatever order it is in | `@mirror` `@sync` |
+| `verifyFingerprints` | compare a station's fingerprints to the hub's; return the names of the collections that disagree | `@mirror` `@hub` |
+| `cors` | let a page served from anywhere talk to this hub | `@hub` |
+| `handle` | every request goes through handle(); a throw inside one (a malformed escape, a NUL in a path) is answered 400 by the server below, never a dead hub — hub.js on its own has no login, so one bad GET must not… | `@hub` `@error` |
+
+### index.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `cur` | the theme in effect: the visitor's saved choice first, then their device setting, else dark | `@website` `@screen` |
+| `paint` | sets the theme button's picture and spoken label to the theme it will switch to | `@website` `@render` |
+
+### migrate.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | short lookup of a page element by id | `@screen` `@import` |
+| `money` | shows imported dollars in the preview; blank or unreadable amounts show as zero | `@money` `@render` |
+| `esc` | escapes imported text for the preview; covers text only, not quotes inside attributes | `@render` `@import` |
+| `renderTabs` | draws the four section tabs with how many records are ready in each | `@nav` `@import` `@render` |
+| `switchEntity` | moves to another section and brings back its pasted text and the columns already chosen | `@nav` `@import` |
+| `recomputeFromText` | re-reads the pasted CSV for the open section; keeps the chosen columns unless told to guess again | `@import` `@parse` |
+| `buildMapSelects` | draws the column-matching dropdowns for a section; a change updates the preview and the tab counts | `@import` `@render` |
+| `renderResult` | applies the column choices, keeps the result for download, and shows counts, row warnings and the first records | `@import` `@render` `@validate` |
+| `csvCell` | quotes a value only when it holds a comma, quote or line break, so the file opens correctly elsewhere | `@import` `@parse` |
+| `toCsv` | builds CSV text from a header and records; the caller's picker decides the columns and must match the header order | `@import` `@parse` |
+| `buildBundle` | gathers all four sections into one dated data file, or null when nothing has been imported yet | `@import` `@switch` |
+| `download` | saves a file from the browser, with no server involved | `@media` `@import` |
+
+### packs/auction/auction-sheet.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `opt` | builds the choices for a lot's tax class or bidding channel with the current one selected | `@render` `@auction` |
+| `addRow` | adds one lot line to the entry table; its values go into the HTML unescaped, so pass only the built-in examples or nothing | `@auction` `@input` |
+| `dollarsToCents` | typed dollars to whole cents; anything not a number stops the settlement and names the field | `@money` `@parse` |
+| `pctToBp` | typed percent to basis points for premium and commission; text that is not a number stops the settlement | `@money` `@parse` |
+| `pctToMilli` | typed percent to thousandths of a percent, the finer unit the fee math uses for sales tax | `@tax` `@parse` |
+| `readLots` | reads the lot table into cents, skipping blank rows; a missing buyer or consignor is grouped as unassigned | `@auction` `@input` `@parse` |
+| `setup` | reads the sale-wide rates, lot fee and premium-taxed choice in the units the fee math wants; the date defaults to today | `@auction` `@settings` `@parse` |
+| `termsFor` | turns the form into fee-math terms: one flat premium per channel, farm and titled lots exempt, tax rounded once per invoice | `@auction` `@tax` `@money` |
+| `groupBy` | gathers lots by buyer or by consignor, the two ways one sale is settled | `@auction` `@report` |
+| `compute` | settles the sale through the shared fee math, one invoice per buyer and one statement per consignor; assumes every buyer paid | `@auction` `@money` `@fold` |
+| `line` | one label-and-amount line in an invoice or statement; the label goes in unescaped, so only fixed text is passed | `@render` `@money` |
+| `money` | unused leftover that returns the cents it was given; amounts are formatted by the shared fee math instead | `@money` `@render` |
+| `render` | draws the results: sale totals, each buyer's amount due, and each consignor's net with the working behind it | `@screen` `@report` `@money` |
+| `esc` | escapes typed names and math text, quotes included, before they go into the results | `@render` `@auction` |
+
+### packs/auction/board.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | short lookup of a page element by id | `@screen` `@office` |
+| `addRow` | adds a dated-sales line that re-runs the estimate as it is typed; values go in unescaped, so pass only the built-in samples or blanks | `@input` `@office` |
+| `readSales` | reads the dated sales in whole cents, dropping any line without a date or a readable amount | `@parse` `@money` `@office` |
+| `currentEstimate` | card-volume forecast from the typed sales; a blank card share uses a default, and too few sales throws for the caller to show | `@office` `@money` |
+| `money` | shows cents as dollars using the same formatter as the forecast library | `@money` `@render` |
+| `recompute` | live estimate line with its working; too few sales shows a hint in place of an error | `@office` `@render` |
+| `business` | the merchant's contact answers as typed; the referral library decides what is required | `@office` `@customer` `@input` |
+| `create` | builds the referral from the form and estimate and shows it; a refusal clears the last one so an old referral cannot be sent | `@office` `@crm` `@validate` |
+| `register` | writes the dated registration that stakes the referral claim, making the referral first if needed; the user sends the document themselves | `@office` `@crm` |
+
+### packs/auction/catalog.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | short lookup of a page element by id | `@screen` `@auction` |
+| `uid` | random id for a new lot, separate from its lot number so two clerks using the same number stay two lots | `@identity` `@auction` |
+| `norm` | strips case and punctuation so lot numbers match on import; also shapes the sale name into a file name | `@search` `@auction` |
+| `esc` | escapes text, quotes included, before it goes into the page | `@render` `@auction` |
+| `hlcNow` | edit stamp that always moves forward on this station even if the computer clock jumps back; same scheme as the POS hub | `@clock` `@merge` |
+| `stampScale` | lifts old millisecond stamps to the newer microsecond scale so both kinds compare fairly | `@clock` `@merge` |
+| `stampNewer` | decides whether an incoming lot replaces ours; a tie goes to the incoming copy | `@clock` `@merge` |
+| `loadLocal` | restores this browser's saved lots at start; unreadable data is ignored and the page opens empty | `@storage` `@auction` |
+| `saveLocal` | keeps the lots in this browser after each change; a full or blocked store fails silently | `@storage` `@auction` |
+| `newLot` | makes a lot shaped as a hub record, with its own id and a fresh edit stamp, so it can ride the shared records list | `@auction` `@merge` |
+| `lotFieldsOnly` | the lot without ids, stamps or blanks, the form the export and checking library expects | `@auction` `@feed` |
+| `status` | the connection light: standalone, synced, live shared, or hub unreachable; the shared engine's state wins over plain hub sync | `@sync` `@render` |
+| `schedulePush` | saves here at once and sends to the plain hub after a short pause in typing; only saves when no hub is connected | `@sync` `@storage` |
+| `toCents` | dollars to whole cents, or null for a negative or unreadable amount so the caller leaves it out | `@money` `@validate` |
+| `centsToDollars` | whole cents back to dollars for the lot table; zero shows as blank | `@money` `@render` |
+| `factSet` | turns a lot's typed fields into a change the engine accepts; blank money and titles are left out, so clearing them records nothing | `@fact` `@validate` `@auction` |
+| `wanted` | whether shared mode is asked for: it needs a hub address, a station name and a station key, else the plain path is used | `@fact` `@hub` |
+| `loadBundle` | loads the facts engine from the hub's own address once; rejects if the hub is down or does not carry it | `@fact` `@hub` `@startup` |
+| `start` | starts shared mode: stops plain sync, opens this station's store, attaches the hub and pulls on a timer; failure shows unreachable | `@fact` `@sync` `@station` |
+| `stop` | stops the shared-mode timer and closes this station's store; called on page exit and when switching to plain sync | `@fact` `@sync` |
+| `pull` | sends what is owed, then pulls and redraws, so lots entered while the hub was down go out by themselves | `@fact` `@sync` `@delta` |
+| `record` | writes one lot change to this station's log; a refusal is swallowed and only turns the connection light red | `@fact` `@error` |
+| `pushLot` | records every filled field of a lot at once, for a new or imported lot | `@fact` `@auction` |
+| `pushField` | records only the fields changed, after a short pause, so two clerks editing different fields of a lot both keep their work | `@fact` `@sync` `@auction` |
+| `withdraw` | records a removal that reaches every station; the lot stays in history and can be restored | `@fact` `@auction` |
+| `render` | rebuilds the lot table from the shared log and shows lot-number clashes; waits if someone is typing in the table | `@fact` `@fold` `@render` |
+| `renderLots` | draws the editable lot table; each keystroke goes to shared mode or plain sync, and removal is shared only in shared mode | `@render` `@auction` `@input` |
+| `cleanLotsForExport` | all lots in export form, the one input for checking, the CSV, the photo list and the JSON file | `@auction` `@feed` |
+| `refreshSummary` | refreshes the lot count and the ready-to-export line, then the header preview and the problem list | `@auction` `@validate` `@render` |
+| `refreshHeaderPreview` | shows the exact CSV header row the current preset and column names would export | `@auction` `@render` |
+| `refreshExportNotes` | lists the first problems to fix before upload and explains how photo files must be named by lot number | `@auction` `@validate` `@media` |
+| `recomputeImport` | reads a pasted catalog, matches its columns and holds the lots until Add is pressed; can start the matching over | `@import` `@auction` `@parse` |
+| `buildImpMaps` | draws the column-matching dropdowns for a pasted catalog; changing one updates the counts without redrawing the dropdowns | `@import` `@render` |
+| `recomputeImportReportOnly` | re-applies the chosen columns and counts without redrawing the dropdowns, so the open one is not lost | `@import` `@auction` |
+| `colOverrides` | only the export column names the user changed from the preset; a cleared box is ignored and keeps the preset name | `@auction` `@feed` |
+| `buildColMaps` | draws one box per lot field to rename its export column; rebuilding for a new preset drops earlier renames | `@auction` `@render` `@feed` |
+| `download` | saves text as a file from the browser, with no server involved | `@media` `@auction` |
+| `saleSlug` | file-name form of the sale name, or a plain default when it is blank | `@auction` `@feed` |
+
+### packs/auction/crm.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | an element by its id | `@crm` `@search` |
+| `esc` | text made safe to put in the page | `@crm` `@render` |
+| `money` | whole cents as dollars, for the eye only | `@crm` `@money` |
+| `toCents` | typed dollars to whole cents; null when it is not an amount | `@crm` `@money` |
+| `load` | read the current book | `@crm` |
+| `shared` | is this browser connected to an office hub? | `@crm` `@sync` |
+| `seedIfEmpty` | example merchants for a browser with no book of its own (never on a hub; marked demo, so they are never sent to one) | `@crm` `@demo` |
+| `mkRecord` | a new merchant's record from the form's values (the lead.js shape) | `@crm` |
+| `addMerchant` | put a merchant in the book; returns its id | `@crm` `@fact` |
+| `moveMerchant` | move a merchant in the funnel (to where it already is: nothing happens) | `@crm` `@pipeline` `@fact` |
+| `noteMerchant` | write a dated note on a merchant | `@crm` `@trail` `@fact` |
+| `attempt` | run a change from a button; if it could not be made, say why beside the list and show the book as it really is | `@crm` `@error` |
+| `renderKpis` | the four tiles, computed from this same book by pipeline.js | `@crm` `@render` `@report` |
+| `trailLine` | one line of a merchant's trail (on a shared book, with the computer it was written on) | `@crm` `@render` `@trail` |
+| `renderList` | the merchant cards that match the search; a note half typed survives a refresh from another computer | `@crm` `@render` `@search` |
+| `renderShare` | the bar at the top and the sharing panel: whose book this is, and how the hub connection stands | `@crm` `@render` `@sync` |
+| `renderAll` | everything, from the book in hand | `@crm` `@render` |
+
+### packs/auction/directory.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `DirectoryError` | a refusal, with the field it is about | `@website` `@error` |
+| `isStr` | text | `@validate` |
+| `isHttpUrl` | a web address; nothing else may become a link | `@validate` |
+| `hostOf` | the site a web address belongs to, or null | `@website` `@parse` |
+| `trimEnd` | a web address without its trailing slashes | `@parse` |
+| `escHtml` | text made safe to put inside a page | `@render` |
+| `defaultFeedUrl` | where a site's feed is when it does not say otherwise | `@website` `@feed` |
+| `buildDirectory` | make OUR OWN directory doc from a list of sites | `@website` `@build` |
+| `validateDirectory` | read an UNTRUSTED directory (fetched from the hub) | `@validate` |
+| `sitesOf` | the list of sites from a whole directory or from a bare list | `@website` `@parse` |
+| `feedUrls` | the feed URLs a cross-site discovery page should load | `@website` `@feed` |
+| `relatedTo` | pick the peers THIS site should cross-link to | `@website` |
+| `renderCrossLinks` | the cross-link strip as crawlable HTML | `@render` |
+
+### packs/auction/discover.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | short lookup of a page element by id | `@feed` `@screen` `@auction` |
+| `esc` | escapes text from outside feeds before it is shown; quotes are left as they are, so it is weaker inside an attribute | `@render` `@auction` |
+| `money` | shows a bid in the lot's own currency, falling back to a plain dollar form if the currency code is not known | `@feed` `@money` `@render` |
+| `closeText` | closing time in the viewer's own time zone; a missing or unreadable date gives nothing | `@render` `@auction` |
+| `loadAuthority` | loads which sites the hub has verified; a missing or failed list verifies nobody, never trusting a site's own claim | `@feed` `@validate` `@permission` |
+| `ingest` | validate each feed, let the HUB AUTHORITY (not the feed) decide verified, remember what loaded, merge | `@feed` `@search` |
+| `renderSources` | lists each source with its lot count, dropped lots, load state and whether the hub says its payments are secured | `@feed` `@render` |
+| `render` | search + rank with the shared library, then paint | `@feed` `@search` |
+| `loadFromUrls` | fetch the listed feed URLs (http only), merge with the demo set | `@feed` `@search` |
+
+### packs/auction/feemath.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `FeeMathError` | the one refusal this library throws: it names the field and what was wrong, never a guess | `@money` `@invariant` `@error` |
+| `refuse` | throws the refusal; every check below ends here, so nothing half-checked is ever computed | `@money` `@invariant` `@error` |
+| `show` | a short, safe picture of a refused value for the refusal message | `@money` `@error` |
+| `wholeIn` | a whole number in [lo, hi] or a refusal; a string, float, NaN or Infinity is never coerced | `@money` `@invariant` |
+| `centsIn` | an amount of cents from lo (0 unless the rule needs 1) up to the $10,000,000.00 ceiling, or a refusal | `@money` `@invariant` |
+| `optCents` | an optional amount of cents: absent (or null) stays null, anything present must pass centsIn | `@money` `@invariant` |
+| `optBool` | an optional yes/no field: absent means false; anything but true or false is refused (no "yes", no 1) | `@money` `@invariant` |
+| `reqBool` | a required yes/no field: only true or false, never a missing value read as false | `@money` `@invariant` |
+| `oneOf` | one word from a closed list, or a refusal naming the list | `@money` `@invariant` |
+| `onlyKeys` | a plain object holding only the named fields: a misspelt field (a cap that would be silently skipped) is refused | `@money` `@invariant` |
+| `listOf` | a list (it may be empty), or a refusal | `@money` `@invariant` |
+| `textIn` | non-empty text (a lot number, an id), or a refusal; a number is never quietly turned into text | `@money` `@invariant` |
+| `lotText` | a lot number or line suffix: non-empty text with no space at either end, so "12" and "12 " can never count as two lots (two lot fees, no clash caught) | `@money` `@invariant` |
+| `isoDate` | a real calendar date written YYYY-MM-DD (no clock, no time zone), or a refusal; 2026-02-30 is refused | `@tax` `@invariant` |
+| `div` | whole-number division of a non-negative whole number, exact in floating point (no 0.9999 drift) | `@money` `@invariant` |
+| `roundNum` | half-up rounding of an exact amount held in cents x 10000 (cents times basis points), done once | `@money` `@price` |
+| `roundBp` | cents x basis points rounded half up ONCE, (cents*bp + 5000) div 10000; refuses a fraction, a negative, a rate above 100% or cents above the ceiling | `@money` `@price` `@invariant` |
+| `roundMilliPct` | cents x a tax rate in thousandths of a percent, rounded half up ONCE | `@money` `@tax` `@invariant` |
+| `sumCents` | adds amounts of cents; a total past the $10,000,000.00 ceiling is refused, never wrapped or clipped | `@money` `@invariant` |
+| `fmt` | cents as dollars for the math text: 123456 -> "$1,234.56", -500 -> "-$5.00" | `@money` `@print` |
+| `fmtExact` | an exact amount held in cents x `one` as dollars, showing the fraction of a cent the rounding will settle | `@money` `@print` |
+| `pct` | basis points as a percent: 3000 -> "30.00%" | `@money` `@print` |
+| `pctMilli` | thousandths of a percent as a percent: 9875 -> "9.875%" | `@tax` `@print` |
+| `bracketsText` | a rate table in words: "30.00% up to $100.00; 20.00% above $100.00" | `@money` `@price` `@print` |
+| `minCapText` | the minimum and cap in words, at the level they apply ("each item", "each line", ...) | `@money` `@price` `@print` |
+| `chargeText` | one charge written out: the slices and their rates, the exact result, any minimum or cap, and the rounding (or, when the invoice rounds once over all its lines, the exact amount with no per-line rounding… | `@money` `@price` `@print` |
+| `checkBrackets` | a rate table: upper bounds (inclusive) rise, rates run 0 to 100.00%, and only the last bracket is open-ended (uptoCents null) | `@money` `@price` `@invariant` |
+| `bracketCharge` | the exact charge on one amount, in cents x 10000, before any minimum, cap or rounding: sliding (and flat) puts the WHOLE amount at the rate of the bracket it falls in, bounds inclusive; incremental charges… | `@money` `@price` |
+| `optCap` | an optional cap: absent means no cap; a cap of $0.00 is refused, because a form that writes 0 for "no cap" would silently zero every charge (a no-charge deal is written bp 0) | `@money` `@price` `@invariant` |
+| `settle` | holds an exact charge between the minimum and the cap (each in whole cents), then rounds it half up once | `@money` `@price` |
+| `checkBuyback` | the buyback fee: a rate on the buyback price ({bp}) or a flat amount per buyback line ({cents}), never both | `@money` `@price` `@invariant` |
+| `optTitledFee` | the titled no-sale fee: absent means a titled lot pays the plain no-sale fee; $0.00 is refused, because 0 could mean "not set" (pay the plain fee) or "free", and the math never guesses which | `@money` `@price` `@invariant` |
+| `checkSched` | a consignor fee schedule checked whole: kind, basis, rate table, minimum &lt;= cap (a cap of 0 refused), the fees, and the lot-fee setting (sold lots only unless "offered") | `@money` `@price` `@invariant` |
+| `checkLines` | hammer lines checked whole: lot number, price, quantity and mode, one outcome each (sold, passed or bought back), no lot line twice (nor two spellings that print alike); works out each line's money (unit x… | `@money` `@invariant` |
+| `feesOf` | the schedule's fees: a lot fee once per lot (sold lots only unless lotFeeOn is "offered"), a no-sale fee once per lot with nothing sold or bought back (the titled fee if any of its lines is titled and the… | `@money` `@price` |
+| `lineCommission` | one sold line's commission on the item or line basis: the charge on one item (or on the whole line), the minimum and cap at that level, rounded half up once, then times the items | `@money` `@price` |
+| `commissionOf` | commission on already-checked lines: one rounding per basis unit (each item, each line, or the consignor's sold total), the minimum and cap at that same level, nothing on passed or bought-back lines | `@money` `@price` |
+| `commission` | one consignor's commission and schedule fees for one sale, from their stamped schedule | `@money` `@price` |
+| `checkPrem` | a buyer's-premium table: rate brackets (a kind is required once there are two or more tiers), an optional per-line minimum and cap, minimum &lt;= cap | `@money` `@price` `@invariant` |
+| `premiumOf` | the premium on one already-checked line of at least 1 cent; exactOnly writes the exact amount without a per-line rounding, for an invoice that rounds once | `@money` `@price` |
+| `premium` | the buyer's premium on one hammer line of at least 1 cent (a sold price; 0 is refused, never priced): the tier rates, then the per-line minimum and cap | `@money` `@price` |
+| `checkTaxTerms` | a sale's tax terms: the rate, whether the premium is taxed, a rule for each listed class, and the two certificate settings (both off unless set) | `@tax` `@invariant` |
+| `certStatus` | whether a buyer's exemption certificate counts on the sale date: only when it is unexpired that day; its expiry day itself, and a certificate with no expiry, count only when the tax terms say so | `@tax` |
+| `taxOf` | tax on already-checked lines: each class rule decides taxable or not, the taxable premium (if premiumTaxed) is rounded once, then the rate is applied once to the whole base and rounded half up once | `@tax` `@money` |
+| `tax` | sales tax on one buyer's lines for one sale: class rules (taxable; exempt; exempt only with a certificate that counts on the sale date), the premium in the base only when premiumTaxed, the rate applied once… | `@tax` `@money` |
+| `checkTerms` | a sale's terms as the invoice reads them: version, a premium table for floor and online (phone and absentee optional), tax terms, and where each rounding happens (premium per line or per invoice; tax per… | `@money` `@invariant` |
+| `premFor` | which premium table a line pays: its own channel's, or the floor table for a phone or absentee bid when the terms give that channel none | `@money` `@price` |
+| `checkPayments` | buyer payments, each counted net: a voided or returned (bounced) payment counts 0, a refund comes off the payment it refunds and can never exceed it; a payment id used twice is refused | `@money` `@refund` `@invariant` |
+| `checkFees` | buyer fees (card, storage, title, other), each a whole amount of at least 1 cent | `@money` `@invariant` |
+| `checkAdjustments` | invoice adjustments, signed: a write-off or waiver can only lower what is owed, a correction may go either way, and none is zero | `@money` `@ar` `@invariant` |
+| `invoice` | one buyer's invoice for one sale: hammer + premium (by channel) + tax + fees +/- adjustments, less payments net of voided, returned and refunded; disputed (held) lines are listed but never due; write-offs… | `@money` `@ar` |
+| `checkDeductions` | settlement deductions (expenses or advances): each a whole amount of at least 1 cent, with only its known fields | `@money` `@invariant` |
+| `extraHoldback` | the extra holdback that keeps a consignor from being paid now more than they would be owed if any held line never clears (a sliding rate that falls as the total rises, a no-sale fee larger than the lot fee,… | `@money` `@invariant` |
+| `statement` | one consignor's settlement statement for one sale, from the contract's stamped schedule: gross (sold lines), commission and schedule fees, expenses, advances, and the holdback the conservative paid rule… | `@money` `@report` |
+
+### packs/auction/hibid.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `norm` | a column title or lot number with case, spaces and punctuation gone, for matching | `@auction` `@parse` |
+| `clean` | a cell as trimmed text | `@auction` `@parse` |
+| `parseMoney` | an amount out of a cell with symbols in it, or null when there is none | `@auction` `@parse` `@money` |
+| `parseIntg` | a whole number out of a cell, or null | `@auction` `@parse` |
+| `coerce` | a cell turned into the kind of value its field needs | `@auction` `@parse` |
+| `parseCSV` | a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, a BOM | `@auction` `@parse` |
+| `suggestMapping` | guess which column feeds which lot field | `@auction` `@import` |
+| `applyMapping` | build clean lots from parsed rows + a mapping | `@auction` `@import` |
+| `fromCSV` | the one-call import: parse -> suggest mapping -> (apply caller overrides) -> clean lots. overrides is { fieldKey: columnIndex } to correct the auto-mapping | `@auction` `@import` |
+| `csvCell` | one value quoted for a CSV only when it has to be | `@auction` `@parse` |
+| `fmtMoney` | an amount as HiBid reads it: no symbol, and cents only when there are some | `@auction` `@money` |
+| `toCSV` | write a HiBid/Auction-Flex-shaped CSV. opts: preset : "auctionflex" \| "hibid" \| "generic" (default "auctionflex"); pass null to start from NO columns and use only `columns`. columns : { fieldKey: "Header" }… | `@auction` `@import` |
+| `mergeLots` | fold many workstations' lot lists into one catalog, deduped by lot number (normalized) | `@auction` `@merge` |
+| `photoNames` | the lot-numbered filenames HiBid/Auction Flex expect for a lot's images | `@auction` `@media` |
+| `photoPlan` | for each lot, the expected primary photo filename and the pattern for extras, so an auctioneer can assemble the image ZIP HiBid/Auction Flex read by lot number | `@auction` `@media` |
+| `validateLots` | honest guards before an upload: a lot needs a number and a title, and lot numbers must be unique | `@auction` `@validate` |
+
+### packs/auction/pipeline.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | an element by its id | `@pipeline` `@search` |
+| `esc` | text made safe to put in the page | `@pipeline` `@render` |
+| `money` | whole cents as dollars, for the eye only | `@pipeline` `@money` |
+| `lead` | a demo book of referrals (the shape lead.js produces) | `@pipeline` `@demo` |
+| `current` | the referrals to show and whether they are real | `@pipeline` `@crm` |
+| `renderBar` | the bar at the top: whose book this is and how the hub connection stands | `@pipeline` `@render` `@sync` |
+| `renderKpis` | the four tiles | `@pipeline` `@render` `@report` |
+| `renderFunnel` | one bar per stage: width by volume, plus count and dollars | `@pipeline` `@render` |
+| `renderSources` | where the referrals came from, biggest volume first | `@pipeline` `@render` `@crm` |
+| `renderSend` | the new referrals not yet handed to the office | `@pipeline` `@render` `@sync` |
+| `renderAll` | the whole screen from the book as it is now | `@pipeline` `@render` |
+
+### packs/auction/reconcile.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | an element by its id | `@reconcile` `@search` |
+| `esc` | text made safe to put in the page | `@reconcile` `@render` |
+| `money` | whole cents as dollars, for the eye only; a dash when there is no figure | `@reconcile` `@money` |
+| `dollarsToCents` | a statement's dollars to whole cents; null when it is not an amount | `@reconcile` `@money` |
+| `lead` | a demo book of leads (the shape lead.js produces) | `@reconcile` `@demo` |
+| `takeBook` | take the book as it is now, say whose it is, and reconcile again when it changed | `@reconcile` `@crm` `@sync` |
+| `splitCsvLine` | a forgiving CSV: one record per non-empty line, quotes honored, headers normalised to the fields we read | `@reconcile` `@parse` |
+| `parseStatement` | the pasted statement as statement lines (dollars to cents here, at the edge) | `@reconcile` `@parse` |
+| `variancePct` | how far the measured volume is from the estimate, in percent | `@reconcile` `@price` |
+| `render` | reconcile the book against the pasted statement and show the answer | `@reconcile` `@render` |
+| `verifiedSites` | the authority the public badge should trust: verified merchants, by site host (statements key by name; the lead carries the site) | `@reconcile` |
+
+### packs/auction/site.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `$` | short lookup of a page element by id | `@feed` `@screen` `@auction` |
+| `esc` | escapes text for page content; quotes are left as they are, so it is weaker inside an attribute | `@render` `@auction` |
+| `money` | shows a bid in the lot's own currency, falling back to a plain dollar form if the currency code is not known | `@feed` `@money` `@render` |
+| `renderBrowse` | the bidder's lot list, adding search-engine data for each lot; closed lots stay listed; meant to run once per load | `@feed` `@website` `@seo` `@auction` |
+| `renderFeed` | shows the exact JSON the auctioneer would serve at the well-known address | `@feed` `@render` |
+| `show` | switches between the lots, feed and search-page tabs; related auctions show only with the lots | `@feed` `@nav` `@auction` |
+| `relatedList` | nearby and similar sites from the shared directory, a few at most; works from the built-in copy when the network one is unreachable | `@feed` `@auction` `@seo` |
+| `renderRelated` | draws the related-auctions links; runs again if a published directory arrives after the page opens | `@feed` `@website` `@seo` `@render` |
+| `dl` | saves one of the generated site files from the browser, with no server involved | `@feed` `@media` `@website` |
+| `renderSeo` | previews the generated static site: page counts, the first lot's page and the sitemap; sold lots keep permanent pages | `@feed` `@seo` `@website` `@render` |
+
+### packs/auction/sitegen.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isStr` | text | `@validate` |
+| `isHttpUrl` | a web address; nothing else may become a link | `@validate` |
+| `escHtml` | lot text made safe for a page, so nobody's title can break out of it | `@website` `@render` |
+| `escXml` | lot text made safe for the site map | `@website` `@render` |
+| `jsonLd` | search-engine data made safe inside a script tag | `@website` `@seo` |
+| `slug` | a lot number as part of a web address | `@website` `@parse` |
+| `lotPath` | where a lot's page lives | `@website` |
+| `trimEnd` | a web address without its trailing slashes | `@parse` |
+| `absUrl` | a full address from the site's own and a path | `@website` `@parse` |
+| `money` | whole cents in the feed's currency | `@render` `@money` |
+| `clip` | text cut to a length, on one line | `@render` |
+| `iso` | a date in standard form, or null when it is not one | `@clock` `@parse` |
+| `statusWords` | what the price is called while a lot is open, sold or closed | `@website` `@auction` |
+| `lotJsonLd` | one lot as schema.org Product + Offer (same shape as feed.js's toJsonLd, inlined so this file stands alone). availability: open -> InStock, sold -> SoldOut, closed -> OutOfStock; price is dollars as a string | `@website` `@seo` |
+| `breadcrumbJsonLd` | the site, category and lot trail that search results show above a link | `@website` `@seo` |
+| `relatedFooter` | a crawlable "Related auctions" footer baked into each page (opts.related = [{name,url}], typically from HubDirectory.relatedTo) | `@website` |
+| `renderLotPage` | the full static HTML for one lot | `@website` `@render` |
+| `renderIndexPage` | the catalog page: links every lot (the internal links a crawler follows) + an ItemList | `@website` `@render` |
+| `renderSitemap` | every page with a lastmod | `@website` `@seo` |
+| `renderRobots` | let every crawler in, and point it at the site map | `@website` `@seo` |
+| `generate` | the whole static site as a { path: contents } map | `@website` `@build` |
+| `renderLotPageWith` | generate() honors de-duped slugs, so these thin wrappers let the renderers use the resolved path | `@website` |
+| `renderIndexPageWith` | the index, linking to the paths really used when two lot numbers collide | `@website` |
+| `renderSitemapWith` | the site map, listing the paths really used when two lot numbers collide | `@website` `@seo` |
+
+### packs/shared/book.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `store` | the store given, or the browser's own; null where there is none | `@storage` |
+| `read` | one stored value as JSON; null when it is missing or unreadable | `@storage` `@parse` |
+| `local` | this browser's own book as an array, always (hub or no hub) | `@crm` |
+| `hub` | the office hub connection and its last copy: {url, station, book, notes, owed}, or null when not connected | `@crm` `@sync` |
+| `setHub` | keep the hub's copy (office.js, after a sync); null disconnects, and this browser's own book is back untouched | `@crm` `@sync` |
+| `load` | the book the screens show: the hub's copy while connected, else this browser's own | `@crm` |
+| `save` | save this browser's own book (only ever an array) | `@crm` |
+| `has` | is there a real book to show? A connected hub counts even when it is empty: its book is empty, not a demo | `@crm` |
+
+### packs/shared/crm.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `CrmError` | a refusal, with the field it is about | `@crm` `@error` |
+| `isStr` | text | `@validate` |
+| `nonEmpty` | text with something in it | `@validate` |
+| `isInt` | a whole, finite number | `@validate` |
+| `nowIso` | this moment, as stored in the history | `@clock` |
+| `at` | the date the caller gave, or now | `@crm` `@clock` |
+| `mint` | a stable, unique merchant id | `@crm` `@identity` |
+| `recordProblem` | why a record cannot go in the book, in words, or null | `@crm` `@validate` |
+| `getRec` | the live record (not a copy) by id, or null | `@crm` `@search` |
+| `add` | put a merchant into the book (STRICT) | `@crm` |
+| `setStage` | move a merchant to a new stage (STRICT), appending a dated history entry {from,to,note} | `@crm` `@pipeline` |
+| `addNote` | append a dated note to a merchant's activity trail (STRICT: refuses an empty note or a missing id) | `@crm` `@trail` |
+| `get` | a merchant by id, or null | `@crm` `@search` |
+| `history` | a merchant's activity, oldest-first, never throwing (reads a possibly-messy record) | `@crm` `@trail` |
+| `search` | filter + rank the book (FORGIVING) | `@crm` `@search` |
+
+### packs/shared/feed.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `FeedError` | a refusal, with the field it is about | `@feed` `@error` |
+| `isStr` | text | `@validate` |
+| `isHttpUrl` | a web address; nothing else may become a link | `@validate` |
+| `isInt` | a whole, finite number | `@validate` |
+| `hostOf` | the site a web address belongs to, or null | `@feed` `@parse` |
+| `buildFeed` | make a canonical, valid feed from a site's lots | `@feed` `@build` |
+| `validateFeed` | read an UNTRUSTED feed. Never throws. Returns the site, the valid lots, and what was dropped and why (by id/index), so a discovery page shows the good lots and can report the bad without crashing | `@validate` |
+| `lotProblem` | why a lot read from a feed is dropped, in words, or null | `@feed` `@validate` |
+| `deltaSince` | only the lots that changed after `cursor` (the engine's deltaSince, read-only and outward) | `@feed` `@delta` |
+| `mergeFeeds` | fold many (already-validated) feeds into one lot list, keyed by global id, newest `upd` winning, and carry each lot's site + verified so a page can badge and rank it | `@feed` `@merge` |
+| `authorize` | trust is EXTERNAL. A site is verified only because the HUB's authority list (the settlement-derived verified-sites.json from reconcile.js) carries its host — NEVER because the site's own feed says so. Pass… | `@feed` `@permission` |
+| `search` | filter + rank. Verified sites first, then open lots, then most-recently-updated. A query matches title, description, lotNo, category or site name (all case-folded). `opts.status` and `opts.verifiedOnly` filter | `@feed` `@search` |
+| `toJsonLd` | one lot in the form search engines read | `@feed` `@seo` |
+
+### packs/shared/import.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `norm` | a column title or name with case, spaces and punctuation gone, for matching | `@import` `@parse` |
+| `clean` | a cell as trimmed text | `@import` `@parse` |
+| `digits` | only the digits, so one phone number matches however it was typed | `@import` `@parse` |
+| `parseMoney` | an amount out of a cell with symbols in it, or null when there is none | `@import` `@parse` `@money` |
+| `parseIntg` | a whole number out of a cell, or null | `@import` `@parse` |
+| `parseBool` | default TRUE: most items are taxable, and only an explicit no/false/exempt turns it off | `@import` `@parse` |
+| `coerce` | a cell turned into the kind of value its field needs | `@import` `@parse` |
+| `parseCSV` | a real CSV parser: quoted fields, commas + newlines inside quotes, "" escapes, CRLF/CR, and a BOM | `@import` `@parse` |
+| `suggestMapping` | guess which column feeds which field | `@import` `@parse` |
+| `dedupeKey` | what makes two rows the same customer (phone), item (barcode, else name) or worker (name) | `@import` `@merge` |
+| `applyMapping` | build normalized records from parsed rows + a mapping | `@import` `@validate` |
+| `importCSV` | the one-call convenience: parse -> suggest mapping -> (apply caller overrides) -> normalize. overrides is { fieldKey: columnIndex } to correct the auto-mapping | `@import` |
+
+### packs/shared/lead.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `LeadError` | a refusal, with the field it is about | `@pipeline` `@error` |
+| `isStr` | text | `@validate` |
+| `nonEmpty` | text with something in it | `@validate` |
+| `isHttpUrl` | a web address | `@validate` |
+| `isEmail` | shaped like an email address | `@validate` |
+| `isInt` | a whole, finite number | `@validate` |
+| `volumeProblem` | why a volume estimate cannot be used, in words, or null; it must carry the assumption it rests on | `@pipeline` `@validate` |
+| `normalizePartner` | normalise the referral partner: a bare string is the partner name; an object may carry name + id | `@pipeline` |
+| `buildLead` | STRICT. business identity + a volume estimate + a referral partner -> a routeable lead | `@pipeline` `@build` |
+| `markSubmitted` | stake the referral claim: record WHEN and HOW this merchant was registered with the processor in writing, and advance "new" -> "submitted" | `@pipeline` |
+| `validateLead` | FORGIVING. read a lead at intake without crashing; return {ok, problems, lead} | `@validate` |
+
+### packs/shared/office.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `tidyUrl` | a hub address as typed, tidied: "self" is this page's own server, a bare host gets http:// | `@office` `@identity` |
+| `say` | change what the screen is told, and tell it | `@office` `@render` |
+| `engine` | the engine, once: from the hub, or this site's own copy when the hub cannot be reached | `@office` `@startup` |
+| `open` | open this computer's station (its saved facts and key) | `@office` `@storage` |
+| `release` | let the station go (window hidden or closing), so another window here can take it | `@office` `@storage` |
+| `keep` | the book folded from this computer's facts, kept as the copy every screen reads (written only when it changed) | `@office` `@fold` |
+| `sync` | one round: send what is owed, take what is new, keep the copy | `@office` `@sync` |
+| `beat` | the heartbeat: open if needed, sync, and (a reading screen) let the station go again | `@office` `@sync` |
+| `start` | a screen starts here: its role ("edit" may record, "read" only shows) and what to call when anything changes | `@office` `@startup` |
+| `connect` | connect this computer: the hub is there, it is an OFFICE hub, and it knows this name with this key — each checked before anything is kept, so a mistyped key changes nothing | `@office` `@hub` `@permission` |
+| `disconnect` | stop sharing on this computer: its own book is shown again | `@office` |
+| `record` | record one change: saved here at once and shown, then sent | `@office` `@fact` |
+| `waiting` | this browser's own merchants that are real (no demo) and not on the hub yet | `@office` `@import` |
+| `sendLocal` | send them, their dates and history kept | `@office` `@import` |
+
+### packs/shared/pipeline.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isInt` | a whole, finite number | `@validate` |
+| `isStr` | text | `@validate` |
+| `usable` | a record is usable if it carries a whole-cents monthly forecast and a status string | `@pipeline` `@validate` |
+| `summarize` | roll a list of referrals into stage counts, volume by stage, attribution by source, the won total and the conversion rate | `@pipeline` `@report` |
+| `toSend` | the actionable slice: the new referrals not yet handed to the partner, newest-volume first | `@pipeline` |
+
+### packs/shared/reconcile.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isInt` | a whole, finite number | `@validate` |
+| `isStr` | text | `@validate` |
+| `hostOf` | the site a web address belongs to, or null | `@reconcile` `@parse` |
+| `dayNo` | a calendar date as a day number, or null | `@reconcile` `@clock` |
+| `nameKey` | the match key: a merchant name normalised so "Ridgeline Auction Co." and "ridgeline auction co" collide | `@reconcile` `@parse` |
+| `optCents` | whole cents, or null when the statement does not say; never a made-up zero | `@reconcile` `@money` |
+| `statementOK` | a statement line good enough to act on: a name, whole cents, and a real period | `@reconcile` `@validate` |
+| `leadOK` | a merchant that can be matched: a name, a website field and a forecast | `@reconcile` `@validate` |
+| `nonEmptyName` | a merchant with a name left after tidying | `@reconcile` `@validate` |
+| `reconcile` | match leads to statement lines by merchant name, set `verified` strictly from a recent statement, record measured volume + the residual the statement reports, advance the stage, report variance, and flag… | `@reconcile` |
+| `isVerified` | the single source of truth for the badge: a statement line, present and recent | `@reconcile` `@invariant` |
+| `nonEmpty` | text with something in it | `@validate` |
+
+### packs/shared/submit.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `SubmitError` | a refusal, with the field it is about | `@pipeline` `@error` |
+| `isStr` | text | `@validate` |
+| `nonEmpty` | text with something in it | `@validate` |
+| `isInt` | a whole, finite number | `@validate` |
+| `money` | whole cents as dollars | `@render` `@money` |
+| `dateOnly` | the day out of a full timestamp | `@render` |
+| `slug` | a short, stable, non-sensitive token from a string | `@pipeline` `@parse` |
+| `normalizeChannel` | how it will be delivered; an unknown way falls back to the default | `@pipeline` |
+| `makeRef` | a reference the operator and partner can both quote for this registration | `@pipeline` |
+| `registrableProblem` | what a lead needs before it can be registered | `@pipeline` `@validate` |
+| `renderDocument` | the written registration itself — the light, dated, attributed text | `@pipeline` `@docs` |
+| `buildRegistration` | STRICT. lead -> { channel, ref, submittedAt, document, filename } | `@pipeline` |
+| `deliver` | the explicit, per-deployment seam | `@pipeline` `@office` |
+
+### packs/shared/volume.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `VolumeError` | a refusal, with the field it is about | `@pipeline` `@error` |
+| `isInt` | a whole, finite number | `@validate` |
+| `isNum` | a finite number | `@validate` |
+| `dayNo` | a calendar date as a day number, or null | `@clock` |
+| `fmt` | whole cents as dollars | `@render` `@money` |
+| `estimate` | forecast card-processing volume from a list of the site's sales. sales: [{ saleDate:"YYYY-MM-DD", grossCents:int>=0 }] (grossCents = buyer-side gross for that sale) opts.cardSharePct: assumed share of gross… | `@pipeline` `@money` |
+
+### payments/pay-server.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `gwHost` | the processor's address: the test system unless the environment says prod | `@card` |
+| `authHeader` | the processor login, built from the server's environment and never sent to a till | `@card` `@permission` |
+| `dollars` | whole cents as the dollar text the processor wants | `@card` `@money` |
+| `normalize` | one answer shape whatever the processor; anything but a clear approval is declined or an error, never approved | `@card` `@parse` |
+| `httpsJson` | one call to the processor; it always resolves, so a timeout or a dead line comes back as an error the till can show | `@card` |
+| `cors` | let a till's page call this service from its own address | `@card` |
+| `send` | one JSON answer with its status code | `@card` |
+| `authed` | does this caller carry the shared key; with no key set on the server, everyone does | `@card` `@permission` |
+| `readBody` | a request's JSON; one over a megabyte is cut off, an unreadable one is empty | `@card` `@parse` |
+
+### pos.html
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `sig` | makes the fault signature (message, file, line, column) that lets a repeating crash count as one | `@error` |
+| `hubUrl` | finds the hub address for crash reports on its own, because it must work before the rest of the engine has loaded | `@error` `@hub` |
+| `record` | sends each distinct fault once to the hub crash endpoint, capped per page load, and can never throw or re-enter itself | `@error` `@hub` |
+| `enabledModules` | works out which modules a shop has purely from its station types, so nobody switches modules on by hand | `@module` `@station` |
+| `stageOf` | names where an order is by its least advanced unfinished line; pub gives the customer tracker wording from the flow's lifecycle labels | `@order` `@station` |
+| `flowId` | picks which business this page runs: the flow in the link first, then the last one chosen here, then the first available | `@settings` `@demo` |
+| `dkey` | the browser storage key for this business's whole database, one per flow so demos never mix | `@storage` |
+| `skey` | the storage key that remembers which station this device is | `@storage` `@station` |
+| `wkey` | the storage key that keeps a worker signed in to the worker portal on their own device | `@storage` `@employee` |
+| `dbDefaults` | gives every collection an empty default so older or partial saved data loads without missing lists | `@storage` |
+| `mirrorPrefix` | the key prefix for the per-collection safety copy, kept distinct so nothing listing the main keys trips over it | `@storage` `@mirror` |
+| `rebuildFromMirror` | reassembles the shop from its per-collection copies when the main save is corrupt, or returns null if there are no sound records | `@mirror` `@storage` `@backup` |
+| `loadDB` | reads the whole shop from this device, healing from the mirror copies when the main save is missing or damaged | `@storage` `@mirror` |
+| `persistDB` | writes the whole shop plus a copy of each changed collection, with no time stamping and no hub push; a full disk fails silently | `@storage` `@mirror` |
+| `hlcNow` | gives an edit stamp that never goes backward, so a station with a wrong wall clock still supersedes the copy it edited | `@clock` `@sync` |
+| `stampScale` | puts old millisecond stamps and newer hybrid stamps on one scale so they can be compared; must match hub.js | `@clock` `@sync` |
+| `stampNewer` | decides which of two edits wins in a merge, with a tie going to the first; must match hub.js | `@clock` `@sync` `@merge` |
+| `syncMergeArr` | folds hub records into the local list: newer stamp wins, absence never deletes, and an order status cannot move backward if advanceOnly | `@merge` `@sync` |
+| `fpHash` | a small fast hash; this block is byte-for-byte the same in the register and the hub | `@mirror` `@sync` |
+| `fingerprint` | one short value for a whole collection, the same whatever order it is in | `@mirror` `@sync` |
+| `saveDB` | the normal save: stamps every changed order with a new edit time, writes to the device, then pushes to the hub if one is set | `@storage` `@sync` `@clock` |
+| `seedFirstRun` | loads the customer list baked in by the builder, once per flow and only into an empty shop, so real data is never overwritten | `@startup` `@customer` `@import` |
+| `applySettings` | lays the owner's saved settings (name, colour, logo, tax, tips, labor target) over the flow so the rest of the engine just reads FLOW | `@settings` `@admin` |
+| `saveSettings` | saves an owner's settings change, applies it at once and logs which settings were touched | `@settings` `@admin` `@log` |
+| `setFlow` | switches this device to another business, dropping any half-built order and loading that business's own data | `@demo` `@settings` |
+| `boundStation` | tells which station this device is set up as, or null when it still needs to choose one | `@station` |
+| `bindStation` | makes this device a given station and remembers it across reloads | `@station` |
+| `unbind` | forgets this device's station and returns to the picker; behind the change station link | `@station` |
+| `storesOn` | the switch for multi-store features: false unless the flow lists stores, so a single shop sees none of it | `@store` |
+| `storeList` | the shop's stores, or an empty list when multi-store is off, so callers need no check | `@store` |
+| `storeById` | finds a store by id, or null when the id is unknown or multi-store is off | `@store` |
+| `storeName` | the store's display name, or blank for an unknown store | `@store` |
+| `isPlantStore` | true only for the store flagged as the plant, where drop-store orders are produced | `@store` |
+| `plantStore` | the store that does the production work: the one flagged plant, else the first listed, else null | `@store` |
+| `defaultStoreId` | the last-resort store for an order when neither the customer nor the device has one | `@store` |
+| `stkey` | the storage key that remembers which store this device sits in | `@store` `@storage` |
+| `homeStore` | the store this device is set to, or null if unset or no longer in the store list | `@store` `@station` |
+| `setStore` | assigns this device to a store and remembers it; an empty id clears it | `@store` `@station` |
+| `storeForOrder` | decides which store owns an order: the customer's store, else this device's store, else the plant | `@store` `@order` |
+| `storeChip` | draws the store badge on an order card, and nothing for a single-store shop | `@store` `@render` |
+| `tableChip` | draws the table badge on an order, and nothing when it has no table | `@floor` `@render` |
+| `assembledAt` | the assembled at plant note for a drop-store order, used on cards and tickets; blank if the order belongs to the plant | `@store` `@garment` |
+| `lineSubtotal` | adds up price times quantity before discount and tax, and still counts returned lines | `@money` |
+| `recordDiscount` | the discount in force, never more than the order's subtotal | `@money` `@price` |
+| `taxIncluded` | says whether shelf prices already contain the tax, which flips how net and total are worked out | `@money` `@tax` |
+| `orderTaxRate` | the order's tax rate: its delivery zone's rate when zones are set up, else the shop's own rate | `@money` `@tax` |
+| `lineTaxRate` | the tax rate for one line: zero if non-taxable or a gift card, then the item's tax class, then the order's rate | `@money` `@tax` `@catalog` |
+| `recordTax` | the order's tax, worked line by line with any discount spread evenly, and pulled out of the price when tax is included | `@money` `@tax` |
+| `recordNet` | sales excluding tax, tip and charity round-up: the figure the office report builds net sales on | `@money` `@report` |
+| `recordTotal` | what the customer owes in all: discounted lines, added tax, tip and charity round-up; line returns do not lower it | `@money` |
+| `lineAge` | the minimum age to buy a line's item, read from the live catalog, or zero when unrestricted | `@catalog` `@validate` |
+| `orderAgeReq` | the strictest age limit among lines not returned, which drives the ID check at checkout | `@order` `@validate` |
+| `recordPaid` | net money taken on an order: all payments less refunds, since refunds are stored as negative tenders | `@money` |
+| `recordBalance` | what is still owed on an order: total less net payments; checkout, tables and the status board read this | `@money` |
+| `firstPerformer` | the first staff member credited on an order's lines, or null; checkout uses it when a tip is added | `@employee` `@order` |
+| `refundRecord` | reverses every original tender to its own type, lowers the house-account balance, marks REFUNDED and logs it; the caller saves | `@refund` `@money` `@ar` |
+| `returnedSubtotal` | value of the lines already returned, before discount and tax, so reports can count only what stayed sold | `@refund` `@money` |
+| `returnLines` | refunds the chosen lines' share of the total across the original tenders, flags them returned, logs and saves | `@refund` `@money` `@ar` |
+| `payAdapter` | picks the card processor named in the flow, falling back to one that only records the sale and charges nothing | `@card` `@port` |
+| `cardTenders` | the card payments on an order, leaving out refunds; their count is part of the double-charge key | `@card` `@money` |
+| `chargeCardOnce` | charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved | `@card` `@money` |
+| `cardLabel` | the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card | `@card` `@receipt` |
+| `notifyAdapter` | picks the text sender named in the flow, falling back to one that records the message but sends nothing | `@sms` `@port` |
+| `composeNotify` | fills the shop's ready-message template with name, order number, shop, status and balance due | `@sms` `@order` |
+| `lineComplete` | true once a line has passed every station on its path | `@order` `@station` |
+| `allComplete` | true when every line is finished; what allows an order to become READY | `@order` `@station` |
+| `coursingOn` | tells whether this shop holds later courses back; off means everything goes to the kitchen at once | `@settings` `@order` |
+| `courseOf` | which course a line belongs to, with first course assumed when none was chosen | `@order` |
+| `courseReleased` | says whether the kitchen may see a line yet: always when coursing is off, else only if its course has been fired | `@order` `@station` |
+| `courseLabel` | the course's name from the shop's own list, or a plain numbered label | `@order` `@settings` |
+| `maxCourse` | the highest course number on an order, at least one | `@order` |
+| `heldCourses` | true while an in-progress order still has unfired courses; shows the fire button | `@order` |
+| `fireNextCourse` | releases the next course to the kitchen, saves and redraws | `@order` `@station` |
+| `linesAtStation` | the lines waiting at a station now: unfinished, course fired, and this station next on their path | `@station` `@order` |
+| `afterChange` | call after moving lines along: flips a finished order to READY, and always saves | `@order` `@station` |
+| `fmtDur` | turns seconds into short h/m or m:ss text for timer badges, never negative | `@render` `@clock` |
+| `clockChip` | draws an order's green, amber or red timer, counting up its age or down to the promised time as the flow says | `@render` `@clock` `@order` |
+| `soldOf` | counts units of an item sold across all saved orders plus the draft being rung; no daily reset, and returns are not put back | `@inventory` |
+| `remainingOf` | how many are left of an item with a set count, or unlimited when it has none | `@inventory` |
+| `is86` | true when a counted item has run out, which disables its tile at the counter | `@inventory` `@catalog` |
+| `tracksStock` | an item is stock-tracked only if the catalog gives it a starting stock | `@inventory` |
+| `stockOnHand` | works out on-hand from starting stock plus adjustments less units sold; never stored as its own number | `@inventory` |
+| `adjustStock` | the only way stock changes by hand: turns a reason and quantity into a signed change, with a recount setting the level, and logs it | `@inventory` `@log` |
+| `isLowStock` | true when tracked stock is at or below its reorder point, or at zero when none is set | `@inventory` |
+| `isOutOfStock` | true when tracked stock is at zero or below; items without stock tracking are never out | `@inventory` |
+| `needsConfig` | says if tapping an item must open the options panel first: it has modifiers, add-ons, flags or needs a performer | `@catalog` `@intake` |
+| `money` | formats a number as dollars and cents; needs a real number and will throw on a missing one | `@money` `@render` |
+| `dayOf` | the local calendar day of a timestamp, used to group sales by business day; a missing time counts as today | `@clock` |
+| `todayStr` | today's date in the device's own time zone, the day key used across the engine | `@clock` |
+| `shiftDay` | moves a day key forward or back by whole days, anchored at noon so daylight saving cannot skip one | `@clock` |
+| `flash` | shows the bottom message bar, announced to screen readers; it stays until the page reloads or a new message replaces it | `@render` `@error` |
+| `actingStaff` | names who to credit for an action, only when exactly one person is clocked in; otherwise blank or a multiple-on-shift note | `@employee` `@audit` |
+| `logActivity` | appends one event with station, staff, order and amount to the owner's activity trail, keeps the latest 3000 and saves the database | `@audit` `@log` |
+| `activityCSV` | exports the activity trail as a spreadsheet file, for one day or all of it | `@audit` `@archive` |
+| `downloadFile` | hands the user a file made in the browser, with no server involved | `@archive` |
+| `csvCell` | quotes a value for CSV only when it contains a comma, quote or line break | `@archive` |
+| `csvRows` | joins rows into CSV text with safe quoting; every export goes through it | `@archive` |
+| `backupJSON` | the whole shop's data as one readable file, wrapped with flow and date; restoreBackup reads it back | `@backup` `@archive` |
+| `customersCSV` | exports customers with points, gift and account balance in the column order importCustomersCSV expects | `@customer` `@archive` |
+| `salesCSV` | exports one day's paid, closed and refunded orders with their money columns and tenders | `@archive` `@money` `@report` |
+| `catalogCSV` | exports the item list with barcode, taxable flag, on-hand and reorder point | `@catalog` `@archive` `@inventory` |
+| `importCustomersCSV` | adds or updates customers by phone from a CSV file, skips rows without a phone, returns the count; does not understand quoted commas | `@customer` `@import` |
+| `slug` | the shop's name made safe for use in download file names | `@archive` |
+| `restoreBackup` | replaces all data on this device from a backup file, refusing anything without a records list; no edit stamps, no hub push | `@backup` `@storage` `@validate` |
+| `setupInstall` | gives the page the shop's own app name, colour and letter icon for Add to Home Screen; runs once per load | `@install` `@startup` |
+| `hexToRgb` | reads a short or long hex colour into red, green and blue, or null if it is not one | `@render` `@parse` |
+| `readableInk` | chooses dark or white text so buttons stay readable on the shop's brand colour | `@render` |
+| `applyBranding` | paints the shop's colour, name and logo (or first-letter badge) onto the page header and accents | `@render` `@settings` |
+| `render` | reloads the data and redraws the page for this device's station type, or the station picker if none; called after nearly every change | `@render` `@station` `@nav` |
+| `tipPoolOn` | tells whether this shop shares tips by hours worked; off unless the flow asks for it | `@payroll` `@settings` |
+| `poolHours` | totals worked hours per person and overall for the tip split, across every saved punch and not just one day | `@payroll` `@timeclock` |
+| `tipsForDay` | total tips on a day's paid and closed orders; refunded orders are left out | `@money` `@payroll` `@report` |
+| `tipShareFor` | one worker's cut of a day's pooled tips, in proportion to their share of recorded hours; shown in the worker portal | `@payroll` `@money` |
+| `winbackDays` | days without a visit before a customer counts as lapsed, thirty unless the shop sets its own | `@customer` `@settings` |
+| `customerLastVisit` | the time of a customer's newest order, matched by phone, or zero if there is none; scans every order | `@customer` |
+| `lapsedCustomers` | lists customers who have ordered before but not within the win-back window, longest absent first | `@customer` `@report` |
+| `approvers` | the staff whose role is owner or manager, the only people who may approve a gated action | `@permission` `@employee` |
+| `needsApproval` | says whether an action needs a manager PIN; false when no manager or owner exists, so a small shop is never locked out | `@permission` |
+| `withApproval` | runs an action only after a manager or owner PIN when the shop requires it, then records who approved it | `@permission` `@identity` `@audit` |
+| `expenseCats` | the shop's own expense categories, or the built-in list when it has none | `@settings` `@report` |
+| `dayExpenses` | the day's expenses, leaving out voided ones, which stay on file | `@money` `@report` |
+| `dayExpenseTotal` | the day's overhead total, subtracted in the office report to reach net profit | `@money` `@report` |
+| `addExpense` | append-only overhead entry for today; refuses a non-positive amount and answers false; also writes the activity log | `@office` `@money` `@audit` |
+| `voidExpense` | marks an expense void and logs it, never deletes the row; a second void does nothing | `@office` `@money` `@audit` |
+| `dayLaborCost` | worked hours × wage over EVERY punch held, no day filter; the wage saved on the punch beats the one in setup | `@payroll` `@timeclock` `@money` |
+| `renderReport` | the office: day sales, margin, expenses, net profit, drawer count, labor, stock, house accounts, refunds, audit log and backup | `@report` `@screen` `@money` |
+| `laborRules` | meal and rest break rules: worker-protective defaults that the flow's labor config overrides, so an unconfigured shop still reminds | `@timeclock` `@settings` |
+| `nowHM` | local 24-hour HH:MM, the wall clock a worker sees; order times elsewhere are stamped in UTC | `@timeclock` |
+| `openPunch` | a person's punch with no clock-out, or undefined; this is what "on the clock" means everywhere, who the activity log credits included | `@timeclock` |
+| `onBreak` | true while the punch has a break with no end; safe to call with no punch | `@timeclock` |
+| `curBreak` | the punch's unfinished break record, used to show when it began | `@timeclock` |
+| `breakMs` | total unpaid break time on a punch in ms, a break still running counted up to now | `@timeclock` `@payroll` |
+| `workedMs` | paid time in ms: clocked span minus breaks, an open punch counted to now, never negative; labor cost, tips and pay all rest on it | `@timeclock` `@payroll` |
+| `hoursToday` | a person's paid hours summed over every punch held; despite the name there is no day filter | `@timeclock` `@payroll` |
+| `staffWage` | hourly wage from the setup's staff list, 0 when unset; a zero hides every earnings figure | `@payroll` `@employee` |
+| `earnedToday` | live pay estimate, hours held × setup wage, with no overtime premium | `@payroll` `@money` `@timeclock` |
+| `breakDue` | the reminder text when a meal or rest break is due, else null; silent while on break, and a short break does not count as the meal | `@timeclock` `@schedule` |
+| `incidentTypes` | the choices in the safety report form: the flow's own list, else the built-in one | `@employee` `@settings` |
+| `openIncidents` | safety incidents nobody has acknowledged; nothing calls it, the office screen filters its own list | `@employee` `@report` |
+| `ackIncident` | the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept | `@employee` `@report` |
+| `fileIncident` | saves a safety report or panic alert, then texts the configured manager phone; a failed text never blocks the record | `@employee` `@sms` `@report` |
+| `factsWanted` | true only when the flow asks for facts storage AND the engine bundle is on the page; decides if this device uses a hub time clock | `@fact` `@startup` |
+| `factsKey` | the per-flow localStorage key that holds this device's hub address and station name, never its token | `@fact` `@storage` |
+| `factsCfg` | this device's saved hub address and station name, or null when never connected or unreadable | `@fact` `@storage` |
+| `factsEsc` | escapes text for HTML; any name that may come from a hub must pass through here, or it could run script on every tablet | `@render` `@fact` |
+| `factsStop` | ends the pull timer and closes the station so the tab's write lease is released; also runs on pagehide so a reload can write at once | `@fact` `@station` |
+| `factsBoot` | opens the device's local fact log and starts the hub pull; with no saved hub or token it asks to connect; the token stays in the log store | `@fact` `@startup` `@station` |
+| `factsConnect` | tests the token and device name on the hub with an empty send before saving, so a mistype is refused now rather than lost punches later | `@fact` `@hub` `@identity` |
+| `factsDisconnect` | forgets the hub on this device; asks first when punches are still unsent, and keeps those punches here | `@fact` `@hub` `@station` |
+| `factsViews` | the folds a screen reads, as the origin shop keeps them (station/views.js): each followed one fact at a time and reused until a fact arrives; localStorage custompos-freeze-views = 1 turns on the shop's… | `@fact` `@fold` `@render` |
+| `say` | sends a warning from the fold screen check to the console and never throws | `@fact` `@error` |
+| `factsPull` | one round trip every few seconds: retake the lease, send what waits, pull what is new, refresh; each step may fail alone | `@fact` `@sync` `@hub` |
+| `factsSettle` | waits, about 8 seconds at most, for a send in flight to finish, so the next refresh shows the hub's answer | `@fact` `@sync` |
+| `factsRefresh` | rebuilds the page's punches from facts plus those held before joining; writes only on change and never redraws while someone types | `@fact` `@fold` `@timeclock` |
+| `factsCloseHistory` | a shift from before the hub, still open on this device, ends when that person's shift on the hub begins: the shop prefers its own open shift (station/app.js openShifts), and two open shifts would pay the… | `@fact` `@timeclock` |
+| `factsRecordNow` | puts one fact in this device's log at once through the shared record door; a refusal becomes the error card, never a false welcome | `@fact` `@log` |
+| `factsAfter` | after recording: refresh now so the screen is right at once, wait for the send to settle, refresh again | `@fact` `@sync` |
+| `factsRecord` | records one fact and waits for its send; answers false at once when the device refused it | `@fact` `@sync` `@employee` |
+| `factsStaff` | active staff as the hub knows them, PIN hashes included; empty until the first fold | `@fact` `@employee` |
+| `factsOwedCount` | how many facts on this device the hub does not have yet; 0 on any error | `@fact` `@sync` |
+| `factsStatusText` | the hub status line; read-only, refused device and refused punches come before "up to date", so trouble never reads as good news | `@fact` `@sync` `@error` |
+| `factsMissing` | setup staff the hub does not know yet, by id; everyone on a brand-new hub | `@fact` `@employee` |
+| `factsAddTeam` | puts missing staff on the hub with PINs sent only as hashes; first the owner, then others under a hub-checked approver PIN; safe to rerun | `@fact` `@employee` `@permission` |
+| `clockKitFor` | THE CLOCK KIT'S ADAPTER (the shop's kitFor, Part 3b §4): the kit gets a DB built from the facts — the hub's punches (the time clock module's compat projection) and the punches this device held before it… | `@fact` `@timeclock` |
+| `stationStatus` | on a hub: the line that says how this device stands with it, and Disconnect (nothing on one computer) | `@timeclock` `@sync` `@render` |
+| `stationTeam` | on a hub that is connected: the team card for whoever the hub is missing (nothing on one computer) | `@timeclock` `@employee` `@render` |
+| `renderFactsTeam` | the card that takes a PIN for each person the hub is missing, plus an approver when it has staff; false when nobody is missing | `@employee` `@render` `@fact` |
+| `stationGate` | what a PIN screen shows first when this device is meant for a hub: connect it, connecting, read-only, a problem, or bring the team on — true when it drew one (on one computer it draws nothing) | `@timeclock` `@sync` `@render` |
+| `clockStaff` | who works here, for the clock and every PIN: the hub's staff (with their PIN hashes) when this device is on a hub, else the setup's | `@timeclock` `@employee` |
+| `pinOwner` | whose PIN this is, among clockStaff() narrowed by ok(): a plain compare of the setup's PINs on one computer; on a hub, the hub's PIN hashes by the origin shop's empByPin (core/staff.js: what was typed is… | `@timeclock` `@permission` |
+| `stationWaiting` | why a PIN cannot be checked yet (this device is meant for a hub and is not on it), or null | `@timeclock` `@sync` |
+| `clockEnter` | the PIN pad's check mark: one check at a time; someone already on shift gets the action screen, anyone else is clocked in | `@timeclock` `@identity` `@permission` |
+| `clockKit` | THE TIME CLOCK AS A KIT (the origin shop's shape, docs/V2-MODULAR-IMPORT.md Part 3b §4): the punch code, written once against a DB in the old shape (DB.punches) and handed its save | `@timeclock` `@payroll` |
+| `clockNow` | the kit for this device: on a hub its adapter (clockKitFor), else the page's own DB | `@timeclock` |
+| `clockIn` | page-level door to the kit, so the same button works on one computer or on a hub | `@timeclock` |
+| `clockOut` | page-level door to the kit, hub or not; ends a running break too | `@timeclock` |
+| `startBreak` | page-level door to the kit for the on-shift screen's break button, hub or not | `@timeclock` |
+| `endBreak` | page-level door to the kit for the on-shift screen's end-break button, hub or not | `@timeclock` |
+| `renderTimeclock` | PIN pad, welcome or goodbye, on-shift actions with live pay and safety report, and who is on; hub connection problems come first | `@timeclock` `@screen` `@employee` |
+| `providerNames` | who can be booked: the flow's performers, else every staff name | `@booking` `@employee` |
+| `checkInBooking` | turns a booking into a one-line order at list price on its normal path and marks the booking with its order number | `@booking` `@order` `@intake` |
+| `renderBooking` | new appointment form and the whole booking list sorted by time; bookings hold a time but no date | `@booking` `@screen` |
+| `kdsChip` | the kitchen ticket's age pill; its thresholds come from the kds config, separate from the shop's order timer | `@order` `@render` `@clock` |
+| `bumpRecord` | finishes every released line at all its stations at once, held courses untouched, then may mark the order ready | `@order` `@assemble` |
+| `renderRoute` | driver's manifest: schedule stops, filter by day, mark picked up or delivered; ready orders match a stop by phone, else name | `@route` `@screen` `@driver` |
+| `routePickup` | opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station | `@route` `@pickup` `@order` |
+| `routeDeliver` | closes the ready orders handed over and marks the stop delivered; does not check for an unpaid balance | `@route` `@delivery` `@order` |
+| `renderKDS` | kitchen display: tickets in progress oldest first with released lines only, plus Bump and Fire next course | `@order` `@screen` `@assemble` |
+| `floorStates` | table states in order: the flow's own list, else the restaurant service cycle; the first one always means empty | `@floor` `@settings` |
+| `floorStateById` | looks up a table state, falling back to the first one so an unknown id still draws | `@floor` |
+| `tableRec` | a table's live state with its timestamps, defaulted to empty; config holds the layout, the DB holds only this | `@floor` |
+| `setTableState` | saves a table's state; leaving empty starts a turn and returning to empty logs it for turn-time stats | `@floor` `@report` |
+| `tableSeats` | seat count from the layout, 0 when unset; multiplies turns into covers | `@floor` |
+| `tableLabel` | the table's display name from the layout, or its id when the layout no longer has it | `@floor` |
+| `tableOpenOrders` | checks still on a table: everything not closed or refunded, so a paid one stays until it is closed | `@floor` `@order` |
+| `tableOpenTotal` | what is still owed across a table's open checks, shown on the floor tile and the register's table buttons | `@floor` `@money` `@order` |
+| `turnsToday` | seatings completed today, counted by the day the table was cleared | `@floor` `@report` |
+| `turnStats` | today's completed turns, average length, and covers assuming every seat was filled | `@floor` `@report` |
+| `renderFloor` | table map by state, spatial when tables carry x and y, with turn stats, open checks, and advance or jump for the chosen table | `@floor` `@screen` `@money` |
+| `parseHM` | HH:MM to minutes since midnight, null when blank | `@schedule` `@parse` |
+| `shiftHrs` | length of a shift in hours; an end at or before the start counts as 0, so overnight shifts are not supported | `@schedule` |
+| `staffShifts` | every shift held for one person; shifts carry a weekday, not a date, so this is one standing week | `@schedule` |
+| `cellShift` | the one shift in a person × weekday cell of the grid, if any | `@schedule` |
+| `weeklyHours` | scheduled hours for the week, not worked ones; compared with the overtime threshold to raise the OT flag | `@schedule` `@payroll` |
+| `timeoffReq` | a person's live day-off request, pending or approved; denied ones are ignored so they can ask again | `@schedule` `@employee` |
+| `pendingTimeoff` | requests waiting for a manager, shown as a queue under the schedule grid | `@schedule` `@employee` |
+| `requestTimeoff` | files a pending day-off request; a second one for the same day is ignored | `@schedule` `@employee` |
+| `setTimeoff` | a manager's decision; approving deletes that day's shift and un-publishes the week, denying also cancels an approved day | `@schedule` `@permission` `@employee` |
+| `offeredShifts` | shifts put up for coverage, listed in the worker portal for others to claim | `@schedule` |
+| `offerShift` | puts a shift up for coverage; it stays with its owner until someone takes it | `@schedule` |
+| `cancelOffer` | takes a shift back off the coverage list; its owner never changed | `@schedule` |
+| `coverShift` | moves a shift to another person; refuses if they are approved off or already working that day, and un-publishes the week | `@schedule` `@employee` |
+| `setShift` | replaces a person's shift for a day, or clears it with no times; refuses on an approved day off, and any edit un-publishes the week | `@schedule` |
+| `publishSchedule` | stamps the week as posted and texts each scheduled worker their shifts when notify is configured | `@schedule` `@sms` |
+| `renderSchedule` | the manager's staff × weekday grid with OT flags, shift editor, coverage, day-off queue and publish | `@schedule` `@screen` |
+| `kudosFor` | shout-outs received by a person, newest first; the portal and the clock-in welcome show them | `@employee` |
+| `giveKudos` | saves a thank-you note to a teammate; ignored without a recipient or a note | `@employee` |
+| `renderWorker` | worker portal behind a PIN: hours, pay estimate with overtime, week, open shifts to claim, day-off requests and shout-outs | `@employee` `@screen` `@schedule` |
+| `renderBoard` | read-only staff board of every order by status, showing where each piece is and any balance left after a deposit | `@order` `@screen` |
+| `renderTracker` | customer-facing board of open orders: number, stage and item names only, never prices or customer details | `@portal` `@screen` `@order` |
+| `renderPicker` | device setup when no station is bound: branding on first run, sample businesses in the demo, store and workstation choice | `@station` `@screen` `@startup` |
+| `attachCustomer` | puts a customer on the draft by exact phone match, else a new one that is saved only when the order is sent | `@customer` `@intake` |
+| `onPaid` | settles loyalty points and gift balance; does not guard against repeats, so callers run it once as the order turns paid | `@customer` `@credit` `@money` |
+| `renderCustomerBar` | look up or add a customer on the draft, with points, gift balance and one-tap usual order; hidden unless the flow keeps customers | `@customer` `@render` `@intake` |
+| `renderIntake` | builds the draft order: search or scan, item tiles, price edits, table, deposit, capacity hold, quick drop and saved quotes | `@intake` `@screen` `@catalog` |
+| `configPanel` | modifiers, add-ons, flags and performer for the item being added | `@intake` `@render` `@catalog` |
+| `genUnitTag` | short random-looking tag for one serialized unit; not checked for uniqueness, and staff can overwrite it by scan | `@garment` `@identity` |
+| `unitHistory` | every saved order carrying this tag, the current one included; parses the whole DB on each call | `@garment` `@search` |
+| `tagChip` | tag pill for a serialized piece plus a "returning" count from its history; empty for ordinary items | `@garment` `@render` |
+| `addLine` | prices an item with its options and adds it to the draft, or to the order being detailed; gives a serialized unit its tag | `@intake` `@price` `@order` |
+| `priceItem` | asks for the amount or price when an item is sold by weight or priced at ring; returns a copy, null if cancelled or invalid | `@price` `@catalog` `@intake` |
+| `sendDraft` | turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready | `@intake` `@order` `@money` |
+| `quickDrop` | takes an order as a piece count with no lines or prices; it waits at the detail station; exists only when the flow has one | `@quick` `@intake` `@order` |
+| `bagLines` | splits pieces into numbered bags in place, solo ones alone and spread ones apart; returns the bag count, saves nothing | `@bag` `@split` `@assemble` |
+| `bagOrder` | bags the order's pieces now at this station and keeps the count per station; running it again re-bags | `@bag` `@assemble` |
+| `bagChip` | the bag number pill on a line; empty until the piece has been bagged | `@bag` `@render` |
+| `reconChecked` | whether a piece was counted out at this station; counts are kept per station, so each one starts over | `@reconcile` `@assemble` |
+| `reconToggle` | flips one piece's counted-out mark at this station; every mark must be on before the order can leave | `@reconcile` `@assemble` |
+| `pieceCount` | pieces rather than lines: adds up quantities, a missing one counting as 1 | `@garment` `@assemble` |
+| `renderPipeline` | one screen for every production and staging station; flags, checklist and piece count must clear before work moves on | `@assemble` `@rack` `@screen` |
+| `renderDetail` | lists dropped orders, then itemizes one with the intake catalog | `@detail` `@screen` `@order` |
+| `printOn` | whether templated ticket, tag and bag label buttons show; off unless the flow turns print on, receipts print regardless | `@print` `@settings` |
+| `printHook` | the local print agent's hook if one is installed on this computer, else null and the browser prints | `@print` `@agent` |
+| `printDoc` | the one door for templated prints: hands the job, with the order's store, to the print agent, else opens a browser print window | `@print` `@store` `@agent` |
+| `dueDateText` | the promised-by time for printed tickets, blank unless the timer is due-date based; formatted in UTC, not shop time | `@order` `@print` |
+| `docLineText` | one ticket line as plain text: quantity, options, tag and bag number, never a price | `@print` `@garment` |
+| `docTicket` | the work ticket as plain text: store, customer, pieces and promise time, with no prices | `@print` `@order` |
+| `docTag` | the tag for one piece as plain text: order, customer, item, unit tag, bag and due time | `@print` `@garment` |
+| `docBagLabel` | one bag's label as plain text, with its piece count and where it was assembled for a drop store | `@print` `@bag` |
+| `receiptPanel` | on-screen receipt with tax, tip and every tender, refunds as negatives; its Print button prints the page, not the print agent | `@receipt` `@money` `@render` |
+| `renderCheckout` | pickup and payment: tips, discounts, tax area, ID check before any tender, split, cash, card, house account, then close and text | `@money` `@screen` `@card` |
+
+### tools/code-index.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `commentEnding` | the comment that ENDS on line i (0-based), as plain text; '' when that line is not the end of a comment | `@docs` |
+| `readLabel` | a comment's keywords and its purpose (first sentence, one line), or null when it does not start with a label | `@docs` `@parse` |
+| `fileLabel` | one file's own label: its first comment, wherever the shebang, the doctype or the first script tag puts it | `@docs` `@parse` |
+| `functionsIn` | every named function in a file: name, line, label (null when it has none) | `@docs` `@parse` |
+| `doorsIn` | the addresses a server answers, read out of its own source: what it compares a request's url with (not the addresses it calls) | `@hub` `@parse` |
+| `listFiles` | the files git tracks (or is about to), so nobody's scratch file is ever in the map | `@docs` |
+| `survey` | read the whole codebase once: {file: {text, imported, proof, label, functions}} | `@docs` |
+| `problems` | everything wrong with the labels, in words | `@docs` `@validate` |
+| `keywords` | a function's keywords with the aliases folded in and the invented ones dropped | `@docs` `@search` |
+| `cell` | text that is safe inside a table cell | `@docs` `@render` |
+| `at` | keywords as they are written in the code | `@docs` `@render` |
+| `mapText` | the generated half of CODEMAP.md: every file by area, every address the servers answer, every proof by subject | `@docs` `@render` |
+| `indexText` | docs/CODE-INDEX.md: every labelled function, first by keyword (names only), then by file (with its purpose) | `@docs` `@render` |
+| `staleness` | what is wrong with the two written files: missing, behind the code, or a link or a `name()` in the hand-written half that leads nowhere | `@docs` `@validate` |
+| `find` | print every function carrying all the words, those with the word in their name first | `@docs` `@search` |
+
+### tools/gen-landing.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `ld` | what search engines read about one trade's page | `@website` `@seo` |
+| `extraSection` | one optional trade-specific section (t.extra), placed after the feature grid; empty when a trade has none | `@render` |
+| `page` | one trade's whole page | `@website` `@render` |
+
+### tools/import-facts.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `isProof` | the imported proof files: the engine laws and the shared files' suite sections (each must run, at its upstream count) | `@fact` `@proof` |
+| `proofsWrong` | what is wrong with a proofs list against the files it came with: a proof file listed but never run, run twice, or a proof that names no listed file (skeptic 11/1: a dropped entry silently stopped that proof… | `@fact` `@proof` |
+| `own` | is a path this repo's own (a listed file, or inside an own folder) | `@fact` |
+| `shaLF` | SHA-256 of a text file as git stores it (LF), so a Windows checkout that turned LF into CRLF still verifies | `@fact` |
+| `walk` | every file under a folder, as forward-slash paths relative to base (the repo root unless given), with their real case | `@fact` |
+| `ownAnyCase` | a path that is this repo's own in any letter case (a case-insensitive disk would land it on the own file) | `@fact` |
+| `importFrom` | the import: refuses anything the manifest does not vouch for, then copies, then writes the provenance | `@fact` `@import` |
+| `verify` | facts/ still matches what was imported: every listed file present BY ITS EXACT NAME and unchanged, nothing unvouched beside them. root: a copy of the repo to check instead (the suite's negative controls… | `@fact` `@proof` |
+
+### tools/indexnow.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `urlsToSend` | the URLs to announce: the paths given on the command line, else every page the sitemap lists | `@seo` |
+| `send` | one POST to the shared IndexNow endpoint; any participating engine shares it with the others | `@seo` `@website` |
+
+### tools/try-flow.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `findChromium` | the installed browser, wherever this machine keeps it | `@chrome` |
+
+### tools/validate-cardconnect.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `gwHost` | the processor's address: the test system unless the environment says prod | `@card` |
+| `authHeader` | the processor login from the environment | `@card` `@permission` |
+| `httpJson` | one call to the processor; it always resolves, so one dead line does not lose the whole run | `@card` |
+| `tokenize` | a test card number swapped for a token | `@card` |
+| `auth` | one authorization | `@card` |
+| `voidTx` | cancel one before it settles | `@card` |
+| `refund` | give a settled amount back | `@card` `@refund` |
+| `termConnect` | open a session with the card terminal | `@card` |
+| `termAuth` | ask for a card to be tapped or dipped on the terminal | `@card` |
+| `record` | keep one result under the box it fills on the form | `@card` `@report` |
+| `log` | progress, silent when the output is JSON | `@log` |
+| `run` | the whole list, in the form's order | `@card` |
+| `pad` | text padded into a column | `@render` |
+| `report` | every reference by form section, and a warning on anything not expected | `@card` `@report` |

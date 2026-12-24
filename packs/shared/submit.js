@@ -1,3 +1,4 @@
+/* @pipeline @docs — the written registration that stakes a referral: a dated document and a reference, whichever way it is then delivered */
 /* ============================================================================================
    Submission (shared lib, unit A7) — turn a lead into the WRITTEN REGISTRATION the operator delivers to the
    processing partner, up front, to stake the referral claim (see docs/OPEN-PROCESSING-HUB.md). The residual is only
@@ -21,20 +22,27 @@
   var CHANNELS = { email: "email", portal: "portal", form: "form" };
   var DEFAULT_CHANNEL = "email";
 
+  /* @pipeline @error — a refusal, with the field it is about */
   function SubmitError(message, path) { this.name = "SubmitError"; this.message = message; this.path = path; this.code = "SUBMIT_REFUSED"; }
   SubmitError.prototype = Object.create(Error.prototype);
 
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @validate — text with something in it */
   function nonEmpty(v) { return isStr(v) && v.trim().length > 0; }
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @render @money — whole cents as dollars */
   function money(cents) { return isInt(cents) ? "$" + (cents / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : "$0.00"; }
+  /* @render — the day out of a full timestamp */
   function dateOnly(iso) { return isStr(iso) && iso.length >= 10 ? iso.slice(0, 10) : iso; }
-  /* a short, stable, non-sensitive token from a string: UPPER alnum, hyphen-separated words, capped. */
+  /* @pipeline @parse — a short, stable, non-sensitive token from a string: UPPER alnum, hyphen-separated words, capped. */
   function slug(s, cap) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, cap || 18); }
 
+  /* @pipeline — how it will be delivered; an unknown way falls back to the default */
   function normalizeChannel(c) { return (isStr(c) && CHANNELS[c.toLowerCase().trim()]) || DEFAULT_CHANNEL; }
 
-  /* a reference the operator and partner can both quote for this registration: PARTNER-MERCHANT-YYYYMMDD.
+  /* @pipeline — a reference the operator and partner can both quote for this registration: PARTNER-MERCHANT-YYYYMMDD.
      Deterministic from the same inputs so it's reproducible; opts.ref overrides it entirely. */
   function makeRef(lead, dateStr) {
     var p = slug(lead.referralPartner && lead.referralPartner.name, 10);
@@ -43,7 +51,7 @@
     return [p, m, d].filter(Boolean).join("-");
   }
 
-  /* what a lead needs before it can be registered. STRICT: we won't send the partner an unusable registration. */
+  /* @pipeline @validate — what a lead needs before it can be registered. STRICT: we won't send the partner an unusable registration. */
   function registrableProblem(lead) {
     if (!lead || typeof lead !== "object") return ["a lead is required", "lead"];
     if (!lead.referralPartner || !nonEmpty(lead.referralPartner.name)) return ["no referral partner to attribute the registration to", "referralPartner"];
@@ -55,7 +63,7 @@
     return null;
   }
 
-  /* the written registration itself — the light, dated, attributed text. Carries ONLY the referral fields; it must
+  /* @pipeline @docs — the written registration itself — the light, dated, attributed text. Carries ONLY the referral fields; it must
      never echo sensitive underwriting data even if a caller smuggled some onto the lead. */
   function renderDocument(lead, channel, ref, dateStr) {
     var b = lead.business, v = lead.volume, partner = lead.referralPartner.name;
@@ -84,7 +92,7 @@
     return lines.filter(function (l) { return l !== null; }).join("\n");
   }
 
-  /* @buildRegistration — STRICT. lead -> { channel, ref, submittedAt, document, filename }. Does NOT mutate the lead
+  /* @pipeline — STRICT. lead -> { channel, ref, submittedAt, document, filename }. Does NOT mutate the lead
      and does NOT stamp it (the caller stakes the claim with HubLead.markSubmitted using these fields) and does
      NOT deliver (that is deliver(), the per-deployment seam). opts: { channel, ref, at (ISO, default now) }. */
   function buildRegistration(lead, opts) {
@@ -103,7 +111,7 @@
     };
   }
 
-  /* @deliver — the explicit, per-deployment seam. It does NOT send anything on its own (we have no partner endpoint
+  /* @pipeline @office — the explicit, per-deployment seam. It does NOT send anything on its own (we have no partner endpoint
      or mailbox in a pure library). It returns what the host needs to perform the real delivery, so the delivery code
      is one obvious place to wire — never hidden inside the pipeline. Wire a real email/portal/print adapter here. */
   function deliver(registration, adapter) {

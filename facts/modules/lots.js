@@ -79,6 +79,7 @@ function blank(lotId, at) { return { lotId: lotId, lotNo: '', title: '', descrip
    lot.withdraw / lot.restore (latest of the two wins), never by a lot.set, so a late edit cannot bring a lot back by accident. */
 const INC = {
   init: function () { return { byId: new Map(), order: [] }; },
+  /* @fact @fold @auction — one fact onto the lots: set field by field, withdraw, restore; nothing is ever removed */
   step: function (s, e) {
     const p = e.payload || {};
     let x = s.byId.get(p.lotId);

@@ -1,4 +1,4 @@
-/* @proof @auction @book — the shared merchant book (pack: auction, unit A8): the proofs. Pure Node, no browser.
+/* @proof @auction @crm — the shared merchant book (pack: auction, unit A8): the proofs. Pure Node, no browser.
    The library is packs/shared/book.js: one localStorage-backed source of truth that the CRM writes and the pipeline
    + reconciliation read. Storage is injectable, so these run without a browser.
 

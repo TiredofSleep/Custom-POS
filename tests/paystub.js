@@ -1,3 +1,4 @@
+/* @proof @payroll @employee — the worker's portal splits clocked hours into regular and overtime, shows the overtime premium, and adds up to the estimated gross */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

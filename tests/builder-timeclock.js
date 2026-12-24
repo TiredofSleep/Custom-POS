@@ -1,3 +1,4 @@
+/* @proof @builder @timeclock — staff with PINs, a clock-in message, specials and a time clock station set in the builder all reach the downloaded POS, which runs in preview */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

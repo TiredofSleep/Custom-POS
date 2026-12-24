@@ -1,3 +1,4 @@
+/* @proof @storage @mirror — a corrupt saved shop is rebuilt from per-collection mirrors and never opens empty; a corrupt mirror is harmless and the next save repairs it */
 // Stage B3 (per-collection mirror + self-heal): a station must survive a torn/corrupt localStorage write
 // without opening on an EMPTY shop — the single worst failure in the Ozark history (a fresh shell that
 // full-pulls looks wiped; a corrupt blob that reads as {} looks the same and is worse). Each save mirrors

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @invariant @audit — read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy */
 /*
   customPOS — check-invariants: read-only, machine-checked rules over a POS database.
   =================================================================================
@@ -20,6 +21,7 @@
 'use strict';
 const ORDER_STATUS = new Set(['INPROGRESS','READY','PAID','CLOSED','REFUNDED']);
 
+/* @invariant @audit — every record that breaks a structural rule; it checks what goes INTO the money math and never recomputes a total */
 function checkInvariants(db){
   db = db || {};
   if (db.db && !db.records) db = db.db;                 // unwrap an {rev, db:{...}} / {db, rev} envelope

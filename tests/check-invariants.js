@@ -1,3 +1,4 @@
+/* @proof @invariant @audit — the read-only audit catches duplicate orders, bad quantities, prices and tenders, limbo statuses and id-less tombstones, but allows a shared phone */
 // Stage D2 (check-invariants): a read-only, machine-checked pass over the DB that catches faults a screen
 // never shows — a duplicate order id, an order in limbo, a line/tender whose value would break the money math.
 // It checks the INPUTS to the money math but never re-derives a total (money math lives only in the app), and

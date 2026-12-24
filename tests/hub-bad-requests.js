@@ -1,3 +1,4 @@
+/* @proof @hub @error — a malformed address gets a refusal and never kills the hub, and a path into a sibling folder is refused with its file never served */
 // hub.js has no login of its own, so one bad GET must never stop the hub: a malformed % escape or a NUL byte in a path used to
 // throw inside the request handler and kill the process (every register's sync with it). A path that walks up into a SIBLING
 // folder whose name merely starts like the hub's own (app -> appx) slipped past the old startsWith check and was served.

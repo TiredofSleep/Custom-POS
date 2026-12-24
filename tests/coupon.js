@@ -1,3 +1,4 @@
+/* @proof @price @tax — a coupon takes a percentage or flat amount off with tax recomputed on what is left; an unknown code changes nothing and clearing restores the price */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

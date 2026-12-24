@@ -1,3 +1,4 @@
+/* @proof @floor @report — a table's turn runs from seated to cleared; the floor then counts it with its length and covers, and the table is empty again */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

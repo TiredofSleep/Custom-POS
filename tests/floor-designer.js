@@ -1,3 +1,4 @@
+/* @proof @builder @floor — tables added, edited and dragged on the builder's canvas are saved into the flow with their seats, section and position */
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

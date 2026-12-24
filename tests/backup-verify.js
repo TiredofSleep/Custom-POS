@@ -1,3 +1,4 @@
+/* @proof @backup @invariant — a backup is restored and counted: half the customers gone, stale or undecryptable all fail, and one never verified reads as unknown, not good */
 // Stage E2 (backup-verify): a backup nobody has restored is a hope, not a safeguard. This decrypts the newest
 // artifact, restores it, counts it against the live shop, runs the invariants against the restored copy, and
 // publishes the result WITH its age. ok:null means never run (deliberately not true); a stale verify reads as

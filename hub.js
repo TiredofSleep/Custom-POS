@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @hub @sync — the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network */
 /*
   customPOS — the hub (optional multi-device sync server)
   ======================================================
@@ -33,7 +34,9 @@ const ROOT = __dirname;
 const DATA = process.env.DATA || path.join(ROOT, 'hub-data', 'db.json');
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdown', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
 
+/* @hub @storage — the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub */
 function load(){ try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { return { records:[], seq:0, customers:[] }; } }
+/* @hub @storage — write the whole shared data to disk; a failed write is swallowed, the devices still hold their copies */
 function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); fs.writeFileSync(DATA, JSON.stringify(db)); } catch (e) {} }
 
 /* ===== SYNC CONTRACT v1 — generalized from the Ozark reference (docs/PHASE-2-SUBSTRATE.md, Stage A) =====
@@ -50,9 +53,12 @@ function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); f
       never physically dropped — that is what makes a delete propagate instead of resurrecting on the next pull.
    3. (next unit — Stage A3) orders only ADVANCE: the one-way status law, enforced on the hub too. */
 const HLC_SCALE = 1e15;
+/* @clock @merge — put an old millisecond stamp and a hybrid stamp on one number line, so they can be compared */
 function stampScale(t){ t = +t || 0; return t < HLC_SCALE ? t * 1000 : t; }   // bare-ms -> hybrid magnitude
+/* @clock @merge — the ONLY winner-picker between two versions of a record; a tie goes to the newcomer */
 function stampNewer(a, b){ return stampScale(a) >= stampScale(b); }           // ties -> the newcomer (a)
 let _hlc = 0;
+/* @clock — a stamp that never goes backward, even when the computer's clock does */
 function hlcNow(){ _hlc = Math.max(Date.now() * 1000, _hlc + 1); return _hlc; }  // monotonic; survives a wall-clock step-back
 
 // Law 3 — orders only ADVANCE. An order's lifecycle runs one way; a backward status is never legitimate, so
@@ -61,13 +67,13 @@ function hlcNow(){ _hlc = Math.max(Date.now() * 1000, _hlc + 1); return _hlc; } 
 // already known. Records with no ranked status (customers, drafts) are untouched.
 const ORDER_RANK = { INPROGRESS:1, READY:2, PAID:3, CLOSED:4, REFUNDED:5 };
 
-// Stage B — DELTA SYNC. The hub owns a monotonic `rev`; every record that actually changes in a push is
+// @delta — Stage B — DELTA SYNC. The hub owns a monotonic `rev`; every record that actually changes in a push is
 // stamped `_rev = <this push's rev>`, so a device can pull only what moved since the rev it last held
 // (Ozark: 229KB -> 5KB a sync). `bare` compares content ignoring `_rev`, so an idempotent re-push doesn't
 // churn the rev or re-broadcast the whole database.
 const bare = o => { if (!o) return ''; const { _rev, ...rest } = o; return JSON.stringify(rest); };
 
-// upsert incoming into a COPY of the base keyed by `key`; the base is authoritative for what's present
+// @merge @invariant — upsert incoming into a COPY of the base keyed by `key`; the base is authoritative for what's present
 // (absence never deletes); a record — real or tombstone — replaces only when stampNewer says so. When
 // `advanceOnly` is set, a winning record's status can never fall below the status the base already held.
 // `ctx` carries this push's rev and gets `changed` set when a real add/change lands (so it gets stamped).
@@ -85,6 +91,7 @@ function mergeArr(base, incoming, key, advanceOnly, ctx){
   });
   return [...by.values()];
 }
+/* @merge @hub — fold one device's push into the store; the revision moves only when something really changed */
 function merge(store, incoming){
   if (!incoming) return store;
   const ctx = { rev: (store.rev || 0) + 1, changed: false };
@@ -94,7 +101,7 @@ function merge(store, incoming){
   if (ctx.changed) store.rev = ctx.rev;
   return store;
 }
-// only what changed after revision `since` — what a device pulls each tick instead of the whole DB
+// @delta @hub — only what changed after revision `since` — what a device pulls each tick instead of the whole DB
 function deltaSince(store, since){
   since = +since || 0;
   return { records:   (store.records   || []).filter(r => (r._rev || 0) > since),
@@ -111,8 +118,11 @@ function deltaSince(store, since){
 const DATA_DIR = path.dirname(DATA);
 const LOG = path.join(DATA_DIR, 'delta-log.jsonl');
 const CHECKPOINT_EVERY = Number(process.env.CHECKPOINT_EVERY || 50);
+/* @hub @archive — where the full copy for one revision is kept */
 function ckptPath(rev){ return path.join(DATA_DIR, 'checkpoint-' + rev + '.json'); }
+/* @hub @log — add one revision's exact changes to the permanent log */
 function appendLog(rev, delta){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.appendFileSync(LOG, JSON.stringify({ rev, ts: Date.now(), delta }) + '\n'); }catch(e){} }
+/* @hub @archive — save a full copy, so a rebuild need not replay from the first revision */
 function writeCheckpoint(store){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.writeFileSync(ckptPath(store.rev || 0), JSON.stringify(store)); }catch(e){} }
 /* C1 — SHAPE GUARD at the door. An incoming record can arrive missing a required array (a truncated push, an
    old client, a hand-rolled integration): later `r.lines.map(...)` then throws and a screen dies. Fill it HERE,
@@ -122,6 +132,7 @@ function writeCheckpoint(store){ try{ fs.mkdirSync(DATA_DIR, { recursive:true })
    "repairing" thousands of records into place. */
 const REQUIRED_ARRAYS = { records: ['lines'] };   // a record must carry its line-items array
 const SHAPE_REPAIR_CAP = 500;
+/* @hub @validate — fill in a missing list on the way in (never inside the merge); refuses the whole push when hundreds need it */
 function shapeGuard(incoming){
   if (!incoming || typeof incoming !== 'object') return incoming;
   let repaired = 0; const notes = [];
@@ -142,6 +153,7 @@ function shapeGuard(incoming){
    a delete stamped ahead of now would outrank a real record and erase it — so a future tombstone is DROPPED,
    not clamped; the source still holds it and re-offers it once the clock is honest. */
 const HONEST_SKEW = Number(process.env.CLOCK_SKEW_MS || 5*60*1000) * 1000;   // allowed future skew, hybrid scale
+/* @hub @clock @validate — pull a stamp from the future back to now, and drop a future-dated delete, which would outrank real work */
 function stampSanitize(incoming, now){
   if (!incoming || typeof incoming !== 'object') return incoming;
   now = now || Date.now() * 1000;                    // hybrid scale (ms*1000), same number line as `upd`
@@ -169,6 +181,7 @@ function stampSanitize(incoming, now){
 const crypto = require('crypto');
 const BLOB_DIR = path.join(DATA_DIR, 'blobs');
 const DATA_IMG = /^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/;
+/* @hub @media — keep one inline picture as a file named by its content, and return the short reference; the same picture is stored once */
 function blobStore(dataUri){
   const m = DATA_IMG.exec(dataUri); if (!m) return null;
   const buf = Buffer.from(m[2].replace(/\s+/g,''), 'base64');
@@ -178,6 +191,7 @@ function blobStore(dataUri){
   try { fs.mkdirSync(BLOB_DIR, { recursive:true }); if (!fs.existsSync(file)) fs.writeFileSync(file, buf); } catch (e) {}
   return 'cpblob:' + hash + '.' + ext;                 // content-addressed: identical bytes -> identical ref -> one file
 }
+/* @hub @media — swap every inline picture anywhere inside a record for its reference */
 function walkBlobs(node, count){
   if (Array.isArray(node)){
     for (let i=0;i<node.length;i++){ const v=node[i];
@@ -189,6 +203,7 @@ function walkBlobs(node, count){
       else if (v && typeof v==='object') walkBlobs(v, count); }
   }
 }
+/* @hub @media @validate — keep pictures out of the shared data, which every device downloads */
 function blobGuard(incoming){
   if (!incoming || typeof incoming !== 'object') return incoming;
   let n=0; const c=()=>n++;
@@ -197,7 +212,7 @@ function blobGuard(incoming){
   return incoming;
 }
 
-// merge + record durably. The server calls this; `merge` stays pure so tests can drive it without side effects.
+// @hub @merge — merge + record durably. The server calls this; `merge` stays pure so tests can drive it without side effects.
 function commit(store, incoming){
   incoming = shapeGuard(incoming);          // repair shape at the door, before the merge ever sees it
   incoming = stampSanitize(incoming);       // clamp future stamps / drop future tombstones, also at the door
@@ -219,10 +234,12 @@ function commit(store, incoming){
    a fingerprint that means one thing on the station and another on the hub would report drift where there is
    none (or hide it); tests/mirror-fingerprint.js extracts both copies and fails if they differ by one byte. */
 /*<<FP>>*/
+/* @mirror @sync — a small fast hash; this block is byte-for-byte the same in the register and the hub */
 function fpHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt(i))>>>0;}return h;}
+/* @mirror @sync — one short value for a whole collection, the same whatever order it is in */
 function fingerprint(list,key){var a=(list||[]).map(function(r){return String(r&&r[key])+':'+fpHash(JSON.stringify(r));});a.sort();return{n:a.length,hash:fpHash(a.join('|'))};}
 /*<</FP>>*/
-// compare a station's fingerprints to the hub's; return the names of the collections that disagree
+// @mirror @hub — compare a station's fingerprints to the hub's; return the names of the collections that disagree
 function verifyFingerprints(store, fps){
   const mine = { records: fingerprint(store.records, 'id'), customers: fingerprint(store.customers, 'phone') };
   const disagree = [];
@@ -232,9 +249,10 @@ function verifyFingerprints(store, fps){
 
 let DB = load();
 
+/* @hub — let a page served from anywhere talk to this hub */
 function cors(res){ res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS'); }
 
-// every request goes through handle(); a throw inside one (a malformed escape, a NUL in a path) is answered 400 by the server below,
+// @hub @error — every request goes through handle(); a throw inside one (a malformed escape, a NUL in a path) is answered 400 by the server below,
 // never a dead hub — hub.js on its own has no login, so one bad GET must not stop every register's sync
 function handle(req, res) {
   const url = req.url.split('?')[0];

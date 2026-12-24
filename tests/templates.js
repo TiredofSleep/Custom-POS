@@ -1,3 +1,4 @@
+/* @proof @template @startup — every starter template in the builder boots through the engine with no console error, including while an item is tapped on its first register */
 // Boots EVERY builder template through the engine and asserts zero console errors — the guarantee that a
 // non-technical owner who picks any starter template gets a valid, working POS.
 const { chromium } = require('playwright-core');

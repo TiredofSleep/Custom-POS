@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @card @money — the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here */
 'use strict';
 /*
  * customPOS Payments Service — a standalone, drop-in card-processing microservice
@@ -45,9 +46,13 @@ const TERM = {
 };
 
 /* ---------- helpers ---------- */
+/* @card — the processor's address: the test system unless the environment says prod */
 function gwHost(){ return CP.env === 'prod' ? CP.site + '.cardconnect.com' : CP.site + '-uat.cardconnect.com'; }
+/* @card @permission — the processor login, built from the server's environment and never sent to a till */
 function authHeader(){ return 'Basic ' + Buffer.from(CP.user + ':' + CP.pass).toString('base64'); }
+/* @card @money — whole cents as the dollar text the processor wants */
 function dollars(cents){ return (Math.round(cents) / 100).toFixed(2); }   // gateway wants a dollar STRING
+/* @card @parse — one answer shape whatever the processor; anything but a clear approval is declined or an error, never approved */
 function normalize(kind, j, amountCents){
   // one shape for every processor: the POS never parses processor-specific fields
   if (!j) return { status:'error', message:'no response from processor' };
@@ -63,6 +68,7 @@ function normalize(kind, j, amountCents){
     message: j.resptext || ''
   };
 }
+/* @card — one call to the processor; it always resolves, so a timeout or a dead line comes back as an error the till can show */
 function httpsJson(method, host, path, headers, body){
   return new Promise((resolve) => {
     const data = body ? JSON.stringify(body) : null;
@@ -137,9 +143,13 @@ const sim = {
 const ADAPTER = PROVIDER === 'cardconnect' ? cardconnect : sim;
 
 /* ---------- HTTP server ---------- */
+/* @card — let a till's page call this service from its own address */
 function cors(res){ res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS'); }
+/* @card — one JSON answer with its status code */
 function send(res, code, obj){ res.statusCode=code; res.setHeader('Content-Type','application/json'); res.end(JSON.stringify(obj)); }
+/* @card @permission — does this caller carry the shared key; with no key set on the server, everyone does */
 function authed(req){ if (!KEY) return true; const h=req.headers['authorization']||''; return h === 'Bearer '+KEY; }
+/* @card @parse — a request's JSON; one over a megabyte is cut off, an unreadable one is empty */
 function readBody(req){ return new Promise((resolve)=>{ let b=''; req.on('data',d=>{ b+=d; if(b.length>1e6) req.destroy(); }); req.on('end',()=>{ let j={}; try{ j=JSON.parse(b||'{}'); }catch(_){} resolve(j); }); }); }
 
 const server = http.createServer(async (req, res) => {

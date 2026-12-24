@@ -68,7 +68,7 @@ function staffNow(master, staged) {
    the tablet's order, not the order made, so it is never told as outranked — as at the shop */
 function outrankedTell(e, staff, bundle) { return (bundle && bundle.lost > 0) ? null : AGG.outrankedAlert(memo.facts, e, staff); }
 
-/* the shop's list of facts its hub PIN-checks decides which of these need a pass, so the two can never disagree */
+/* @fact @permission — the shop's list of facts its hub PIN-checks decides which of these need a pass, so the two can never disagree */
 const pinned = function (t) { return S.PIN_CHECKED.indexOf(t) >= 0; };
 const STAFF = defineModule({
   name: 'staff', version: 3, layer: 'core',

@@ -1,3 +1,4 @@
+/* @proof @inventory @report — selling down flags low, then out of stock with the tile disabled; receiving, waste and a recount correct the count and are logged */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

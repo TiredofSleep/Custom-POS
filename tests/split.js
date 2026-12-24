@@ -1,3 +1,4 @@
+/* @proof @money @card — a check split evenly takes cash and card shares in turn, and the last share brings the balance to exactly zero */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

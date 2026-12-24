@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @auction @website @feed — one auctioneer's own demo site: lists lots for bidders and search engines and produces the feed that shared search reads -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -123,8 +124,11 @@ var LOTS = [
   { lotNo:"104", title:"Set of 6 Pressed-Back Chairs", description:"Oak, matched set, sturdy.", photos:[], currentBidCents:9000, currency:"USD", closeAt:"2026-12-21T18:00:00Z", status:"sold", bidUrl:"https://ridgeline.example/lot/104", category:"furniture", upd:38 }
 ];
 
+/* @feed @screen @auction — short lookup of a page element by id */
 var $ = function(id){ return document.getElementById(id); };
+/* @render @auction — escapes text for page content; quotes are left as they are, so it is weaker inside an attribute */
 var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+/* @feed @money @render — shows a bid in the lot's own currency, falling back to a plain dollar form if the currency code is not known */
 function money(cents, currency){
   try { return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format((cents||0)/100); }
   catch(e){ return "$" + ((cents||0)/100).toFixed(2); }
@@ -138,6 +142,7 @@ $("siteSub").textContent = FEED.lots.length + " lots \u00b7 publishing the Open 
 $("wellknown").textContent = SITE.url + "/.well-known/custompos-auction.json";
 
 /* --- bidder-facing listing, with schema.org JSON-LD injected per lot (free Google indexing) --- */
+/* @feed @website @seo @auction — the bidder's lot list, adding search-engine data for each lot; closed lots stay listed; meant to run once per load */
 function renderBrowse(){
   var b = $("browse"); b.innerHTML = "";
   FEED.lots.forEach(function(l){
@@ -161,10 +166,12 @@ function renderBrowse(){
 }
 
 /* --- the feed view: the exact JSON to serve at the well-known path --- */
+/* @feed @render — shows the exact JSON the auctioneer would serve at the well-known address */
 function renderFeed(){
   $("feedJson").textContent = JSON.stringify(FEED, null, 2);
 }
 
+/* @feed @nav @auction — switches between the lots, feed and search-page tabs; related auctions show only with the lots */
 function show(which){
   ["browse","feed","seo"].forEach(function(id){ $(id).hidden = id !== which; });
   $("related").hidden = which !== "browse";
@@ -180,7 +187,9 @@ $("tabSeo").addEventListener("click", function(){ show("seo"); });
    The directory ENRICHES, never load-bearing: seed from the built-in sample (works offline / from file://), and
    upgrade in place only if a published directory.json is reachable. A hub outage never breaks this page or its links. */
 var DIR = HubDirectory.SAMPLE_DIRECTORY;
+/* @feed @auction @seo — nearby and similar sites from the shared directory, a few at most; works from the built-in copy when the network one is unreachable */
 function relatedList(){ return HubDirectory.relatedTo(DIR, SITE.url, { category: "estate", limit: 6 }); }
+/* @feed @website @seo @render — draws the related-auctions links; runs again if a published directory arrives after the page opens */
 function renderRelated(){
   var related = relatedList();
   window.__related = related;
@@ -190,11 +199,13 @@ function renderRelated(){
 /* --- the static, Google-indexable site generated from this catalog (sitegen.js), cross-links baked in --- */
 var STATIC = HubSiteGen.generate(FEED, { baseUrl: SITE.url, now: FEED.generated, related: relatedList() });
 window.__seo = STATIC;
+/* @feed @media @website — saves one of the generated site files from the browser, with no server involved */
 function dl(name, text, type){
   var blob = new Blob([text], { type: type || "text/plain" });
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
 }
+/* @feed @seo @website @render — previews the generated static site: page counts, the first lot's page and the sitemap; sold lots keep permanent pages */
 function renderSeo(){
   var lotFile = HubSiteGen.lotPath(FEED.lots[0].lotNo);
   $("seoReport").textContent = STATIC.report.pages + " pages \u00b7 " + STATIC.report.lots +

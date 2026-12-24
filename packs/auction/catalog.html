@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @auction @catalog @sync — clerk auction lots on many workstations through one hub, then export one HiBid upload and a photo checklist; works alone too -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -133,26 +134,37 @@
 <script>
 "use strict";
 var HB = window.HubHiBid;
+/* @screen @auction — short lookup of a page element by id */
 var $ = function(id){ return document.getElementById(id); };
 var LS = "custompos_auction_lots";
+/* @identity @auction — random id for a new lot, separate from its lot number so two clerks using the same number stay two lots */
 var uid = function(){ return "x" + Math.random().toString(36).slice(2,9); };
+/* @search @auction — strips case and punctuation so lot numbers match on import; also shapes the sale name into a file name */
 function norm(s){ return String(s==null?"":s).toLowerCase().replace(/[^a-z0-9]/g,""); }
+/* @render @auction — escapes text, quotes included, before it goes into the page */
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
 /* ---- the same monotonic hybrid clock + comparison the POS hub uses (hub.js / pos.html) ---- */
 var _hlc = 0;
+/* @clock @merge — edit stamp that always moves forward on this station even if the computer clock jumps back; same scheme as the POS hub */
 function hlcNow(){ _hlc = Math.max(Date.now()*1000, _hlc+1); return _hlc; }
+/* @clock @merge — lifts old millisecond stamps to the newer microsecond scale so both kinds compare fairly */
 function stampScale(t){ t = +t||0; return t < 1e15 ? t*1000 : t; }
+/* @clock @merge — decides whether an incoming lot replaces ours; a tie goes to the incoming copy */
 function stampNewer(a,b){ return stampScale(a) >= stampScale(b); }
 
 /* ---- state: each lot is a hub RECORD (id + upd + type:'lot'), so it rides the hub's records collection ---- */
 var state = { lots: [] };
+/* @storage @auction — restores this browser's saved lots at start; unreadable data is ignored and the page opens empty */
 function loadLocal(){ try{ var d = JSON.parse(localStorage.getItem(LS)||"null"); if(d && Array.isArray(d.lots)) state = d; }catch(e){} }
+/* @storage @auction — keeps the lots in this browser after each change; a full or blocked store fails silently */
 function saveLocal(){ try{ localStorage.setItem(LS, JSON.stringify(state)); }catch(e){} }
+/* @auction @merge — makes a lot shaped as a hub record, with its own id and a fresh edit stamp, so it can ride the shared records list */
 function newLot(d){ d = d||{}; return { id:"lot:"+uid(), type:"lot", lines:[], upd:hlcNow(),
   lotNo:d.lotNo||"", title:d.title||"", description:d.description||"", category:d.category||"", qty:(d.qty!=null?d.qty:1),
   startBid:(d.startBid!=null?d.startBid:""), estLow:(d.estLow!=null?d.estLow:""), estHigh:(d.estHigh!=null?d.estHigh:""),
   reserve:(d.reserve!=null?d.reserve:""), consignor:d.consignor||"" }; }
+/* @auction @feed — the lot without ids, stamps or blanks, the form the export and checking library expects */
 function lotFieldsOnly(r){ var o={}; HB.FIELD_KEYS.forEach(function(k){ var v=r[k]; if(v!=null && v!=="") o[k]=v; }); return o; }
 
 /* ================= HUB SYNC (optional; the POS hub protocol: POST/GET /api/db, merge by id) ================= */
@@ -193,6 +205,7 @@ var sync = {
     }
   }
 };
+/* @sync @render — the connection light: standalone, synced, live shared, or hub unreachable; the shared engine's state wins over plain hub sync */
 function status(){
   var dot = $("syncDot"), lab = $("syncLabel");
   if(FACTS.on || FACTS.lastErr){
@@ -205,6 +218,7 @@ function status(){
   else { dot.className = "dot on"; lab.textContent = "synced"; }
 }
 var pushTimer = null;
+/* @sync @storage — saves here at once and sends to the plain hub after a short pause in typing; only saves when no hub is connected */
 function schedulePush(){ saveLocal(); if(!sync.on) return; if(pushTimer) clearTimeout(pushTimer); pushTimer = setTimeout(function(){ sync.push(); }, 400); }
 
 /* ================= FACTS MODE (v2): the shared catalog as facts (facts/modules/lots.js) =================
@@ -213,9 +227,12 @@ function schedulePush(){ saveLocal(); if(!sync.on) return; if(pushTimer) clearTi
    is shown, never merged. Edits record a lot.set (field by field; dollars → whole cents); removing records a lot.withdraw.
    The catalog is read back from the fold. v1 (no key) is untouched: the free, single-workstation / plain-hub path. */
 var FMONEY = { startBid:"startBidCents", estLow:"estLowCents", estHigh:"estHighCents", reserve:"reserveCents" };
+/* @money @validate — dollars to whole cents, or null for a negative or unreadable amount so the caller leaves it out */
 function toCents(v){ v = Number(v); return (Number.isFinite(v) && v >= 0) ? Math.round(v*100) : null; }
+/* @money @render — whole cents back to dollars for the lot table; zero shows as blank */
 function centsToDollars(c){ c = Number(c)||0; return c ? c/100 : ""; }
 /* a valid facts `set` from a lot's on-screen fields — anything the module would refuse is simply left out (never thrown) */
+/* @fact @validate @auction — turns a lot's typed fields into a change the engine accepts; blank money and titles are left out, so clearing them records nothing */
 function factSet(lot, keys){
   var set = {};
   keys.forEach(function(k){
@@ -228,7 +245,9 @@ function factSet(lot, keys){
   return set;
 }
 var FACTS = { on:false, lastErr:false, F:null, st:null, remote:null, timer:null, dirty:{}, dtimer:{} };
+/* @fact @hub — whether shared mode is asked for: it needs a hub address, a station name and a station key, else the plain path is used */
 FACTS.wanted = function(){ return !!(sync.url() && $("stationName").value.trim() && $("stationToken").value.trim()); };
+/* @fact @hub @startup — loads the facts engine from the hub's own address once; rejects if the hub is down or does not carry it */
 FACTS.loadBundle = function(url){ return new Promise(function(res, rej){
   if(globalThis.CustomPOSFacts) return res(globalThis.CustomPOSFacts);
   var s = document.createElement("script"); s.src = url.replace(/\/$/,"") + "/facts.bundle.js";
@@ -236,6 +255,7 @@ FACTS.loadBundle = function(url){ return new Promise(function(res, rej){
   s.onerror = function(){ rej(new Error("could not load the engine from the hub")); };
   document.head.appendChild(s);
 }); };
+/* @fact @sync @station — starts shared mode: stops plain sync, opens this station's store, attaches the hub and pulls on a timer; failure shows unreachable */
 FACTS.start = async function(){
   if(this.timer){ clearInterval(this.timer); this.timer = null; }
   if(this.st){ try{ this.st.close(); }catch(e){} this.st = null; }
@@ -252,10 +272,15 @@ FACTS.start = async function(){
   }catch(e){ this.on = false; this.lastErr = true; }
   status();
 };
+/* @fact @sync — stops the shared-mode timer and closes this station's store; called on page exit and when switching to plain sync */
 FACTS.stop = function(){ if(this.timer){ clearInterval(this.timer); this.timer = null; } if(this.st){ try{ this.st.close(); }catch(e){} } this.st = null; this.on = false; };
+/* @fact @sync @delta — sends what is owed, then pulls and redraws, so lots entered while the hub was down go out by themselves */
 FACTS.pull = async function(){ if(!this.on) return; try{ var r = await this.F.sync.homeAsync(this.st, this.remote); this.lastErr = !r.pull.ok; if(this.on) this.render(); }catch(e){ this.lastErr = true; } status(); };   // send what is owed, then pull: a lot entered while the hub was down goes by itself
+/* @fact @error — writes one lot change to this station's log; a refusal is swallowed and only turns the connection light red */
 FACTS.record = function(type, p){ try{ this.st.record(type, p.lotId, p, { actor:null }); return true; }catch(e){ this.lastErr = true; return false; } };
+/* @fact @auction — records every filled field of a lot at once, for a new or imported lot */
 FACTS.pushLot = function(lot){ var set = factSet(lot, COLS.map(function(c){ return c.k; })); this.record("lot.set", { lotId:lot.id, set:set }); };
+/* @fact @sync @auction — records only the fields changed, after a short pause, so two clerks editing different fields of a lot both keep their work */
 FACTS.pushField = function(lot, key){
   var id = lot.id; (this.dirty[id] = this.dirty[id] || {})[key] = 1;
   var self = this; if(this.dtimer[id]) clearTimeout(this.dtimer[id]);
@@ -264,7 +289,9 @@ FACTS.pushField = function(lot, key){
     var set = factSet(lot, keys); if(Object.keys(set).length) self.record("lot.set", { lotId:id, set:set }); self.pull();
   }, 500);
 };
+/* @fact @auction — records a removal that reaches every station; the lot stays in history and can be restored */
 FACTS.withdraw = function(lot){ this.record("lot.withdraw", { lotId:lot.id }); this.pull(); };
+/* @fact @fold @render — rebuilds the lot table from the shared log and shows lot-number clashes; waits if someone is typing in the table */
 FACTS.render = function(){
   var ae = document.activeElement;
   if(ae && ae.closest && ae.closest("#lotsBody")) return;   // don't clobber an input being typed in; the next pull re-renders
@@ -286,6 +313,7 @@ var COLS = [
   { k:"qty", t:"num", step:"1" }, { k:"startBid", t:"num", step:"0.01" }, { k:"estLow", t:"num", step:"0.01" },
   { k:"estHigh", t:"num", step:"0.01" }, { k:"reserve", t:"num", step:"0.01" }, { k:"consignor", t:"text" }
 ];
+/* @render @auction @input — draws the editable lot table; each keystroke goes to shared mode or plain sync, and removal is shared only in shared mode */
 function renderLots(){
   var body = $("lotsBody"); body.innerHTML = "";
   state.lots.forEach(function(lot){
@@ -317,7 +345,9 @@ function renderLots(){
 $("addLot").addEventListener("click", function(){ var l = newLot(); state.lots.push(l); saveLocal(); renderLots(); refreshSummary(); if(FACTS.on){ FACTS.pushLot(l); } else { schedulePush(); } });
 
 /* ================= SUMMARY / VALIDATION ================= */
+/* @auction @feed — all lots in export form, the one input for checking, the CSV, the photo list and the JSON file */
 function cleanLotsForExport(){ return state.lots.map(lotFieldsOnly); }
+/* @auction @validate @render — refreshes the lot count and the ready-to-export line, then the header preview and the problem list */
 function refreshSummary(){
   $("lotCount").textContent = state.lots.length + (state.lots.length===1?" lot":" lots");
   var v = HB.validateLots(cleanLotsForExport());
@@ -325,10 +355,12 @@ function refreshSummary(){
   else { $("validateLine").innerHTML = '<span style="color:var(--warn)">⚠ ' + v.issues.length + ' thing' + (v.issues.length!==1?"s":"") + ' to fix before upload</span>'; }
   refreshHeaderPreview(); refreshExportNotes();
 }
+/* @auction @render — shows the exact CSV header row the current preset and column names would export */
 function refreshHeaderPreview(){
   var csv = HB.toCSV([], { preset:$("preset").value, columns: colOverrides() });
   $("headerPreview").textContent = csv.split("\n")[0];
 }
+/* @auction @validate @media — lists the first problems to fix before upload and explains how photo files must be named by lot number */
 function refreshExportNotes(){
   var v = HB.validateLots(cleanLotsForExport());
   var html = "";
@@ -340,6 +372,7 @@ function refreshExportNotes(){
 
 /* ================= IMPORT (bring a catalog back in) ================= */
 var impState = { headers:[], mapping:null };
+/* @import @auction @parse — reads a pasted catalog, matches its columns and holds the lots until Add is pressed; can start the matching over */
 function recomputeImport(reset){
   var text = $("impText").value;
   var parsed = HB.parseCSV(text);
@@ -351,6 +384,7 @@ function recomputeImport(reset){
   if(!text.trim()){ $("impReport").textContent = ""; }
   else { $("impReport").innerHTML = '<b>' + res.lots.length + '</b> lot' + (res.lots.length!==1?"s":"") + ' ready · ' + res.report.skipped + ' skipped'; }
 }
+/* @import @render — draws the column-matching dropdowns for a pasted catalog; changing one updates the counts without redrawing the dropdowns */
 function buildImpMaps(){
   var wrap = $("impMaps"); wrap.innerHTML = "";
   if(!impState.headers.length) return;
@@ -365,6 +399,7 @@ function buildImpMaps(){
     lab.appendChild(sel); box.appendChild(lab); wrap.appendChild(box);
   });
 }
+/* @import @auction — re-applies the chosen columns and counts without redrawing the dropdowns, so the open one is not lost */
 function recomputeImportReportOnly(){
   var parsed = HB.parseCSV($("impText").value);
   var res = HB.applyMapping(parsed, impState.mapping);
@@ -395,10 +430,12 @@ $("impApply").addEventListener("click", function(){
 });
 
 /* ================= EXPORT ================= */
+/* @auction @feed — only the export column names the user changed from the preset; a cleared box is ignored and keeps the preset name */
 function colOverrides(){
   var o = {}; HB.LOT_FIELDS.forEach(function(f){ var el = $("col-"+f.key); if(el && el.value.trim()!=="" && el.value !== el.getAttribute("data-preset")) o[f.key] = el.value.trim(); });
   return o;
 }
+/* @auction @render @feed — draws one box per lot field to rename its export column; rebuilding for a new preset drops earlier renames */
 function buildColMaps(){
   var wrap = $("colMaps"); wrap.innerHTML = "";
   var preset = HB.COLUMN_PRESETS[$("preset").value] || {};
@@ -410,7 +447,9 @@ function buildColMaps(){
     lab.appendChild(inp); box.appendChild(lab); wrap.appendChild(box);
   });
 }
+/* @media @auction — saves text as a file from the browser, with no server involved */
 function download(name, text, type){ var b = new Blob([text],{type:type||"text/plain"}); var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+/* @auction @feed — file-name form of the sale name, or a plain default when it is blank */
 function saleSlug(){ return norm($("saleName").value) || "auction"; }
 $("preset").addEventListener("change", function(){ buildColMaps(); refreshHeaderPreview(); });
 $("photoExt").addEventListener("change", refreshExportNotes);

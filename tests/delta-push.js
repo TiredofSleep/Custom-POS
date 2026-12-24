@@ -1,3 +1,4 @@
+/* @proof @sync @delta — ringing an order uploads only that order, and a save with nothing changed sends no request at all */
 // Stage B2 (push only what changed): a station must upload only the records it actually edited, not the whole
 // shop on every save (the Ozark 229KB-per-push lesson, generalized). This watches the actual POST bodies a
 // device sends: ringing the FIRST order uploads one record; a redundant save with nothing changed uploads

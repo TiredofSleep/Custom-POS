@@ -1,3 +1,4 @@
+/* @proof @quote @order — a draft saved as a quote clears the register, loading it back uses the quote up, and it then rings up like any order */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

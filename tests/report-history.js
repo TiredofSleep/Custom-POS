@@ -1,3 +1,4 @@
+/* @proof @report — the day report counts only its own day, never all history; paging back shows yesterday and one tap returns to today */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

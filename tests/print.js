@@ -1,3 +1,4 @@
+/* @proof @print @store — one ticket per order, one tag per piece and one label per bag, every one routed by the order's store and never by the workstation */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

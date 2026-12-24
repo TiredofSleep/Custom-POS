@@ -7,6 +7,9 @@ export const meta = {
   ],
 }
 
+/* @template @builder — an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates */
+/* @template @builder — an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates */
+/* @template @builder — an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates */
 // The engine contract personas must respect (mirrors builder.html TEMPLATES + pos.html MODULES).
 const SPEC = `
 customPOS TEMPLATE SHAPE (each is a plain JSON object):

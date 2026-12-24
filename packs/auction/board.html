@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @office @crm @auction — opt-in form that turns a merchant's sales into a card-volume estimate and a referral; never asks for tax ids or bank details -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -110,12 +111,14 @@
 <script src="../shared/submit.js"></script>
 <script>
 "use strict";
+/* @screen @office — short lookup of a page element by id */
 var $ = function(id){ return document.getElementById(id); };
 /* the referral partner / network operator who earns the residual on accounts boarded through this pipeline.
    Set this to your own operating entity; the open-source library itself stays generic. */
 var PARTNER = "7site, LLC";
 var SEED = [["2026-10-04","18500"],["2026-11-01","21000"],["2026-12-06","17250"]];
 
+/* @input @office — adds a dated-sales line that re-runs the estimate as it is typed; values go in unescaped, so pass only the built-in samples or blanks */
 function addRow(date, amt){
   var tr = document.createElement("tr");
   tr.innerHTML = '<td><input class="d" value="'+(date||"")+'" placeholder="YYYY-MM-DD"></td>' +
@@ -123,18 +126,22 @@ function addRow(date, amt){
   $("salesBody").appendChild(tr);
   tr.querySelectorAll("input").forEach(function(i){ i.addEventListener("input", recompute); });
 }
+/* @parse @money @office — reads the dated sales in whole cents, dropping any line without a date or a readable amount */
 function readSales(){
   return [].slice.call(document.querySelectorAll("#salesBody tr")).map(function(tr){
     return { saleDate: tr.querySelector(".d").value.trim(), grossCents: Math.round(parseFloat(tr.querySelector(".a").value.replace(/[$,]/g,"")) * 100) };
   }).filter(function(s){ return s.saleDate && isFinite(s.grossCents); });
 }
+/* @office @money — card-volume forecast from the typed sales; a blank card share uses a default, and too few sales throws for the caller to show */
 function currentEstimate(){
   var sales = readSales();
   var share = parseFloat($("cardShare").value);
   return HubVolume.estimate(sales, { cardSharePct: isFinite(share) ? share : 85 });
 }
+/* @money @render — shows cents as dollars using the same formatter as the forecast library */
 function money(c){ return HubVolume.formatCents(c); }
 
+/* @office @render — live estimate line with its working; too few sales shows a hint in place of an error */
 function recompute(){
   var f = $("forecast");
   try {
@@ -146,11 +153,13 @@ function recompute(){
   }
 }
 
+/* @office @customer @input — the merchant's contact answers as typed; the referral library decides what is required */
 function business(){
   return { name: $("name").value, contact: $("contact").value, email: $("email").value, phone: $("phone").value,
            location: $("location").value, vertical: $("vertical").value, siteUrl: $("siteUrl").value };
 }
 var lastLead = null, lastReg = null, stakedLead = null;
+/* @office @crm @validate — builds the referral from the form and estimate and shows it; a refusal clears the last one so an old referral cannot be sent */
 function create(){
   $("err").hidden = true; $("out").hidden = true;
   try {
@@ -173,6 +182,7 @@ $("copy").addEventListener("click", function(){ if(!lastLead) return; try{ navig
 $("download").addEventListener("click", function(){ if(!lastLead) return; var b=new Blob([JSON.stringify(lastLead,null,2)],{type:"application/json"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="boarding-referral.json"; document.body.appendChild(a); a.click(); a.remove(); });
 
 /* --- register: build the written registration + stake the dated referral claim --- */
+/* @office @crm — writes the dated registration that stakes the referral claim, making the referral first if needed; the user sends the document themselves */
 function register(){
   $("regErr").hidden = true; $("regOut").hidden = true; $("regStaked").hidden = true; $("regCopied").hidden = true;
   try {

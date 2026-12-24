@@ -1,3 +1,4 @@
+/* @reconcile @money — read the processor's statement and let it alone decide who is verified; reports actual against estimate, and who is missing */
 /* ============================================================================================
    Reconciliation (shared lib, unit A6) — read the processor's monthly RESIDUAL STATEMENT and make `verified`
    REAL. This is the job that closes the loop (docs/OPEN-PROCESSING-HUB.md): a merchant is verified ONLY because the
@@ -22,14 +23,20 @@
   var DAYS_PER_MONTH = 30.4375;
   var BOARDED = { boarded: 1, live: 1 };   /* input statuses that mean "we expect a residual for this account" */
 
+  /* @validate — a whole, finite number */
   function isInt(v) { return typeof v === "number" && isFinite(v) && Math.floor(v) === v; }
+  /* @validate — text */
   function isStr(v) { return typeof v === "string"; }
+  /* @reconcile @parse — the site a web address belongs to, or null */
   function hostOf(url) { try { return new URL(url).host.toLowerCase(); } catch (e) { return null; } }
+  /* @reconcile @clock — a calendar date as a day number, or null */
   function dayNo(s) { var t = Date.parse(s + "T00:00:00Z"); return isNaN(t) ? null : Math.floor(t / 86400000); }
-  /* the match key: a merchant name normalised so "Ridgeline Auction Co." and "ridgeline auction co" collide. */
+  /* @reconcile @parse — the match key: a merchant name normalised so "Ridgeline Auction Co." and "ridgeline auction co" collide. */
   function nameKey(s) { return isStr(s) ? s.toLowerCase().replace(/[.,]/g, "").replace(/\s+/g, " ").trim() : ""; }
+  /* @reconcile @money — whole cents, or null when the statement does not say; never a made-up zero */
   function optCents(v) { return isInt(v) && v >= 0 ? v : null; }
 
+  /* @reconcile @validate — a statement line good enough to act on: a name, whole cents, and a real period */
   function statementOK(s) {
     if (!s || typeof s !== "object") return false;
     if (!nameKey(s.merchantName)) return false;
@@ -38,10 +45,12 @@
     var ps = dayNo(s.periodStart), pe = dayNo(s.periodEnd);
     return ps !== null && pe !== null && pe >= ps;
   }
+  /* @reconcile @validate — a merchant that can be matched: a name, a website field and a forecast */
   function leadOK(l) {
     return l && typeof l === "object" && l.business && isStr(l.business.siteUrl) && nonEmptyName(l)
       && l.volume && isInt(l.volume.monthlyCardVolumeCents) && l.volume.monthlyCardVolumeCents >= 0;
   }
+  /* @reconcile @validate — a merchant with a name left after tidying */
   function nonEmptyName(l) { return l.business && isStr(l.business.name) && nameKey(l.business.name).length > 0; }
 
   /* @reconcile — match leads to statement lines by merchant name, set `verified` strictly from a recent statement,
@@ -116,7 +125,7 @@
     };
   }
 
-  /* @isVerified — the single source of truth for the badge: a statement line, present and recent. Never a
+  /* @reconcile @invariant — the single source of truth for the badge: a statement line, present and recent. Never a
      self-declared flag. Exposed so the feed/discovery layer sets `verified` from exactly the same rule. */
   function isVerified(statement, opts) {
     opts = opts || {};
@@ -126,6 +135,7 @@
     return (asOfDay - dayNo(statement.periodEnd)) <= within;
   }
 
+  /* @validate — text with something in it */
   function nonEmpty(v) { return isStr(v) && v.trim().length > 0; }
 
   var api = { VERSION: VERSION, DAYS_PER_MONTH: DAYS_PER_MONTH, hostOf: hostOf, nameKey: nameKey, reconcile: reconcile, isVerified: isVerified };

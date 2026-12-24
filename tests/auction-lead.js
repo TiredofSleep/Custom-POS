@@ -1,3 +1,4 @@
+/* @proof @auction @pipeline — a referral is refused without a partner, name or volume forecast, never carries SSN, EIN or bank data, and is stamped with a date when submitted */
 /* Boarding lead (pack: auction, unit A4): the proofs. Pure Node, no browser.
    The library is packs/shared/lead.js: assemble a LIGHT referral (business identity + a volume forecast +
    attribution) for the processing partner. The sensitive underwriting data (EIN, SSN, bank) is NOT collected here

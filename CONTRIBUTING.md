@@ -52,7 +52,9 @@ Every change is verified in a real browser with **zero console errors** before i
 - **Keep the engine/module split honest.** A capability is *engine* only if every business needs it; otherwise
   it's a module that lights up on config. The test: *can a business skip this and still ring up and record a
   sale?* If yes, it's optional — gate it behind config, don't force it on everyone.
-- **Update the docs you touched** — `tests/README.md`, the relevant `docs/*.md`, and add a `JOURNAL.md` entry
+- **Label what you add** — one line above each new function and at the top of each new file ([the rule](CODEMAP.md#labels-the-rule-for-new-code)),
+  then `node tools/code-index.js --write`. [CODEMAP.md](CODEMAP.md) is also the quickest way to find where something lives.
+- **Update the docs you touched** — the relevant `docs/*.md`, and add a `JOURNAL.md` entry
   telling the story of the change.
 
 ## Good first contributions

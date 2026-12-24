@@ -1,3 +1,4 @@
+/* @proof @checklist @order — a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

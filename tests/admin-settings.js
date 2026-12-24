@@ -1,3 +1,4 @@
+/* @proof @settings @tax — a tax rate or shop name changed in the Office reaches the live flow and the next order's tax, and both survive a reload with no re-download */
 // Admin/Settings: a shop can change its own tax, tips, name and labor target from the Office — no config edit,
 // no re-download. Saved settings live in DB.settings and OVERLAY the flow at load, so the money math just reads
 // FLOW as before. This proves a tax change from the settings panel actually flows into an order's tax and

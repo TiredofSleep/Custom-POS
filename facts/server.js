@@ -198,6 +198,7 @@ function startHubServer(opts) {
     server.listen(opts.port || 0, opts.host || '127.0.0.1', function () {
       const host = opts.host || '127.0.0.1', port = server.address().port;
       resolve({ url: 'http://' + host + ':' + port, port: port, hub: hub, store: store, server: server,
+        /* @hub @shell — stop answering, and close the database only if this server opened it */
         close: function () { return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
     });
   });

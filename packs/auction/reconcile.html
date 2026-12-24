@@ -97,7 +97,7 @@
 <script src="../shared/office.js"></script>
 <script>
 "use strict";
-/* @reconcile @lookup — an element by its id */
+/* @reconcile @search — an element by its id */
 var $ = function(id){ return document.getElementById(id); };
 /* @reconcile @render — text made safe to put in the page */
 var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
@@ -122,7 +122,7 @@ var DEMO_LEADS = [
 /* the merchants to reconcile are the ONE book the CRM writes (book.js): the office hub's, this browser's own, or the demo when there is neither */
 var LEADS = DEMO_LEADS;
 window.__reconcile = { LEADS: LEADS, live: false, last: null };
-/* @reconcile @book @sync — take the book as it is now, say whose it is, and reconcile again when it changed */
+/* @reconcile @crm @sync — take the book as it is now, say whose it is, and reconcile again when it changed */
 function takeBook(st){
   var live = HubBook.has(), next = live ? HubBook.load() : DEMO_LEADS, bar = $("demobar"), hub = HubBook.hub(), n = next.length;
   bar.style.background = !live ? "" : (hub && (st.mode==="offline"||st.mode==="refused")) ? "#8a4b00" : "#1a5e2a";
@@ -221,7 +221,7 @@ function render(){
   } else { $("missingPanel").style.display="none"; $("missing").innerHTML=""; }
 }
 
-/* @reconcile @verify — the authority the public badge should trust: verified merchants, by site host (statements key by name; the lead
+/* @reconcile — the authority the public badge should trust: verified merchants, by site host (statements key by name; the lead
    carries the site). This is what discovery consults instead of each site's self-declared feed flag. */
 function verifiedSites(){
   var res = window.__reconcile.last; var hosts=[];

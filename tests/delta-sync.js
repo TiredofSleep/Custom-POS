@@ -1,3 +1,4 @@
+/* @proof @hub @delta — the hub stamps each real change with a new revision and serves only what moved since; re-pushing the same data bumps nothing */
 // Pure-Node test for Stage B (delta sync): the hub bumps a rev per changing push, stamps each changed record
 // with it, and serves only what moved since a rev — so a station pulls ~5KB a tick instead of the whole DB.
 // The idempotent-re-push case is the one that mattered most in Ozark (re-broadcasting the whole DB every push).

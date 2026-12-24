@@ -1,3 +1,4 @@
+/* @proof @report — the report buckets sales by hour of day and flags the busiest one */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

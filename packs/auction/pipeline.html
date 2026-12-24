@@ -74,7 +74,7 @@
 <script src="../shared/office.js"></script>
 <script>
 "use strict";
-/* @pipeline @lookup — an element by its id */
+/* @pipeline @search — an element by its id */
 var $ = function(id){ return document.getElementById(id); };
 /* @pipeline @render — text made safe to put in the page */
 var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
@@ -99,7 +99,7 @@ var DEMO = [
 window.DEMO = DEMO;
 
 /* ===== THE BOOK: the one the CRM writes (book.js) — the office hub's, this browser's own, or the demo when there is neither ===== */
-/* @pipeline @book — the referrals to show and whether they are real */
+/* @pipeline @crm — the referrals to show and whether they are real */
 function current(){ var real = HubBook.has(); return { live:real, data: real ? HubBook.load() : DEMO }; }
 
 /* @pipeline @render @sync — the bar at the top: whose book this is and how the hub connection stands */
@@ -109,7 +109,7 @@ function renderBar(live, n, st){
   bar.innerHTML = !live ? "DEMO <span>— example deal flow, not real merchants. Shows the pipeline we'd present to the processing office.</span>"
     : 'LIVE <span>— '+(hub?'the shared office book':'from your CRM book')+' ('+count+'). Manage it in crm.html.'+(st.why&&st.mode!=="follow"?' '+esc(st.why)+' — showing the last copy.':'')+'</span>';
 }
-/* @pipeline @render @kpi — the four tiles */
+/* @pipeline @render @report — the four tiles */
 function renderKpis(S){
   var tiles = [
     ["Pipeline / mo", money(S.totalMonthlyCents), ""],
@@ -121,7 +121,7 @@ function renderKpis(S){
     return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>';
   }).join("");
 }
-/* @pipeline @render @stage — one bar per stage: width by volume, plus count and dollars */
+/* @pipeline @render — one bar per stage: width by volume, plus count and dollars */
 function renderFunnel(S){
   var max = 1, won = HubPipeline.WON; S.stages.forEach(function(st){ if (S.byStage[st].monthlyCents > max) max = S.byStage[st].monthlyCents; });
   $("funnel").innerHTML = S.stages.map(function(st){
@@ -131,7 +131,7 @@ function renderFunnel(S){
       '<div class="amt">'+money(b.monthlyCents)+'/mo</div></div>';
   }).join("");
 }
-/* @pipeline @render @source — where the referrals came from, biggest volume first */
+/* @pipeline @render @crm — where the referrals came from, biggest volume first */
 function renderSources(S){
   var rows = Object.keys(S.bySource).sort(function(a,b){ return S.bySource[b].monthlyCents - S.bySource[a].monthlyCents; });
   $("sourceBody").innerHTML = rows.map(function(k){
@@ -139,7 +139,7 @@ function renderSources(S){
     return '<tr><td>'+esc(k)+'</td><td class="n">'+s.count+'</td><td class="n">'+s.wonCount+'</td><td class="n">'+money(s.monthlyCents)+'</td></tr>';
   }).join("");
 }
-/* @pipeline @render @send — the new referrals not yet handed to the office */
+/* @pipeline @render @sync — the new referrals not yet handed to the office */
 function renderSend(data){
   var send = HubPipeline.toSend(data);
   $("sendBody").innerHTML = send.length ? send.map(function(l){

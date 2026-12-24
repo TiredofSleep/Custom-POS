@@ -1,3 +1,4 @@
+/* @proof @settings @render — a saved brand color and logo restyle the app and survive a reload; light colors get dark ink, and removing the logo brings back the letter badge */
 // Branding: a shop makes the app look like THEIR brand — upload a logo and pick a color, and the whole accent
 // (buttons, links, selected states) follows via the --brand CSS variable. Light brand colors get dark ink for
 // contrast. Saved in DB.settings, applied at load. This pins the "logo + brand scheme" feature.

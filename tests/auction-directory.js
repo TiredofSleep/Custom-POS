@@ -1,3 +1,4 @@
+/* @proof @auction @seo — the site directory throws on our own bad url but only drops a bad entry in untrusted data, never links a site to itself, and escapes its cross-links */
 /* Network directory / cross-link webring (auction pack): the proofs. Pure Node, no browser.
    The library is packs/auction/directory.js — the light hub that lists participating sites so each one can render a
    crawlable "Related auctions" strip (inbound links that lift the whole network's SEO) and a discovery page can load

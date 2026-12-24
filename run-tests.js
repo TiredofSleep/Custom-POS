@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @proof @audit — run every proof in tests/ one after another; the exit code says whether all passed */
 /* Runs every tests/*.js in series, prints a summary, exits non-zero on any failure.
    Each test reads CHROMIUM_EXE (falling back to a default path). Usage: node run-tests.js */
 'use strict';

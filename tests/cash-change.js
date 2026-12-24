@@ -1,3 +1,4 @@
+/* @proof @money @drawer — cash opens an amount-tendered pad with live change due, does not close the sale by itself, and the tender records paid, handed over and change */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

@@ -1,3 +1,4 @@
+/* @proof @report @payroll — the report shows labor cost from clocked hours and as a share of sales, and flags it when it runs well past the target */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

@@ -1,3 +1,4 @@
+/* @proof @booking @order — a customer, service, time and provider are booked, and check-in turns the booking into a live order ready to pay at the desk */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

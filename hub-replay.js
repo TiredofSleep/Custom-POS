@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @hub @archive — rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log */
 /*
   customPOS — hub-replay: rebuild the hub DB at any revision from a checkpoint + the append-only delta log.
   ===================================================================================================
@@ -19,11 +20,13 @@ const fs = require('fs');
 const path = require('path');
 const { mergeArr } = require('./hub.js');
 
+/* @hub @log — every line of the change log */
 function readLog(dir){
   const LOG = path.join(dir, 'delta-log.jsonl');
   if (!fs.existsSync(LOG)) return [];
   return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
 }
+/* @hub @archive — the full copy to start a rebuild from, or an empty shop when there is none */
 function newestCheckpointAtOrBefore(dir, target){
   let best = { records:[], customers:[], seq:0, rev:0 };   // the empty base if there is no checkpoint yet
   let bestRev = -1;
@@ -36,7 +39,7 @@ function newestCheckpointAtOrBefore(dir, target){
   return best;
 }
 
-// Rebuild the store exactly as the hub held it at `target`. Throws on a hole or a short log.
+// @hub @archive @error — Rebuild the store exactly as the hub held it at `target`. Throws on a hole or a short log.
 function replay(dir, target){
   const log = readLog(dir).sort((a,b) => a.rev - b.rev);
   if (target == null) target = log.length ? log[log.length-1].rev : 0;

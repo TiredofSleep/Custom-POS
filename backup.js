@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* @backup @storage — an encrypted snapshot of a shop's data that proves itself when opened: a wrong passphrase or one changed byte is refused, never restored as garbage */
 /*
   customPOS — backup: an encrypted, self-describing, tamper-evident snapshot of a POS database.
   ============================================================================================
@@ -21,6 +22,7 @@ const zlib = require('zlib');
 const MAGIC = 'CPBK1';
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
+/* @backup — zip and lock the data under a passphrase; the header carries everything needed to open it except the passphrase */
 function encrypt(obj, passphrase){
   if (!passphrase) throw new Error('a passphrase is required');
   const plain = zlib.gzipSync(Buffer.from(JSON.stringify(obj), 'utf8'));
@@ -37,6 +39,7 @@ function encrypt(obj, passphrase){
   return Buffer.concat([Buffer.from(MAGIC, 'utf8'), hlen, header, ct]);
 }
 
+/* @backup @error — open a snapshot; throws on a wrong passphrase or any changed byte, so a bad copy is never handed back */
 function decrypt(buf, passphrase){
   if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf);
   if (buf.length < 9 || buf.slice(0, 5).toString('utf8') !== MAGIC) throw new Error('not a customPOS backup');
@@ -50,7 +53,7 @@ function decrypt(buf, passphrase){
   return JSON.parse(zlib.gunzipSync(plain).toString('utf8'));
 }
 
-// read a backup's header without the passphrase (backup-verify uses this for age/metadata)
+// @backup — read a backup's header without the passphrase (backup-verify uses this for age/metadata)
 function readHeader(buf){
   if (!Buffer.isBuffer(buf)) buf = Buffer.from(buf);
   if (buf.length < 9 || buf.slice(0, 5).toString('utf8') !== MAGIC) throw new Error('not a customPOS backup');

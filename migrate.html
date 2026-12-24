@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- @switch @import — the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -92,6 +93,7 @@
 <script src="packs/shared/import.js"></script>
 <script>
 "use strict";
+/* @screen @import — short lookup of a page element by id */
 var $ = function(id){ return document.getElementById(id); };
 var ENT = HubImport.ENTITIES;
 var ORDER = ["catalog","customers","inventory","staff"];
@@ -106,9 +108,12 @@ var HINTS = {
 var state = {}; ORDER.forEach(function(e){ state[e] = { text:"", headers:[], mapping:{}, result:null }; });
 var active = "catalog";
 
+/* @money @render — shows imported dollars in the preview; blank or unreadable amounts show as zero */
 function money(n){ return "$" + (Number(n)||0).toFixed(2); }
+/* @render @import — escapes imported text for the preview; covers text only, not quotes inside attributes */
 function esc(s){ return String(s==null?"":s).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; }); }
 
+/* @nav @import @render — draws the four section tabs with how many records are ready in each */
 function renderTabs(){
   $("tabs").innerHTML = "";
   ORDER.forEach(function(e){
@@ -121,6 +126,7 @@ function renderTabs(){
   });
 }
 
+/* @nav @import — moves to another section and brings back its pasted text and the columns already chosen */
 function switchEntity(e){
   active = e;
   $("entityTitle").textContent = TITLES[e];
@@ -131,6 +137,7 @@ function switchEntity(e){
 }
 
 /* parse the current text, (re)build the mapping selects, and render preview. resetMapping=true re-suggests. */
+/* @import @parse — re-reads the pasted CSV for the open section; keeps the chosen columns unless told to guess again */
 function recomputeFromText(resetMapping){
   var e = active, text = $("csv").value;
   state[e].text = text;
@@ -143,6 +150,7 @@ function recomputeFromText(resetMapping){
   renderResult(e);
 }
 
+/* @import @render — draws the column-matching dropdowns for a section; a change updates the preview and the tab counts */
 function buildMapSelects(e){
   var maps = $("maps"); maps.innerHTML = "";
   if(!state[e].headers.length) return;
@@ -166,6 +174,7 @@ function buildMapSelects(e){
   });
 }
 
+/* @import @render @validate — applies the column choices, keeps the result for download, and shows counts, row warnings and the first records */
 function renderResult(e){
   var parsed = HubImport.parseCSV(state[e].text);
   var res = HubImport.applyMapping(parsed, e, state[e].mapping);
@@ -196,7 +205,9 @@ function renderResult(e){
 }
 
 /* ---- customPOS-format CSV writers (match the engine's own export headers) ---- */
+/* @import @parse — quotes a value only when it holds a comma, quote or line break, so the file opens correctly elsewhere */
 function csvCell(v){ v=(v==null?"":String(v)); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
+/* @import @parse — builds CSV text from a header and records; the caller's picker decides the columns and must match the header order */
 function toCsv(headerRow, recs, pick){ return [headerRow.join(",")].concat(recs.map(function(r){ return pick(r).map(csvCell).join(","); })).join("\n"); }
 var CSV_SHAPE = {
   catalog: function(recs){ return toCsv(["name","price","category","barcode","taxable","on_hand","reorder_at"], recs, function(r){ return [r.name||"", r.price!=null?r.price:"", r.category||"", r.barcode||"", r.taxable!==false, r.onHand!=null?r.onHand:"", r.reorderAt!=null?r.reorderAt:""]; }); },
@@ -205,6 +216,7 @@ var CSV_SHAPE = {
   staff: function(recs){ return toCsv(["name","pin","wage","role"], recs, function(r){ return [r.name||"", r.pin||"", r.wage!=null?r.wage:"", r.role||""]; }); }
 };
 
+/* @import @switch — gathers all four sections into one dated data file, or null when nothing has been imported yet */
 function buildBundle(){
   var bundle = { format:"custompos-migration", version:"1", generatedAt:new Date().toISOString() };
   var any = false;
@@ -212,6 +224,7 @@ function buildBundle(){
   return any ? bundle : null;
 }
 
+/* @media @import — saves a file from the browser, with no server involved */
 function download(name, text, type){ var b=new Blob([text],{type:type||"text/plain"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
 
 $("csv").addEventListener("input", function(){ recomputeFromText(true); renderTabs(); });

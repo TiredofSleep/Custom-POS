@@ -1,3 +1,4 @@
+/* @proof @auction @pipeline — the written partner registration is dated and referenced, refuses a lead lacking partner, name or volume, and never leaks SSN, EIN or bank data */
 /* Submission (pack: auction, unit A7): the proofs. Pure Node, no browser.
    The library is packs/shared/submit.js: turn a lead into the WRITTEN REGISTRATION the operator delivers to the
    processing partner to stake the referral claim — channel-agnostic, dated, attributed, and carrying ONLY light

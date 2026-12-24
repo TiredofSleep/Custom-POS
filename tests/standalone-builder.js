@@ -1,3 +1,4 @@
+/* @proof @builder @build — the self-contained builder opened from disk assembles and previews a working POS with no server, using the engine embedded in it */
 const { execSync } = require('child_process');
 const path = require('path');
 const { chromium } = require('playwright-core');

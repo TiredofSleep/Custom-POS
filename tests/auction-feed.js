@@ -1,3 +1,4 @@
+/* @proof @auction @feed — feeds merge by host and lot number with the newest winning, a hostile feed never crashes a page, and only the hub's list can mark a site verified */
 /* Open Auction Feed (pack: auction, unit A2): the proofs. Pure Node, no browser.
    The library is packs/shared/feed.js: build a valid feed from a site's lots, validate an UNTRUSTED feed without
    crashing, apply ?since deltas, merge many feeds by global id, and search/rank them (verified first).

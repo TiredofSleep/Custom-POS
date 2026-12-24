@@ -1,3 +1,4 @@
+/* @proof @hub @media — the hub moves inline images out of synced records to files, leaving a short reference; the same image on many records costs one file */
 // Stage C3 (blobGuard at the door): a signature or garment photo pasted into a record as an inline data:image
 // base64 URI would ride in the synced DB forever — on every push, pull, backup and log line. The hub
 // externalizes it to content-addressed storage and leaves a short `cpblob:` reference, so the inline image

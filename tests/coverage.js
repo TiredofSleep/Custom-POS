@@ -1,3 +1,4 @@
+/* @proof @schedule @employee — a shift offered for coverage is marked, and reassigning it moves it to the co-worker and off the first worker's week */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';

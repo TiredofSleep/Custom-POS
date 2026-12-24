@@ -1,3 +1,4 @@
+/* @proof @hub @merge — a record left out of a push is kept, only a newer tombstone deletes, a paid order never rolls back, and mixed clock scales still rank by real time */
 // Pure-Node test for the generalized SYNC CONTRACT (hub.js) — the substrate that lets custompos build a
 // multi-station cleaner POS that doesn't lose clothes or roll paid orders back. Each assertion is named after
 // the Ozark incident it prevents (docs/PHASE-2-SUBSTRATE.md, Stage A). A test that cannot fail is not evidence,
