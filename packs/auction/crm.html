@@ -84,6 +84,7 @@
   </div>
 </div>
 
+<script src="../shared/book.js"></script>
 <script src="../shared/crm.js"></script>
 <script src="../shared/pipeline.js"></script>
 <script>
@@ -93,11 +94,11 @@ var esc = function(s){ var d=document.createElement("div"); d.textContent = s==n
 function money(c){ var n=Math.abs(c||0); return "$"+(Math.floor(n/100)).toLocaleString("en-US")+"."+("0"+(n%100)).slice(-2); }
 function toCents(v){ var s=String(v==null?"":v).replace(/[$,\s]/g,""); if(s==="") return null; var f=parseFloat(s); return isFinite(f)&&f>=0?Math.round(f*100):null; }
 var STAGES = HubCRM.STAGES, WON = HubPipeline.WON;
-var KEY = "custompos_crm";
 
+/* the one shared book (book.js) — the same list the pipeline and the settlement reconciliation read */
 var book = [];
-function load(){ try{ var raw=localStorage.getItem(KEY); book = raw?JSON.parse(raw):[]; if(!Array.isArray(book)) book=[]; }catch(e){ book=[]; } }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(book)); }catch(e){} }
+function load(){ book = HubBook.load(); }
+function save(){ HubBook.save(book); }
 
 function seedIfEmpty(){
   if(book.length) return;

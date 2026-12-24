@@ -56,7 +56,7 @@
 </style>
 </head>
 <body>
-<div class="demobar">DEMO <span>— example statement and merchants, not real data. Shows how a real residual statement becomes verified status.</span></div>
+<div class="demobar" id="demobar">DEMO <span>— example statement and merchants, not real data. Shows how a real residual statement becomes verified status.</span></div>
 <div class="wrap">
   <header>
     <h1>Settlement reconciliation</h1>
@@ -92,6 +92,7 @@
   </div>
 </div>
 
+<script src="../shared/book.js"></script>
 <script src="../shared/reconcile.js"></script>
 <script>
 "use strict";
@@ -106,14 +107,18 @@ function lead(name, vertical, status, monthly, host){
   return { leadVersion:"0.1", status:status, business:{ name:name, vertical:vertical, email:"x@y.example", siteUrl:"https://"+host },
     volume:{ monthlyCardVolumeCents:monthly, annualCardVolumeCents:monthly*12, cardSharePct:85 }, attribution:{ source:"open-network" } };
 }
-var LEADS = [
+var DEMO_LEADS = [
   lead("Ridgeline Auction Co.","auction","live",     5000000, "ridgeline.example"),
   lead("Delta Estate Sales","estate","boarded",      3200000, "delta.example"),
   lead("Hillside Auctions","auction","submitted",    2600000, "hillside.example"),
   lead("Market Street Vintage","retail","new",       4100000, "marketst.example"),
   lead("County Line Consignment","retail","new",      900000, "countyline.example")
 ];
-window.__reconcile = { LEADS: LEADS, last: null };
+/* the merchants to reconcile come from the ONE shared book the CRM writes (book.js); fall back to the demo when empty */
+var SHARED = HubBook.load();
+var LEADS = SHARED.length ? SHARED : DEMO_LEADS;
+window.__reconcile = { LEADS: LEADS, live: SHARED.length > 0, last: null };
+(function(){ var bar = document.getElementById("demobar"); if (SHARED.length){ bar.style.background = "#1a5e2a"; bar.innerHTML = 'LIVE <span>\u2014 reconciling your CRM book (' + SHARED.length + ' merchant' + (SHARED.length===1?'':'s') + '). The statement is still example data.</span>'; } })();
 
 /* The sample statement: dollars, as a real export would be. Ridgeline settles recently (-> verified, measured,
    residual). The period ends 2026-12-01; with asOf 2026-12-15 it is within 45 days. Delta is deliberately absent. */

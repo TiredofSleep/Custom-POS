@@ -43,7 +43,7 @@
 </style>
 </head>
 <body>
-<div class="demobar">DEMO <span>— example deal flow, not real merchants. Shows the pipeline we'd present to the processing office.</span></div>
+<div class="demobar" id="demobar">DEMO <span>— example deal flow, not real merchants. Shows the pipeline we'd present to the processing office.</span></div>
 <div class="wrap">
   <header>
     <h1>Processing pipeline</h1>
@@ -69,6 +69,7 @@
   </div>
 </div>
 
+<script src="../shared/book.js"></script>
 <script src="../shared/pipeline.js"></script>
 <script>
 "use strict";
@@ -93,7 +94,13 @@ var DEMO = [
 ];
 window.DEMO = DEMO;
 
-var S = HubPipeline.summarize(DEMO);
+/* read the ONE shared book the CRM writes (book.js); fall back to the built-in demo only when it's empty */
+var BOOK = HubBook.load();
+var DATA = BOOK.length ? BOOK : DEMO;
+window.__pipeline = { live: BOOK.length > 0, count: DATA.length };
+(function(){ var bar = document.getElementById("demobar"); if (BOOK.length){ bar.style.background = "#1a5e2a"; bar.innerHTML = 'LIVE <span>\u2014 from your CRM book (' + BOOK.length + ' merchant' + (BOOK.length===1?'':'s') + '). Manage it in crm.html.</span>'; } })();
+
+var S = HubPipeline.summarize(DATA);
 
 /* KPI tiles */
 (function(){
@@ -131,7 +138,7 @@ var S = HubPipeline.summarize(DEMO);
 
 /* Ready to send */
 (function(){
-  var send = HubPipeline.toSend(DEMO);
+  var send = HubPipeline.toSend(DATA);
   $("sendBody").innerHTML = send.length ? send.map(function(l){
     return '<tr><td>'+esc(l.business.name)+'</td><td>'+esc(l.business.vertical)+'</td><td>'+esc(l.attribution.source)+'</td><td class="n">'+money(l.volume.monthlyCardVolumeCents)+'</td></tr>';
   }).join("") : '<tr><td colspan="4" style="color:var(--muted)">Nothing waiting — all caught up.</td></tr>';

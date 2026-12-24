@@ -2126,3 +2126,22 @@ console errors.
 
 Still a demo book per browser: pointing `pipeline.html` and `reconcile.html` at this shared book (rather than each carrying its own demo) is
 the wiring that makes the three screens one system. That, and persisting the book on the hub instead of per-browser, come next.
+
+---
+
+### 2026-12-24 — Three screens, one book
+
+The CRM, the pipeline, and the settlement reconciliation had each kept their own list. This made them one system. `book.js` (`HubBook`)
+is a tiny, forgiving accessor for a single localStorage-backed merchant book under one agreed key: `load` always returns an array (a
+missing, empty, or corrupt store reads as `[]`, never a throw), `save` only ever writes an array, `has` answers the live-book-vs-demo
+question. Storage is injectable, so it is proven in Node without a browser — three proofs, five controls.
+
+Then all three screens were wired to it. `crm.html` writes through `HubBook` instead of its own `localStorage` calls; `pipeline.html` and
+`reconcile.html` now *read* the shared book and fall back to their built-in demo only when it is empty, flipping their red DEMO banner to a
+green LIVE one that counts the real merchants. The end-to-end proof (`tests/auction-unify.js`) drives one browser origin across all three
+pages: add a merchant in the CRM and move it to live, then watch it appear in the pipeline's roll-up and in the reconciliation (flagged as a
+missing residual, since it has no statement line yet) — and, with the book cleared, each screen falling back to its own demo again. The
+sample statement still verifies the settling merchant, now drawn from the CRM book rather than a hand-written array.
+
+136 suites green, zero console errors. The book is still per-browser; persisting it on the hub (so every office device shares it, the way the
+POS and the auction catalog already do) is the next step — most likely as a facts module, which is where the multi-device story lives.
