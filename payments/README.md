@@ -1,18 +1,22 @@
-# customPOS Payments Service — certified card processing for any POS
+# customPOS Payments Service
 
-A standalone, zero-dependency card-processing service. It gives **any** point-of-sale — customPOS or a
-third-party system you didn't write — certified **CardConnect / CardPointe (Fiserv)** card payments behind one
-small, neutral HTTP API. Run it on the merchant's own server, point a POS at it, and take live cards.
+A small, zero-dependency Node service that puts one plain HTTP API in front of **CardConnect / CardPointe (Fiserv)**, for
+a developer connecting a point of sale to a processor. It runs on the merchant's own server.
 
-The software (this service and all of customPOS) is **free**. The only paid, opt-in piece is the certified
-card integration itself — a small share of processing a merchant already pays a processor. That's the whole
-business model: free software, funded by an honest processing rate for those who choose it.
+> **Not ready for real cards.**
+> - The test suite runs it against its built-in **simulator** only. The CardConnect code follows a separate shop
+>   integration ([docs/PAYMENTS-MODULE.md](../docs/PAYMENTS-MODULE.md)), but this service itself has no recorded run
+>   against the processor.
+> - **customPOS does not use it yet.** The POS records a card sale you ran on your own card machine.
+> - Read [Known gaps](#known-gaps-before-real-money) before you build on it.
+
+The service and customPOS are both free. How the project is paid is on the [front page](../README.md#how-we-keep-it-free).
 
 ---
 
-## Why it's built this way (PCI SAQ-A — the card never touches you)
+## How it is meant to work
 
-Card data never touches this service, the POS, or the browser's own code:
+The full card number goes from the browser or the terminal to the processor. The POS and this service get a token:
 
 ```
    Browser (any POS)                 This service (merchant's server)         CardConnect / Fiserv
@@ -26,10 +30,10 @@ Card data never touches this service, the POS, or the browser's own code:
 1. The **browser** captures the card with the processor's **hosted iFrame** (card-not-present) or a
    **registered physical terminal** (card-present). Either way it produces a **token**, never a card number.
 2. The **POS backend** calls this service with the token: `POST /charge`, `/refund`, `/void`.
-3. This service speaks the certified CardConnect protocol and returns a **normalized** result.
+3. This service calls CardConnect and returns a **normalized** result.
 
-Because raw card data goes straight from the browser to the processor, you (and the POS) stay in the smallest
-PCI scope (**SAQ-A**). Keep card numbers out of your logs and you're done.
+A security code is card data too. If you send `cvv` to `/charge`, it passes through the POS backend and this service, so
+never store or log it. Which PCI rules apply depends on how the shop takes cards: ask the processor.
 
 ---
 
@@ -39,13 +43,13 @@ PCI scope (**SAQ-A**). Keep card numbers out of your logs and you're done.
 # Simulator — no processor, no account. Integrate and demo end-to-end today:
 PAY_KEY=devsecret node payments/pay-server.js        # or:  npm run pay
 
-# Live CardConnect (UAT) — credentials from the environment, never the repo:
+# CardConnect test system (UAT) — credentials from the environment, never the repo:
 PAY_KEY=$(openssl rand -hex 24) \
 PAY_PROVIDER=cardconnect CP_ENV=uat \
 CP_SITE=yoursite CP_MID=496xxxxxxxxx CP_USER=apiuser CP_PASS=... \
   node payments/pay-server.js
 
-# Production: CP_ENV=prod  (+ put it behind HTTPS — see "Deploy" below)
+# Real cards: CP_ENV=prod. Not before the known gaps below are closed and your processor agrees.
 ```
 
 ### Environment
@@ -62,7 +66,7 @@ CP_SITE=yoursite CP_MID=496xxxxxxxxx CP_USER=apiuser CP_PASS=... \
 | `CP_TERM_HOST` / `CP_TERM_HSN` / `CP_TERM_KEY` | Physical-terminal host, serial, key | only if using a terminal |
 
 With no `CP_*` vars set it runs the **simulator** (approves everything except any `$_.13` amount, which
-declines) so a POS integration can be built and demoed before any merchant account exists.
+declines) so a POS integration can be built and demoed before any merchant account exists. No money moves.
 
 ---
 
@@ -108,44 +112,45 @@ curl -sX POST http://localhost:8091/charge \
 
 ## Integrate any POS
 
-**customPOS** ships a processor-agnostic `PAYMENTS` interface (`charge` / `refund` / `void`) with a simulator
-by default; point its adapter at this service's URL + `PAY_KEY` and it takes live cards with no engine changes
-(see `docs/PAYMENTS-MODULE.md`).
+**customPOS** has a `PAYMENTS` interface (`charge` / `refund`) whose only adapter today records the sale. An adapter for
+this service still has to be written, and the POS has to learn to wait for the processor's answer: today it expects one
+at once.
 
-**A third-party POS** integrates in two small steps — no SDK, no rewrite:
+**Another POS** has two steps:
 
 1. **Capture** — embed the iFrame from `GET /tokenizer` on your checkout page (or connect a terminal). You get a
    token back in the browser.
 2. **Charge** — from your backend, `POST /charge` with that token and the amount in cents. Store the returned
    `ref` on the sale so you can `/refund` or `/void` later.
 
-Anything that can POST JSON over HTTPS and show an iFrame can now take certified card payments.
+---
+
+## Known gaps before real money
+
+Found by reading the code; none is fixed yet.
+
+- **A timeout is not a "no".** If the processor does not answer, `/charge` returns `error`, but the card may have been
+  charged. There is no `ref` to look up in that answer, so check with the processor before trying again.
+- **Nothing stops a double charge.** `/charge` takes no order number or repeat key, so sending it twice charges twice.
+- **The amount is the one you asked for.** `amountCents` in a charge result repeats your request, not the amount the
+  processor approved, so an approval for less would look like full payment.
+- **With no `PAY_KEY` the service is open** to anyone who can reach it. It warns at startup but still runs.
 
 ---
 
-## Bringing a new merchant live
+## Setting up a merchant
 
-The **software integration is certified once** (see `docs/PAYMENTS-MODULE.md` §7 and the validation runner
-below) — you do **not** re-certify code per merchant. Each new merchant is account setup, not engineering:
-
-1. **Board the merchant** with the processor → they get their own `CP_SITE` / `CP_MID` / `CP_USER` / `CP_PASS`
-   (and, for card-present, a registered terminal → `CP_TERM_HSN` + key).
-2. **Drop those into this service's environment** on their server. Never in the browser, the POS file, or git.
-3. **(Optional) Smoke-test** their credentials in UAT before the first real sale:
+1. **The merchant applies** to the processor. The processor decides, sets the pricing, and gives them their own
+   `CP_SITE` / `CP_MID` / `CP_USER` / `CP_PASS` (and, for card-present, a registered terminal → `CP_TERM_HSN` + key).
+2. **Put those in this service's environment** on their server. Never in the browser, the POS file, or git.
+3. **Check the test account:**
    ```bash
    CP_ENV=uat CP_SITE=… CP_MID=… CP_USER=… CP_PASS=… node tools/validate-cardconnect.js
    ```
-   It runs the full transaction gauntlet and prints every result — a 30-second confidence check that their MID
-   and terminal are wired right.
-4. **Flip `CP_ENV=prod`** and go live.
-
-> Confirm with your CardConnect/Fiserv partner whether their program wants any per-merchant "welcome"
-> transaction — some do, most don't once the integration is certified. That's the only piece outside this repo.
-
-`tools/validate-cardconnect.js` is the one-command runner that earned (and re-checks) certification: it runs
-card-not-present, customer-initiated, merchant-initiated/recurring, void, and full + partial refund fully
-automated (add `--present` for the physical-terminal taps), and prints each *retref* mapped to the boxes on
-Fiserv's Integration-Validation form.
+   It sends the processor's list of test transactions straight to their test system and prints each *retref* beside the
+   box it fills on their form (add `--present` for the terminal taps). It checks the account, not this service.
+4. **Test this service** against the same account: charge, decline, refund, void and a dropped connection.
+5. **Ask the processor** what validation they need for your setup before you set `CP_ENV=prod`.
 
 ---
 
@@ -166,4 +171,4 @@ Fiserv's Integration-Validation form.
 node tests/pay-server.js     # exercises the service end-to-end against the simulator (part of `npm test`)
 ```
 
-*Part of [customPOS](../README.md). Free software, funded honestly.*
+*Part of [customPOS](../README.md). Free software, MIT-licensed.*

@@ -19,6 +19,12 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   // the GitHub front page makes the same promise and no bigger one
   const readme = require('fs').readFileSync(require('path').resolve(__dirname, '..', 'README.md'), 'utf8');
   const front = /customPOS records the\s+sale/.test(readme) && /still to come/.test(readme) && !/certified|PCI|built-in\s+card/i.test(readme);
+  // and no file a reader or a downloaded copy carries sells a certified, ready-made card connection (the journal and history tell what was said then)
+  const { spawnSync } = require('child_process'), repo = require('path').resolve(__dirname, '..');
+  const sold = spawnSync('git', ['grep', '-nIiE', '--untracked', 'certified (\\*\\*)?card|certified integration|PCI-safe|takes? live cards|certified once', '--', '.', ':!JOURNAL.md', ':!docs/HISTORY.md', ':!reference', ':!single-pc', ':!tests'], { cwd: repo, encoding: 'utf8' });
+  const guide = require('fs').readFileSync(require('path').join(repo, 'payments', 'README.md'), 'utf8');
+  const everywhere = sold.status === 1 && /Not ready for real cards/.test(guide) && /Known gaps before real money/.test(guide);
+  if (sold.stdout) console.log(sold.stdout.trim());
   const faq = /Where is my data stored/i.test(txt) && /What if customPOS disappears/i.test(txt) && /work if the internet goes down/i.test(txt);
   const features = /End-of-day Z-report/i.test(txt) && /Kitchen display/i.test(txt) && /House accounts/i.test(txt);
   const pillars = /Built for the people behind the counter/i.test(txt) && /Know if you'll make it/i.test(txt) && /worker portal/i.test(txt) && /Labor as % of sales/i.test(txt);
@@ -43,6 +49,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   console.log('monetization is explained honestly ($0 + card processing):', money);
   console.log('card payments are described as they are today:', cards);
   console.log('the GitHub front page says the same:', front);
+  console.log('no other file claims a certified card connection, and the payments guide says it is not ready:', everywhere);
   console.log('trust FAQ present (data / offline / disappears):', faq);
   console.log('feature grid lists deep features:', features);
   console.log('worker-rights + business-health pillars present:', pillars);
@@ -51,6 +58,6 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   console.log('FAQ details toggles open:', before===false && after===true);
   console.log('no horizontal scroll on mobile:', noHScroll);
   console.log('console errors:', errors.length?errors:'NONE');
-  const ok = hero && money && cards && front && faq && features && pillars && buildHref==='builder.html?guided' && demoHref==='pos.html' && before===false && after===true && noHScroll && !errors.length;
+  const ok = hero && money && cards && front && everywhere && faq && features && pillars && buildHref==='builder.html?guided' && demoHref==='pos.html' && before===false && after===true && noHScroll && !errors.length;
   process.exit(ok?0:1);
 })().catch(e=>{ console.error('FATAL',e); process.exit(2); });

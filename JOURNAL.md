@@ -2273,3 +2273,8 @@ bank, tax and card numbers should be left out. It asks before anything is passed
 The same day the home page stopped selling a "certified card-payment integration". The download records a card sale made on the shop's own
 card machine; it does not charge a card yet. The page now says that, and `tests/landing.js` fails if the old claim comes back. The README said
 the same things and now matches: connecting to a processor is listed as not finished, and the payments service as tried on its simulator only.
+
+The payments guide was the last place making those claims, and reading the code behind it turned up more than a word. It said card data never
+touches the service while its own example sends the security code through it. It said customPOS could use it with no changes. It now opens with
+"Not ready for real cards" and lists four gaps: a timeout looks like a refusal when the card may have been charged, a repeat charges twice, the
+amount returned is the one asked for and not the one approved, and with no key set anyone can call it.

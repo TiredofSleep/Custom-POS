@@ -900,8 +900,8 @@ ${DEPLOY_NOTE[guide.deploy] || DEPLOY_NOTE.one}
 
 ## Across devices & payments
 Run the optional hub (\`hub.js\`) to share one live POS across devices; otherwise each device is local.
-Card payments are PCI-safe — the browser never sees a card number (see \`docs/PAYMENTS-MODULE.md\`); your
-processor credentials live only on your own server.
+A card sale is recorded, not charged: run the card on your own card machine. Charging from inside the POS is not built
+yet (the design is \`docs/PAYMENTS-MODULE.md\` in the customPOS repo). Processor keys must never go in this file.
 
 ## Ask Claude Code things like
 - "Add an item ___ for $___ that flows through ${ (cfg.stations.find(s=>PATH_TYPES.includes(s.type))||{label:'the work station'}).label }."

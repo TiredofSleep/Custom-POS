@@ -7,8 +7,8 @@ instead of renting it. If you want to help, that principle is the north star —
 
 1. **The software is free, forever.** No subscription, no per-seat fee, no feature gated behind a paywall.
    Contributions that add a paywall, a license check, a "pro" tier, or a phone-home for licensing will be
-   declined. The *only* revenue model is an optional, certified card-payment integration (a share of processing a
-   business already pays) — and even that is opt-in and replaceable.
+   declined. The *only* revenue is a share from our card-processing partner when a business we introduced chooses to
+   process with them. That is opt-in, and the POS never depends on it.
 2. **Local-first, no lock-in.** A downloaded POS must keep working with **zero dependency on us** — offline, on
    the owner's own device, forever. Don't add a required server, a required account, or a required cloud call to
    any core path. Sync (the hub) is always opt-in.

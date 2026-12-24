@@ -2,17 +2,18 @@
 /* @card @money — the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here */
 'use strict';
 /*
- * customPOS Payments Service — a standalone, drop-in card-processing microservice
+ * customPOS Payments Service — a standalone card-processing service, NOT READY FOR REAL CARDS
  * ==============================================================================
  * Runs on the MERCHANT'S OWN server. Gives ANY point-of-sale — customPOS or a
- * third-party system — certified CardConnect / CardPointe (Fiserv) card payments
- * behind one small, neutral HTTP API.
+ * third-party system — one small, neutral HTTP API in front of CardConnect / CardPointe
+ * (Fiserv). Tested on the simulator only; customPOS does not use it yet. The known gaps
+ * are listed in payments/README.md.
  *
- * How a POS uses it (PCI SAQ-A — card data never touches this server or the POS):
+ * How a POS would use it (the full card number never comes here; a cvv does if you send one):
  *   1. The browser captures the card with the processor's HOSTED iFrame tokenizer
  *      (or a registered physical terminal). That yields a TOKEN, not a card number.
  *   2. The POS backend calls this service with the token: POST /charge, /refund, /void.
- *   3. This service speaks the certified CardConnect protocol and returns a normalized
+ *   3. This service calls CardConnect and returns a normalized
  *      result. Every processor-specific quirk lives in here; the POS just speaks cents.
  *
  * Zero dependencies (Node http/https only). Credentials come from the ENVIRONMENT —
@@ -81,7 +82,7 @@ function httpsJson(method, host, path, headers, body){
   });
 }
 
-/* ---------- provider: CARDCONNECT (certified) ---------- */
+/* ---------- provider: CARDCONNECT (not yet run against the processor) ---------- */
 const cardconnect = {
   async charge(amountCents, o){
     const body = Object.assign({ merchid:CP.mid, currency:'USD', account:o.token, amount:dollars(amountCents), capture:o.capture===false?'N':'Y' }, {});

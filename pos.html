@@ -765,9 +765,8 @@ function returnLines(r, lineIds){
 
 /* Processor-agnostic PAYMENTS interface (matches docs/PAYMENTS-MODULE.md). By default — with no processor
    connected — the "record" adapter simply RECORDS a card sale on the order (so the books and the drawer are
-   right); it does not contact any processor and does not invent an approval or a card number. Connect the
-   certified CardConnect adapter on your own server to actually charge cards; it swaps in by setting
-   endpoints.payment.provider. The browser only ever sees a token + last4 + brand — never a card number. */
+   right); it does not contact any processor and does not invent an approval or a card number. No adapter that
+   charges a card exists yet; one would be named here and chosen by endpoints.payment.provider. The browser would only ever see a token + last4 + brand, never a card number. */
 const PAYMENTS = {
   record: {
     label:"Record only (no processor connected)",
