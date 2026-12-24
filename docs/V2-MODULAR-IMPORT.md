@@ -515,6 +515,7 @@ in the same shape.
      The engine laws and the shared files' proofs passed here at their upstream counts (114 + 4 + 10 + 6). Most of the new hub rules
      are proven in the shop's own suite, not here. `facts/test/timeclock-module.test.js` gained one test, for the voided shift. The
      tablet bundle grew to ~287 KB raw, ~89 KB gzipped (~295 / 91 with the auction lots module), so its budget is now 300 / 93 KB.
+     (12/24: 315 / 98 with the office's merchants module.)
 
 ### 9. Risks
 

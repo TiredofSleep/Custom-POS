@@ -2145,3 +2145,27 @@ sample statement still verifies the settling merchant, now drawn from the CRM bo
 
 136 suites green, zero console errors. The book is still per-browser; persisting it on the hub (so every office device shares it, the way the
 POS and the auction catalog already do) is the next step — most likely as a facts module, which is where the multi-device story lives.
+
+---
+
+### 2026-12-24 — One merchant book on every office computer
+
+The merchant book now lives on a hub. `facts/modules/merchants.js` is the second new facts module, built on the lots module's shape: a
+merchant changes field by field, every stage move and note is kept with the computer it came from, and nothing is deleted.
+
+The design turned on one line in the hub: `pull` hands every fact to every enrolled device. That is right for a shop and wrong for a merchant
+book, which every auction clerk's tablet would then have been carrying. So the book gets its own hub, `facts/server.js --office`. It runs only
+the merchants module and serves the three office screens itself. The separation is enforced by the judge, not by a note in the docs: a shop
+hub refuses a merchant and the office hub refuses a lot.
+
+The engine allows one window per computer name, and the office has three screens. The CRM holds the station only while its window is showing,
+the two reading screens borrow it for a moment per sync, and whoever does not hold it follows the copy the other one keeps. Connecting never
+touches the book a browser already had. A button sends its real merchants up with their dates; the demo ones stay behind.
+
+Three things turned up on the way:
+- The CRM's add form had been inventing a website for every merchant (`theirname.example`), which would have ended up in the verified-sites
+  list. There is an optional Website field now, and blank means blank.
+- The waiting window said "another window is keeping the book *up to date*". The proof read that as "up to date" and so would a person.
+- The auction catalog only ever pulled. A lot entered while the hub was down waited for somebody's next edit before it was sent, and the
+  "hub unreachable" light never came on, because the pull reports its failure instead of throwing it. The new outage step in
+  `tests/auction-facts-catalog.js` failed on both before the fix.

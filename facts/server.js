@@ -8,7 +8,7 @@
      · the hub answers only after its SQLite store has the write (durable before it speaks), and a second hub on the same database
        will not start (the store holds an exclusive lock).
    Routes:
-     GET  /v2/health          alive, epoch, head — no secrets
+     GET  /v2/health          alive, epoch, head, the modules it runs — no secrets
      POST /v2/receive         a device proposes its own facts          body { station, token, events }
      POST /v2/pull            a device learns what came after its cursor  body { token, cursor, epoch, limit }
      POST /v2/pin-grant       a person's PIN, checked by the hub → a 30-minute pass  body { token, empId, pin }, or { token, grant } to renew
@@ -22,6 +22,8 @@
    It listens on 127.0.0.1 by default; put a TLS proxy in front for anything beyond this machine (docs/HUB-SYNC.md).
    usage:  CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db ../custompos-hub-data/facts.db [--port 8790] [--host 127.0.0.1] [--with-blob]
            (--with-blob: the repo's hub.js also answers here — /api/db for records and the app's files — so a shop runs ONE hub)
+           (--office: the OFFICE hub instead — the merchant book only, and the three office screens served from here. A hub hands every
+            fact to every enrolled device, so the book has its own hub: a shop hub refuses merchant facts, this one refuses all others)
    Needs Node 22 or newer (node:sqlite). */
 'use strict';
 const http = require('http');
@@ -42,6 +44,9 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
 const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+/* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
+const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
+  'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
 /* station names this hub's own services use, or that the judge trusts: never handed to a device over the operator door */
 const RESERVED = /^(?:hub-services|v1-shadow|scriptdesk.*)$/i;
 
@@ -55,6 +60,18 @@ function refuse(req, res, code, body) {
   if (res.headersSent) { req.socket.destroy(); return; }
   res.setHeader('Connection', 'close'); send(res, code, body);
   res.on('finish', function () { try { req.socket.end(); } catch (e) {} setTimeout(function () { try { req.socket.destroy(); } catch (e) {} }, 1000).unref(); });
+}
+
+/* @facts @hub @crm — an --office hub's own page answers: the office screens (no merchant is in them — the book needs a device key), and / opens
+   the CRM pointed at this hub. Anything else is a 404 */
+function serveOffice(req, res, url) {
+  const rel = url.slice(1);
+  if (req.method !== 'GET') { refuse(req, res, 404, { refused: 'no such route' }); return; }
+  if (url === '/') { res.writeHead(302, { Location: '/packs/auction/crm.html?hub=self', 'Content-Length': '0' }); res.end(); return; }
+  if (url === '/favicon.ico') { res.writeHead(204); res.end(); return; }
+  if (OFFICE_FILES.indexOf(rel) < 0) { refuse(req, res, 404, { refused: 'no such file here' }); return; }
+  const body = fs.readFileSync(path.join(SERVED_ROOT, rel));
+  res.writeHead(200, { 'Content-Type': (/\.js$/.test(rel) ? 'text/javascript' : 'text/html') + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': body.length }); res.end(body);
 }
 
 /* @facts @hub — start a hub on a database file: resolves {url, port, hub, store, server, close}; rejects when another hub holds the file */
@@ -114,6 +131,7 @@ function startHubServer(opts) {
        --with-blob mounts the repo's own hub.js: /api/db and the app's files, exactly as that hub serves them on its own). */
     /* stage-2 review: only an allow-list reaches it (its records and the app's files — never the folder's other files, which held the
        database and the PIN-pass key), and a request that throws inside it is a 400, never a dead hub (a bad % escape killed the process) */
+    if (opts.office && url.indexOf('/v2/') !== 0) { try { serveOffice(req, res, url); } catch (e) { if (!res.headersSent) send(res, 500, { refused: 'the hub could not read that file' }); else req.socket.destroy(); } return; }
     if (opts.fallback && url.indexOf('/v2/') !== 0) {
       if (!FALLBACK_OK.test(url)) { refuse(req, res, 404, { refused: 'no such file here' }); return; }
       try { opts.fallback(req, res); } catch (e) { if (!res.headersSent) refuse(req, res, 400, { refused: 'malformed request' }); else req.socket.destroy(); }
@@ -125,7 +143,7 @@ function startHubServer(opts) {
            (pre-push review). The error's own words (they may name a path) stay on the operator's watch. */
         let bad = !!(hub.persistError || hub.storeUnreadable);
         if (bad && typeof hub.retrySave === 'function') { try { hub.retrySave(); } catch (e) {} bad = !!(hub.persistError || hub.storeUnreadable); }
-        send(res, bad ? 503 : 200, { ok: !bad, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok' }); return;
+        send(res, bad ? 503 : 200, { ok: !bad, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', modules: mods.map(function (m) { return m.name; }) }); return;
       }
       if (req.method === 'GET' && url === '/v2/admin/watch') { if (!operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; } send(res, 200, hub.watch()); return; }
       if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
@@ -190,17 +208,21 @@ module.exports = { startHubServer: startHubServer, MAX_BODY: MAX_BODY, PREAUTH_M
 if (require.main === module) {
   const a = process.argv.slice(2), opt = function (n, d) { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
   const db = opt('--db', null), port = opt('--port', '8790'), host = opt('--host', '127.0.0.1');
-  const usage = function (why) { console.error((why ? why + '\n' : '') + 'usage: CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db <file> [--port 8790] [--host 127.0.0.1]'); process.exit(2); };
+  const usage = function (why) { console.error((why ? why + '\n' : '') + 'usage: CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db <file> [--port 8790] [--host 127.0.0.1] [--with-blob | --office]'); process.exit(2); };
   if (!db || db[0] === '-') usage('--db needs a file');
   if (!/^\d{1,5}$/.test(String(port)) || +port < 1 || +port > 65535) usage('--port needs a number from 1 to 65535');   /* never a random port a proxy cannot find */
   if (!host || host[0] === '-') usage('--host needs an address');
+  /* --office and --with-blob are two different hubs: the blob API is open to anyone who can reach it, and has no place beside the book */
+  const office = a.indexOf('--office') >= 0;
+  if (office && a.indexOf('--with-blob') >= 0) usage('--office is its own hub — run it without --with-blob');
   /* --with-blob: the repo's hub.js answers everything outside /v2/ (records as blobs, and the app's files) — one hub for both */
   const fallback = a.indexOf('--with-blob') >= 0 ? (function () { const blob = require('../hub.js'), h = blob.server.listeners('request')[0]; return function (req, res) { h(req, res); }; })() : null;
   /* the modules this hub runs — the staff (with the PIN the hub checks), the time clock, and the auction lots (the one hub judges all
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
-  const modules = [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/lots').LOTS];
-  startHubServer({ db: db, port: +port, host: host, fallback: fallback, modules: modules })
-    .then(function (s) { console.log('facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); })
+  const modules = office ? [require('./modules/merchants').MERCHANTS]
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/lots').LOTS];
+  startHubServer({ db: db, port: +port, host: host, fallback: fallback, office: office, modules: modules })
+    .then(function (s) { console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });
 }

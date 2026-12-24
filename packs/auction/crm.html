@@ -6,7 +6,8 @@
 <title>Merchant CRM (DEMO)</title>
 <!-- The merchant book of record (docs/OPEN-PROCESSING-HUB.md), the layer under the pipeline. Add a merchant, move
      them through the boarding funnel (new -> submitted -> boarded -> live), write dated notes, search. The book is
-     a plain list of lead.js-shaped records kept in this browser (localStorage) — so it runs standalone, and the
+     a plain list of lead.js-shaped records. On its own it lives in this browser (localStorage); connected to an office
+     hub (packs/shared/office.js) every office computer shares one book and each change is saved as a fact. The
      pipeline summary at the top is computed live from the same book by pipeline.js (the composition: a CRM record
      IS a lead, no adapter). Built on crm.js + pipeline.js. No money moves, no rate: volume is a forecast only. -->
 <style>
@@ -48,7 +49,7 @@
 </style>
 </head>
 <body>
-<div class="demobar">DEMO <span>— example merchants kept in this browser, not real data.</span></div>
+<div class="demobar" id="demobar">DEMO <span>— example merchants kept in this browser, not real data.</span></div>
 <div class="wrap">
   <header>
     <h1>Merchant CRM</h1>
@@ -66,6 +67,7 @@
       </label>
       <label class="f">Est. card volume / mo <input id="vol" size="10" placeholder="$ / mo"></label>
       <label class="f">Source <input id="source" size="14" placeholder="open-network"></label>
+      <label class="f">Website (optional) <input id="site" size="20" placeholder="theirsite.com"></label>
       <button id="add">Add</button>
     </div>
     <p class="sub" id="addMsg" style="margin-top:8px"></p>
@@ -80,28 +82,56 @@
       <span class="spacer"></span>
       <span class="pill" id="count">0</span>
     </div>
+    <p class="sub" id="listMsg" role="status" style="color:#b42318"></p>
+    <p class="sub" id="clash" style="color:#b45309"></p>
     <div id="list"></div>
+  </div>
+
+  <div class="panel" id="share">
+    <h2>Share this book with the office</h2>
+    <div id="shareOff">
+      <p class="sub" style="margin:-4px 0 10px">Every office computer sees one book, and two people can work on the same merchant without losing either change. Whoever runs your office hub gives each computer its own name and key.</p>
+      <div class="row">
+        <label class="f">Hub address <input id="hubUrl" size="26" placeholder="http://office-pc:8790"></label>
+        <label class="f">This computer's name <input id="hubName" size="14" placeholder="front-office"></label>
+        <label class="f">Its key <input id="hubKey" type="password" autocomplete="off" size="20"></label>
+        <button id="hubConnect">Connect</button>
+      </div>
+    </div>
+    <div id="shareOn" style="display:none">
+      <p class="sub" id="shareState" style="margin:-4px 0 10px"></p>
+      <div class="row"><button id="sendLocal" style="display:none"></button><button class="mini" id="hubDisconnect">Disconnect this computer</button></div>
+    </div>
+    <p class="sub" id="shareMsg" role="status" style="margin-top:8px"></p>
   </div>
 </div>
 
 <script src="../shared/book.js"></script>
 <script src="../shared/crm.js"></script>
 <script src="../shared/pipeline.js"></script>
+<script src="../shared/office.js"></script>
 <script>
 "use strict";
+/* @crm @lookup — an element by its id */
 var $ = function(id){ return document.getElementById(id); };
-var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML; };
+/* @crm @render — text made safe to put in the page */
+var esc = function(s){ var d=document.createElement("div"); d.textContent = s==null?"":String(s); return d.innerHTML.replace(/"/g,"&quot;"); };
+/* @crm @money — whole cents as dollars, for the eye only */
 function money(c){ var n=Math.abs(c||0); return "$"+(Math.floor(n/100)).toLocaleString("en-US")+"."+("0"+(n%100)).slice(-2); }
+/* @crm @money — typed dollars to whole cents; null when it is not an amount */
 function toCents(v){ var s=String(v==null?"":v).replace(/[$,\s]/g,""); if(s==="") return null; var f=parseFloat(s); return isFinite(f)&&f>=0?Math.round(f*100):null; }
 var STAGES = HubCRM.STAGES, WON = HubPipeline.WON;
 
-/* the one shared book (book.js) — the same list the pipeline and the settlement reconciliation read */
+/* ===== THE BOOK: this browser's own, or the office hub's (book.js decides which) ===== */
 var book = [];
+/* @crm @book — read the current book */
 function load(){ book = HubBook.load(); }
-function save(){ HubBook.save(book); }
+/* @crm @sync — is this browser connected to an office hub? */
+function shared(){ return !!HubBook.hub(); }
 
+/* @crm @demo — example merchants for a browser with no book of its own (never on a hub; marked demo, so they are never sent to one) */
 function seedIfEmpty(){
-  if(book.length) return;
+  if(shared() || book.length) return;
   var demo = [
     ["Ridgeline Auction Co.","auction",5000000,"spring-campaign","live"],
     ["Delta Estate Sales","estate",3200000,"spring-campaign","boarded"],
@@ -109,15 +139,45 @@ function seedIfEmpty(){
     ["Market Street Vintage","retail",4100000,"spring-campaign","new"],
     ["County Line Consignment","retail",900000,"open-network","new"]
   ];
-  demo.forEach(function(d){ var r=mkRecord(d[0],d[1],d[2],d[3]); try{ HubCRM.add(book, r); if(d[4]!=="new") HubCRM.setStage(book, book[book.length-1].id, d[4]); }catch(e){} });
-  save();
+  demo.forEach(function(d){
+    var r=mkRecord(d[0],d[1],d[2],d[3],"https://"+d[0].replace(/[^a-z0-9]+/gi,"").toLowerCase()+".example"); r.demo = true;
+    var rec = HubCRM.add(book, r); if(d[4]!=="new") HubCRM.setStage(book, rec.id, d[4]);
+  });
+  HubBook.save(book);
 }
-function mkRecord(name, vertical, monthlyCents, source){
-  return { business:{ name:name, vertical:vertical, email:"", siteUrl:"https://"+String(name).replace(/[^a-z0-9]+/gi,"").toLowerCase()+".example", location:"" },
+/* @crm @add — a new merchant's record from the form's values (the lead.js shape). No website typed = none, never an invented one */
+function mkRecord(name, vertical, monthlyCents, source, site){
+  site = String(site||"").trim(); if(site && !/^https?:\/\//i.test(site)) site = "https://"+site;
+  return { business:{ name:name, vertical:vertical, email:"", siteUrl:site, location:"" },
     volume:{ monthlyCardVolumeCents:monthlyCents, annualCardVolumeCents:monthlyCents*12, cardSharePct:85 },
     referralPartner:{ name:"7site, LLC", id:"" }, attribution:{ source:source||"open-network", campaign:"" } };
 }
 
+/* ===== THE THREE CHANGES: each saves to the book in use — one fact on the hub, or this browser's own list ===== */
+/* @crm @add @fact — put a merchant in the book; returns its id */
+function addMerchant(name, vertical, cents, source, site){
+  var r = mkRecord(name, vertical, cents, source, site), id = HubCRM.mint();
+  if(shared()) HubOffice.record("merchant.set", id, { set:{ name:name, vertical:vertical, monthlyCardVolumeCents:cents, cardSharePct:85, source:r.attribution.source, partner:r.referralPartner.name, siteUrl:r.business.siteUrl } });
+  else { HubCRM.add(book, r, { id:id }); HubBook.save(book); }
+  load(); renderAll(); return id;
+}
+/* @crm @stage @fact — move a merchant in the funnel (to where it already is: nothing happens) */
+function moveMerchant(id, stage){
+  if(shared()){ var r = HubCRM.get(book, id); if(r && r.status !== stage) HubOffice.record("merchant.stage", id, { to:stage }); }
+  else { HubCRM.setStage(book, id, stage); HubBook.save(book); }
+  load(); renderAll();
+}
+/* @crm @note @fact — write a dated note on a merchant */
+function noteMerchant(id, text){
+  if(shared()) HubOffice.record("merchant.note", id, { text:text });
+  else { HubCRM.addNote(book, id, text); HubBook.save(book); }
+  load(); renderAll();
+}
+/* @crm @error — run a change from a button; if it could not be made, say why beside the list and show the book as it really is */
+function attempt(fn){ $("listMsg").textContent = ""; try{ fn(); return true; }catch(e){ load(); renderAll(); $("listMsg").textContent = "Not saved: " + e.message; return false; } }
+
+/* ===== WHAT THE SCREEN SHOWS ===== */
+/* @crm @render @kpi — the four tiles, computed from this same book by pipeline.js */
 function renderKpis(){
   var S = HubPipeline.summarize(book);
   var tiles = [
@@ -129,17 +189,24 @@ function renderKpis(){
   $("kpis").innerHTML = tiles.map(function(t){ return '<div class="kpi '+t[2]+'"><div class="v">'+esc(t[1])+'</div><div class="l">'+esc(t[0])+'</div></div>'; }).join("");
 }
 
+/* @crm @render @history — one line of a merchant's trail (on a shared book, with the computer it was written on) */
+function trailLine(e){
+  var when = String(e.at||"").slice(0,10), by = e.by ? ' <span style="opacity:.7">· '+esc(e.by)+'</span>' : '';
+  if(e.kind==="stage") return '<div>'+when+' — moved '+esc(e.from)+' → '+esc(e.to)+(e.note?' ('+esc(e.note)+')':'')+by+'</div>';
+  if(e.kind==="note") return '<div>'+when+' — note: '+esc(e.detail)+by+'</div>';
+  return '<div>'+when+' — '+esc(e.kind)+(e.to?' ('+esc(e.to)+')':'')+by+'</div>';
+}
+/* @crm @render @search — the merchant cards that match the search; a note half typed survives a refresh from another computer */
 function renderList(){
+  var drafts = {}, focus = null;
+  [].forEach.call(document.querySelectorAll("#list .merchant"), function(el){
+    var i = el.querySelector(".noteIn"); if(i.value) drafts[el.dataset.id] = i.value;
+    if(document.activeElement === i) focus = { id:el.dataset.id, a:i.selectionStart, b:i.selectionEnd };
+  });
   var rows = HubCRM.search(book, $("q").value, { stage: $("stageFilter").value || undefined });
   $("count").textContent = rows.length + (rows.length===1?" merchant":" merchants");
   $("list").innerHTML = rows.length ? rows.map(function(r){
     var opts = STAGES.map(function(s){ return '<option value="'+s+'"'+(s===r.status?" selected":"")+'>'+s+'</option>'; }).join("");
-    var trail = HubCRM.history(r).slice().reverse().map(function(e){
-      var when = String(e.at||"").slice(0,10);
-      if(e.kind==="stage") return '<div>'+when+' — moved '+esc(e.from)+' → '+esc(e.to)+(e.note?' ('+esc(e.note)+')':'')+'</div>';
-      if(e.kind==="note") return '<div>'+when+' — note: '+esc(e.detail)+'</div>';
-      return '<div>'+when+' — '+esc(e.kind)+(e.to?' ('+esc(e.to)+')':'')+'</div>';
-    }).join("");
     return '<div class="merchant" data-id="'+esc(r.id)+'">' +
       '<div class="top"><span class="nm">'+esc(r.business.name)+'</span>' +
         '<span class="pill'+(WON[r.status]?' won':'')+'">'+esc(r.status)+'</span>' +
@@ -147,45 +214,82 @@ function renderList(){
         '<span class="spacer"></span>' +
         '<label class="mt">Stage <select class="stageSel">'+opts+'</select></label>' +
       '</div>' +
-      '<div class="noteline"><input class="noteIn" placeholder="add a dated note…"><button class="mini noteBtn">Note</button></div>' +
-      '<div class="trail">'+trail+'</div>' +
+      '<div class="noteline"><input class="noteIn" aria-label="Note" placeholder="add a dated note…"><button class="mini noteBtn">Note</button></div>' +
+      '<div class="trail">'+HubCRM.history(r).slice().reverse().map(trailLine).join("")+'</div>' +
     '</div>';
-  }).join("") : '<p class="sub">No merchants match.</p>';
+  }).join("") : '<p class="sub">'+(book.length ? 'No merchants match.' : 'No merchants yet.')+'</p>';
 
-  // wire per-merchant controls
-  [].slice.call(document.querySelectorAll("#list .merchant")).forEach(function(el){
-    var id = el.getAttribute("data-id");
-    el.querySelector(".stageSel").addEventListener("change", function(){ try{ HubCRM.setStage(book, id, this.value); save(); renderAll(); }catch(e){} });
-    var noteIn = el.querySelector(".noteIn");
-    el.querySelector(".noteBtn").addEventListener("click", function(){ var t=noteIn.value.trim(); if(!t) return; try{ HubCRM.addNote(book, id, t); save(); renderAll(); }catch(e){} });
+  [].forEach.call(document.querySelectorAll("#list .merchant"), function(el){
+    var id = el.dataset.id, noteIn = el.querySelector(".noteIn");
+    if(drafts[id]) noteIn.value = drafts[id];
+    if(focus && focus.id === id){ noteIn.focus(); noteIn.setSelectionRange(focus.a, focus.b); }
+    el.querySelector(".stageSel").addEventListener("change", function(){ var to = this.value; attempt(function(){ moveMerchant(id, to); }); });
+    el.querySelector(".noteBtn").addEventListener("click", function(){
+      var t = noteIn.value.trim(); if(!t) return;
+      noteIn.value = ""; if(!attempt(function(){ noteMerchant(id, t); })){ var again = document.querySelector('.merchant[data-id="'+CSS.escape(id)+'"] .noteIn'); if(again) again.value = t; }
+    });
   });
 }
+/* @crm @render @sync — the bar at the top and the sharing panel: whose book this is, and how the hub connection stands */
+function renderShare(st){
+  var h = HubBook.hub(), n = book.length + (book.length===1?" merchant":" merchants"), bar = $("demobar");
+  var owed = st.owed ? " · " + st.owed + (st.owed===1?" change":" changes")+" waiting to send" : "";
+  var words = { on:"up to date", connecting:"opening…", offline:st.why+". Showing the last copy; what you change here is saved and sent when the hub is back", follow:st.why, refused:st.why }[st.mode] || "";
+  $("shareOff").style.display = h ? "none" : ""; $("shareOn").style.display = h ? "" : "none";
+  if(h){
+    bar.style.background = st.mode==="on"||st.mode==="connecting"||st.mode==="follow" ? "#1a5e2a" : "#8a4b00";
+    bar.innerHTML = 'SHARED <span>— the office book, '+n+' · '+esc(words+owed)+'</span>';
+    $("shareState").textContent = "Connected to "+h.url+" as "+h.station+" · "+words+owed;
+    var w = HubOffice.waiting().length; $("sendLocal").style.display = w ? "" : "none";
+    $("sendLocal").textContent = "Send "+w+(w===1?" merchant":" merchants")+" kept only in this browser";
+  } else {
+    var own = book.some(function(r){ return !r.demo; }); bar.style.background = own ? "#1a5e2a" : "";
+    bar.innerHTML = own ? 'THIS COMPUTER ONLY <span>— '+n+', kept in this browser.</span>' : 'DEMO <span>— example merchants kept in this browser, not real data.</span>';
+  }
+  var notes = (h && h.notes) || []; $("clash").textContent = notes.length ? "⚠ " + notes.map(function(x){ return x.why; }).join("; ") : "";
+}
+/* @crm @render — everything, from the book in hand */
+function renderAll(){ renderKpis(); renderList(); renderShare(HubOffice.state()); }
 
-function renderAll(){ renderKpis(); renderList(); }
-
+/* ===== THE BUTTONS ===== */
 $("add").addEventListener("click", function(){
   var name = $("nm").value.trim(); var cents = toCents($("vol").value);
   if(!name){ $("addMsg").textContent = "A business name is required."; return; }
   if(cents==null){ $("addMsg").textContent = "Enter the estimated monthly card volume (a dollar amount)."; return; }
   try{
-    HubCRM.add(book, mkRecord(name, $("vertical").value, cents, $("source").value.trim()));
-    save(); $("nm").value=""; $("vol").value=""; $("source").value=""; $("addMsg").textContent = "Added "+name+"."; renderAll();
+    addMerchant(name, $("vertical").value, cents, $("source").value.trim(), $("site").value);
+    ["nm","vol","source","site"].forEach(function(i){ $(i).value=""; }); $("addMsg").textContent = "Added "+name+".";
   }catch(e){ $("addMsg").textContent = "Could not add: "+e.message; }
 });
 $("q").addEventListener("input", renderList);
 $("stageFilter").addEventListener("change", renderList);
+$("hubConnect").addEventListener("click", function(){
+  $("shareMsg").textContent = "Connecting…"; $("hubConnect").disabled = true;
+  HubOffice.connect($("hubUrl").value, $("hubName").value, $("hubKey").value).then(function(){ $("hubKey").value = ""; $("shareMsg").textContent = ""; }, function(e){ $("shareMsg").textContent = "Not connected: "+e.message; })
+    .then(function(){ $("hubConnect").disabled = false; });
+});
+$("hubDisconnect").addEventListener("click", function(){ HubOffice.disconnect(); $("shareMsg").textContent = "Disconnected. This browser's own book is shown again; the office book stays on the hub."; });
+$("sendLocal").addEventListener("click", function(){
+  try{ HubOffice.sendLocal().then(function(n){ $("shareMsg").textContent = "Sent "+n+(n===1?" merchant":" merchants")+" with their history."; }); }catch(e){ $("shareMsg").textContent = "Not sent: "+e.message; }
+});
 
 /* test + integration hooks */
 window.__crm = {
   book: function(){ return book; },
-  add: function(name, vertical, dollars, source){ HubCRM.add(book, mkRecord(name, vertical||"auction", toCents(dollars)||0, source)); save(); renderAll(); return book[book.length-1].id; },
-  setStage: function(id, stage){ HubCRM.setStage(book, id, stage); save(); renderAll(); },
-  addNote: function(id, note){ HubCRM.addNote(book, id, note); save(); renderAll(); },
+  add: function(name, vertical, dollars, source, site){ return addMerchant(name, vertical||"auction", toCents(dollars)||0, source, site); },
+  setStage: moveMerchant, addNote: noteMerchant,
   summary: function(){ return HubPipeline.summarize(book); },
-  reset: function(){ book=[]; save(); }
+  reset: function(){ book=[]; HubBook.save(book); }
 };
 
-load(); seedIfEmpty(); renderAll();
+/* ===== START ===== */
+var lastShown = "";
+load(); seedIfEmpty(); $("hubUrl").value = new URL(location.href).searchParams.get("hub") === "self" ? location.origin : ""; renderAll();
+HubOffice.start({ role:"edit", onChange:function(st){
+  load(); if(!shared()) seedIfEmpty();
+  var now = JSON.stringify(book); if(now !== lastShown){ lastShown = now; renderKpis(); renderList(); }   /* cards are redrawn only when the book changed, never under someone's hands every few seconds */
+  renderShare(st);
+} });
 </script>
 </body>
 </html>

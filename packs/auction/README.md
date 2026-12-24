@@ -31,7 +31,8 @@ a `<script>` tag sets a global (`HubFeed`, `HubVolume`, `HubLead`, `HubSubmit`, 
 | `../shared/lead.js` + `board.html` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank, ever); `markSubmitted` stakes the dated claim | `tests/auction-lead.js`, `tests/auction-board.js` |
 | `../shared/submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic; no sensitive data) | `tests/auction-submit.js` |
 | `../shared/crm.js` + `crm.html` | The merchant book of record under the pipeline: add a merchant, move them through the funnel with a dated history, add notes, search. A CRM record IS a lead, so pipeline/reconcile read it with no adapter; the screen keeps the book in-browser and shows the pipeline summary computed live from it | `tests/auction-crm.js`, `tests/auction-crm-screen.js` |
-| `../shared/book.js` | The one shared merchant book the three office screens use — the CRM writes it, the pipeline and reconciliation read it (localStorage, forgiving). Unifies them into one system | `tests/auction-book.js`, `tests/auction-unify.js` |
+| `../shared/book.js` | The one merchant book the three office screens read: this browser's own, or the last copy of the office hub's. Neither ever overwrites the other | `tests/auction-book.js`, `tests/auction-unify.js` |
+| `../shared/office.js` | The office hub connection: one merchant book on every office computer, each change its own fact ([how to set it up](#one-merchant-book-on-every-office-computer)) | `tests/auction-office-hub.js`, `facts/test/merchants-module.test.js` |
 | `../shared/pipeline.js` + `pipeline.html` | The deal-flow board kept for the processing office (stage, volume, attribution). Reads the shared CRM book when there is one, its own demo otherwise | `tests/auction-pipeline.js`, `tests/auction-dashboard.js` |
 | `../shared/reconcile.js` + `reconcile.html` | Reads settlement; sets `verified` from it (never self-declared); measures actual volume. The screen is the office tool: paste the processor&rsquo;s residual statement, see who is verified / the variance / the residual owed / boarded merchants missing from the statement, and export the hub-verified host list the public badge should trust. Reconciles the shared CRM book when there is one | `tests/auction-reconcile.js`, `tests/auction-reconcile-screen.js` |
 | `feemath.js` | The money math of a sale (commission, premium, tax, invoice, statement) | `tests/auction-feemath.js` |
@@ -57,6 +58,33 @@ and *its own pricing math if any* — then inherits the whole forecast → refer
 residual back half for free. Keep the feed interface tiny and frozen; that narrow waist is the whole discipline.
 
 ---
+
+## One merchant book on every office computer
+
+`crm.html`, `pipeline.html` and `reconcile.html` work on one computer with nothing to set up. To share one book across the office, run
+the **office hub** (Node 22+), on its own database and separate from any shop or auction hub:
+
+```
+CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --office --db ../custompos-office-data/office.db --port 8791 --host <this computer's address on your network>
+```
+
+Give each computer its own name and key (shown once; only its hash is kept):
+
+```
+curl -X POST http://<hub>:8791/v2/admin/enroll -H "x-custompos-admin: <the operator key>" -H "content-type: application/json" -d '{"station":"front-office"}'
+```
+
+Then, on that computer, open `http://<hub>:8791/`, go to **Share this book with the office**, and enter the name and key. The pipeline and
+the reconciliation on that computer follow with nothing more to set up.
+
+- **Why its own hub.** A hub hands every fact to every device enrolled on it. On the auction's hub, every clerk's tablet would hold the
+  merchant book. So a shop hub refuses merchant facts, and the office hub refuses everything else.
+- **Two people, one merchant.** Changes merge field by field; every note and stage move is kept, with the computer it came from. Two
+  merchants entered under one name are both kept and shown, because a statement is matched by name.
+- **Hub down.** Changes are saved on the computer, shown as *waiting to send*, and go by themselves when it is back.
+- **Merchants already in a browser** stay there untouched. A button sends the real ones up with their dates; the demo ones never go.
+- **A lost computer** is cut off on its own: the same call to `/v2/admin/revoke`. It keeps the copy it already had, but gets nothing new.
+- **Beyond your own network**, put HTTPS in front ([docs/HUB-SYNC.md](../../docs/HUB-SYNC.md)): over plain `http` the keys and the book can be read on the way.
 
 ## Feeding HiBid — keep your account, add free workstations (`hibid.js` + `catalog.html`)
 

@@ -253,7 +253,7 @@ FACTS.start = async function(){
   status();
 };
 FACTS.stop = function(){ if(this.timer){ clearInterval(this.timer); this.timer = null; } if(this.st){ try{ this.st.close(); }catch(e){} } this.st = null; this.on = false; };
-FACTS.pull = async function(){ if(!this.on) return; try{ await this.F.sync.pullAsync(this.st, this.remote); this.lastErr = false; this.render(); }catch(e){ this.lastErr = true; } status(); };
+FACTS.pull = async function(){ if(!this.on) return; try{ var r = await this.F.sync.homeAsync(this.st, this.remote); this.lastErr = !r.pull.ok; if(this.on) this.render(); }catch(e){ this.lastErr = true; } status(); };   // send what is owed, then pull: a lot entered while the hub was down goes by itself
 FACTS.record = function(type, p){ try{ this.st.record(type, p.lotId, p, { actor:null }); return true; }catch(e){ this.lastErr = true; return false; } };
 FACTS.pushLot = function(lot){ var set = factSet(lot, COLS.map(function(c){ return c.k; })); this.record("lot.set", { lotId:lot.id, set:set }); };
 FACTS.pushField = function(lot, key){

@@ -39,8 +39,9 @@ function enroll(port, station){ return new Promise((res, rej) => {
   const hubPort = await freePort();
   const webPort = await freePort();
   const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ozark-facts-cat-'));   // OUTSIDE the served repo, as --with-blob requires
-  const hub = spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dbDir, 'facts.db'), '--port', String(hubPort), '--host', '127.0.0.1', '--with-blob'],
+  const startHub = () => spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dbDir, 'facts.db'), '--port', String(hubPort), '--host', '127.0.0.1', '--with-blob'],
     { cwd: ROOT, env: Object.assign({}, process.env, { CUSTOMPOS_ADMIN_KEY: ADMIN }), stdio: 'ignore' });
+  let hub = startHub(), down = false;
   // a tiny static server for the page itself (http origin → reliable IndexedDB; its fetches to the hub are cross-origin, which the hub allows)
   const web = http.createServer((req, res) => {
     const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
@@ -61,8 +62,9 @@ function enroll(port, station){ return new Promise((res, rej) => {
     const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
     const ctxA = await b.newContext(), ctxB = await b.newContext();
     const A = await ctxA.newPage(), B = await ctxB.newPage();
-    A.on('console', m => { if (m.type()==='error') errors.push('A: '+m.text()); });
-    B.on('console', m => { if (m.type()==='error') errors.push('B: '+m.text()); });
+    const expected = m => down && /ERR_CONNECTION|Failed to load resource/.test(m.text());   // the browser's own lines while the hub is deliberately down
+    A.on('console', m => { if (m.type()==='error' && !expected(m)) errors.push('A: '+m.text()); });
+    B.on('console', m => { if (m.type()==='error' && !expected(m)) errors.push('B: '+m.text()); });
     A.on('pageerror', e => errors.push('A pageerror: '+e.message));
     B.on('pageerror', e => errors.push('B pageerror: '+e.message));
 
@@ -110,6 +112,15 @@ function enroll(port, station){ return new Promise((res, rej) => {
     const stillTractor = await B.evaluate((id) => window.__catalog.lots().some(l => l.id===id), idB);
     assert('the withdrawn lot is gone on B', stillSideboard === false);
     assert('the other 701 (a different lot) is untouched on B', stillTractor === true);
+
+    // the hub goes down: a lot entered meanwhile is said to be unsynced, and lands by itself when the hub is back (no further edit needed)
+    down = true; await new Promise(r => { hub.on('exit', r); hub.kill('SIGKILL'); });
+    const idD = await A.evaluate(() => window.__catalog.addLot({ lotNo:'880', title:'Entered during the outage' }).id);
+    const until = (P, fn, arg) => P.waitForFunction(fn, arg, { timeout: 12000 }).then(() => true, () => false);
+    assert('hub down: the page says the hub cannot be reached', await until(A, () => /unreachable/.test(document.getElementById('syncLabel').textContent)));
+    hub = startHub(); await waitHealthy(hubPort);
+    assert('hub back: the lot entered during the outage reaches B with no further edit', await until(B, (id) => window.__catalog.lots().some(l => l.id===id), idD));
+    assert('and the page says it is synced again', await until(A, () => !/unreachable/.test(document.getElementById('syncLabel').textContent)));
 
     await b.close();
     console.log('\nconsole errors:', errors.length ? errors : 'NONE');

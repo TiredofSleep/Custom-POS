@@ -1,4 +1,4 @@
-/* The shared merchant book (pack: auction, unit A8): the proofs. Pure Node, no browser.
+/* @proof @auction @book — the shared merchant book (pack: auction, unit A8): the proofs. Pure Node, no browser.
    The library is packs/shared/book.js: one localStorage-backed source of truth that the CRM writes and the pipeline
    + reconciliation read. Storage is injectable, so these run without a browser.
 
@@ -25,7 +25,7 @@ function mutant(find, repl) {
 }
 
 /* a minimal injectable storage (what window.localStorage provides) */
-function mem(seed) { const m = Object.assign({}, seed || {}); return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, _m: m }; }
+function mem(seed) { const m = Object.assign({}, seed || {}); return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; }
 
 /* sane() leans only on the KEY constant — no mutation below touches it. */
 function sane(F) { return F.KEY === 'custompos_crm'; }
@@ -69,7 +69,7 @@ proof(1, 'save then load round-trips the merchant book',
   },
   [
     { why: 'save does not persist the real book', find: 's.setItem(KEY, JSON.stringify(Array.isArray(book) ? book : []));', repl: 's.setItem(KEY, JSON.stringify([]));' },
-    { why: 'load returns the raw string instead of parsed array', find: 'var v = raw ? JSON.parse(raw) : [];', repl: 'var v = raw ? raw : [];' }
+    { why: 'load returns the raw string instead of parsed array', find: 'return JSON.parse(s.getItem(key) || "null");', repl: 'return s.getItem(key);' }
   ]);
 
 /* P2 — a missing/garbage/non-array store reads as an empty book, never throwing (so a screen always comes up). */
@@ -83,8 +83,8 @@ proof(2, 'load is forgiving: garbage or a non-array value reads as []',
       ? true : 'empty=' + JSON.stringify(empty) + ' bad=' + JSON.stringify(bad) + ' notArr=' + JSON.stringify(notArr);
   },
   [
-    { why: 'a non-array JSON value is handed back as-is', find: 'return Array.isArray(v) ? v : [];', repl: 'return v;' },
-    { why: 'a parse error is allowed to throw (crashes the screen)', find: 'catch (e) { return []; }', repl: 'catch (e) { throw e; }' }
+    { why: 'a non-array JSON value is handed back as-is', find: 'return Array.isArray(v) ? v : [];', repl: 'return v || [];' },
+    { why: 'a parse error is allowed to throw (crashes the screen)', find: 'catch (e) { return null; }', repl: 'catch (e) { throw e; }' }
   ]);
 
 /* P3 — has() reflects whether there is a non-empty shared book (the live-book vs built-in-demo decision). */
@@ -98,7 +98,27 @@ proof(3, 'has() tells a screen whether to use the live book or its demo',
     return (before === false && after === true) ? true : 'before=' + before + ' after=' + after;
   },
   [
-    { why: 'has() always claims there is a book', find: 'function has(s) { return load(s).length > 0; }', repl: 'function has(s) { return true; }' }
+    { why: 'has() always claims there is a book', find: 'return !!hub(s) || local(s).length > 0;', repl: 'return true;' }
+  ]);
+
+/* P4 — connected to an office hub: its copy is the book, this browser's own is untouched, and disconnecting gives it back. */
+proof(4, 'a connected hub\'s book is the one shown, and this browser\'s own book survives it untouched',
+  'connecting to the office hub wiping the merchants already kept in this browser, or an empty shared book showing a demo as if it were real',
+  (F) => {
+    const s = mem(), H = { url: 'http://h', station: 'front', book: [], notes: [] };
+    F.save([{ id: 'mine' }], s);
+    F.setHub(H, s);
+    const empty = F.load(s).length === 0 && F.has(s) === true;             /* an empty shared book is a real, empty book */
+    F.setHub(Object.assign({}, H, { book: [{ id: 'theirs' }] }), s);
+    const theirs = F.load(s)[0].id === 'theirs', refused = F.save([{ id: 'x' }], s) === false, kept = F.local(s)[0].id === 'mine';
+    F.setHub(null, s);
+    const back = F.load(s).length === 1 && F.load(s)[0].id === 'mine';
+    return (empty && theirs && refused && kept && back) ? true : JSON.stringify({ empty, theirs, refused, kept, back });
+  },
+  [
+    { why: 'a whole-list save while connected writes over this browser\'s own book', find: 'if (!s || hub(s)) return false;', repl: 'if (!s) return false;' },
+    { why: 'the hub\'s copy is ignored', find: 'return h ? h.book : local(s);', repl: 'return local(s);' },
+    { why: 'an empty shared book counts as no book (the demo would show)', find: 'return !!hub(s) || local(s).length > 0;', repl: 'return load(s).length > 0;' }
   ]);
 
 /* ---------- verdict ---------- */

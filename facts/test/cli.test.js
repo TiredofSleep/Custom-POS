@@ -80,4 +80,24 @@ H.testAsync('with --with-blob the hub refuses to keep its data inside the folder
   finally { h2.ch.kill(); await new Promise(function (r) { h2.ch.on('exit', r); setTimeout(r, 2000); }); fs.rmSync(dir, { recursive: true, force: true }); try { fs.rmSync(path.dirname(inside), { recursive: true, force: true }); } catch (e) {} }
 });
 
+H.testAsync('--office starts the merchant book\'s own hub: merchants only, the office screens served and nothing else, never beside the open blob API', async function () {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-cli3-')), port = await freePort(), db = path.join(dir, 'office.db');
+  const hub = await startCli(['--db', db, '--port', String(port), '--office'], { CUSTOMPOS_ADMIN_KEY: KEY });
+  try {
+    H.deepEq((await (await fetch(hub.url + '/v2/health')).json()).modules, ['merchants'], 'it runs the merchants module and no other');
+    const home = await fetch(hub.url + '/'); H.ok(home.status === 200 && /crm\.html\?hub=self$/.test(home.url), 'its address opens the CRM, pointed at itself');
+    /* every script the three screens ask for is one it serves (a missing one would be a dead screen on every office computer) */
+    for (const page of ['crm', 'pipeline', 'reconcile']) {
+      const at = hub.url + '/packs/auction/' + page + '.html', r = await fetch(at), html = await r.text(); H.eq(r.status, 200, page + '.html is served');
+      const srcs = Array.from(html.matchAll(/<script src="([^"]+)"/g)).map(function (m) { return new URL(m[1], at).href; }); H.ok(srcs.length >= 3, page + '.html loads its libraries');
+      for (const u of srcs) H.eq((await fetch(u)).status, 200, u.replace(hub.url, '') + ' is served');
+    }
+    for (const p of ['/api/db', '/office.db', '/facts/server.js', '/package.json', '/packs/auction/catalog.html']) H.eq((await fetch(hub.url + p)).status, 404, p + ' is not');
+    H.eq(await rawGet(port, '/packs/auction/../../package.json'), 404, 'nor a path that climbs out');
+    H.ok((await (await fetch(hub.url + '/v2/pull', { method: 'POST', body: '{"token":"nobody"}' })).json()).refused, 'and the book itself needs a computer\'s key');
+  } finally { hub.ch.kill(); await new Promise(function (r) { hub.ch.on('exit', r); setTimeout(r, 2000); }); fs.rmSync(dir, { recursive: true, force: true }); }
+  let msg = ''; try { const h = await startCli(['--db', path.join(os.tmpdir(), 'custompos-never.db'), '--port', String(await freePort()), '--office', '--with-blob'], { CUSTOMPOS_ADMIN_KEY: KEY }); h.ch.kill(); } catch (e) { msg = String(e.message); }
+  H.ok(/its own hub/.test(msg), 'with --with-blob it will not start: ' + msg.slice(0, 90));
+});
+
 H.done();

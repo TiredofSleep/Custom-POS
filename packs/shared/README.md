@@ -13,6 +13,10 @@ fail; "a test that cannot fail is not evidence").
 | `lead.js` | Opt-in → an underwriting-ready referral (no SSN/EIN/bank); `markSubmitted` stakes the dated claim | `HubLead` | `tests/auction-lead.js` |
 | `submit.js` | Lead → the dated, written registration delivered to the partner up front (channel-agnostic) | `HubSubmit` | `tests/auction-submit.js` |
 | `pipeline.js` | Roll referrals into the deal-flow board (stage, volume, attribution by source) | `HubPipeline` | `tests/auction-pipeline.js` |
+| `crm.js` | The merchant record: add, move through the funnel with a dated history, note, search | `HubCRM` | `tests/auction-crm.js` |
+| `book.js` | The one merchant book the office screens read: this browser's own, or the office hub's last copy | `HubBook` | `tests/auction-book.js` |
+| `office.js` | The office hub connection (browser only): connect, record, sync, one window at a time | `HubOffice` | `tests/auction-office-hub.js` |
+| `import.js` | Switch-to-customPOS importer: another system's export → this one's records | `HubImport` | `tests/import-core.js` |
 | `reconcile.js` | Read the partner's monthly statement; set `verified` from it (never self-declared); measure actual volume | `HubReconcile` | `tests/auction-reconcile.js` |
 
 **Use.** In Node, `require('../shared/<lib>.js')` (relative to a sibling pack) or `require('./packs/shared/<lib>.js')`

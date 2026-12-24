@@ -30,6 +30,7 @@ It stopped at the time clock on 2026-11-02. The shared files were brought up to 
 | Orders and customers | Whole records through `/api/db`, newest wins |
 | Activity log, bookings, quotes, time off, schedule, expenses, incidents | On one device only. The hub never sees them |
 | The auction lot list | **Facts** (`facts/modules/lots.js`) — field by field, latest wins per field, a withdrawal kept/restorable, each lot keyed by its own id (a reused number is flagged, not merged). `packs/auction/catalog.html` uses it in its live-sharing mode (a workstation key given); with no key it stays the free single-workstation / plain-`?hub=` path. The CLI hub (`facts/server.js`) mounts it. |
+| The office's merchant book | **Facts** (`facts/modules/merchants.js`), on its own hub (`facts/server.js --office`), because a hub hands every fact to every enrolled device. The three office screens use it through `packs/shared/office.js`; not connected, the book stays in the one browser. |
 | The switch wizard (`packs/shared/import.js`, added 12/20) | Writes old-style records, with money in dollars |
 
 **From here on:**
