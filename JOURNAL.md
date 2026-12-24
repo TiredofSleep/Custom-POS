@@ -1956,3 +1956,34 @@ the page or its links. And the cross-links aren't just a live-page flourish: `si
 into every generated static page, so the link graph is in the crawlable HTML, where it does the SEO work. 129 suites
 became 130, all green, zero console errors. Next on the roadmap: verify-by-settlement (what actually sets a site's
 `verified`), and the CRM layer the owner flagged.
+
+---
+
+### 2026-12-24 — The auction lot list becomes the first new v2 facts module
+
+The owner said it plainly: v1 and v2 are both viable, but v2 is much better when several workstations share one catalog —
+and the catalog is exactly that. The Claude that runs his shop's system had left a note in this repo (docs/WHAT-TO-BUILD.md)
+saying the same, and had reproduced the fault on the old sync: two clerks edit one lot, one adds a size and the other a
+price, and one edit vanishes without a word, because whole-record "newest wins" keeps only the last save. A withdrawn lot
+also lingered on the other computers. Its recommendation was to make the auction lot list the first NEW facts module,
+because it is new, carries no history, and shows exactly why the model matters. He was right.
+
+`facts/modules/lots.js` is that module, built on the shop's own v2 engine (the same one the time clock runs on): every
+change is a small permanent fact, the hub is the one judge, and the catalog is worked out from the facts. It follows the
+shop's `employee.set` shape — `lot.set` changes the fields it names, **latest wins per field**, so two clerks who touch
+different fields of one lot both keep their edit; `lot.withdraw` takes a lot out of the sale but keeps it in history, and it
+stays withdrawn on every computer whatever order the facts arrive in. Money is whole cents in every field (the §1 rule),
+converted to dollars only at the screen's edge. I used two fact types, not the three the note suggested — add and change are
+one field-level operation in this engine (across stations two clerks may each think they are *adding* the same lot, so
+"added" and "changed" would fold identically) — and left that choice as a question for the shop's side in §6.
+
+Four proofs, each with a negative control, run over real HTTP against the facts hub (`facts/test/lots-module.test.js`):
+two workstations converge and both edits survive, *measured against* the old model, which is shown dropping one; a
+withdrawal propagates and sticks under a late edit, while a workstation that never synced sees no catalog at all; the door
+refuses a malformed lot and a dollar-decimal where cents are wanted; and the fold is order-independent. The module is in the
+browser bundle (`facts.bundle.js` rebuilt, 20 modules) and wired into the gate — `node tests/facts-engine.js` runs it at
+exactly four, and the skip-guard would fail if it ran nowhere. 130 suites still green, zero console errors.
+
+What is NOT done yet: `packs/auction/catalog.html` still writes through the old `/api/db` on its `?hub=` path — adopting the
+module there is the next step, and **v1 stays as the free, non-hosted, single-workstation option** (no hub, local only),
+exactly as the owner wants. The clock was staged the same way: the module and its proofs first, then the page.

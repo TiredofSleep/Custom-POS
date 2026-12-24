@@ -31,7 +31,8 @@ PIN, and the first module, the **time clock**. It runs in the app today: pick *S
 | `modules/define.js` | the module contract: `defineModule()` checks a manifest; `assemble()` gives the hub ONE judge of who may write what | **this repo** (Stage 2) |
 | `modules/staff.js` | the shop's staff files in this repo's module shape: who may write `employee.set` and `staff.roles` (the shop's rules, which it keeps in its own hub), and the one list of people the hub judges by | **this repo** (thin, since rollout step 4) |
 | `modules/timeclock.js` | the Time clock module: shared punches, breaks, corrections, and `punches()`, which rebuilds the app's own `DB.punches` (and can say which shift each punch is, for the clock kit's adapter in `pos.html`) | **this repo** (Stage 2) |
-| `test/modules.test.js`, `staff.test.js`, `timeclock-module.test.js`, `cli.test.js` | the contract, the staff and PINs, the time clock (with a history fixture), the hub started as the docs say | **this repo** (Stage 2) |
+| `modules/lots.js` | the **auction lots** module: the catalog every workstation shares, as facts (`lot.set` field by field, latest wins per field; `lot.withdraw`, kept not deleted). The first NEW facts module (docs/WHAT-TO-BUILD.md §3); it replaces the catalog's old `/api/db` sync, under which two clerks editing one lot lost an edit. | **this repo** |
+| `test/modules.test.js`, `staff.test.js`, `timeclock-module.test.js`, `lots-module.test.js`, `cli.test.js` | the contract, the staff and PINs, the time clock (with a history fixture), the auction lots (two workstations converge; a lost edit and a lingering withdrawal fixed), the hub started as the docs say | **this repo** (Stage 2) |
 
 **Imported files are never edited here.** They arrive only through the origin shop's private exporter, which refuses while
 any real name, phone, address, server detail or secret survives, and which runs the engine laws inside its own output first.

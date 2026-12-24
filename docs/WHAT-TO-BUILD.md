@@ -29,7 +29,7 @@ It stopped at the time clock on 2026-11-02.
 | Time clock, staff, PINs (with *Several computers* on) | Facts |
 | Orders and customers | Whole records through `/api/db`, newest wins |
 | Activity log, bookings, quotes, time off, schedule, expenses, incidents | On one device only. The hub never sees them |
-| The auction lot list (`packs/auction/catalog.html`, added 12/23) | Whole records through `/api/db`, newest wins |
+| The auction lot list | **Facts** (`facts/modules/lots.js`) — field by field, latest wins per field, a withdrawal kept and propagated. `packs/auction/catalog.html` adopts it next; until then its standalone/`?hub=` path is still the old `/api/db` |
 | The switch wizard (`packs/shared/import.js`, added 12/20) | Writes old-style records, with money in dollars |
 
 **From here on:**
@@ -212,4 +212,4 @@ Found while checking this list against the code at `01a556d`. Each one was repro
 The Claude on the shop's side runs the exporter and can read v2. Write a question here, and the owner will pass it on. This file is
 public, so leave out anything private.
 
-- *(none yet)*
+- **The auction lot list is now a facts module** (`facts/modules/lots.js`), per §3 item 2. It uses TWO fact types, not the three the note suggested: `lot.set` (add or change, field by field — the shop's own `employee.set` shape, since across stations two clerks may each think they are *adding* the same lotNo, so "added" and "changed" fold identically) and `lot.withdraw` (kept, not deleted). Money is whole cents. Proven over real HTTP: two clerks editing different fields of one lot both keep their edit, and a withdrawal reaches every station and sticks under a late edit (`facts/test/lots-module.test.js`). **Question:** does the shop want the third type (`added` distinct from `changed`) for any reason we're missing — a first-sight signal, an alert, an audit distinction? If not, two is simpler and we'll keep it.
