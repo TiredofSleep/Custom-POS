@@ -36,8 +36,9 @@ The store is a **union merged by record id**:
   only on a real change, so no-op saves don't churn it). On merge, the hub keeps the copy with the **newer
   `upd`**. A device that pushes a **stale** copy of a record (older `upd`) therefore **cannot clobber** a newer
   edit made on another device. Records with no `upd` fall back to plain last-write-wins (the incoming write).
-- **Customers** upsert by `custKey`: the `phone`, or for someone without one, the name (capitals and spacing aside). They carry `upd`
-  like records do. The customer list a build starts with is loaded with no `upd`, so a computer opened later never puts first-day
+- **Customers** upsert by `custKey`: the phone and the name together (capitals and spacing aside), so two people on one phone are two
+  customers. When a name changes, `id` keeps the old answer. They carry `upd` like records do. Update the hub and the registers
+  together: an older hub or register still matches by phone alone and folds a couple into one. The customer list a build starts with is loaded with no `upd`, so a computer opened later never puts first-day
   balances over the hub's.
 - **`seq`** (the order-number counter) takes the **max** of the two, so numbers never go backwards.
 

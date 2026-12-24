@@ -125,7 +125,15 @@
     return map;
   }
 
-  /* @import @merge — what makes two rows the same customer (phone), item (barcode, else name) or worker (name) */
+  /* @import @merge @customer — could these two names, at one phone, be one person: same first word, and the rest the same or cut short; the register has the same rule */
+  function samePerson(a, b) {
+    /* @import @parse — a name as its words, small letters */
+    function w(v) { return String(v || "").trim().toLowerCase().split(/\s+/).filter(Boolean); }
+    var x = w(a), y = w(b), t; if (!x.length || !y.length) return true;
+    if (x.length > y.length) { t = x; x = y; y = t; }
+    return x[0] === y[0] && x.every(function (s, i) { return y[i].indexOf(s) === 0 || s.indexOf(y[i]) === 0; });
+  }
+  /* @import @merge — what makes two rows the same customer (phone, when the names could be one person), item (barcode, else name) or worker (name) */
   function dedupeKey(entityKey, rec) {
     if (entityKey === "customers") return rec.phone ? "p:" + digits(rec.phone) : (rec.name ? "n:" + norm(rec.name) : "");
     if (entityKey === "catalog" || entityKey === "inventory") return rec.barcode ? "b:" + norm(rec.barcode) : (rec.name ? "n:" + norm(rec.name) : "");
@@ -135,7 +143,7 @@
 
   /* @import @validate — build normalized records from parsed rows + a mapping. Skips rows missing a required field
      (counted), warns on values it couldn't read, and collapses duplicates by the entity's natural key (customers by
-     phone, catalog/inventory by barcode or name, staff by name), merging non-empty fields. Never throws. */
+     phone and name, catalog/inventory by barcode or name, staff by name), merging non-empty fields. Never throws. */
   function applyMapping(parsed, entityKey, mapping) {
     var fields = ENTITIES[entityKey] || [];
     var rows = (parsed && parsed.rows) || [];
@@ -154,12 +162,12 @@
       if (entityKey === "inventory" && !rec.name && !rec.barcode) { skipped++; return; }
       if (entityKey === "catalog" && rec.taxable == null) rec.taxable = true;
       var key = dedupeKey(entityKey, rec);
-      if (key && index[key]) {
-        var ex = index[key];
+      var ex = key && (index[key] || []).filter(function (e) { return entityKey !== "customers" || !rec.phone || samePerson(e.name, rec.name); })[0];   // a couple on one phone stays two people
+      if (ex) {
         Object.keys(rec).forEach(function (k) { if (ex[k] == null || ex[k] === "") ex[k] = rec[k]; });
         merged++;
       } else {
-        if (key) index[key] = rec;
+        if (key) (index[key] = index[key] || []).push(rec);
         out.push(rec);
       }
     });
@@ -177,7 +185,7 @@
     return res;
   }
 
-  var api = { VERSION: VERSION, ENTITIES: ENTITIES, parseCSV: parseCSV, suggestMapping: suggestMapping, applyMapping: applyMapping, importCSV: importCSV };
+  var api = { VERSION: VERSION, ENTITIES: ENTITIES, parseCSV: parseCSV, suggestMapping: suggestMapping, applyMapping: applyMapping, importCSV: importCSV, samePerson: samePerson };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
   if (root) { root.HubImport = api; }
 })(typeof window !== "undefined" ? window : null);

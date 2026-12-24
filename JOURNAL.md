@@ -2226,3 +2226,20 @@ counting after 16 hours, and the report names them. The shares are whole cents t
 
 Not done here: two people who share one phone number are still one customer. That needs customers to have an id of their own, and a choice on the
 screen when a number is known. A worker's "hours today" and pay estimate on their own screen still count every punch held.
+
+---
+
+### 2026-12-24 — The phone is how you find someone, not who they are
+
+Two people at one number used to be one customer: Alex charged $40, Blair charged $40, and Alex owed $80. A customer is now their phone and
+their name together. That needs no new number handed out, so two computers that each add the same person while apart still agree, and a shop's
+existing customers and orders carry over as they are.
+
+The register had been guessing, silently. Now, when a number is on file and the name does not settle it, it asks who it is, and there is a
+button for "someone else at this number". The route asks too. A file from another system keeps a couple apart and still joins "Jane" with
+"Jane D". A different name at a known number is added as someone new: a duplicate can be seen, an overwritten balance cannot.
+
+The test for the new question kept losing its text, and it was not the test. With a hub connected the screen was redrawn every 3 seconds, and
+whatever was being typed was wiped, on every screen. A hub answer now saves its data and waits to redraw while someone is in a box.
+
+Customers who were already folded together stay so: the app cannot know which orders were whose.

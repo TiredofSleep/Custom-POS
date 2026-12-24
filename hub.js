@@ -9,7 +9,7 @@
        computers/phones (each a different station) share one live POS.
 
   Merge is by record id (a union — new records added, existing ones updated), seq = max, and
-  customers by phone (by name when they have none). Conflict resolution is LAST-WRITE-WINS per record, but version-aware: each
+  customers by phone and name together (custKey). Conflict resolution is LAST-WRITE-WINS per record, but version-aware: each
   record carries `upd` (a modification timestamp the client stamps when the record's content
   changes), and the hub keeps the copy with the newer `upd` — so a device that pushes a stale copy
   of a record can't clobber a newer edit made elsewhere. Records with no `upd` fall back to plain
@@ -53,8 +53,8 @@ function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); f
       never physically dropped — that is what makes a delete propagate instead of resurrecting on the next pull.
    3. (next unit — Stage A3) orders only ADVANCE: the one-way status law, enforced on the hub too. */
 /*<<CK>>*/
-/* @customer @sync @merge — who a customer is when two copies meet: the phone, or without one the name (capitals and spacing aside); empty if neither. This block is the same in the register and the hub */
-function custKey(c){var ph=String((c&&c.phone)||'').trim();if(ph)return ph;var nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return nm?'n:'+nm:'';}
+/* @customer @sync @merge — who a customer is when two copies meet: the phone AND the name (capitals and spacing aside), so two people on one phone are two customers. `id` holds the old answer once either has changed. This block is the same in the register and the hub */
+function custKey(c){if(c&&c.id)return String(c.id);var ph=String((c&&c.phone)||'').trim(),nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return ph?ph+'|'+nm:(nm?'n:'+nm:'');}
 /*<</CK>>*/
 const HLC_SCALE = 1e15;
 /* @clock @merge — put an old millisecond stamp and a hybrid stamp on one number line, so they can be compared */

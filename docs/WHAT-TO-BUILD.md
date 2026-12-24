@@ -196,10 +196,8 @@ broken.
 
 Found while checking this list against the code at `01a556d`. Each one was reproduced in Chrome with a test shop, not just read.
 
-1. **Two people with one phone become one customer.** `pos.html` finds a customer by phone alone (`attachCustomer`, line 2148, and lines
-   1706, 2380 and 2399). In the test, Alex charged $40 to an account, then Blair, at the same phone number, charged $40. The result was
-   one customer, Alex, who owed $80, and both orders were under Alex. Give each customer an id. The phone is a way to search, not who
-   they are.
+1. **Two people with one phone become one customer.** *Fixed 2026-12-24.* The phone is now a way to search: the register asks who it is
+   when a number is on file under another name, and a customer is their phone and name together (`custKey`). Proof: `tests/shared-phone.js`.
 2. **Times are saved and printed in UTC.** `dueDateText()` (line 2520) uses `toISOString()`. An order promised for 6:51 PM Central on
    12/25 printed `2026-12-26 00:51`: the wrong time and the wrong day. The same call stamps orders, refunds, approvals and the activity
    log. The daily report's *day* is right, because it uses local dates. Use the shop's own clock everywhere a person reads a time.

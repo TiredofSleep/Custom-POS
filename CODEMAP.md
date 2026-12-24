@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 70 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 264 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 273 |
 
 ## The facts engine
 
@@ -152,7 +152,7 @@ Used by more than one page.
 | [`packs/shared/book.js`](packs/shared/book.js) | the merchant book the three office screens read: this browser's own, or the office hub's last copy; neither ever overwrites the other | `@crm` `@storage` | 8 |
 | [`packs/shared/crm.js`](packs/shared/crm.js) | the merchant record and the only ways to change it: add, move through the stages with a dated history, note, search | `@crm` `@office` | 15 |
 | [`packs/shared/feed.js`](packs/shared/feed.js) | the Open Auction Feed: strict when it writes a site's own feed, forgiving when it reads somebody else's | `@feed` `@auction` | 13 |
-| [`packs/shared/import.js`](packs/shared/import.js) | bring another system's export in: guess which column is which, let a person correct it, then clean and check every row | `@import` `@switch` | 12 |
+| [`packs/shared/import.js`](packs/shared/import.js) | bring another system's export in: guess which column is which, let a person correct it, then clean and check every row | `@import` `@switch` | 14 |
 | [`packs/shared/lead.js`](packs/shared/lead.js) | one merchant's opt-in made ready to register: who they are, the volume estimate, and which partner referred them | `@pipeline` `@office` | 11 |
 | [`packs/shared/office.js`](packs/shared/office.js) | the connection that makes the merchant book one book on every office computer | `@office` `@sync` `@crm` | 14 |
 | [`packs/shared/pipeline.js`](packs/shared/pipeline.js) | every merchant rolled up for the office: how many at each stage, how much card volume, and where they came from | `@pipeline` `@report` | 5 |
@@ -256,6 +256,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **customer** | [`customers-no-phone.js`](tests/customers-no-phone.js) | customers saved without a phone stay separate people on every device and on the hub, an order never touches another person's balance, and an old copy never overwrites a newer one |
 |  | [`loyalty-giftcards.js`](tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
 |  | [`profile-recall.js`](tests/profile-recall.js) | a returning customer is recalled by phone, and one tap adds their usual order again with the same provider |
+|  | [`shared-phone.js`](tests/shared-phone.js) | two people who share one phone number stay two customers: the till asks who it is, each keeps their own account, points and orders, on every computer, through a file, a rename and the route |
 |  | [`winback.js`](tests/winback.js) | the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited |
 | **demo** | [`repair-trade.js`](tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
 | **detail** | [`detail.js`](tests/detail.js) | a quick drop holds only a piece count until the detail bench itemizes it; each piece gets its price and tag, then the order moves on to assembly |
@@ -286,7 +287,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **hub** | [`blob-guard.js`](tests/blob-guard.js) | the hub moves inline images out of synced records to files, leaving a short reference; the same image on many records costs one file |
 |  | [`delta-sync.js`](tests/delta-sync.js) | the hub stamps each real change with a new revision and serves only what moved since; re-pushing the same data bumps nothing |
 |  | [`hub-bad-requests.js`](tests/hub-bad-requests.js) | a malformed address gets a refusal and never kills the hub, and a path into a sibling folder is refused with its file never served |
-|  | [`hub-merge.js`](tests/hub-merge.js) | the newer edit wins and a stale push is refused; new records are added, customers match by phone, and the order counter keeps the highest |
+|  | [`hub-merge.js`](tests/hub-merge.js) | the newer edit wins and a stale push is refused; new records are added, customers match by phone and name, and the order counter keeps the highest |
 |  | [`hub-replay.js`](tests/hub-replay.js) | any past revision is rebuilt byte-identical from checkpoint plus log, and a missing revision is refused by number rather than skipped |
 |  | [`shape-guard.js`](tests/shape-guard.js) | the hub repairs and logs a record missing its lines at the door, never inside the merge, and refuses a flood of broken ones without changing anything |
 |  | [`stamp-sanitize.js`](tests/stamp-sanitize.js) | an edit stamped far in the future is kept but pulled back to now, while a future-dated delete is dropped so it cannot erase a live record |

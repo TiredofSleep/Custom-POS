@@ -130,16 +130,17 @@ proof(3, 'applyMapping coerces money/bool/int and skips rows missing a required 
 proof(4, 'duplicate rows merge by natural key (customers by phone digits)',
   'the same customer imported twice as two records, splitting their history and loyalty',
   (F) => {
-    const r = F.importCSV('name,phone,points\nJane,555-1212,10\nJane D,(555) 121-2,5\nBob,555-9999,', 'customers');
+    const r = F.importCSV('name,phone,points\nJane,555-1212,10\nJane D,(555) 121-2,5\nBob,555-9999,\nRob,5559999,3', 'customers');
     return expectAll([
-      ['two unique customers', r.records.length, 2],
+      ['three customers: two different names on one phone stay two people', r.records.length, 3],
       ['one merge counted', r.report.merged, 1],
       ['merge kept the first name', r.records[0].name, 'Jane'],
       ['merge kept the first non-empty points', r.records[0].points, 10]
     ]);
   },
   [
-    { why: 'duplicates are not merged', find: 'if (key && index[key]) {', repl: 'if (false) {' },
+    { why: 'duplicates are not merged', find: 'if (ex) {', repl: 'if (false) {' },
+    { why: 'one phone is taken for one person', find: '|| samePerson(e.name, rec.name)', repl: '|| true' },
     { why: 'customers get no dedupe key, so every row is a new record', find: 'if (entityKey === "customers") return rec.phone ? "p:" + digits(rec.phone) : (rec.name ? "n:" + norm(rec.name) : "");', repl: 'if (entityKey === "customers") return "";' }
   ]);
 

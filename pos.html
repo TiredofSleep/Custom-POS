@@ -416,11 +416,33 @@ function persistDB(db){
   }catch(e){}
 }
 /*<<CK>>*/
-/* @customer @sync @merge — who a customer is when two copies meet: the phone, or without one the name (capitals and spacing aside); empty if neither. This block is the same in the register and the hub */
-function custKey(c){var ph=String((c&&c.phone)||'').trim();if(ph)return ph;var nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return nm?'n:'+nm:'';}
+/* @customer @sync @merge — who a customer is when two copies meet: the phone AND the name (capitals and spacing aside), so two people on one phone are two customers. `id` holds the old answer once either has changed. This block is the same in the register and the hub */
+function custKey(c){if(c&&c.id)return String(c.id);var ph=String((c&&c.phone)||'').trim(),nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return ph?ph+'|'+nm:(nm?'n:'+nm:'');}
 /*<</CK>>*/
-/* @customer — the saved customer an order, stop or draft belongs to, or undefined; without a phone it takes the same name, never just the first one lacking a phone */
-function customerOf(who){ const k=custKey(who); return k ? (DB.customers||[]).find(c=>custKey(c)===k) : undefined; }
+/* The PHONE is how a customer is searched for; it is not who they are. Families share one. Code that needs the person uses customerOf. */
+/* @customer — a phone as its digits (a leading US 1 dropped), so it is found however it was typed */
+function phoneDigits(v){ const d=String(v||"").replace(/\D/g,""); return d ? (d.length===11&&d[0]==="1"?d.slice(1):d) : String(v||"").trim().toLowerCase(); }
+/* @customer — true when a customer was saved with only a number: the till puts the number where the name goes */
+function unnamed(c){ return !c.name || phoneDigits(c.name)===phoneDigits(c.phone); }
+/* @customer @import — could these two names, at one phone, be one person: same first word, and the rest the same or cut short; the importer has the same rule */
+function samePerson(a,b){ const w=v=>String(v||"").trim().toLowerCase().split(/\s+/).filter(Boolean); let x=w(a), y=w(b); if(!x.length||!y.length) return true;
+  if(x.length>y.length) [x,y]=[y,x]; return x[0]===y[0] && x.every((s,i)=>y[i].startsWith(s)||s.startsWith(y[i])); }
+/* @customer — everyone on file at a phone, and the one meant (hit) if that is certain: by name when a name is given, else only when there is just one */
+function atPhone(phone, name){ const d=phoneDigits(phone), all=d?(DB.customers||[]).filter(c=>c.phone&&phoneDigits(c.phone)===d):[]; name=String(name||"").trim();
+  if(!name) return {all, hit:all.length===1?all[0]:null};
+  const low=v=>String(v||"").trim().replace(/\s+/g," ").toLowerCase(); let m=all.filter(c=>low(c.name)===low(name)); if(!m.length) m=all.filter(c=>unnamed(c)||samePerson(c.name,name));
+  return {all, hit:m.length===1?m[0]:null}; }
+/* @customer — the saved customer an order, stop or draft belongs to, or undefined. An order from before customers could share a phone falls back to the only person at its number, never to one of several */
+function customerOf(who){ const k=custKey(who); if(!k) return undefined; const c=(DB.customers||[]).find(x=>custKey(x)===k); if(c || who.id || !who.phone) return c;
+  const same=(DB.customers||[]).filter(x=>x.phone===who.phone); return same.length===1?same[0]:undefined; }
+/* @customer @order — saves the customer an order is for, adding or renaming them, and returns what the order keeps of them; the caller saves */
+function keepCustomer(who, storeId){ const k=custKey(who); let c=(DB.customers||[]).find(x=>custKey(x)===k);
+  if(!c){ c={ phone:who.phone, name:who.name }; if(custKey(c)!==k) c.id=k; DB.customers.push(c); }
+  else if(who.name && who.name!==c.name){ c.id=k; c.name=who.name; }   // the id holds who they were, so their old orders still find them
+  if(storeId && !c.storeId) c.storeId=storeId;
+  return { c, ref:{ id:k, name:c.name, phone:c.phone } }; }
+/* @render @sync — true while someone is in a box on the screen: a redraw would wipe what they typed, so a hub answer waits for the next one */
+function typingNow(){ const a=document.activeElement, app=document.getElementById("app"); return !!(a && app && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
 /* OPTIONAL multi-device sync — OFF unless a hub is configured (?hub=… / window.CUSTOMPOS_HUB / localStorage).
    When on, every save pushes to the hub and a poller pulls the merged DB, so separate devices share one POS. */
 const SYNC = {
@@ -457,7 +479,7 @@ const SYNC = {
     this._pushedSeq=Math.max(this._pushedSeq||0, db.seq||0);
     if(typeof rev==="number") this.rev = Math.max(this.rev||0, rev);
     this.applying=true; try{ persistDB(local); }catch(e){} this.applying=false;
-    DB=loadDB(); render(); },
+    DB=loadDB(); if(!typingNow()) render(); },   // the data is in either way; the next answer, 3 seconds on, draws it
   // THE MIRROR (D1): fingerprint the local collections, ask the hub which disagree, and HEAL a named one by
   // forcing a full re-pull (reset rev/_pushed so the next pull is `?since=0` and the merge reconciles both ways).
   verify(){ if(!this.on) return Promise.resolve(null); const db=loadDB();
@@ -519,7 +541,7 @@ let DB = loadDB();
    { customers:[…] } so a migrated customer list is already there on first open. Catalog, inventory (item.stock)
    and staff ride in FLOW; customers live in the DB, so they are seeded here — exactly once per flow (a
    localStorage flag) and ONLY into a brand-new empty shop, so it never overwrites real data or re-seeds after the
-   owner has started working. Deduped by phone (else name), mirroring importCustomersCSV's shape. It is a no-op
+   owner has started working. Deduped by phone and name together, mirroring importCustomersCSV's shape. It is a no-op
    unless a build set CUSTOMPOS_SEED, so every demo/existing download behaves exactly as before. */
 /* @startup @customer @import — loads the customer list baked in by the builder, once per flow and only into an empty shop, so real data is never overwritten */
 function seedFirstRun(){
@@ -535,7 +557,7 @@ function seedFirstRun(){
         if(c.points!=null && c.points!=="") rec.points=Number(c.points)||0;
         if(c.gift!=null && c.gift!=="") rec.gift=Number(c.gift)||0;
         if(c.balance!=null && c.balance!=="") rec.balance=Number(c.balance)||0;
-        const k=String(c.phone||"").replace(/[^0-9]/g,"") || ("n:"+String(c.name||"").toLowerCase());
+        const k=phoneDigits(c.phone)+"|"+String(c.name||"").trim().replace(/\s+/g," ").toLowerCase();
         if(!by.has(k)) by.set(k, rec);
       });
       if(by.size){ DB.customers=[...by.values()]; persistDB(DB); }   // no edit time and no push: a computer opened months later must not put first-day balances over the hub's
@@ -909,11 +931,16 @@ function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.stat
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
-/* @customer @import — adds or updates customers from a CSV file by phone, or by name when there is none, returns the count; does not understand quoted commas */
-function importCustomersCSV(text){ const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean); const d=loadDB(); const by=new Map((d.customers||[]).map(c=>[custKey(c),c])); let n=0;
-  rows.forEach((row,i)=>{ const c=row.split(",").map(s=>s.trim()); if(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) return; const phone=c[1]||"", key=custKey({phone, name:c[0]}); if(!key) return;
-    const cust=by.get(key)||{phone}; cust.name=c[0]||cust.name; if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; by.set(key,cust); n++; });
-  d.customers=[...by.values()]; saveDB(d); return n; }
+/* @customer @import — adds or updates customers from a CSV file and returns the count: by phone and name; a fuller name renames the person, a different name at a known number is someone new, so nobody's balance is overwritten; does not understand quoted commas */
+function importCustomersCSV(text){ DB=loadDB(); let n=0;
+  const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean).map(r=>r.split(",").map(s=>s.trim())).filter((c,i)=>!(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) && (c[0]||c[1]));
+  rows.forEach(c=>{ const name=c[0], phone=c[1]||""; let cust;
+    if(!phone) cust=(DB.customers||[]).find(x=>custKey(x)===custKey({name}));
+    else { const at=atPhone(phone, name); cust=at.hit; if(!name && !cust && at.all.length) return; }   // a number several people share and no name: nobody to give it to
+    if(!cust){ cust={phone, name:name||phone}; DB.customers.push(cust); }
+    else if(name && name!==cust.name){ cust.id=custKey(cust); cust.name=name; }
+    if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; n++; });
+  saveDB(DB); return n; }
 /* @archive — the shop's name made safe for use in download file names */
 function slug(){ return (FLOW.branding.name||"custompos").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 /* @backup @storage @validate — replaces all data on this device from a backup file, refusing anything without a records list; no edit stamps, no hub push */
@@ -1003,10 +1030,13 @@ function tipShareFor(staffId, day){ return splitTips(dayWork(day), tipsForDay(da
    one; this surfaces them so the owner can invite them in one tap (over the notify seam). */
 /* @customer @settings — days without a visit before a customer counts as lapsed, thirty unless the shop sets its own */
 function winbackDays(){ return (FLOW.endpoints && FLOW.endpoints.winback && +FLOW.endpoints.winback.days) || 30; }
-/* @customer — the time of a customer's newest order, or zero if there is none; scans every order */
-function customerLastVisit(c){ const k=custKey(c); let mx=0; if(k) DB.records.forEach(r=>{ if(r.customer && custKey(r.customer)===k && (r.ts||0)>mx) mx=r.ts; }); return mx; }
+/* @customer — each customer's newest order time, {customer key: time}, from one pass over the orders */
+function lastVisits(){ const last=new Map(), seen=new Map((DB.customers||[]).map(c=>[custKey(c), custKey(c)]));   // known people first; only an old order under another name needs the slower look
+  DB.records.forEach(r=>{ if(!r.customer) return; const own=custKey(r.customer); let k=r.customer.id?own:seen.get(own);
+    if(k===undefined){ const c=customerOf(r.customer); k=c?custKey(c):""; seen.set(own,k); }
+    if(k && (r.ts||0)>(last.get(k)||0)) last.set(k, r.ts); }); return last; }
 /* @customer @report — lists customers with a phone who have ordered before but not within the win-back window, longest absent first */
-function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000; return (DB.customers||[]).filter(c=>c.phone).map(c=>({c, last:customerLastVisit(c)})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
+function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000, visits=lastVisits(); return (DB.customers||[]).filter(c=>c.phone).map(c=>({c, last:visits.get(custKey(c))||0})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
 
 /* COMMISSION & TIPS report — money-math primitive: per-performer service sales, commission %, tips */
 /* ===================================== ROLES + MONEY-GATE (optional) =====================================
@@ -1577,7 +1607,7 @@ function factsRefresh(force){
      the before-the-hub marker (which would fold the hub's punches in twice) */
   if(DB && DB!==db){ DB.punches = next; DB.factsSince = db.factsSince; DB.punchesBeforeFacts = db.punchesBeforeFacts; }
   shut.forEach(function(h){ try{ logActivity("clock", (h.name||h.staffId)+"'s shift from before the hub was closed at "+h.out+", when their shift on the hub began"); }catch(e){} });
-  const app = document.getElementById("app"), typing = document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && app && app.contains(document.activeElement);
+  const app = document.getElementById("app"), typing = typingNow();
   const s = boundStation(); if(s && s.type==="timeclock" && !typing) render();
 }
 /* @facts @timeclock — a shift from before the hub, still open on this device, ends when that person's shift on the hub begins: the shop
@@ -1936,7 +1966,10 @@ function renderRoute(app, station){
   else { const di=document.createElement("input"); di.placeholder="day"; di.value=stopForm.day; di.oninput=e=>stopForm.day=e.target.value; f.appendChild(di); }
   const ks=document.createElement("select"); ["both","pickup","delivery"].forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; if(stopForm.kind===k)o.selected=true; ks.appendChild(o); }); ks.onchange=e=>stopForm.kind=e.target.value; f.appendChild(ks);
   const add=document.createElement("button"); add.className="primary"; add.textContent="Add stop"; add.style.marginLeft="8px";
-  add.onclick=()=>{ if(!stopForm.phone&&!stopForm.name){ flash("Add a customer"); return; } DB=loadDB(); DB.stops=DB.stops||[]; DB.stops.push({ id:"S"+Date.now(), phone:(stopForm.phone||"").trim(), name:((stopForm.name||"").trim()||(stopForm.phone||"").trim()), address:(stopForm.address||"").trim(), day:stopForm.day, kind:stopForm.kind, status:"OPEN" }); stopForm={ phone:"",name:"",address:"",day:stopForm.day,kind:"both" }; saveDB(DB); render(); };
+  add.onclick=()=>{ if(!stopForm.phone&&!stopForm.name){ flash("Add a customer"); return; } DB=loadDB(); DB.stops=DB.stops||[];
+    const typed=(stopForm.name||"").trim(), at=atPhone(stopForm.phone, typed), others=at.all.map(x=>x.name).join(", ");
+    if(!at.hit && at.all.length){ if(!typed){ flash("That number is shared by "+others+" — type the name"); return; }
+      if(!confirm("That number is on file for "+others+". Add "+typed+" as someone new?\n\nCancel goes back, to use a name on file.")) return; } DB.stops.push({ id:"S"+Date.now(), custId:at.hit?custKey(at.hit):custKey({ phone:(stopForm.phone||"").trim(), name:typed||(stopForm.phone||"").trim() }), phone:(stopForm.phone||"").trim(), name:((stopForm.name||"").trim()||(stopForm.phone||"").trim()), address:(stopForm.address||"").trim(), day:stopForm.day, kind:stopForm.kind, status:"OPEN" }); stopForm={ phone:"",name:"",address:"",day:stopForm.day,kind:"both" }; saveDB(DB); render(); };
   f.appendChild(add); app.appendChild(f);
   // day filter
   if(days.length){ const bar=document.createElement("div"); bar.className="flowsel";
@@ -1946,7 +1979,8 @@ function renderRoute(app, station){
   const stops=(DB.stops||[]).filter(s=> !routeDay || s.day===routeDay);
   if(!stops.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No stops scheduled."; app.appendChild(e); }
   stops.forEach(s=>{ const c=document.createElement("div"); c.className="card";
-    const ready=DB.records.filter(r=>(r.status==="READY"||r.status==="PAID") && r.customer && (s.phone? r.customer.phone===s.phone : r.customer.name===s.name));
+    const whose=who=>who.id || custKey(customerOf(who)||who), stopFor=whose({ id:s.custId, name:s.name, phone:s.phone });
+    const ready=DB.records.filter(r=>(r.status==="READY"||r.status==="PAID") && r.customer && whose(r.customer)===stopFor);
     c.innerHTML="<div class='row'><b>"+s.name+"</b> <span class='pill'>"+s.kind+"</span>"+(s.day?" <span class='pill route'>"+s.day+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+(s.address||"")+"</span></div>";
     const info=document.createElement("div"); info.className="muted"; info.style.margin="4px 0"; info.textContent= ready.length? (ready.length+" order(s) ready to deliver") : "no orders ready"; c.appendChild(info);
     if(s.kind!=="delivery" && !s.pickedUp){ const pu=document.createElement("button"); pu.className="good"; pu.textContent="✓ Picked up"; pu.onclick=()=>routePickup(s); c.appendChild(pu); }
@@ -1958,9 +1992,9 @@ function renderRoute(app, station){
 /* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
   DB=loadDB(); DB.seq++;
-  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ name:s.name, phone:s.phone } };
+  const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
-  let c=customerOf(s); if(!c && s.phone){ c={ phone:s.phone, name:s.name }; DB.customers.push(c); } if(c && storesOn() && !c.storeId) c.storeId=rec.storeId;
+  const on=customerOf(rec.customer); if(on || s.phone) rec.customer=keepCustomer(on ? {...on, id:custKey(on)} : rec.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec);
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.pickedUp=true; st.pickupOrder=rec.number; }
   saveDB(DB); render();
@@ -2435,13 +2469,27 @@ let reportStore = null;       // multi-store report: which store the report is s
 let selTable = null;   // floor plan: the table currently opened
 let floorSection = null; // floor plan: active section filter (null = all)
 let selCell = null;    // scheduling: the {staffId, day} cell being edited
-/* @customer @intake — puts a customer on the draft by exact phone match, else a new one that is saved only when the order is sent */
+/* @customer @intake — puts a customer on the draft by phone, or opens the "who is it?" choice when the number is on file and the name does not settle it */
 function attachCustomer(phone, name){
-  phone=(phone||"").trim(); if(!phone) return;
-  DB=loadDB(); const found=(DB.customers||[]).find(c=>c.phone===phone);
-  draft.customer = found ? {...found} : { phone, name:(name||"").trim()||phone, lastItems:[], points:0, gift:0 };
+  phone=(phone||"").trim(); name=(name||"").trim(); if(!phone) return;
+  DB=loadDB(); const at=atPhone(phone, name); draft.custPick=null; draft.look=null;
+  if(at.hit) putCustomer(at.hit, unnamed(at.hit)&&name);
+  else if(at.all.length) draft.custPick={ phone, name };
+  else addCustomerAt(phone, name);
   render();
 }
+/* @customer @intake — puts a saved customer on the draft, optionally with the name they were missing; nothing is saved until the order is sent */
+function putCustomer(c, name){ draft.customer={...c, id:custKey(c)}; if(name) draft.customer.name=name; draft.custPick=null; }
+/* @customer @intake — puts someone new on the draft at this phone, or the person already there under exactly that name; saved when the order is sent */
+function addCustomerAt(phone, name){ const who={ phone, name:(name||"").trim()||phone }, at=atPhone(phone, who.name), low=v=>String(v||"").trim().toLowerCase();
+  const same=at.all.find(c=>low(c.name)===low(who.name)); if(same) return putCustomer(same);
+  draft.customer={ ...who, id:custKey(who), lastItems:[], points:0, gift:0 }; draft.custPick=null; }
+/* @customer @render @intake — the "who is it?" choice at a number on file: one button per person there, or a name for someone new */
+function renderCustomerPick(c){ const pick=draft.custPick, t=document.createElement("div"); t.className="lbl"; t.style.marginBottom="6px"; t.textContent=pick.phone+" is already on file. Who is it?"; c.appendChild(t);
+  atPhone(pick.phone).all.forEach(x=>{ const b=document.createElement("button"); b.style.margin="0 8px 8px 0"; b.textContent=x.name+((x.balance||0)>0?" · owes "+money(x.balance):"")+(x.points?" · "+x.points+" pts":""); b.onclick=()=>{ putCustomer(x); render(); }; c.appendChild(b); });
+  const row=document.createElement("div"), nm=document.createElement("input"); nm.id="custNewName"; nm.placeholder="name of someone new"; nm.value=pick.name||""; nm.oninput=()=>{ pick.name=nm.value; }; row.appendChild(nm);
+  const add=document.createElement("button"); add.className="primary"; add.textContent="Add as a new customer"; add.onclick=()=>{ if(!nm.value.trim()){ flash("Type their name"); return; } addCustomerAt(pick.phone, nm.value); render(); }; row.appendChild(add);
+  const no=document.createElement("button"); no.textContent="Cancel"; no.style.marginLeft="8px"; no.onclick=()=>{ draft.custPick=null; render(); }; row.appendChild(no); c.appendChild(row); }
 /* loyalty + gift card settlement, applied once when a record is paid */
 /* @customer @credit @money — settles loyalty points and gift balance; does not guard against repeats, so callers run it once as the order turns paid */
 function onPaid(r){
@@ -2461,9 +2509,10 @@ function renderCustomerBar(app, station){
   const c=document.createElement("div"); c.className="card";
   if(draft.customer){
     const head=document.createElement("div"); head.className="row";
-    head.innerHTML="<b>"+draft.customer.name+"</b> <span class='muted'>"+draft.customer.phone+"</span><span class='spacer'></span>";
+    head.innerHTML="<b>"+factsEsc(draft.customer.name)+"</b> <span class='muted'>"+factsEsc(draft.customer.phone)+"</span><span class='spacer'></span>";
     const clr=document.createElement("button"); clr.textContent="✕"; clr.onclick=()=>{ draft.customer=null; render(); }; head.appendChild(clr);
     c.appendChild(head);
+    if(atPhone(draft.customer.phone).all.length){ const o=document.createElement("button"); o.textContent="Someone else at this number"; o.style.cssText="margin-top:6px;padding:4px 10px;font-size:13px"; o.onclick=()=>{ draft.custPick={ phone:draft.customer.phone, name:"" }; draft.customer=null; render(); }; c.appendChild(o); }
     if((draft.customer.points||0)||(draft.customer.gift||0)){ const info=document.createElement("div"); info.className="muted"; info.style.marginTop="6px"; info.textContent=(draft.customer.points||0)+" pts · gift card "+money(draft.customer.gift||0); c.appendChild(info); }
     if(draft.customer.lastItems && draft.customer.lastItems.length){
       const u=document.createElement("button"); u.className="good"; u.style.marginTop="8px";
@@ -2471,10 +2520,11 @@ function renderCustomerBar(app, station){
       u.onclick=()=>{ draft.customer.lastItems.forEach(l=>draft.lines.push({...l, id:"L"+Math.round(performance.now())+Math.floor(Math.random()*1e6), stage:0})); render(); };
       c.appendChild(u);
     }
+  } else if(draft.custPick){ renderCustomerPick(c);
   } else {
     c.innerHTML="<div class='lbl muted' style='margin-bottom:6px'>Customer (lookup by phone, or add)</div>";
-    const ph=document.createElement("input"); ph.placeholder="phone"; ph.id="custPhone";
-    const nm=document.createElement("input"); nm.placeholder="name (new customer)"; nm.id="custName";
+    const ph=document.createElement("input"); ph.placeholder="phone"; ph.id="custPhone"; const typed=draft.look=draft.look||{phone:"",name:""}; ph.value=typed.phone; ph.oninput=()=>{ typed.phone=ph.value; };
+    const nm=document.createElement("input"); nm.placeholder="name (new customer)"; nm.id="custName"; nm.value=typed.name; nm.oninput=()=>{ typed.name=nm.value; };
     const look=document.createElement("button"); look.className="primary"; look.textContent="Look up / attach";
     look.onclick=()=>attachCustomer(document.getElementById("custPhone").value, document.getElementById("custName").value);
     c.appendChild(ph); c.appendChild(nm); c.appendChild(look);
@@ -2669,6 +2719,7 @@ function priceItem(item){
 }
 /* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
+  if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   DB=loadDB(); DB.seq++;
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
@@ -2678,11 +2729,7 @@ function sendDraft(){
   const dep = FLOW.endpoints.payment.deposit;
   if(draft.takeDeposit && dep){ rec.tenders.push({ type:"deposit", amount:+(recordTotal(rec)*dep.pct/100).toFixed(2) }); }
   if(draft.customer){                          // persist the customer + remember 'the usual'
-    rec.customer={ name:draft.customer.name, phone:draft.customer.phone };
-    let c=customerOf(draft.customer);
-    if(!c){ c={ phone:draft.customer.phone, name:draft.customer.name }; DB.customers.push(c); }
-    c.name = draft.customer.name || c.name;
-    if(storesOn() && !c.storeId) c.storeId = rec.storeId;   // remember the customer's home store
+    const kept=keepCustomer(draft.customer, storesOn()&&rec.storeId), c=kept.c; rec.customer=kept.ref;   // and their home store, the first time
     c.lastItems = rec.lines.map(l=>({ catId:l.catId, name:l.name, price:l.price, qty:l.qty, category:l.category, path:(l.path||[]).slice(), performer:l.performer||null, modLabel:l.modLabel||"", flags:(l.flags||[]).slice() }));
   }
   DB.records.push(rec); saveDB(DB);
@@ -2695,12 +2742,12 @@ function sendDraft(){
    quotes after diagnosis. General — enabled just by having a `detail` station in the flow. */
 /* @quick @intake @order — takes an order as a piece count with no lines or prices; it waits at the detail station; exists only when the flow has one */
 function quickDrop(){
+  if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
   DB=loadDB(); DB.seq++;
   const rec={ id:"R"+DB.seq, number:DB.seq, lines:[], tenders:[], createdAt:new Date().toISOString().slice(11,16), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
-  if(draft && draft.customer){ rec.customer={ name:draft.customer.name, phone:draft.customer.phone };
-    let c=customerOf(draft.customer); if(!c){ c={ phone:draft.customer.phone, name:draft.customer.name }; DB.customers.push(c); } if(storesOn()&&!c.storeId) c.storeId=rec.storeId; }
+  if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec); saveDB(DB);
   logActivity("order", "quick-drop — "+n+" piece(s) taken in"+(rec.customer?" · "+rec.customer.name:""), rec.number);
   draft=null; render();

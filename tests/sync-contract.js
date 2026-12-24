@@ -33,9 +33,9 @@ merge(store, { records:[{id:'R2',status:'READY',upd:300}], seq:1 });  // a genui
 assert('a newer real edit re-creates over a tombstone', !store.records.find(r=>r.id==='R2').deleted);
 
 // ---- Law 1 applied to CUSTOMERS (was a blind overwrite; now stamp-guarded) ----
-let s = { records:[], customers:[{phone:'111',name:'New',upd:200}], seq:0 };
-merge(s, { customers:[{phone:'111',name:'Stale',upd:150}] });        // a stale customer edit
-assert('a stale customer edit cannot clobber a newer one', s.customers.find(c=>c.phone==='111').name==='New');
+let s = { records:[], customers:[{phone:'111',name:'Ann',points:9,upd:200}], seq:0 };
+merge(s, { customers:[{phone:'111',name:'Ann',points:1,upd:150}] });        // a stale customer edit
+assert('a stale customer edit cannot clobber a newer one', s.customers.length===1 && s.customers[0].points===9);
 
 // ---- Law 3: orders only ADVANCE (the 8/03 rollback that flipped 10 PAID orders to unpaid) ----
 let o = { records:[{id:'O1',status:'PAID',total:20,upd:100}], customers:[], seq:1 };
