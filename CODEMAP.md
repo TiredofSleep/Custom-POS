@@ -167,6 +167,7 @@ The home page and one page per trade.
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
 | [`built-with-claude.html`](built-with-claude.html) | public article on how a real shop changes its live point of sale by asking Claude, with the safety rails and limits | `@website` `@seo` | 2 |
+| [`contact.html`](contact.html) | the public contact page: a form that writes the visitor's own email, and what happens to a card-processing question | `@website` `@seo` | 7 |
 | [`dry-cleaner.html`](dry-cleaner.html) | the public page for one trade (Dry Cleaner), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`index.html`](index.html) | the public home page: what the project is, the trades it covers, and links into the builder and demo | `@website` `@seo` | 2 |
 | [`jewelry.html`](jewelry.html) | the public page for one trade (Jewelry Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
@@ -362,4 +363,5 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`rest-break.js`](tests/rest-break.js) | hours worked with no break bring up a rest reminder, not a meal one, and taking a break clears it |
 |  | [`timeclock.js`](tests/timeclock.js) | a PIN clocks a worker in with the day's message and out again; a wrong PIN is refused and the pad stays up |
 | **website** | [`claude-spotlight.js`](tests/claude-spotlight.js) | the showcase page's links, FAQ data and figures hold true, it stays readable on a phone, and planted private data trips its privacy guard |
+|  | [`contact.js`](tests/contact.js) | the contact page writes the visitor's own email correctly, promises no rate and names no processor, and every public page leads to it |
 |  | [`landing.js`](tests/landing.js) | the home page states the pitch, the cost and the trust answers, its buttons lead to the builder and the demo, and it fits a phone |

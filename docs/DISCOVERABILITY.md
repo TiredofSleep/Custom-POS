@@ -44,6 +44,11 @@ traffic sources measure three different windows; don't quote them side by side a
   the dry-cleaner page, and every trade page's footer; in the sitemap. The app file itself is deliberately **not** in
   the sitemap — the landing page is the thing to rank. **After it is pushed:** Search Console → URL Inspection →
   `https://custompos.org/single-pc.html` → Request indexing, and resubmit `sitemap.xml`.
+- **2026-12-24: a way to reach a person — [`contact.html`](../contact.html).** Until now no page gave an address. The form
+  writes an email in the visitor's own email app, so there is no form service and nothing is stored. It is linked from the
+  home page, the trade pages and the Single-PC page, and it is in the sitemap. It names no processor and quotes no rate: a
+  referral partner does not set prices, and the quote comes from the processor. **After it is pushed:** Search Console →
+  URL Inspection → `https://custompos.org/contact.html` → Request indexing.
 
 ---
 

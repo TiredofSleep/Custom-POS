@@ -53,6 +53,8 @@ attributes, (3) a configurable order lifecycle, (4) a module registry that build
 **NEVER commit real business data, PII, secrets, or infrastructure details here.** Specifically:
 - **No real emails, phone numbers, street addresses, or person names** in code, config, or docs (the origin app
   contains a business's and a third party's real contact info — it must never be copied in).
+- **One exception, chosen by the maintainer:** `contact.html` shows a public contact address. It belongs on that page and
+  nowhere else in the repo (`tests/contact.js` checks). Never add a phone or another address unless the maintainer gives it for that page.
 - **No secrets** — API keys, hub keys, payment-processor credentials, passwords. Secrets live only in a server
   env file, never in the repo (that rule is inherited from the origin app).
 - **No server IPs, droplet details, or deployment specifics** for any real business.

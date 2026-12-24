@@ -2258,3 +2258,14 @@ changes kept only the hour, so those still show what was written then. The aucti
 tomorrow every evening.
 
 The proof runs one evening behind UTC and one early morning ahead of it, and fails if a UTC time is ever written into the page again.
+
+---
+
+### 2026-12-24 — A way to reach a person
+
+Every page asked people to build something and none said who to ask. `contact.html` now does. There is no server behind this site, so the form
+does not pretend to send: it writes the email, opens it in the visitor's own email app, and says "now press Send". If no email app opens there
+is a Gmail button and a copy button with the same words.
+
+For a card-processing question it says plainly how the project is paid, that the quote and the approval come from the processor, and that
+bank, tax and card numbers should be left out. It asks before anything is passed on. It names no processor and quotes no rate.
