@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
-> record-only card payments are all live and tested (**144 test suites, zero console errors**). Star/watch to follow along.
+> record-only card payments are all live and tested (**145 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -168,7 +168,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   integration, are in [docs/PAYMENTS-MODULE.md](docs/PAYMENTS-MODULE.md).
 - 🚧 **Payments service (for developers)** — [`payments/pay-server.js`](payments/pay-server.js): a standalone Node service
   with one small REST API (`/charge`, `/refund`, `/void`, `/inquire`, terminal + hosted-tokenizer) and a simulator. The
-  test suite runs it against the simulator only, and customPOS does not use it yet. Try it on your own processor test
+  test suite runs it against the simulator and a stand-in processor only, and customPOS does not use it yet. Try it on your own processor test
   account before any real money. [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) separately runs the
   processor's test list against that account. Guide: [`payments/README.md`](payments/README.md).
 - ✅ **Multi-device hub** — [`hub.js`](hub.js), a zero-dependency Node sync server so several devices (each a
@@ -183,7 +183,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   ([`packs/auction/catalog.html`](packs/auction/catalog.html) + [`hibid.js`](packs/auction/hibid.js)): an auctioneer
   who already pays for HiBid keeps it, but clerks lots across **unlimited free workstations** (live hub sync) and
   exports **one** configurable HiBid / Auction Flex upload through their single paid account.
-- ✅ **Tested** — 116 browser test suites (plus 28 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 116 browser test suites (plus 29 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.

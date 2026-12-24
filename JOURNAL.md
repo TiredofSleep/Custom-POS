@@ -2278,3 +2278,19 @@ The payments guide was the last place making those claims, and reading the code 
 touches the service while its own example sends the security code through it. It said customPOS could use it with no changes. It now opens with
 "Not ready for real cards" and lists four gaps: a timeout looks like a refusal when the card may have been charged, a repeat charges twice, the
 amount returned is the one asked for and not the one approved, and with no key set anyone can call it.
+
+---
+
+### 2026-12-24 — "We don't know" is an answer
+
+The four gaps in the payments service are closed. The hard one was the lost answer. A charge can go through while its reply gets lost, and a
+till that calls that "declined" invites a second charge. The service now looks the charge up, waits until it can no longer land, looks again,
+cancels it if it still cannot be found, and only then says nothing was charged. When nobody can say, it says `unknown`.
+
+Every charge and refund carries a key that is written to disk before any money moves, so the same key never charges twice, not after five quick
+presses and not after a crash. An approval for less than was asked is `partial`. With no key set, the service does not start.
+
+The first version said "nothing was charged" about 15 seconds after a dropped line, while a charge can still land 35 seconds after it was sent.
+Reading it over caught that; a test now does. Two of the planted mistakes also got past the first tests, so those tests were made stricter.
+
+All of this is proven against a stand-in processor that loses answers on purpose, not the real one. customPOS still only records card sales.

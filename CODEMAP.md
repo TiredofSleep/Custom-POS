@@ -114,7 +114,7 @@ The original sync hub (whole records) and the programs around it.
 | [`check-invariants.js`](check-invariants.js) | read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy | `@invariant` `@audit` | 1 |
 | [`hub-replay.js`](hub-replay.js) | rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log | `@hub` `@archive` | 3 |
 | [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 24 |
-| [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 9 |
+| [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 21 |
 
 ## The auction pack: pages
 
@@ -249,6 +249,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`standalone-builder.js`](tests/standalone-builder.js) | the self-contained builder opened from disk assembles and previews a working POS with no server, using the engine embedded in it |
 |  | [`station-reorder.js`](tests/station-reorder.js) | moving a workstation earlier in the builder changes its place in the generated flow, all the way to the front |
 | **card** | [`idempotent-charge.js`](tests/idempotent-charge.js) | a double tap or retry with the same key returns the first tender and never charges twice; a genuinely new charge still goes through |
+|  | [`pay-safety.js`](tests/pay-safety.js) | against a stand-in processor: a lost answer is never called "not charged" unless that is certain, one key never charges twice, a part approval is never full payment, and no key means no service |
 |  | [`pay-server.js`](tests/pay-server.js) | the payments service refuses a charge without the key or a card token, and approves, declines, refunds, voids and looks up on the simulator |
 |  | [`payments.js`](tests/payments.js) | with no processor connected a card sale is recorded as a card tender with no invented approval or card number, and the order still closes |
 | **checklist** | [`checklist-capacity.js`](tests/checklist-capacity.js) | a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order |

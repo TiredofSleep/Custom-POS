@@ -4,9 +4,9 @@ A small, zero-dependency Node service that puts one plain HTTP API in front of *
 a developer connecting a point of sale to a processor. It runs on the merchant's own server.
 
 > **Not ready for real cards.**
-> - The test suite runs it against its built-in **simulator** only. The CardConnect code follows a separate shop
->   integration ([docs/PAYMENTS-MODULE.md](../docs/PAYMENTS-MODULE.md)), but this service itself has no recorded run
->   against the processor.
+> - The tests run it against its built-in **simulator** and a **stand-in processor** that loses answers on purpose. It
+>   has no recorded run against the real processor. The CardConnect code follows a separate shop integration
+>   ([docs/PAYMENTS-MODULE.md](../docs/PAYMENTS-MODULE.md)).
 > - **customPOS does not use it yet.** The POS records a card sale you ran on your own card machine.
 > - Read [Known gaps](#known-gaps-before-real-money) before you build on it.
 
@@ -59,14 +59,24 @@ CP_SITE=yoursite CP_MID=496xxxxxxxxx CP_USER=apiuser CP_PASS=... \
 | `PAY_KEY` | Shared secret; callers send `Authorization: Bearer <PAY_KEY>` | you generate it |
 | `PAY_PROVIDER` | `cardconnect` or `sim` (defaults to `cardconnect` when `CP_MID` is set, else `sim`) | you |
 | `PAY_PORT` | Port to listen on (default `8091`) | you |
+| `PAY_DATA` | Folder for its record of charges (default `pay-data/`). Keep it, back it up, and give each running service its own | you |
 | `CP_ENV` | `uat` (testing) or `prod` (live) | you |
 | `CP_SITE` | CardConnect site prefix | processor onboarding |
 | `CP_MID` | Merchant ID (one per location) | processor onboarding |
 | `CP_USER` / `CP_PASS` | Gateway API credentials | processor onboarding |
 | `CP_TERM_HOST` / `CP_TERM_HSN` / `CP_TERM_KEY` | Physical-terminal host, serial, key | only if using a terminal |
 
-With no `CP_*` vars set it runs the **simulator** (approves everything except any `$_.13` amount, which
-declines) so a POS integration can be built and demoed before any merchant account exists. No money moves.
+It does not start without a `PAY_KEY`.
+
+With no `CP_*` vars set it runs the **simulator**, so a POS can be built and demoed before any merchant account exists. No
+money moves. The last two digits of the amount pick the ending:
+
+| Amount ends in | What happens |
+|---|---|
+| `.13` | declined |
+| `.14` | the answer is lost: the first request says `unknown`, asking again with the same key finds the payment |
+| `.15` | only half is approved: `partial` |
+| anything else | approved |
 
 ---
 
@@ -80,12 +90,12 @@ requires `Authorization: Bearer <PAY_KEY>`.
 |---|---|---|
 | `GET /health` | — | `{ ok, provider, mode, terminal }` (public) |
 | `GET /tokenizer` | — | `{ url, mode }` — the hosted-iFrame URL to embed (public) |
-| `POST /charge` | `{ amountCents, token, cvv?, expiry?, capture?, ecomind?, cof?, cofscheduled? }` | normalized result |
-| `POST /refund` | `{ ref, amountCents? }` (omit amount = full refund) | normalized result |
+| `POST /charge` | `{ idemKey, amountCents, token, cvv?, expiry?, capture?, ecomind?, cof?, cofscheduled? }` | normalized result |
+| `POST /refund` | `{ idemKey, ref, amountCents? }` (omit amount = full refund) | normalized result |
 | `POST /void` | `{ ref }` | normalized result |
 | `GET /inquire/:ref` | — | normalized status |
 | `POST /terminal/connect` | — | `{ status }` |
-| `POST /terminal/charge` | `{ amountCents }` | normalized result (customer taps the terminal) |
+| `POST /terminal/charge` | `{ idemKey, amountCents }` | normalized result (customer taps the terminal) |
 
 **Normalized result** (identical shape for every provider, so the POS never parses processor fields):
 
@@ -94,8 +104,36 @@ requires `Authorization: Bearer <PAY_KEY>`.
   "amountCents": 1250, "authcode": "OK", "cvv": "M", "message": "Approval" }
 ```
 
-`status` is one of `approved` · `declined` · `refunded` · `voided` · `error`. `ref` (the CardConnect
-*retref*) is what you keep on the sale — it's what you pass back to `/refund` and `/void`.
+`ref` (the CardConnect *retref*) is what you keep on the sale and pass back to `/refund` and `/void`. `amountCents` is what
+the processor approved, not what you asked for. `status` tells you what to do:
+
+| `status` | Meaning | What the POS does |
+|---|---|---|
+| `approved` | paid in full | record it |
+| `partial` | less was approved, **and that part was taken** (`amountCents`, `remainingCents`) | collect the rest, or `/void` it |
+| `declined` | the bank said no | ask for another card |
+| `error` | nothing was charged, and that is certain | try again |
+| `unknown` | nobody could confirm it: **the card may have been charged** | do not charge again. Ask later with the same `idemKey`, or check with the processor |
+| `refunded` / `voided` | done | record it |
+
+### One key per sale
+
+Send an `idemKey` with every charge and refund, make a new one for each sale, and send **the same one** on a retry. The key
+is written to disk before the processor is called, so this holds after a crash too:
+
+- if money already moved, you get the first answer again, with `"repeat": true`;
+- if the first request is still going, you wait for its answer;
+- if its answer was never known, the processor is asked again and the card is not charged;
+- after `declined` or `error`, the card is tried again;
+- the same key with a different amount is refused (HTTP 409).
+
+### When an answer is lost
+
+A charge can go through even though its answer never arrives. The service looks it up by its order number, looks again
+once the charge can no longer land, and cancels it if it still cannot be found. Only then does it say `error`. This can
+take a few minutes on a terminal, so do not give up on the request early; if you must, send it again with the same key.
+
+A lost **refund** cannot be looked up this way. It answers `unknown` and is never sent again under that key.
 
 ### Example
 
@@ -104,7 +142,7 @@ requires `Authorization: Bearer <PAY_KEY>`.
 # 2) charge it:
 curl -sX POST http://localhost:8091/charge \
   -H "Authorization: Bearer $PAY_KEY" -H "Content-Type: application/json" \
-  -d '{ "amountCents": 1250, "token": "9418594164541443", "cvv": "123", "ecomind": "E" }'
+  -d '{ "idemKey": "order-1042-1", "amountCents": 1250, "token": "9418594164541443", "cvv": "123", "ecomind": "E" }'
 # -> { "status":"approved", "ref":"...", "brand":"Visa", "last4":"1443", ... }
 ```
 
@@ -113,8 +151,8 @@ curl -sX POST http://localhost:8091/charge \
 ## Integrate any POS
 
 **customPOS** has a `PAYMENTS` interface (`charge` / `refund`) whose only adapter today records the sale. An adapter for
-this service still has to be written, and the POS has to learn to wait for the processor's answer: today it expects one
-at once.
+this service still has to be written, and the POS has to learn to wait for the processor's answer (today it expects one
+at once) and to handle `partial` and `unknown`.
 
 **Another POS** has two steps:
 
@@ -127,14 +165,13 @@ at once.
 
 ## Known gaps before real money
 
-Found by reading the code; none is fixed yet.
-
-- **A timeout is not a "no".** If the processor does not answer, `/charge` returns `error`, but the card may have been
-  charged. There is no `ref` to look up in that answer, so check with the processor before trying again.
-- **Nothing stops a double charge.** `/charge` takes no order number or repeat key, so sending it twice charges twice.
-- **The amount is the one you asked for.** `amountCents` in a charge result repeats your request, not the amount the
-  processor approved, so an approval for less would look like full payment.
-- **With no `PAY_KEY` the service is open** to anyone who can reach it. It warns at startup but still runs.
+- **It has never talked to the real processor.** The look-up, the cancel and the terminal's messages are tested on a
+  stand-in. Try each on a processor test account, and pull the network cable in the middle of a charge.
+- **Part approvals are unproven.** We expect the approved amount in the `amount` field, as dollars (`"5.00"`) or whole
+  cents (`"500"`). If it is missing or unreadable the answer is `unknown`, never `approved`.
+- **An `unknown` waits for someone.** The service lists open ones when it starts and looks again when asked with the same
+  key. It does not look again on its own.
+- **A lost refund needs a person** to check with the processor.
 
 ---
 
@@ -158,8 +195,8 @@ Found by reading the code; none is fixed yet.
 
 - **HTTPS only.** Put it behind a TLS reverse proxy (Caddy/nginx/a cloud load balancer). Caddy will get and
   renew the certificate for you.
-- **Set `PAY_KEY`** to a long random secret and send it from the POS backend, not the browser. (The service
-  warns loudly on startup if `PAY_KEY` is unset.)
+- **Set `PAY_KEY`** to a long random secret and send it from the POS backend, not the browser. The service
+  does not start without one.
 - **Secrets live only in the server environment** — never in the repo, the browser bundle, or a downloaded POS.
 - **Don't log card data.** Tokens and last4 are fine; never log a PAN or CVV.
 - One service can serve one merchant (one MID); run one per merchant, or extend the adapter to select the MID
@@ -169,6 +206,7 @@ Found by reading the code; none is fixed yet.
 
 ```bash
 node tests/pay-server.js     # exercises the service end-to-end against the simulator (part of `npm test`)
+node tests/pay-safety.js     # lost answers, repeats, part approvals and crashes, against a stand-in processor
 ```
 
 *Part of [customPOS](../README.md). Free software, MIT-licensed.*

@@ -1,6 +1,8 @@
 # hub runtime data (a business's live orders — never commit)
 hub-data/
 *.hub.json
+# the payments service's record of charges (never commit)
+pay-data/
 # local deps / build output
 node_modules/
 dist/

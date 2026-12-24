@@ -2,6 +2,7 @@
 // Pure-Node test for the standalone payments service (sim provider — no processor, CI-safe).
 process.env.PAY_PROVIDER = 'sim';
 process.env.PAY_KEY = 'testkey';
+process.env.PAY_DATA = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'pay-'));
 const http = require('http');
 const { server } = require('../payments/pay-server.js');
 
@@ -25,19 +26,19 @@ const AUTH = { Authorization: 'Bearer testkey' };
   const health = await call('GET', '/health');
   assert('health reports the sim provider', health.status===200 && health.json.ok===true && health.json.provider==='sim');
 
-  const noauth = await call('POST', '/charge', { amountCents:1000, token:'tok_abcd' });   // no bearer
+  const noauth = await call('POST', '/charge', { amountCents:1000, token:'tok_abcd', idemKey:'k0' });   // no bearer
   assert('charge without the key is rejected (401)', noauth.status===401);
 
-  const badreq = await call('POST', '/charge', { amountCents:1000 }, AUTH);               // missing token
+  const badreq = await call('POST', '/charge', { amountCents:1000, idemKey:'k0' }, AUTH);               // missing token
   assert('charge validates its input (400 on missing token)', badreq.status===400);
 
-  const charge = await call('POST', '/charge', { amountCents:1250, token:'tok_abcd', cvv:'123' }, AUTH);
+  const charge = await call('POST', '/charge', { amountCents:1250, token:'tok_abcd', cvv:'123', idemKey:'k1' }, AUTH);
   assert('charge approves + returns a ref, brand, last4', charge.status===200 && charge.json.status==='approved' && !!charge.json.ref && !!charge.json.brand && charge.json.last4==='1250' && charge.json.cvv==='M');
 
-  const decline = await call('POST', '/charge', { amountCents:1013, token:'tok_abcd' }, AUTH);   // 1013 % 100 == 13
+  const decline = await call('POST', '/charge', { amountCents:1013, token:'tok_abcd', idemKey:'k2' }, AUTH);   // 1013 % 100 == 13
   assert('charge declines the demo $_.13 amount', decline.status===200 && decline.json.status==='declined');
 
-  const refund = await call('POST', '/refund', { ref: charge.json.ref, amountCents:500 }, AUTH);
+  const refund = await call('POST', '/refund', { ref: charge.json.ref, amountCents:500, idemKey:'k3' }, AUTH);
   assert('partial refund returns a refunded ref', refund.status===200 && refund.json.status==='refunded' && /-R$/.test(refund.json.ref));
 
   const voided = await call('POST', '/void', { ref: charge.json.ref }, AUTH);
@@ -49,10 +50,17 @@ const AUTH = { Authorization: 'Bearer testkey' };
   const tok = await call('GET', '/tokenizer');
   assert('tokenizer endpoint returns an embed config', tok.status===200 && !!tok.json.url);
 
-  const term = await call('POST', '/terminal/charge', { amountCents:2000 }, AUTH);
+  const term = await call('POST', '/terminal/charge', { amountCents:2000, idemKey:'k4' }, AUTH);
   assert('card-present terminal charge works (sim)', term.status===200 && term.json.status==='approved');
 
+  // the endings a till has to be built for, one per demo amount
+  const lost = await call('POST', '/charge', { amountCents:1014, token:'tok_abcd', idemKey:'k5' }, AUTH), found = await call('POST', '/charge', { amountCents:1014, token:'tok_abcd', idemKey:'k5' }, AUTH);
+  assert('demo $_.14: a lost answer is "unknown", and asking again with the same key finds the payment', lost.json.status==='unknown' && found.json.status==='approved' && found.json.amountCents===1014);
+  const half = await call('POST', '/charge', { amountCents:1015, token:'tok_abcd', idemKey:'k6' }, AUTH);
+  assert('demo $_.15: a part approval is "partial" and says what is left', half.json.status==='partial' && half.json.amountCents===507 && half.json.remainingCents===508);
+
   await new Promise(r => server.close(r));
+  require('fs').rmSync(process.env.PAY_DATA, { recursive:true });
   console.log('\n' + (ok ? 'ALL PASS' : 'FAIL'));
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error('FATAL', e); process.exit(2); });

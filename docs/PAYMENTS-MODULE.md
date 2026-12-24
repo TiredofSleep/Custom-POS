@@ -68,7 +68,7 @@ const PaymentsAdapter = {
 };
 
 // Normalized result the engine understands, regardless of processor:
-// { status: 'approved' | 'declined' | 'error',
+// { status: 'approved' | 'partial' | 'declined' | 'error' | 'unknown',   // unknown = the card may have been charged
 //   ref,        // processor's retrieval reference (store this; refunds/voids need it)
 //   auth,       // auth code
 //   last4, brand,
@@ -80,6 +80,10 @@ The rest of the POS (pickup screen, drawer, refunds) only ever speaks this inter
 config change, not a code change.
 
 ## 4. Reference adapter — CardConnect / CardPointe
+
+> **Do not copy this sample for real money.** It is the plain call-and-answer part only: it turns a lost answer into
+> `error`, sends no order number, and ignores the approved amount. [`payments/pay-server.js`](../payments/pay-server.js)
+> handles all three; [its guide](../payments/README.md) explains `partial`, `unknown` and the `idemKey`.
 
 This is a faithful, **scrubbed** reference of the validated integration. It runs **server-side** (in the Node
 companion), reads config from the environment, and is zero-dependency. Hostnames shown are the processor's

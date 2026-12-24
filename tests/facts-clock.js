@@ -85,6 +85,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     await A.fill('[data-pin="e1"]', PINS.e1);
     await A.getByRole('button', { name: 'Add my team' }).click();
     check(await waitFor(A, /Enter your PIN/), 'the team is on the hub and the PIN pad shows');
+    for (let i = 0; i < 50 && !hubHas('employee.set', 'e2'); i++) await A.waitForTimeout(100);   // the PIN pad can show a moment before the second one reaches the hub
     const staffFacts = srv.hub.facts().filter(e => e.type === 'employee.set');
     check(staffFacts.length === 2 && staffFacts[0].payload.set.role === 'owner' && staffFacts[1].actor === 'e1', 'two staff facts: the owner first, the second written by the owner (under the hub-checked pass)');
     check(Object.values(PINS).every(p => JSON.stringify(srv.hub.facts()).indexOf('"' + p + '"') < 0), 'no plain PIN reached the hub (only hashes)');
