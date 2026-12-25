@@ -453,20 +453,23 @@ let dataFrom = 2;   // which step the data screen returns to (2 = editor, 'guide
 /* @render @builder — bottom-of-page message in the builder; it stays up until replaced because nothing hides it */
 function flashB(msg){ let t=document.getElementById('bToast'); if(!t){ t=document.createElement('div'); t.id='bToast'; t.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600'; document.body.appendChild(t); } t.textContent=msg; t.style.display='block'; }
 // bulk item import: parse "name, price, category, barcode" rows (header auto-detected) into the catalog
-/* @import @catalog — quick paste of name, price, category, barcode rows added to the items; plain comma split, so quoted commas and a dollar sign are not understood */
+/* @import @catalog — quick paste of name, price, category, barcode rows added to the items; the names of items whose price could not be read are kept in importItemsCSV.unread, and flashItems says so */
 function importItemsCSV(text){
-  const rows=(text||'').split(/\r?\n/).map(r=>r.trim()).filter(Boolean);
+  const hi=HI(), got=hi?hi.parseCSV(text):{ headers:[], rows:[] }, unread=importItemsCSV.unread=[];
   let added=0;
-  rows.forEach((row,i)=>{
-    const c=row.split(',').map(s=>s.trim());
+  [got.headers].concat(got.rows).forEach((row,i)=>{
+    const c=row.map(s=>s.trim());
     if(i===0 && /name/i.test(c[0]) && (/(price|cost)/i.test(c[1]||''))) return;   // skip a header row
     if(!c[0]) return;
-    const it={ id:uid(), name:c[0], price:Number(c[1])||0, category:c[2]||'item', path:[] };
+    const it={ id:uid(), name:c[0], price:0, category:c[2]||'item', path:[] }, price=hi.parseMoney(c[1]);
+    if(price===null || price<0) unread.push(c[0]); else it.price=price;
     if(c[3]) it.barcode=c[3];
     cfg.catalog.push(it); added++;
   });
   return added;
 }
+/* @import @catalog @render — says how many items a paste brought in, and names the ones that still need a price */
+function flashItems(n, done, nothing){ const no=importItemsCSV.unread; flashB(!n ? nothing : done+' '+n+' item'+(n>1?'s':'')+(no.length ? '. No price could be read for '+no.slice(0,4).join(', ')+(no.length>4?' and '+(no.length-4)+' more':'')+': set '+(no.length>1?'them':'it')+' before you sell' : '')); }
 /* @template @builder — starts the full editor from a fresh copy of a trade template, dropping any edits made to the last one */
 function chooseTrade(k){ tradeKey=k; cfg=JSON.parse(JSON.stringify(TEMPLATES[k])); selStation=-1; selItem=-1; step=2; render(); }
 
@@ -993,7 +996,7 @@ function render(){
         guide.showPaste ? h('div',{style:'margin-top:10px'},[
           h('div',{class:'hint'},['one per line: name, price, category — e.g. "Coffee, 3.50, drink"']),
           h('textarea',{id:'gPaste', class:'nm', style:'width:100%;min-height:88px', placeholder:'Coffee, 3.50, drink\nMuffin, 2.75, food'}, []),
-          h('button',{class:'primary', style:'margin-top:8px', onclick:()=>{ const n=importItemsCSV(document.getElementById('gPaste').value); flashB(n?('Added '+n+' item'+(n>1?'s':'')):'Nothing to add — check the format'); guide.showPaste=false; render(); }},['Add these'])
+          h('button',{class:'primary', style:'margin-top:8px', onclick:()=>{ const n=importItemsCSV(document.getElementById('gPaste').value); flashItems(n, 'Added', 'Nothing to add — check the format'); guide.showPaste=false; render(); }},['Add these'])
         ]) : null
       ]));
       app.appendChild(h('div',{style:'margin-top:8px'},[ back(2), ' ', cont('Continue →',4) ]));
@@ -1192,7 +1195,7 @@ function render(){
         h('div',{class:'fld'},[ h('span',{class:'flab'},['Paste CSV']), h('span',{class:'hint'},['one item per line: name, price, category, barcode — a header row is detected and skipped'])]),
         h('textarea',{id:'csvBox', class:'nm', style:'width:100%;min-height:96px', placeholder:'Apple, 1.00, produce, 1001\nBanana, 0.50, produce, 1002'}, []),
         h('div',{style:'margin-top:8px'},[
-          h('button',{class:'primary', onclick:()=>{ const n=importItemsCSV(document.getElementById('csvBox').value); flashB(n?('Imported '+n+' item'+(n>1?'s':'')):'Nothing to import — check the format'); showImport=false; render(); }},['Import']),
+          h('button',{class:'primary', onclick:()=>{ const n=importItemsCSV(document.getElementById('csvBox').value); flashItems(n, 'Imported', 'Nothing to import — check the format'); showImport=false; render(); }},['Import']),
           h('span',{class:'hint', style:'margin-left:10px'},['price defaults to 0, category to "item"; barcode is optional'])
         ])
       ]));

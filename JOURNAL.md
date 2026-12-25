@@ -2389,3 +2389,26 @@ The second run on a real server passed every check, the crash and the restored c
 because of an apostrophe, and did not say why. Loosening the tool was not enough: the app's connect form had the same rule, so the link would have opened
 and gone nowhere. Both now take letters of any language and apostrophes, and a name that cannot be used is told why. The time clock's test now runs
 on a tablet with such a name.
+
+---
+
+### 2026-12-25 — The money bugs
+
+The office counted cash by the day an order was made. A cleaner's order comes in on Monday and is paid on Thursday, so Monday's drawer grew days later and
+Thursday's looked over. Every payment and refund now says when and in which store it was taken, and the drawer goes by that. Sales still go by the day of the
+order, and the report says so.
+
+A deposit was saved as "deposit", without saying cash or card. The counter now picks one, a card deposit goes through the card door, and a refund sends it back
+the same way. A drawer count is saved with what the drawer started with, and a recount is added beside it. It stays on the computer that counted.
+
+A payment on a house account used to lower the balance and leave no other trace. It is now kept on the customer, beside the balance, so the two reach every
+device together. Typing 0 used to clear the whole balance, and typing too much was quietly cut down; both are refused now.
+
+A delivery closed the order whether or not it was paid. An unpaid one now stays open at the counter, marked delivered, and gets no "ready for pickup" text.
+
+A price pasted as "$3.50" came in as $0, and a customer file with "$12" in it could set a balance to $0. Both read amounts as people write them now, and
+say so when they cannot. Checking the screens also showed the message bar sitting on top of a button until the page was reloaded; it now goes away.
+
+The timer test had been failing now and then, and "the computer was busy" was the wrong explanation. Under load it lost everything on a reload in about 1 of 6 tries.
+The cause was the test's own start-up script touching the browser's storage before the page had loaded. Without that script there was no loss in 120 reloads, so
+a shop does not have this problem. The test now starts the way a shop does.

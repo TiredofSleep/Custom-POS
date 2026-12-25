@@ -64,9 +64,9 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
-| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 71 |
+| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 72 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 294 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 306 |
 
 ## The facts engine
 
@@ -320,6 +320,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **log** | [`activity-log.js`](tests/activity-log.js) | the office log records orders, cash, price overrides and refunds, filters to overrides alone, totals the theft-sensitive ones and exports to CSV |
 | **mirror** | [`mirror-fingerprint.js`](tests/mirror-fingerprint.js) | station and hub share one byte-identical fingerprint, so silent drift is named by collection and healed even when revision numbers agree |
 | **money** | [`cash-change.js`](tests/cash-change.js) | cash opens an amount-tendered pad with live change due, does not close the sale by itself, and the tender records paid, handed over and change |
+|  | [`day-money.js`](tests/day-money.js) | the drawer is counted by the day money came in: old orders paid today, deposits, house accounts, refunds; an unpaid delivery stays open; prices import as written |
 |  | [`deposit-balance.js`](tests/deposit-balance.js) | a deposit is taken at intake, the ready text carries what is still owed, and the staff board shows the balance due |
 |  | [`roundup.js`](tests/roundup.js) | checkout offers to round up for a named cause, adds the difference to the balance, and the report totals what was given |
 |  | [`split.js`](tests/split.js) | a check split evenly takes cash and card shares in turn, and the last share brings the balance to exactly zero |
@@ -350,7 +351,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`report-history.js`](tests/report-history.js) | the day report counts only its own day, never all history; paging back shows yesterday and one tap returns to today |
 |  | [`report.js`](tests/report.js) | the end-of-day report agrees by tender, category, tax and labor hours, calls the drawer short or over, and backs a refund out of its own tender |
 |  | [`top-items.js`](tests/top-items.js) | items rank by revenue rather than by count, each with its quantity, takings and own margin |
-| **route** | [`route.js`](tests/route.js) | marking a stop picked up opens an unitemized order for that customer, and marking it delivered closes their ready order |
+| **route** | [`route.js`](tests/route.js) | marking a stop picked up opens an unitemized order for that customer, and marking it delivered closes their paid order (an unpaid one: tests/day-money.js) |
 | **scan** | [`scan.js`](tests/scan.js) | a scanned barcode rings its item, a partial name with Enter rings the first match, and the list hides everything that does not match |
 | **schedule** | [`coverage.js`](tests/coverage.js) | a shift offered for coverage is marked, and reassigning it moves it to the co-worker and off the first worker's week |
 |  | [`schedule.js`](tests/schedule.js) | the weekly grid totals hours and flags overtime, publishing texts the staff, and editing a published week un-publishes it |
@@ -376,7 +377,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`tax-receipt.js`](tests/tax-receipt.js) | a discount lowers the base the tax is worked on, and the receipt shows the same subtotal, discount, tax and total that was paid |
 |  | [`tax-zone.js`](tests/tax-zone.js) | an order is taxed at the shop's own rate until a delivery town is chosen, then at that town's, and switching back restores the shop's |
 | **template** | [`burgerbarn.js`](tests/burgerbarn.js) | the burger restaurant template builds its real menu and one order fans out: the grill sees only the burger, the fryer only the rings |
-|  | [`ozark-grade.js`](tests/ozark-grade.js) | a full-plant cleaner runs from config alone: tagged pieces, bagging, count-out, rack, a price-free tracker and delivery that closes the order |
+|  | [`ozark-grade.js`](tests/ozark-grade.js) | a full-plant cleaner runs from config alone: tagged pieces, bagging, count-out, rack, a price-free tracker, delivery, and payment at the counter that closes the order |
 |  | [`templates.js`](tests/templates.js) | every starter template in the builder boots through the engine with no console error, including while an item is tapped on its first register |
 | **timeclock** | [`breaks.js`](tests/breaks.js) | the on-shift screen starts and ends breaks and shows live earnings, and a worker hours past the meal rule with no meal taken is reminded |
 |  | [`rest-break.js`](tests/rest-break.js) | hours worked with no break bring up a rest reminder, not a meal one, and taking a break clears it |

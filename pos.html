@@ -358,6 +358,7 @@ function stageOf(r, pub){
   const base = (FLOW.lifecycle) || {}; const L = (pub && base.public) ? Object.assign({}, base, base.public) : base;
   if(r.undetailed) return L.dropped || "Received — being itemized";
   if(r.status === "CLOSED") return L.done || "Picked up";
+  if(r.deliveredAt) return "Delivered";
   if(r.status === "READY" || r.status === "PAID") return L.ready || "Ready for pickup";
   const inc = (r.lines||[]).filter(l => !lineComplete(l));
   if(!inc.length) return L.ready || "Ready for pickup";
@@ -741,7 +742,7 @@ function giveBack(r, amount){
   let sent=0;
   for(const g of groups){ if(!g.part) continue;
     if(g.type==="card" && !refundCard(g.ref, g.part)) return { ok:false, given, cents:sent };
-    r.tenders.push({ type:g.type, amount:-g.part/100, refund:true, ref:g.ref }); given[g.type]=(given[g.type]||0)+g.part; sent+=g.part; }
+    addTender(r, { type:g.type, amount:-g.part/100, refund:true, ref:g.ref }); given[g.type]=(given[g.type]||0)+g.part; sent+=g.part; }
   return { ok:true, given, cents:sent };
 }
 /* @refund @customer @ar @credit — undo what the sale did to its customer: money charged to a house account or taken from a gift card goes
@@ -815,13 +816,19 @@ function cardTenders(r){ return (r.tenders||[]).filter(t=>t.type==="card" && !t.
    double-charges anyway): if a card tender already carries this idempotency key, this is a retry — return the
    existing tender WITHOUT charging again. The key is also forwarded to the processor, so the real seam dedups
    on its side too. The record is the source of truth. */
+/* Every payment says when it was taken, and in which store, because the drawer is counted by the day the money came in, not the day of the order. */
+/* @money @order — writes one payment (or refund) on an order: the only place that adds one */
+function addTender(r, t){ t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t); return t; }
+/* @money @order — call after a payment: an order with nothing left to pay is paid, and one already delivered is finished */
+function settleOrder(r){ if(r.status!=="READY" || recordBalance(r)>0.0001) return; r.status="PAID"; onPaid(r); if(r.deliveredAt) r.status="CLOSED"; }
+/* @order @delivery — a finished order still in the shop, waiting for its customer; one delivered but not paid for is not */
+function waitingHere(r){ return r.status==="READY" && !r.deliveredAt; }
 /* @card @money — charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved */
 function chargeCardOnce(r, payAmt, idemKey){
   const dup=(r.tenders||[]).find(t=>t.idem===idemKey && !t.refund);
   if(dup) return { status:"approved", dedup:true, tender:dup };
   const res=payAdapter().charge(Math.round(payAmt*100), idemKey);
-  if(res && res.status==="approved"){ const tender={ type:"card", amount:payAmt, last4:res.last4, brand:res.brand, ref:res.ref, idem:idemKey };
-    (r.tenders=r.tenders||[]).push(tender); return { status:"approved", tender:tender }; }
+  if(res && res.status==="approved"){ return { status:"approved", tender:addTender(r, { type:"card", amount:payAmt, last4:res.last4, brand:res.brand, ref:res.ref, idem:idemKey }) }; }
   return res || { status:"error" };
 }
 /* @card @receipt — the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card */
@@ -854,7 +861,7 @@ function textAnswer(yes){ return { at:Date.now(), no:!yes, how:"asked at the cou
 /* @sms @customer @permission — the yes an order's customer gave to texts at this very number, or null */
 function textAgreed(r){ const c=customerOf(r.customer), ok=c&&c.textOk; return ok && !ok.no && phoneDigits(c.phone)===phoneDigits(r.customer.phone) ? ok : null; }
 /* @sms @order @report — ready orders whose customer was never told, and why: a clean delivery log says nothing about a text that was never tried */
-function notTold(){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(!n||!n.auto||!hubTexts()) return []; return (DB.records||[]).filter(r=>r.status==="READY"&&r.customer&&r.autoTextAt&&!r.notified&&Date.now()-r.autoTextAt>TEXT_GROUP+60000)
+function notTold(){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(!n||!n.auto||!hubTexts()) return []; return (DB.records||[]).filter(r=>waitingHere(r)&&r.customer&&r.autoTextAt&&!r.notified&&Date.now()-r.autoTextAt>TEXT_GROUP+60000)
   .map(r=>({ r, why:!r.customer.phone?"no phone number":!textAgreed(r)?"has not said yes to texts":"the text has not gone out" })); }
 /* @sms @order — texts one customer that their order is ready, or their orders in one text, through the hub; each order carries what became of it, so every device shows the same */
 function textReady(ids, replaces){ DB=loadDB(); const all=[].concat(ids).map(id=>(DB.records||[]).find(x=>x.id===id)).filter(r=>r&&r.customer&&r.customer.phone&&textAgreed(r)); if(!all.length) return;
@@ -875,11 +882,11 @@ function textWords(n){ const w=n.why?": "+n.why:"";
 async function textsTick(){ if(TEXTS.busy) return; if(!FACTS.ready || !(FLOW.endpoints&&FLOW.endpoints.notify)){ TEXTS.on=false; return; } TEXTS.busy=true;
   try{ const now=Date.now(), recs=(loadDB().records||[]), open=recs.filter(r=>r.notified&&r.notified.key&&/^(sending|unreached|held|sent|unknown)$/.test(r.notified.status)&&now-(r.notified.at||0)<3*86400000).slice(-200);
     const j=await textsAsk("/v2/text-status",{ keys:open.map(r=>r.notified.key) }), was=TEXTS.on, wrote=TEXTS.replies.length; TEXTS.on=!!j.on; TEXTS.replies=j.replies||[];
-    open.forEach(r=>{ const t=(j.texts||{})[r.notified.key]; if(t) textResult(r.id, t); else if(/^(sending|unreached)$/.test(r.notified.status) && now-r.notified.at>20000 && now-r.notified.at<TEXT_OLD && r.status==="READY" && hubTexts()) textSend(r.id);
-      if(r.notified.status==="held" && !recs.some(x=>x.status==="READY"&&x.notified&&x.notified.key===r.notified.key)) textsAsk("/v2/text",{ cancel:r.notified.key }).catch(()=>{}); });
-    if(hubTexts()){ const by={}; recs.forEach(r=>{ if(r.autoTextAt && !r.notified && r.status==="READY" && r.customer && r.customer.phone && now-r.autoTextAt<TEXT_OLD && textAgreed(r)) (by[custKey(r.customer)]=by[custKey(r.customer)]||[]).push(r); });
+    open.forEach(r=>{ const t=(j.texts||{})[r.notified.key]; if(t) textResult(r.id, t); else if(/^(sending|unreached)$/.test(r.notified.status) && now-r.notified.at>20000 && now-r.notified.at<TEXT_OLD && waitingHere(r) && hubTexts()) textSend(r.id);
+      if(r.notified.status==="held" && !recs.some(x=>waitingHere(x)&&x.notified&&x.notified.key===r.notified.key)) textsAsk("/v2/text",{ cancel:r.notified.key }).catch(()=>{}); });
+    if(hubTexts()){ const by={}; recs.forEach(r=>{ if(r.autoTextAt && !r.notified && waitingHere(r) && r.customer && r.customer.phone && now-r.autoTextAt<TEXT_OLD && textAgreed(r)) (by[custKey(r.customer)]=by[custKey(r.customer)]||[]).push(r); });
       Object.values(by).forEach(g=>{ g.sort((a,b)=>a.autoTextAt-b.autoTextAt||(a.id<b.id?-1:1)); if(now-g[g.length-1].autoTextAt<TEXT_WAIT && now-g[0].autoTextAt<TEXT_GROUP) return;
-        const last=g[g.length-1], held=recs.filter(x=>x.status==="READY"&&x.notified&&x.notified.status==="held"&&x.customer&&custKey(x.customer)===custKey(last.customer)&&x.customer.phone===last.customer.phone);   // one still waiting for morning joins this text
+        const last=g[g.length-1], held=recs.filter(x=>waitingHere(x)&&x.notified&&x.notified.status==="held"&&x.customer&&custKey(x.customer)===custKey(last.customer)&&x.customer.phone===last.customer.phone);   // one still waiting for morning joins this text
         textReady(held.concat(g).map(r=>r.id), held.map(r=>r.notified.key)); }); }
     if((was!==TEXTS.on || wrote!==TEXTS.replies.length) && !typingNow()) render();
   }catch(e){} finally{ TEXTS.busy=false; } }
@@ -981,8 +988,8 @@ function dayOf(ts){ return new Date(ts||Date.now()).toLocaleDateString("en-CA");
 function todayStr(){ return new Date().toLocaleDateString("en-CA"); }
 /* @clock — moves a day key forward or back by whole days, anchored at noon so daylight saving cannot skip one */
 function shiftDay(dstr, delta){ const d=new Date(dstr+"T12:00:00"); d.setDate(d.getDate()+delta); return d.toLocaleDateString("en-CA"); }
-/* @render @error — shows the bottom message bar, announced to screen readers; it stays until the page reloads or a new message replaces it */
-function flash(msg){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.setAttribute("role","status"); t.setAttribute("aria-live","polite"); t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600"; document.body.appendChild(t); } t.textContent=msg; t.style.display="block"; }
+/* @render @error — shows the bottom message bar, announced to screen readers; it goes away after 8 seconds, so it never sits on top of a button */
+function flash(msg){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.setAttribute("role","status"); t.setAttribute("aria-live","polite"); t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600"; document.body.appendChild(t); } t.textContent=msg; t.style.display="block"; clearTimeout(flash.t); flash.t=setTimeout(()=>{ t.style.display="none"; }, 8000); }
 /* ===================================== ACTIVITY LOG (audit trail) =====================================
    One durable stream of every meaningful action the POS takes — orders, money, overrides, voids, refunds,
    discounts, ID checks, stock changes, staff clock events, station access. NOT literal keystrokes (noise +
@@ -1013,6 +1020,14 @@ function downloadFile(name, text, type){ const blob=new Blob([text],{type:type||
 function csvCell(v){ v=(v==null?"":String(v)); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }
 /* @archive — joins rows into CSV text with safe quoting; every export goes through it */
 function csvRows(rows){ return rows.map(r=>r.map(csvCell).join(",")).join("\n"); }
+/* @archive @import @parse — a CSV file as rows of cells, with quoted commas, quotes and line breaks inside a cell; empty rows are left out. packs/shared/import.js has the builder's */
+function csvParse(text){ const rows=[]; let row=[], cell="", quoted=false; const s=String(text||"").replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n")+"\n";
+  for(let i=0;i<s.length;i++){ const ch=s[i]; if(quoted){ if(ch!=='"') cell+=ch; else if(s[i+1]==='"'){ cell+='"'; i++; } else quoted=false; }
+    else if(ch==='"' && !cell.trim()){ cell=""; quoted=true; } else if(ch===","){ row.push(cell); cell=""; } else if(ch==="\n"){ row.push(cell); cell=""; if(row.some(x=>x.trim())) rows.push(row); row=[]; } else cell+=ch; }
+  if(quoted){ row.push(cell); rows.push(row); } return rows; }
+/* @import @parse @money — an amount as people and spreadsheets write it ("$1,234.50", "3,50", "(5.00)"), or null when it is not one; packs/shared/import.js reads money the same way */
+function readAmount(v){ let s=String(v==null?"":v).trim(), minus=/^\(.*\)$/.test(s)||/^[^\d]*-/.test(s); s=s.replace(/[^\d.,]/g,""); if(!/\d/.test(s)) return null;
+  s=/,\d{1,2}$/.test(s) ? s.replace(/\./g,"").replace(",",".") : s.replace(/,/g,""); const n=Number(s); return isFinite(n) ? (minus?-1:1)*Math.round(n*100)/100 : null; }
 /* @backup @archive — the whole shop's data as one readable file, wrapped with flow and date; restoreBackup reads it back */
 function backupJSON(){ return JSON.stringify({ app:"customPOS", flowId:flowId(), exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
 /* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
@@ -1020,20 +1035,20 @@ function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["na
 /* @archive @money @report — exports one day's paid, closed and refunded orders with their money columns and tenders */
 function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED"||r.status==="REFUNDED") && dayOf(r.ts)===day);
   return csvRows([["order","time","status","items","subtotal","discount","tax","tip","total","tenders"],
-    ...done.map(r=>[r.number, timeOf(r), r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+":"+t.amount).join("; ")])]); }
+    ...done.map(r=>[r.number, timeOf(r), r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+(t.deposit?" deposit":"")+":"+t.amount).join("; ")])]); }
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
-/* @customer @import — adds or updates customers from a CSV file and returns the count: by phone and name; a fuller name renames the person, a different name at a known number is someone new, so nobody's balance is overwritten; does not understand quoted commas */
-function importCustomersCSV(text){ DB=loadDB(); let n=0;
-  const rows=(text||"").split(/\r?\n/).map(r=>r.trim()).filter(Boolean).map(r=>r.split(",").map(s=>s.trim())).filter((c,i)=>!(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) && (c[0]||c[1]));
+/* @customer @import — adds or updates customers from a CSV file and returns the count: by phone and name; a fuller name renames the person, a different name at a known number is someone new, so nobody's balance is overwritten; an amount that cannot be read leaves what was there and is counted in importCustomersCSV.unread */
+function importCustomersCSV(text){ DB=loadDB(); let n=0, unread=0; const num=(c,k,v)=>{ if(v===undefined||v==="") return; const x=readAmount(v); if(x===null) unread++; else c[k]=x; };
+  const rows=csvParse(text).map(r=>r.map(s=>s.trim())).filter((c,i)=>!(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) && (c[0]||c[1]));
   rows.forEach(c=>{ const name=c[0], phone=c[1]||""; let cust;
     if(!phone) cust=(DB.customers||[]).find(x=>custKey(x)===custKey({name}));
     else { const at=atPhone(phone, name); cust=at.hit; if(!name && !cust && at.all.length) return; }   // a number several people share and no name: nobody to give it to
     if(!cust){ cust={phone, name:name||phone}; DB.customers.push(cust); }
     else if(name && name!==cust.name){ cust.id=custKey(cust); cust.name=name; }
-    if(c[2]!==undefined&&c[2]!=="") cust.points=Number(c[2])||0; if(c[3]!==undefined&&c[3]!=="") cust.gift=Number(c[3])||0; if(c[4]!==undefined&&c[4]!=="") cust.balance=Number(c[4])||0; n++; });
-  saveDB(DB); return n; }
+    num(cust,"points",c[2]); num(cust,"gift",c[3]); num(cust,"balance",c[4]); n++; });
+  importCustomersCSV.unread=unread; saveDB(DB); return n; }
 /* @archive — the shop's name made safe for use in download file names */
 function slug(){ return (FLOW.branding.name||"custompos").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
 /* @backup @storage @validate — replaces all data on this device from a backup file, refusing anything without a records list; no edit stamps, no hub push */
@@ -1187,6 +1202,44 @@ function addExpense(amount, category, vendor, note){
 }
 /* @office @money @audit — marks an expense void and logs it, never deletes the row; a second void does nothing */
 function voidExpense(id){ DB=loadDB(); const e=(DB.expenses||[]).find(x=>x.id===id); if(e && !e.void){ e.void=true; logActivity("money", "voided expense · "+(e.category||"other"), null, e.amount); saveDB(DB); } }
+/* THE DAY'S MONEY — counted by the day it was taken, whichever day the order was made: a cleaner's Monday order is paid on Thursday, and it is
+   Thursday's drawer the cash is in. A payment from before payments had a time of their own counts on its order's day, as it always did. */
+/* @money @report @ar — every payment and refund of one day, on orders of any day and on house accounts, one store's or all: { by kind, back, accounts } */
+function dayMoney(day, store){
+  const by={}, from=new Date(day+"T00:00:00").getTime(), to=new Date(shiftDay(day,1)+"T00:00:00").getTime(), that=ts=>{ const x=ts||Date.now(); return x>=from && x<to; }; let back=0, accounts=0; const add=(k,n)=>{ by[k]=(by[k]||0)+n; };
+  (DB.records||[]).forEach(r=>(r.tenders||[]).forEach(t=>{ if(!that(t.ts||r.ts) || (store && (t.store||r.storeId)!==store)) return; add(t.type, cents(t.amount)); if(t.refund) back-=cents(t.amount); }));
+  (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !that(p.ts) || (store && p.store!==store)) return; add(p.type, cents(p.amount)); accounts+=cents(p.amount); }));
+  Object.keys(by).forEach(k=>{ by[k]/=100; }); return { by, back:back/100, accounts:accounts/100 };
+}
+/* HOUSE ACCOUNT PAYMENTS are kept on the customer, next to the balance they pay down, so the two travel together to every device and can never disagree. */
+/* @ar @settings — the ways a customer can pay their account: what the shop takes, and a check */
+function accountPayKinds(){ const t=(FLOW.endpoints.payment.tenders||[]).filter(x=>x==="cash"||x==="card"); return (t.length?t:["cash"]).concat("check"); }
+/* @ar @money @card @audit — takes a payment on a house account: lowers the balance and keeps the payment. Answers why not, or null when it is done */
+function payAccount(key, amount, type){
+  DB=loadDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), n=cents(amount); if(!c) return "That customer is no longer on file";
+  if(n<=0) return "Enter the amount they paid"; if(n>cents(c.balance)) return (c.name||c.phone)+" only owes "+money(c.balance);
+  const p={ id:"P"+Date.now()+Math.random().toString(36).slice(2,6), ts:Date.now(), amount:n/100, type, by:actingStaff(), station:(boundStation()||{}).label||"" }, s=homeStore(); if(s) p.store=s;
+  if(type==="card"){ const res=payAdapter().charge(n, p.id); if(!res||res.status!=="approved") return "Card "+((res&&res.message)||"declined"); if(res.ref) p.ref=res.ref; }
+  c.payments=(c.payments||[]).concat(p); c.balance=(cents(c.balance)-n)/100; saveDB(DB);
+  logActivity("money", type+" payment "+money(p.amount)+" on account · "+(c.name||c.phone), null, p.amount); return null;
+}
+/* @ar @money @card @audit — takes back a payment entered by mistake: the balance returns, the payment stays on file marked void. Answers why not, or null */
+function voidAccountPay(key, id, who){
+  DB=loadDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), p=c&&(c.payments||[]).find(x=>x.id===id); if(!p||p.void) return "That payment is already taken back";
+  if(p.type==="card" && !refundCard(p.ref, cents(p.amount))) return "The card refund was declined";
+  c.payments=c.payments.map(x=>x.id===id?{...x, void:Date.now(), voidBy:who?who.name:""}:x); c.balance=(cents(c.balance)+cents(p.amount))/100; saveDB(DB);
+  logActivity("void", p.type+" payment "+money(p.amount)+" on account taken back · "+(c.name||c.phone), null, p.amount); return null;
+}
+/* @report @money — the drawer counts saved for one day and store, oldest first */
+function drawerCounts(day, store){ return (DB.drawerCounts||[]).filter(d=>d.day===day && (d.store||"")===(store||"")); }
+/* @report @money @audit — keeps a drawer count beside what should have been there at that moment; a recount is added, never written over the first */
+function saveDrawerCount(day, store, start, taken, counted){
+  counted=cents(counted)/100; DB=loadDB(); const should=cents(start)+cents(taken), off=cents(counted)-should;
+  DB.drawerCounts=(DB.drawerCounts||[]).concat({ id:"D"+Date.now(), ts:Date.now(), day, store:store||"", start:cents(start)/100, expected:should/100, counted, by:actingStaff(), station:(boundStation()||{}).label||"" }); saveDB(DB);
+  logActivity("money", "drawer counted "+money(counted)+", "+overShort(off), null, counted);
+}
+/* @report @money @render — how far off a count is, in words, from cents */
+function overShort(off){ return off===0?"balanced ✓":off>0?"over +"+money(off/100):"short "+money(-off/100); }
 // labor cost for a day, from the punch clock × each person's wage (the same basis the day verdict uses)
 /* @payroll @timeclock @money — hours worked that day × wage; the wage saved on the punch beats the one in setup */
 function dayLaborCost(day){ return dayWork(day).reduce((s,w)=>s+w.cost,0); }
@@ -1253,11 +1306,10 @@ function renderReport(app, station){
   }
   const done = (storesOn() && reportStore) ? dayAll.filter(r=>r.storeId===reportStore) : dayAll;
   const L=(lab,val,bold)=>"<div class='line'>"+(bold?"<b>":"<span>")+lab+(bold?"</b>":"</span>")+"<span class='spacer'></span>"+(bold?"<b>":"<span>")+val+(bold?"</b>":"</span>")+"</div>";
-  // ---- daily sales summary (refund-aware: a refunded order's sale nets out, its reversed tender nets its tenders) ----
-  let net=0, tax=0, tips=0, disc=0, items=0, refunds=0, orders=0, cogs=0, roundUp=0; const byTender={}, byCat={}, byItem={}, byHour={};
+  // ---- daily sales summary (refund-aware: a refunded order's sale nets out). Sales go by the day of the order, money by the day it was taken ----
+  let net=0, tax=0, tips=0, disc=0, items=0, orders=0, cogs=0, roundUp=0; const cash=dayMoney(day, storesOn()&&reportStore), byTender=cash.by, byCat={}, byItem={}, byHour={};
   const itemCost=(l)=>{ const it=FLOW.catalog.find(i=>i.id===l.catId); return (it&&+it.cost)||0; };
   done.forEach(r=>{ const rf=r.status==="REFUNDED";
-    refunds -= (r.tenders||[]).filter(t=>t.refund).reduce((s,t)=>s+t.amount,0);   // what really went back, whole order or part
     if(!rf){ orders++;
       const back=returnedMoney(r), allSub=lineSubtotal(r), kept=r.lines.filter(l=>!l.returned).reduce((s,l)=>s+l.price*l.qty,0), sold=recordNet(r)-back.net;   // what stayed sold (line-level returns)
       net += sold; tax += recordTax(r)-back.tax; tips += r.tip||0; disc += allSub>0?recordDiscount(r)*kept/allSub:0; roundUp += r.roundUp||0;
@@ -1265,12 +1317,12 @@ function renderReport(app, station){
       r.lines.filter(l=>!l.returned).forEach(l=>{ items += l.qty; cogs += itemCost(l)*l.qty; byCat[l.category||"other"]=(byCat[l.category||"other"]||0)+l.price*l.qty;
         const bi=byItem[l.name]=byItem[l.name]||{qty:0,rev:0,cost:0}; bi.qty+=l.qty; bi.rev+=l.price*l.qty; bi.cost+=itemCost(l)*l.qty; });
     }
-    (r.tenders||[]).forEach(t=>{ byTender[t.type]=(byTender[t.type]||0)+t.amount; });   // refund pushes offsetting negative tenders, so this nets
   });
+  const refunds=cash.back;   // what really went back that day, whole order or part
   const onAccount=byTender.account||0;   // charged to house accounts today — money owed, not money collected
   const collected=Object.keys(byTender).filter(k=>k!=="account").reduce((s,k)=>s+byTender[k],0);
   // ---- "how today went": one plain-language verdict fusing sales, margin, and labor — the first thing an owner sees ----
-  if(isToday && (orders||refunds)){
+  if(isToday && (orders||refunds||collected)){
     const laborCost=dayLaborCost(day);
     const haveCost=FLOW.catalog.some(i=>+i.cost>0); const marginPct = (haveCost&&net>0)? (net-cogs)/net*100 : null;
     const laborPct = (laborCost>0&&net>0)? laborCost/net*100 : null;
@@ -1288,7 +1340,8 @@ function renderReport(app, station){
   sum.innerHTML="<div class='row'><b>Sales summary</b></div>"
     + L("Orders", String(orders)) + L("Items sold", String(items))
     + L("Net sales", money(net)) + (disc?L("Discounts","−"+money(disc)):"") + L("Tax collected", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
-    + L("Total collected", money(collected), true) + (onAccount?L("On account (A/R)", money(onAccount)):"");
+    + L("Total collected", money(collected), true) + (cash.accounts?L("Of that, paid on house accounts", money(cash.accounts)):"") + (onAccount?L("On account (A/R)", money(onAccount)):"")
+    + "<div class='muted' style='margin-top:4px;font-size:13px'>Sales count on the day the order was made. Money counts on the day it was taken.</div>";
   app.appendChild(sum);
   // ---- community: charity round-ups collected today (only when the round-up option is on) ----
   if(FLOW.endpoints.payment.roundUp && roundUp>0){ const cause=(FLOW.endpoints.payment.roundUp.cause)||"a local cause";
@@ -1367,12 +1420,21 @@ function renderReport(app, station){
   }
   // ---- cash drawer count ----
   const dc=document.createElement("div"); dc.className="card";
-  dc.innerHTML="<div class='row'><b>Cash drawer</b></div>"+L("Expected cash", money(byTender.cash||0));
+  const drawerStore=(storesOn()&&reportStore)||"", taken=byTender.cash||0, counts=drawerCounts(day, drawerStore), before=(DB.drawerCounts||[]).filter(d=>(d.store||"")===drawerStore).slice(-1)[0];
+  dc.innerHTML="<div class='row'><b>Cash drawer</b></div>"+L("Cash taken", money(taken))+"<div class='line'><b>Expected cash</b><span class='spacer'></span><b id='cashExpected'></b></div>"
+    +(byTender.deposit?"<div class='muted'>"+money(byTender.deposit)+" in older deposits is not counted here: they were saved without saying cash or card.</div>":"");
+  const flt=document.createElement("div"); flt.className="fld"; flt.innerHTML="<span class='flab'>In the drawer at the start</span>"; const start=document.createElement("input"); start.id="cashStart"; start.type="number"; start.min="0"; start.step="0.01"; start.placeholder="$"; start.style.width="100px"; start.value=before&&before.start?before.start:""; flt.appendChild(start); dc.appendChild(flt);
+  const should=()=>cents(start.value)+cents(taken), showDue=()=>{ dc.querySelector("#cashExpected").textContent=money(should()/100); };
   const cnt=document.createElement("div"); cnt.className="fld"; cnt.innerHTML="<span class='flab'>Counted</span>";
   const inp=document.createElement("input"); inp.id="cashCount"; inp.type="number"; inp.placeholder="$"; inp.style.width="100px";
   const diff=document.createElement("span"); diff.className="muted"; diff.style.marginLeft="10px";
-  inp.oninput=()=>{ const c=Number(inp.value); if(inp.value===""){ diff.textContent=""; return; } const d=+(c-(byTender.cash||0)).toFixed(2); diff.textContent = d===0?"balanced ✓":(d>0?"over +"+money(d):"short "+money(-d)); diff.style.color = d===0?"var(--good)":"var(--warn)"; };
-  cnt.appendChild(inp); cnt.appendChild(diff); dc.appendChild(cnt); app.appendChild(dc);
+  const compare=()=>{ showDue(); if(inp.value===""){ diff.textContent=""; return; } const off=cents(inp.value)-should(); diff.textContent=overShort(off); diff.style.color=off===0?"var(--good)":"var(--warn)"; };
+  inp.oninput=compare; start.oninput=compare; showDue();
+  const keep=document.createElement("button"); keep.textContent="Save count"; keep.style.marginLeft="10px"; keep.onclick=()=>{ if(inp.value==="" || !(+inp.value>=0) || !(+start.value>=0)){ flash("Enter what you counted"); return; } saveDrawerCount(day, drawerStore, start.value, taken, inp.value); render(); };
+  cnt.appendChild(inp); cnt.appendChild(keep); cnt.appendChild(diff); dc.appendChild(cnt);
+  counts.forEach(d=>{ const off=cents(d.counted)-cents(d.expected), row=document.createElement("div"); row.className="line drawercount"; row.textContent="Counted "+money(d.counted)+" at "+(dayOf(d.ts)===day?"":dayOf(d.ts)+" ")+hmOf(d.ts)+(d.by?" by "+d.by:"")+": "+overShort(off)+(off?" (expected "+money(d.expected)+")":""); if(off) row.style.color="var(--warn)"; dc.appendChild(row); });
+  if(SYNC.on){ const m=document.createElement("div"); m.className="muted"; m.style.marginTop="4px"; m.textContent="Expected cash covers every register in the shop. Counts are kept on this computer."; dc.appendChild(m); }
+  app.appendChild(dc);
   // ---- labor: hours off the time clock (closes the loop with the timeclock station) ----
   const work=dayWork(day), missed=isToday?(DB.punches||[]).filter(missedOut):[];
   if(work.length || missed.length){
@@ -1434,11 +1496,19 @@ function renderReport(app, station){
     (DB.customers||[]).filter(c=>(c.balance||0)<-0.0001).forEach(c=>{ const row=document.createElement("div"); row.className="line";   // refunded after they had paid it off; their next charge uses it up
       row.innerHTML="<span>"+factsEsc(c.name||c.phone)+" <small class='muted'>"+factsEsc(c.phone)+"</small></span><span class='spacer'></span><span class='muted'>"+money(-c.balance)+" credit</span>"; hc.appendChild(row); });
     owing.forEach(c=>{ const row=document.createElement("div"); row.className="line";
-      row.innerHTML="<span>"+(c.name||c.phone)+" <small class='muted'>"+c.phone+"</small></span><span class='spacer'></span><span class='muted'>"+money(c.balance)+" owed</span>";
+      row.innerHTML="<span>"+factsEsc(c.name||c.phone)+" <small class='muted'>"+factsEsc(c.phone)+"</small></span><span class='spacer'></span><span class='muted'>"+money(c.balance)+" owed</span>";
       const amt=document.createElement("input"); amt.type="number"; amt.placeholder="$"; amt.style.width="70px"; amt.style.margin="0 6px"; amt.className="arpay"; amt.dataset.phone=c.phone;
-      const pb=document.createElement("button"); pb.textContent="Record payment"; pb.style.padding="4px 10px";
-      pb.onclick=()=>{ const n=Number(amt.value)||c.balance; const pay=Math.min(n, c.balance); c.balance=+((c.balance||0)-pay).toFixed(2); if(c.balance<=0.0001) c.balance=0; saveDB(DB); render(); };
-      row.appendChild(amt); row.appendChild(pb); hc.appendChild(row); });
+      amt.placeholder=(+c.balance).toFixed(2); amt.step="0.01"; amt.style.width="90px";
+      const how=document.createElement("select"); how.className="arkind"; how.style.marginRight="6px"; accountPayKinds().forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; how.appendChild(o); });
+      const pb=document.createElement("button"); pb.textContent="Record payment"; pb.style.padding="4px 10px"; const key=custKey(c), all=c.balance;   // left empty, they paid the lot
+      pb.onclick=()=>{ const why=payAccount(key, amt.value===""?all:amt.value, how.value); if(why){ flash(why); return; } render(); };
+      row.appendChild(amt); row.appendChild(how); row.appendChild(pb); hc.appendChild(row); });
+    const paid=[]; (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(dayOf(p.ts)===day) paid.push({c, p}); })); paid.sort((a,b)=>a.p.ts-b.p.ts);
+    if(paid.length){ const t=document.createElement("div"); t.className="muted"; t.style.marginTop="8px"; t.textContent="Payments "+(isToday?"today":"on "+day); hc.appendChild(t); }
+    paid.forEach(({c, p})=>{ const row=document.createElement("div"); row.className="line arpaid"; row.innerHTML="<span>"+factsEsc(hmOf(p.ts)+" · "+(c.name||c.phone)+" · "+p.type+(p.by?" · "+p.by:""))+"</span><span class='spacer'></span><span"+(p.void?" class='muted'":"")+">"+money(p.amount)+(p.void?" taken back":"")+"</span>";
+      if(!p.void && isToday){ const u=document.createElement("button"); u.className="link"; u.textContent="undo"; u.style.marginLeft="8px"; const key=custKey(c), label="Take back "+money(p.amount)+" from "+(c.name||c.phone);
+        const go=who=>{ const why=voidAccountPay(key, p.id, who); if(why) flash(why); }; u.onclick=()=>{ if(needsApproval("refund")) withApproval("refund", label, go); else if(confirm(label+"? Their balance goes back up.")){ go(null); render(); } }; row.appendChild(u); }
+      hc.appendChild(row); });
     app.appendChild(hc);
   }
   // ---- win-back: regulars we haven't seen in a while — invite them back in one tap ----
@@ -1455,7 +1525,7 @@ function renderReport(app, station){
     }
   }
   // ---- texts that need a person: one that did not arrive, and what customers wrote back ----
-  { const bad=(DB.records||[]).filter(r=>r.status==="READY"&&r.notified&&/^(failed|undelivered|unknown|stopped|cancelled)$/.test(r.notified.status||"")), quietly=notTold();
+  { const bad=(DB.records||[]).filter(r=>waitingHere(r)&&r.notified&&/^(failed|undelivered|unknown|stopped|cancelled)$/.test(r.notified.status||"")), quietly=notTold();
     if(bad.length || quietly.length || TEXTS.replies.length){ const tc=document.createElement("div"); tc.className="card"; tc.id="textsCard"; tc.innerHTML="<div class='row'><b>Texts</b></div>";
       const line=t=>{ const d=document.createElement("div"); d.className="line"; d.textContent=t; tc.appendChild(d); };
       bad.forEach(r=>line("#"+r.number+" "+((r.customer&&r.customer.name)||"")+": "+textWords(r.notified)));
@@ -1551,7 +1621,7 @@ function renderReport(app, station){
   const fileBtn=(label,id,accept,handler)=>{ const l=document.createElement("label"); l.textContent=label; l.className="btn"; l.style.cssText="display:inline-block;padding:9px 15px;margin:0 8px 8px 0;border:1px solid var(--line);border-radius:8px;cursor:pointer";
     const inp=document.createElement("input"); inp.type="file"; inp.accept=accept; inp.id=id; inp.style.display="none"; inp.onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>handler(rd.result); rd.readAsText(f); }; l.appendChild(inp); return l; };
   bk.appendChild(fileBtn("⬆ Restore backup", "restoreFile", ".json,application/json", txt=>{ try{ if(!confirm("Restore this backup? It replaces the current data on this device.")) return; restoreBackup(txt); flash("Backup restored"); render(); }catch(err){ flash("Not a valid backup file"); } }));
-  bk.appendChild(fileBtn("⬆ Import customers (CSV)", "importCustFile", ".csv,text/csv", txt=>{ const n=importCustomersCSV(txt); flash(n?("Imported "+n+" customer"+(n>1?"s":"")):"No rows imported"); render(); }));
+  bk.appendChild(fileBtn("⬆ Import customers (CSV)", "importCustFile", ".csv,text/csv", txt=>{ const n=importCustomersCSV(txt); const bad=importCustomersCSV.unread; flash(n?("Imported "+n+" customer"+(n>1?"s":"")+(bad?". "+bad+" amount"+(bad>1?"s":"")+" could not be read and "+(bad>1?"were":"was")+" left alone":"")):"No rows imported"); render(); }));
   app.appendChild(bk);
 }
 
@@ -2101,9 +2171,10 @@ function renderRoute(app, station){
   if(!stops.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No stops scheduled."; app.appendChild(e); }
   stops.forEach(s=>{ const c=document.createElement("div"); c.className="card";
     const whose=who=>who.id || custKey(customerOf(who)||who), stopFor=whose({ id:s.custId, name:s.name, phone:s.phone });
-    const ready=DB.records.filter(r=>(r.status==="READY"||r.status==="PAID") && r.customer && whose(r.customer)===stopFor);
+    const ready=DB.records.filter(r=>(r.status==="READY"||r.status==="PAID") && !r.deliveredAt && r.customer && whose(r.customer)===stopFor), owing=DB.records.filter(r=>r.status==="READY" && r.deliveredAt && r.customer && whose(r.customer)===stopFor), due=ready.concat(owing).reduce((s,r)=>s+cents(Math.max(0,recordBalance(r))),0)/100;
     c.innerHTML="<div class='row'><b>"+s.name+"</b> <span class='pill'>"+s.kind+"</span>"+(s.day?" <span class='pill route'>"+s.day+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+(s.address||"")+"</span></div>";
-    const info=document.createElement("div"); info.className="muted"; info.style.margin="4px 0"; info.textContent= ready.length? (ready.length+" order(s) ready to deliver") : "no orders ready"; c.appendChild(info);
+    const info=document.createElement("div"); info.className="muted"; info.style.margin="4px 0"; info.textContent=(ready.length? (ready.length+" order(s) ready to deliver") : "no orders ready")+(owing.length?" · "+owing.length+" delivered but not paid":""); c.appendChild(info);
+    if(due>0.0001){ const o=document.createElement("div"); o.className="routeowed"; o.style.cssText="margin:4px 0;font-weight:600;color:var(--warn)"; o.textContent="💵 "+money(due)+" to collect. Record it at the counter."; c.appendChild(o); }
     if(s.kind!=="delivery" && !s.pickedUp){ const pu=document.createElement("button"); pu.className="good"; pu.textContent="✓ Picked up"; pu.onclick=()=>routePickup(s); c.appendChild(pu); }
     if(s.pickedUp){ const b=document.createElement("span"); b.className="pill clock good"; b.style.marginRight="8px"; b.textContent="picked up → #"+s.pickupOrder; c.appendChild(b); }
     if(s.kind!=="pickup"){ const dv=document.createElement("button"); dv.className="primary"; dv.style.marginLeft="8px"; dv.textContent=s.delivered?"delivered ✓":("Delivered ("+ready.length+")"); dv.disabled=s.delivered||!ready.length; dv.onclick=()=>routeDeliver(s, ready.map(r=>r.id)); c.appendChild(dv); }
@@ -2120,9 +2191,11 @@ function routePickup(s){
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.pickedUp=true; st.pickupOrder=rec.number; }
   saveDB(DB); render();
 }
-/* @route @delivery @order — closes the ready orders handed over and marks the stop delivered; does not check for an unpaid balance */
+/* @route @delivery @order — marks the ready orders and the stop delivered; a paid order is finished, and one with money still owed stays open at the counter until it is paid */
 function routeDeliver(s, ids){
-  DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(r){ r.status="CLOSED"; r.deliveredAt=nowHM(); } });
+  DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(!r || r.deliveredAt || (r.status!=="READY" && r.status!=="PAID")) return;
+    r.deliveredAt=nowHM(); const owed=recordBalance(r); if(r.status==="PAID") r.status="CLOSED"; else settleOrder(r);
+    logActivity("order", "delivered"+(owed>0.0001?", "+money(owed)+" still to pay":""), r.number); });
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.delivered=true; } saveDB(DB); render();
 }
 /* @order @screen @assemble — kitchen display: tickets in progress oldest first with released lines only, plus Bump and Fire next course */
@@ -2495,7 +2568,7 @@ function renderBoard(app, station){
     if(!recs.length){ const e=document.createElement("div"); e.className="muted"; e.style.margin="0 0 8px"; e.textContent="—"; app.appendChild(e); }
     recs.forEach(r=>{ const c=document.createElement("div"); c.className="card";
       const _paid=recordPaid(r), _bal=recordBalance(r);   // a taken deposit → show what's still owed at pickup (staff-facing, not on the customer tracker)
-      const _balPill = (_paid>0.0001 && _bal>0.0001) ? " <span class='pill flag'>💵 "+money(_bal)+" due</span>" : "";
+      const _balPill = ((_paid>0.0001 || r.deliveredAt) && _bal>0.0001) ? " <span class='pill flag'>💵 "+money(_bal)+" due</span>" : "";
       c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+stageOf(r)+"</span>"+_balPill+clockChip(r)+storeChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
       { const _aa=assembledAt(r); if(_aa){ const n=document.createElement("div"); n.className="muted"; n.style.fontSize="12px"; n.textContent=_aa; c.appendChild(n); } }
       r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; const loc=lineComplete(l)?"ready":"at "+l.path[l.stage];
@@ -2725,9 +2798,9 @@ function renderIntake(app, station){
   const dep = FLOW.endpoints.payment.deposit;
   if(dep && station.view.money && draft.lines.length){
     const amt=+(draft.lines.reduce((s,l)=>s+l.price*l.qty,0)*dep.pct/100).toFixed(2);
-    const db=document.createElement("button"); if(draft.takeDeposit) db.className="sel"; db.style.marginRight="8px";
-    db.textContent=(draft.takeDeposit?"✓ ":"")+"Take "+dep.pct+"% deposit "+money(amt);
-    db.onclick=()=>{ draft.takeDeposit=!draft.takeDeposit; render(); }; app.appendChild(db);
+    ["cash"].concat((FLOW.endpoints.payment.tenders||[]).includes("card")?["card"]:[]).forEach(how=>{ const on=draft.takeDeposit===how, db=document.createElement("button"); if(on) db.className="sel"; db.style.marginRight="8px";
+      db.textContent=(on?"✓ ":"")+"Take "+dep.pct+"% deposit "+money(amt)+" "+how;
+      db.onclick=()=>{ draft.takeDeposit=on?null:how; render(); }; app.appendChild(db); });
   }
   // capacity & pacing: a live wait estimate, and a hard cap on orders in the queue
   let atCapacity=false;
@@ -2855,14 +2928,17 @@ function sendDraft(){
     DB.tables=DB.tables||{}; const cur=DB.tables[draft.tableId]; if(!cur || cur.state==="empty" || !cur.state){ DB.tables[draft.tableId]={ state:"ordered", since:Date.now(), seatedTs:(cur&&cur.seatedTs)||Date.now() }; } }
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
   const dep = FLOW.endpoints.payment.deposit;
-  if(draft.takeDeposit && dep){ rec.tenders.push({ type:"deposit", amount:+(recordTotal(rec)*dep.pct/100).toFixed(2) }); }
+  const paidDown = draft.takeDeposit && dep ? +(recordTotal(rec)*dep.pct/100).toFixed(2) : 0;
+  if(paidDown>0){   // a deposit is cash or a card like any other payment, so it is in the drawer count and goes back the same way
+    if(draft.takeDeposit==="card"){ const res=chargeCardOnce(rec, paidDown, rec.id+":deposit"); if(res.status!=="approved"){ logActivity("money", "card declined "+money(paidDown)+" (deposit)", rec.number); flash("Card "+(res.message||"declined")+". Nothing was saved: try again, or take the deposit in cash."); return; } res.tender.deposit=true; }
+    else addTender(rec, { type:"cash", amount:paidDown, deposit:true }); }
   if(draft.customer){                          // persist the customer + remember 'the usual'
     const kept=keepCustomer(draft.customer, storesOn()&&rec.storeId), c=kept.c; rec.customer=kept.ref;   // and their home store, the first time
     c.lastItems = rec.lines.map(l=>({ catId:l.catId, name:l.name, price:l.price, qty:l.qty, category:l.category, path:(l.path||[]).slice(), performer:l.performer||null, modLabel:l.modLabel||"", flags:(l.flags||[]).slice() }));
   }
   DB.records.push(rec); saveDB(DB);
   logActivity("order", "created — "+rec.lines.length+" item(s), "+money(recordTotal(rec))+(rec.customer?" · "+rec.customer.name:""), rec.number);
-  if(draft.takeDeposit && dep) logActivity("money", "deposit taken "+money((rec.tenders.find(t=>t.type==="deposit")||{}).amount||0), rec.number);
+  if(paidDown>0) logActivity("money", draft.takeDeposit+" deposit "+money(paidDown), rec.number, paidDown);
   draft=null; render();
 }
 /* QUICK DROP — take an order now as a piece count, itemize it later at a detail station ("drop now, detail
@@ -3040,7 +3116,7 @@ function receiptPanel(r){
   const rows=r.lines.map(l=>"<div class='line'><span>"+l.qty+"× "+l.name+(l.modLabel?" ("+l.modLabel+")":"")+(l.serialized&&l.tag?" <small class='muted'>["+(l.tagLabel||"Tag")+" "+l.tag+"]</small>":"")+"</span><span class='spacer'></span><span>"+money(l.price*l.qty)+"</span></div>").join("");
   const hr="<hr style='border:none;border-top:1px dashed var(--line)'>";
   const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded()?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
-  const tenders=(r.tenders||[]).map(t=>line(t.type==="card"?cardLabel(t):t.type[0].toUpperCase()+t.type.slice(1), money(t.amount))).join("");
+  const tenders=(r.tenders||[]).map(t=>line((t.type==="card"?cardLabel(t):t.type[0].toUpperCase()+t.type.slice(1))+(t.deposit?" deposit":""), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
   wrap.innerHTML="<div class='center'><b>"+FLOW.branding.name+"</b><div class='muted'>Order #"+r.number+" · "+timeOf(r)+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
@@ -3053,7 +3129,7 @@ function renderCheckout(app, station){
   const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID");
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No orders ready to check out."; app.appendChild(e); }
   recs.forEach(r=>{ const c=document.createElement("div"); c.className="card"; const bal=recordBalance(r);
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+(r.deliveredAt?" <span class='pill route'>delivered</span>":clockChip(r))+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
     r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+l.qty+"× "+l.name+(l.modLabel?" <small class='mods'>"+l.modLabel+"</small>":"")+"</span><span class='spacer'></span><span>"+money(l.price*l.qty)+"</span>"; c.appendChild(row); });
     // tax area (destination sales tax): for delivery, tax at the delivery address's rate, not the shop's.
     // Shown only when tax zones are configured; "Shop" = the base (origin) rate.
@@ -3115,8 +3191,8 @@ function renderCheckout(app, station){
     // redemptions: gift card balance + loyalty points (both attached to the customer)
     if(r.customer && r.status==="READY" && bal>0.0001){
       const cust=customerOf(r.customer)||{}; const loy=FLOW.endpoints.loyalty;
-      if((cust.gift||0)>0 && !r.giftUsed){ const amt=Math.min(cust.gift, bal); const b=document.createElement("button"); b.textContent="Pay with gift card "+money(amt); b.style.margin="8px 8px 0 0"; b.onclick=()=>{ r.tenders.push({type:"gift",amount:amt}); r.giftUsed=amt; logActivity("money", "gift card "+money(amt), r.number); saveDB(DB); render(); }; c.appendChild(b); }
-      if(loy && (cust.points||0)>=loy.redeemPoints && !r.redeemPts){ const b=document.createElement("button"); b.textContent="Redeem "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")"; b.style.margin="8px 8px 0 0"; b.onclick=()=>{ r.tenders.push({type:"loyalty",amount:loy.redeemValue}); r.redeemPts=loy.redeemPoints; logActivity("money", "redeemed "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")", r.number); saveDB(DB); render(); }; c.appendChild(b); }
+      if((cust.gift||0)>0 && !r.giftUsed){ const amt=Math.min(cust.gift, bal); const b=document.createElement("button"); b.textContent="Pay with gift card "+money(amt); b.style.margin="8px 8px 0 0"; b.onclick=()=>{ addTender(r, {type:"gift",amount:amt}); r.giftUsed=amt; logActivity("money", "gift card "+money(amt), r.number); saveDB(DB); render(); }; c.appendChild(b); }
+      if(loy && (cust.points||0)>=loy.redeemPoints && !r.redeemPts){ const b=document.createElement("button"); b.textContent="Redeem "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")"; b.style.margin="8px 8px 0 0"; b.onclick=()=>{ addTender(r, {type:"loyalty",amount:loy.redeemValue}); r.redeemPts=loy.redeemPoints; logActivity("money", "redeemed "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")", r.number); saveDB(DB); render(); }; c.appendChild(b); }
     }
     (r.tenders||[]).filter(t=>t.type==="card").forEach(t=>{ const cl=document.createElement("div"); cl.className="line"; cl.innerHTML="<span class='muted'>"+cardLabel(t)+"</span><span class='spacer'></span><span>"+money(t.amount)+"</span>"; c.appendChild(cl); });
     // totals: subtotal / discount / tax (shown when either applies)
@@ -3152,19 +3228,19 @@ function renderCheckout(app, station){
       }
       const payAmt = r.splitWays ? Math.min(r.splitShare, bal) : bal;
       const label = r.splitWays ? "Take share " : (paid>0?"Take balance ":"Take payment ");
-      const b=document.createElement("button"); b.className="primary"; b.textContent=label+money(payAmt)+" cash"; b.style.marginTop="10px"; b.onclick=()=>{ r.tenders.push({type:"cash",amount:payAmt}); logActivity("money", "cash "+money(payAmt), r.number); if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } cashPad=null; saveDB(DB); render(); }; c.appendChild(b);
+      const b=document.createElement("button"); b.className="primary"; b.textContent=label+money(payAmt)+" cash"; b.style.marginTop="10px"; b.onclick=()=>{ addTender(r, {type:"cash",amount:payAmt}); logActivity("money", "cash "+money(payAmt), r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }; c.appendChild(b);
       // make change: enter what the customer handed over and see the change due (the cash-drawer moment)
       const mc=document.createElement("button"); mc.textContent="＄ Make change"; mc.style.margin="10px 0 0 8px"; mc.onclick=()=>{ cashPad={ recId:r.id, received:payAmt }; render(); }; c.appendChild(mc);
       if((FLOW.endpoints.payment.tenders||[]).includes("card")){
         const cb=document.createElement("button"); cb.textContent=(r.splitWays?"Share by card ":"Pay by card ")+money(payAmt); cb.style.margin="10px 0 0 8px";
         const idemKey=r.id+":card:"+Math.round(payAmt*100)+":"+cardTenders(r).length;   // stable across a double-tap of THIS button
-        cb.onclick=()=>{ const res=chargeCardOnce(r, payAmt, idemKey); if(res.status==="approved"){ if(!res.dedup){ const t=res.tender; logActivity("money", "card "+money(payAmt)+(t&&t.brand?" ("+t.brand+" ••"+t.last4+")":""), r.number); } if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } saveDB(DB); render(); } else { logActivity("money", "card declined "+money(payAmt), r.number); flash("Card "+(res.message||"declined")); } };
+        cb.onclick=()=>{ const res=chargeCardOnce(r, payAmt, idemKey); if(res.status==="approved"){ if(!res.dedup){ const t=res.tender; logActivity("money", "card "+money(payAmt)+(t&&t.brand?" ("+t.brand+" ••"+t.last4+")":""), r.number); } settleOrder(r); saveDB(DB); render(); } else { logActivity("money", "card declined "+money(payAmt), r.number); flash("Card "+(res.message||"declined")); } };
         c.appendChild(cb);
       }
       // house account: put it on the customer's tab (A/R) — settles the order now, they pay it later
       if((FLOW.endpoints.payment.tenders||[]).includes("account") && r.customer && r.customer.phone){
         const ab=document.createElement("button"); ab.textContent="Charge to account "+money(payAmt); ab.style.margin="10px 0 0 8px";
-        ab.onclick=()=>{ r.tenders.push({type:"account",amount:payAmt}); const cust=customerOf(r.customer); if(cust){ cust.balance=+((cust.balance||0)+payAmt).toFixed(2); } logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } saveDB(DB); render(); }; c.appendChild(ab);
+        ab.onclick=()=>{ addTender(r, {type:"account",amount:payAmt}); const cust=customerOf(r.customer); if(cust){ cust.balance=+((cust.balance||0)+payAmt).toFixed(2); } logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); settleOrder(r); saveDB(DB); render(); }; c.appendChild(ab);
       }
       // cash change-making: enter amount tendered, see change due, then take the cash
       if(cashPad && cashPad.recId===r.id){
@@ -3177,16 +3253,16 @@ function renderCheckout(app, station){
         pad.appendChild(row);
         const cd=document.createElement("div"); cd.id="changeDue"; cd.style.cssText="font-size:18px;font-weight:700;margin:8px 0"; cd.textContent="Change due "+money(Math.max(0,(cashPad.received||0)-payAmt)); pad.appendChild(cd);
         const conf=document.createElement("button"); conf.id="cashConfirm"; conf.className="primary"; conf.textContent="✓ Take "+money(payAmt); conf.disabled=(cashPad.received||0)<payAmt-0.0001;
-        conf.onclick=()=>{ const recv=+(cashPad.received||payAmt).toFixed(2); const chg=+(recv-payAmt).toFixed(2); r.tenders.push({ type:"cash", amount:payAmt, tendered:recv, change:chg }); logActivity("money", "cash "+money(payAmt)+" (tendered "+money(recv)+", change "+money(chg)+")", r.number); if(recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); } cashPad=null; saveDB(DB); render(); }; pad.appendChild(conf);
+        conf.onclick=()=>{ const recv=+(cashPad.received||payAmt).toFixed(2); const chg=+(recv-payAmt).toFixed(2); addTender(r, { type:"cash", amount:payAmt, tendered:recv, change:chg }); logActivity("money", "cash "+money(payAmt)+" (tendered "+money(recv)+", change "+money(chg)+")", r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }; pad.appendChild(conf);
         const cx=document.createElement("button"); cx.textContent="Cancel"; cx.style.marginLeft="8px"; cx.onclick=()=>{ cashPad=null; render(); }; pad.appendChild(cx);
         c.appendChild(pad);
       }
     }
-    else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=()=>{ r.status="PAID"; onPaid(r); saveDB(DB); render(); }; c.appendChild(b); }   // fully covered by deposit/gift/loyalty
+    else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=()=>{ settleOrder(r); saveDB(DB); render(); }; c.appendChild(b); }   // fully covered by deposit/gift/loyalty
     else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=()=>{ r.status="CLOSED"; saveDB(DB); render(); }; c.appendChild(b); }
     const rb=document.createElement("button"); rb.textContent=receiptOpen[r.id]?"Hide receipt":"🧾 Receipt"; rb.style.margin="10px 0 0 8px"; rb.onclick=()=>{ receiptOpen[r.id]=!receiptOpen[r.id]; render(); }; c.appendChild(rb);
     // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
-    if(FLOW.endpoints.notify && r.customer && r.customer.phone && (r.status==="READY"||r.status==="PAID")){
+    if(FLOW.endpoints.notify && r.customer && r.customer.phone && !r.deliveredAt && (r.status==="READY"||r.status==="PAID")){
       if(!r.notified){ const nb=document.createElement("button"); nb.textContent=textingOn()?"📱 Text ready":"✏️ Write ready text"; nb.style.margin="10px 0 0 8px";
         if(hubTexts() && !textAgreed(r)){ const q=document.createElement("div"); q.className="muted"; q.style.marginTop="8px"; q.textContent="Before the first text, ask: “"+TEXT_ASK+"”"; c.appendChild(q); nb.textContent="They said yes, text them"; }
         nb.onclick=()=>{ if(hubTexts()){ if(!textAgreed(r)){ DB=loadDB(); const now=DB.records.find(x=>x.id===r.id); if(now) keepCustomer({...now.customer, textOk:textAnswer(true)}); saveDB(DB); } textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }

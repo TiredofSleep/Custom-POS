@@ -1,4 +1,4 @@
-/* @proof @route @order — marking a stop picked up opens an unitemized order for that customer, and marking it delivered closes their ready order */
+/* @proof @route @order — marking a stop picked up opens an unitemized order for that customer, and marking it delivered closes their paid order (an unpaid one: tests/day-money.js) */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
@@ -29,7 +29,7 @@ const FLOW = {
   await p.evaluate(()=>{
     const d=JSON.parse(localStorage.getItem('custompos_demo_rt')||'{"records":[],"seq":1,"customers":[],"stops":[]}'); d.seq=1;
     d.records.push({ id:'R1', number:1, status:'READY', createdAt:'10:00', ts:Date.now(), customer:{name:'Pat',phone:'555-1'},
-      lines:[{id:'L1',name:'Shirt',price:5,qty:1,category:'press',path:[],stage:0}], tenders:[] });
+      lines:[{id:'L1',name:'Shirt',price:5,qty:1,category:'press',path:[],stage:0}], tenders:[{type:'cash',amount:5}] });
     (d.customers=d.customers||[]).push({phone:'555-1',name:'Pat'});
     localStorage.setItem('custompos_demo_rt', JSON.stringify(d)); render();
   });

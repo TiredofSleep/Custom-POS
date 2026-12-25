@@ -1,4 +1,4 @@
-/* @proof @template @garment — a full-plant cleaner runs from config alone: tagged pieces, bagging, count-out, rack, a price-free tracker and delivery that closes the order */
+/* @proof @template @garment — a full-plant cleaner runs from config alone: tagged pieces, bagging, count-out, rack, a price-free tracker, delivery, and payment at the counter that closes the order */
 const { chromium } = require('playwright-core');
 const url = ('file://' + require('path').resolve(__dirname, '..', 'pos.html'));
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
@@ -82,13 +82,16 @@ const FLOW = {
   const jobs = await p.evaluate(()=>window.__printJobs);
   const printOk = jobs.filter(j=>j.kind==='tag').length===2 && jobs.filter(j=>j.kind==='tag').every(j=>j.storeName==='Drop Store');
 
-  // DELIVERY ROUTE: schedule the stop, deliver -> order CLOSED
+  // DELIVERY ROUTE: schedule the stop, deliver -> still owed; paid at the counter -> order CLOSED
   await changeTo('Delivery Route');
   await p.getByPlaceholder('phone').fill('5559');
   await p.getByPlaceholder('name').fill('Dana');
   await p.getByRole('button',{name:/Add stop/}).click();
   await p.getByRole('button',{name:/Delivered/}).click();
-  const closed = (await rec()).status==='CLOSED';
+  const out = await rec(), stillOwed = out.status==='READY' && !!out.deliveredAt;   // not paid yet, so not finished
+  await changeTo('Front Counter');
+  await p.getByRole('button',{name:/Take payment .* cash/}).click();
+  const closed = stillOwed && (await rec()).status==='CLOSED';
 
   await b.close();
   console.log('intake storeId/lines/tags:', intake.storeId, intake.lines.length, intake.lines.map(l=>l.tag).join(','));
@@ -99,7 +102,7 @@ const FLOW = {
   console.log('smart bag (1 bag) + reconciliation gate -> READY:', assemblyOk);
   console.log('store-aware sanitized tracker (assembled at plant):', trackerOk);
   console.log('garment tags printed, routed by the order store:', printOk);
-  console.log('delivery route closes the order:', closed);
+  console.log('delivered it is still owed, and paying at the counter closes it:', closed);
   console.log('console errors:', errors.length?errors:'NONE');
   process.exit(errors.length||!serializedOk||!assemblyOk||!trackerOk||!printOk||!closed?1:0);
 })().catch(e=>{ console.error('FATAL',e); process.exit(2); });

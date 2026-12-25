@@ -83,7 +83,7 @@ proof(1, 'parseCSV handles quoted commas, escaped quotes, and CRLF',
     ]);
   },
   [
-    { why: 'quotes are ignored, so commas inside a field split it', find: 'else if (c === \'"\') { inQ = true; }', repl: 'else if (false) { inQ = true; }' },
+    { why: 'quotes are ignored, so commas inside a field split it', find: 'else if (c === \'"\' && field.trim() === "") { inQ = true;', repl: 'else if (false) { inQ = true;' },
     { why: 'doubled "" is not unescaped', find: 'if (s[i + 1] === \'"\') { field += \'"\'; i++; } else { inQ = false; }', repl: 'if (false) { field += \'"\'; i++; } else { inQ = false; }' }
   ]);
 
@@ -121,7 +121,7 @@ proof(3, 'applyMapping coerces money/bool/int and skips rows missing a required 
     ]);
   },
   [
-    { why: 'money is not parsed', find: 'var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null;', repl: 'var n = parseFloat(s); return null;' },
+    { why: 'money is not parsed', find: 'n = Number(s); return isFinite(n) ? (minus ? -1 : 1) * Math.round(n * 100) / 100 : null;', repl: 'n = Number(s); return null;' },
     { why: 'everything is marked taxable', find: 'return !/^(n|no|false|0|nontaxable|non-taxable|nottaxable|exempt)$/.test(s);', repl: 'return true;' },
     { why: 'a row missing its required field is kept anyway', find: 'if (missing.length) { skipped++; return; }', repl: 'if (missing.length) { skipped++; }' }
   ]);
@@ -179,7 +179,7 @@ proof(6, 'end-to-end: a realistic export imports to clean dollar-priced catalog 
     ]);
   },
   [
-    { why: 'money is not rounded to the cent', find: 'var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null;', repl: 'var n = parseFloat(s); return isFinite(n) ? n : null;' },
+    { why: 'money is not rounded to the cent', find: 'n = Number(s); return isFinite(n) ? (minus ? -1 : 1) * Math.round(n * 100) / 100 : null;', repl: 'n = Number(s); return isFinite(n) ? n : null;' },
     { why: 'money is not parsed at all', find: 'if (type === "money") return parseMoney(raw);', repl: 'if (type === "money") return null;' }
   ]);
 

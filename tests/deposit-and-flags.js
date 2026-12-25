@@ -32,7 +32,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   await p.getByRole('button',{name:/Cleaners/}).click();
   await pick('Front Counter');
   await p.getByRole('button',{name:/Wash & Fold/}).click();    // $2.75, path rack (no mods)
-  const db = await p.getByRole('button',{name:/Take 50% deposit/});
+  const db = await p.getByRole('button',{name:/Take 50% deposit .* cash/});
   const depAmtText = await db.innerText();                     // "Take 50% deposit $1.38"
   await db.click();                                            // enable deposit
   await p.getByRole('button',{name:/Send order/}).click();

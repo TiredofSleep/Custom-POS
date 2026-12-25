@@ -64,8 +64,13 @@
   function clean(v) { return String(v == null ? "" : v).trim(); }
   /* @import @parse — only the digits, so one phone number matches however it was typed */
   function digits(v) { return String(v == null ? "" : v).replace(/[^0-9]/g, ""); }
-  /* @import @parse @money — an amount out of a cell with symbols in it, or null when there is none */
-  function parseMoney(v) { var s = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); if (s === "" || s === "-" || s === ".") return null; var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+  /* @import @parse @money — an amount as people and spreadsheets write it ("$1,234.50", "3,50", "(5.00)"), or null when it is not one; the register reads money the same way (readAmount) */
+  function parseMoney(v) {
+    var s = String(v == null ? "" : v).trim(), minus = /^\(.*\)$/.test(s) || /^[^\d]*-/.test(s), n;
+    s = s.replace(/[^\d.,]/g, ""); if (!/\d/.test(s)) return null;
+    s = /,\d{1,2}$/.test(s) ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
+    n = Number(s); return isFinite(n) ? (minus ? -1 : 1) * Math.round(n * 100) / 100 : null;
+  }
   /* @import @parse — a whole number out of a cell, or null */
   function parseIntg(v) { var s = String(v == null ? "" : v).replace(/[^0-9\-]/g, ""); if (s === "" || s === "-") return null; var n = parseInt(s, 10); return isFinite(n) ? n : null; }
   /* @import @parse — default TRUE: most items are taxable, and only an explicit no/false/exempt turns it off. */
@@ -91,7 +96,7 @@
       if (inQ) {
         if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else { inQ = false; } }
         else field += c;
-      } else if (c === '"') { inQ = true; }
+      } else if (c === '"' && field.trim() === "") { inQ = true; field = ""; }   // only at the start of a cell: 6" sub is a name
       else if (c === ",") { row.push(field); field = ""; }
       else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
       else if (c === "\r") { if (s[i + 1] !== "\n") { row.push(field); rows.push(row); row = []; field = ""; } }
@@ -185,7 +190,7 @@
     return res;
   }
 
-  var api = { VERSION: VERSION, ENTITIES: ENTITIES, parseCSV: parseCSV, suggestMapping: suggestMapping, applyMapping: applyMapping, importCSV: importCSV, samePerson: samePerson };
+  var api = { VERSION: VERSION, ENTITIES: ENTITIES, parseCSV: parseCSV, suggestMapping: suggestMapping, applyMapping: applyMapping, importCSV: importCSV, parseMoney: parseMoney, samePerson: samePerson };
   if (typeof module === "object" && module !== null && module.exports) { module.exports = api; }
   if (root) { root.HubImport = api; }
 })(typeof window !== "undefined" ? window : null);
