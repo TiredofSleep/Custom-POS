@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
-> record-only card payments are all live and tested (**151 test suites, zero console errors**). Star/watch to follow along.
+> record-only card payments are all live and tested (**152 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -133,7 +133,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   config alone** — a cleaner, a diner, a shop, and a salon on the exact same code:
   - **Money:** cash + change, cards (run on your own card machine, recorded here), **house accounts (A/R)**, sales tax, **discounts + coupon codes**,
     tips + commission, deposits, **split checks**, **refunds/voids**, printable receipts.
-  - **Back office:** **end-of-day Z-report** (by tender / category), **cash-drawer count**, **labor hours**,
+  - **Back office:** **end-of-day Z-report** (cash basis: a sale counts on the day it is paid; by tender / category), **cash-drawer count**, **labor hours**,
     **sales history** day by day, reorder + house-account balances.
   - **Operations:** **inventory** (stock, low/out, receive), **barcode scan + search**, **appointments** (book →
     check-in), **kitchen display** with bump + prep timers, **floor / table plan** (a spatial state machine —
@@ -183,7 +183,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   ([`packs/auction/catalog.html`](packs/auction/catalog.html) + [`hibid.js`](packs/auction/hibid.js)): an auctioneer
   who already pays for HiBid keeps it, but clerks lots across **unlimited free workstations** (live hub sync) and
   exports **one** configurable HiBid / Auction Flex upload through their single paid account.
-- ✅ **Tested** — 120 browser test suites (plus 31 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 121 browser test suites (plus 31 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.

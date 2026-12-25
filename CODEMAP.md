@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 72 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 306 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 311 |
 
 ## The facts engine
 
@@ -319,7 +319,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **inventory** | [`inventory.js`](tests/inventory.js) | selling down flags low, then out of stock with the tile disabled; receiving, waste and a recount correct the count and are logged |
 | **log** | [`activity-log.js`](tests/activity-log.js) | the office log records orders, cash, price overrides and refunds, filters to overrides alone, totals the theft-sensitive ones and exports to CSV |
 | **mirror** | [`mirror-fingerprint.js`](tests/mirror-fingerprint.js) | station and hub share one byte-identical fingerprint, so silent drift is named by collection and healed even when revision numbers agree |
-| **money** | [`cash-change.js`](tests/cash-change.js) | cash opens an amount-tendered pad with live change due, does not close the sale by itself, and the tender records paid, handed over and change |
+| **money** | [`cash-basis.js`](tests/cash-basis.js) | sales, tax and tips count on the day they are paid: split payments add up to the cent, house accounts count when paid, a finished day never changes, and a random year of trading balances |
+|  | [`cash-change.js`](tests/cash-change.js) | cash opens an amount-tendered pad with live change due, does not close the sale by itself, and the tender records paid, handed over and change |
 |  | [`day-money.js`](tests/day-money.js) | the drawer is counted by the day money came in: old orders paid today, deposits, house accounts, refunds; an unpaid delivery stays open; prices import as written |
 |  | [`deposit-balance.js`](tests/deposit-balance.js) | a deposit is taken at intake, the ready text carries what is still owed, and the staff board shows the balance due |
 |  | [`roundup.js`](tests/roundup.js) | checkout offers to round up for a named cause, adds the difference to the balance, and the report totals what was given |

@@ -2412,3 +2412,19 @@ say so when they cannot. Checking the screens also showed the message bar sittin
 The timer test had been failing now and then, and "the computer was busy" was the wrong explanation. Under load it lost everything on a reload in about 1 of 6 tries.
 The cause was the test's own start-up script touching the browser's storage before the page had loaded. Without that script there was no loss in 120 reloads, so
 a shop does not have this problem. The test now starts the way a shop does.
+
+---
+
+### 2026-12-25 — Cash basis
+
+Sales, tax and tips now count on the day they are paid, like the drawer. Before this a Monday order paid on Thursday changed Monday's sales three days later.
+
+Every payment keeps how much of it was sales, tax, tip, round-up and gift card, written down when it is taken. Each one takes what the order comes to so far less
+what the earlier ones took, so four odd payments still add up to the cent, and a new tax rate cannot reach back into a day that is over. A house account counts
+when it is paid, oldest order first. Money on a balance from another system has its own line, because nobody here knows the tax in it.
+
+Two things came out of it. A gift card used to count as a sale twice, once when it was bought and again when it was used; now it counts when it is used. And
+"Total collected" no longer includes gift cards and points being spent, since no money comes in then.
+
+The proof trades 28 random days four times over. The first version of it proved nothing: its random numbers were stuck in a loop, and then its orders were never
+saved. It passed the balance check both times because there was nothing to balance. It now has to show that it really sold, refunded and collected.

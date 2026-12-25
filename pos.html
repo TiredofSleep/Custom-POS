@@ -697,8 +697,6 @@ function recordTax(r){                                   // per-LINE rate (class
                : base*rate; });                                        // added on top
   return +tax.toFixed(2);
 }
-/* @money @report — sales excluding tax, tip and charity round-up: the figure the office report builds net sales on */
-function recordNet(r){ return +(lineSubtotal(r) - recordDiscount(r) - (taxIncluded()?recordTax(r):0)).toFixed(2); }   // sales excluding tax
 /* @money — what the customer owes in all: discounted lines, added tax, tip and charity round-up; line returns do not lower it */
 function recordTotal(r){ return +(lineSubtotal(r) - recordDiscount(r) + (taxIncluded()?0:recordTax(r)) + (r.tip||0) + (r.roundUp||0)).toFixed(2); }   // included tax is already inside the price; roundUp = optional charity add-on
 // age-restricted items (tobacco/alcohol/lottery): an item's ageRestricted (true→21, or a number) drives an ID-check gate at checkout
@@ -784,11 +782,11 @@ function refundRecord(r){
 function returnLines(r, lineIds){
   if(!r || r.status==="REFUNDED") return false;
   const lines=(r.lines||[]).filter(l=>lineIds.includes(l.id) && !l.returned); if(!lines.length) return false;
-  if(r.lines.every(l=>l.returned||lines.includes(l))){ const all=refundRecord(r); if(all) lines.forEach(l=>{ l.returned=true; }); saveDB(DB); render(); return all; }
+  if(r.lines.every(l=>l.returned||lines.includes(l))){ const all=refundRecord(r); if(all) lines.forEach(l=>{ l.returned=true; l.returnedTs=Date.now(); }); saveDB(DB); render(); return all; }
   const blocked=refundBlocked(r, lines); if(blocked){ flash(blocked); return false; }
-  lines.forEach(l=>{ l.returned=true; });
+  lines.forEach(l=>{ l.returned=true; l.returnedTs=Date.now(); });
   const res=giveBack(r, Math.max(0, cents(recordPaid(r))-cents(recordTotal(r)-returnedValue(r))));   // whatever is held beyond the value of what they keep
-  if(!res.ok) lines.forEach(l=>{ delete l.returned; });
+  if(!res.ok) lines.forEach(l=>{ delete l.returned; delete l.returnedTs; });
   unsettle(r, res.given, res.ok?lines:[], false);
   if(res.cents) r.refundedAt=nowHM();
   logActivity("refund", (res.ok?"line refund ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" on #"+r.number+" — "+lines.map(l=>l.name).join(", "), r.number, res.cents/100);
@@ -817,8 +815,26 @@ function cardTenders(r){ return (r.tenders||[]).filter(t=>t.type==="card" && !t.
    existing tender WITHOUT charging again. The key is also forwarded to the processor, so the real seam dedups
    on its side too. The record is the source of truth. */
 /* Every payment says when it was taken, and in which store, because the drawer is counted by the day the money came in, not the day of the order. */
-/* @money @order — writes one payment (or refund) on an order: the only place that adds one */
-function addTender(r, t){ t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t); return t; }
+/* @money @order — writes one payment (or refund) on an order, with what it was for: the only place that adds one */
+function addTender(r, t){ t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t);
+  const e=moneyIn(r, accountPaid(customerOf(r.customer)||null)[r.id]).find(x=>x.t===t); if(e){ t.part=e.part; t.f=e.f; } return t; }
+/* CASH BASIS — a sale, its tax and its tip count when the money comes in. So every payment keeps how much of it was for what (part, in cents) and how much of
+   the order was paid for once it was in (f, 0 to 1). Written down at that moment, so changing a price or a tax rate later never changes a day that is over.
+   Several payments always add up to the order exactly: each one takes what the order comes to so far, less what the earlier ones took.
+   Charged to a house account is not money in; it counts when the account is paid. */
+/* @money @tax @report — what an order is made of, in whole cents: sales, tax, tip, charity round-up and gift cards sold; `whole` puts returned lines back in */
+function saleParts(r, whole){ const back=whole?{net:0,tax:0}:returnedMoney(r), all=cents(recordTotal(r))-(whole?0:cents(returnedValue(r)));
+  const p={ tax:cents(recordTax(r)-back.tax), tip:cents(r.tip), up:cents(r.roundUp), gift:cents((r.lines||[]).filter(l=>l.category==="giftcard" && (whole||!l.returned)).reduce((s,l)=>s+lineMoney(r,l).net,0)) };
+  p.net=all-p.tax-p.tip-p.up-p.gift; return { all, p }; }
+/* @money @report @ar — every time money came in or went back on an order, oldest first, each with its part and f; `paid` is what house-account payments put toward it. One saved before payments kept these is worked out here */
+function moneyIn(r, paid){ const ev=(r.tenders||[]).filter(t=>t.type!=="account").map(t=>({ t, ts:t.ts||r.ts||0, store:t.store||r.storeId, type:t.type, cents:cents(t.amount), refund:t.refund, part:t.part, f:t.f }))
+    .concat((paid||[]).map(x=>Object.assign({}, x))).sort((a,b)=>a.ts-b.ts), had={net:0,tax:0,tip:0,up:0,gift:0}; let sum=0;
+  ev.forEach((e,i)=>{ sum+=e.cents;
+    if(!e.part){ const { all, p }=saleParts(r, ev.slice(i+1).some(x=>x.refund)), share=all>0?Math.min(1, sum/all):(sum>0?1:0), now={}; let rest=sum;
+      ["tax","tip","up","gift"].forEach(k=>{ now[k]=sum>0&&all>0?Math.round(p[k]*share):0; rest-=now[k]; }); now.net=rest;
+      e.part={}; Object.keys(had).forEach(k=>{ e.part[k]=now[k]-had[k]; }); e.f=Math.max(0, +share.toFixed(6)); }
+    Object.keys(had).forEach(k=>{ had[k]+=e.part[k]||0; }); });
+  return ev; }
 /* @money @order — call after a payment: an order with nothing left to pay is paid, and one already delivered is finished */
 function settleOrder(r){ if(r.status!=="READY" || recordBalance(r)>0.0001) return; r.status="PAID"; onPaid(r); if(r.deliveredAt) r.status="CLOSED"; }
 /* @order @delivery — a finished order still in the shop, waiting for its customer; one delivered but not paid for is not */
@@ -1032,10 +1048,11 @@ function readAmount(v){ let s=String(v==null?"":v).trim(), minus=/^\(.*\)$/.test
 function backupJSON(){ return JSON.stringify({ app:"customPOS", flowId:flowId(), exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
 /* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
 function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["name","phone","points","gift","balance"], ...cs.map(c=>[c.name||"",c.phone||"",c.points||0,c.gift||0,c.balance||0])]); }
-/* @archive @money @report — exports one day's paid, closed and refunded orders with their money columns and tenders */
-function salesCSV(day){ const d=loadDB(); const done=d.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED"||r.status==="REFUNDED") && dayOf(r.ts)===day);
-  return csvRows([["order","time","status","items","subtotal","discount","tax","tip","total","tenders"],
-    ...done.map(r=>[r.number, timeOf(r), r.status, r.lines.map(l=>l.qty+"x "+l.name).join("; "), lineSubtotal(r).toFixed(2), recordDiscount(r).toFixed(2), recordTax(r).toFixed(2), (r.tip||0).toFixed(2), recordTotal(r).toFixed(2), (r.tenders||[]).map(t=>t.type+(t.deposit?" deposit":"")+":"+t.amount).join("; ")])]); }
+/* @archive @money @report @tax — one day's sales for the bookkeeper, the same figures as the report: a row for each order money came in for that day, with only what came in that day */
+function salesCSV(day){ DB=loadDB(); const d=n=>(n/100).toFixed(2), said=e=>(e.account?"house account ":"")+e.type+(e.t&&e.t.deposit?" deposit":"")+":"+d(e.cents);
+  return csvRows([["order","ordered","time","status","items","sales","tax","tip","round_up","gift_cards_sold","older_balance","total","payments"],
+    ...daySales(day).rows.map(x=>x.r ? [x.r.number, dayOf(x.r.ts), timeOf(x.r), x.r.status, x.r.lines.map(l=>l.qty+"x "+l.name).join("; "), d(x.part.net), d(x.part.tax), d(x.part.tip), d(x.part.up), d(x.part.gift), "0.00", d(Object.values(x.part).reduce((s,n)=>s+n,0)), x.now.map(said).join("; ")]
+      : ["","",hmOf(x.p.ts),"house account",x.c.name||x.c.phone,"0.00","0.00","0.00","0.00","0.00",d(x.old),d(x.old),"house account "+x.p.type+":"+d(x.old)])]); }
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
@@ -1139,8 +1156,8 @@ function splitTips(work, tips){ const pool=cents(tips), tot=work.reduce((s,w)=>s
   const part=work.map(w=>{ const exact=pool*w.hours/tot, c=Math.floor(exact+1e-9); return {id:w.id, c, over:exact-c}; });
   let spare=pool-part.reduce((s,x)=>s+x.c,0); [...part].sort((a,b)=>b.over-a.over).forEach(x=>{ if(spare>0){ x.c++; spare--; } });
   part.forEach(x=>{ out[x.id]=x.c/100; }); return out; }
-/* @money @payroll @report — total tips on a day's paid and closed orders; refunded orders are left out */
-function tipsForDay(day){ return DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED") && dayOf(r.ts)===day).reduce((s,r)=>s+(r.tip||0),0); }
+/* @money @payroll @report — the tips that came in on a day, for sharing out; one given back on a later day never takes money from the staff of that day */
+function tipsForDay(day){ return Math.max(0, daySales(day).tip); }
 /* @payroll @money — one worker's cut of a day's pooled tips, by the hours they worked that day; shown in the worker portal */
 function tipShareFor(staffId, day){ return splitTips(dayWork(day), tipsForDay(day))[String(staffId)]||0; }
 
@@ -1206,11 +1223,40 @@ function voidExpense(id){ DB=loadDB(); const e=(DB.expenses||[]).find(x=>x.id===
    Thursday's drawer the cash is in. A payment from before payments had a time of their own counts on its order's day, as it always did. */
 /* @money @report @ar — every payment and refund of one day, on orders of any day and on house accounts, one store's or all: { by kind, back, accounts } */
 function dayMoney(day, store){
-  const by={}, from=new Date(day+"T00:00:00").getTime(), to=new Date(shiftDay(day,1)+"T00:00:00").getTime(), that=ts=>{ const x=ts||Date.now(); return x>=from && x<to; }; let back=0, accounts=0; const add=(k,n)=>{ by[k]=(by[k]||0)+n; };
+  const by={}, [from,to]=dayEnds(day), that=ts=>{ const x=ts||Date.now(); return x>=from && x<to; }; let back=0, accounts=0; const add=(k,n)=>{ by[k]=(by[k]||0)+n; };
   (DB.records||[]).forEach(r=>(r.tenders||[]).forEach(t=>{ if(!that(t.ts||r.ts) || (store && (t.store||r.storeId)!==store)) return; add(t.type, cents(t.amount)); if(t.refund) back-=cents(t.amount); }));
   (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !that(p.ts) || (store && p.store!==store)) return; add(p.type, cents(p.amount)); accounts+=cents(p.amount); }));
   Object.keys(by).forEach(k=>{ by[k]/=100; }); return { by, back:back/100, accounts:accounts/100 };
 }
+/* @money @report @tax @ar — one day's sales on the cash basis, one store's or all: what was paid for that day, whichever day it was ordered. Money goes by where it was taken (dayMoney), a sale by the store whose order it is */
+function daySales(day, store){
+  const [from,to]=dayEnds(day), on=ts=>ts>=from && ts<to, paid=accountPaid(), o={ net:0, tax:0, tip:0, up:0, gift:0, old:0, disc:0, items:0, orders:0, cost:0, byCat:{}, byItem:{}, byHour:{}, stores:{}, staff:{}, rows:[] };
+  const who=n=>o.staff[n]=o.staff[n]||{svc:0,tips:0};
+  (DB.records||[]).forEach(r=>{ if(store && r.storeId!==store) return; const ac=paid[r.id], free=!(r.tenders||[]).length && on(r.ts) && (r.status==="PAID"||r.status==="CLOSED") && !recordTotal(r);   // nothing to pay is a sale too
+    if(!free && !(r.tenders||[]).some(t=>on(t.ts||r.ts)) && !(ac||[]).some(x=>on(x.ts))) return;
+    const ev=moneyIn(r, ac), now=ev.filter(e=>on(e.ts)); if(!now.length && !free) return;
+    const was=ev.filter(e=>e.ts<from), f0=was.length?was[was.length-1].f:0, f1=free?1:now[now.length-1].f, first=f1>0 && !was.some(e=>e.f>0), part={net:0,tax:0,tip:0,up:0,gift:0};
+    now.forEach(e=>{ Object.keys(part).forEach(k=>{ part[k]+=e.part[k]||0; }); const h=new Date(e.ts).getHours(); o.byHour[h]=(o.byHour[h]||0)+(e.part.net||0)/100; });
+    Object.keys(part).forEach(k=>{ o[k]+=part[k]; }); if(part.tip && r.tipTo) who(r.tipTo).tips+=part.tip/100;
+    const s=o.stores[r.storeId||"—"]=o.stores[r.storeId||"—"]||{net:0,orders:0}; s.net+=part.net/100; if(first){ o.orders++; s.orders++; }
+    const sub=lineSubtotal(r), here=(l,ts)=>!l.returned || (l.returnedTs||0)>=ts;
+    (r.lines||[]).forEach(l=>{ if(l.category==="giftcard") return; const q=(here(l,to)?f1:0)-(here(l,from)?f0:0), n=first&&here(l,to)?l.qty:0, rev=l.price*l.qty*q; if(!q && !n) return;
+      const it=(FLOW.catalog||[]).find(i=>i.id===l.catId), cost=((it&&+it.cost)||0)*l.qty*q, cat=l.category||"other", b=o.byItem[l.name]=o.byItem[l.name]||{qty:0,rev:0,cost:0};
+      o.items+=n; o.cost+=cost; o.byCat[cat]=(o.byCat[cat]||0)+rev; b.qty+=n; b.rev+=rev; b.cost+=cost; if(sub>0) o.disc+=recordDiscount(r)*rev/sub; if(l.performer) who(l.performer).svc+=rev; });
+    o.rows.push({ r, part, now }); });
+  (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !on(p.ts) || (store && p.store!==store)) return; const n=p.of?(p.old||0):cents(p.amount); if(n){ o.old+=n; o.rows.push({ c, p, old:n }); } }));
+  ["net","tax","tip","up","gift","old"].forEach(k=>{ o[k]/=100; }); return o;
+}
+/* @clock @report — the first moment of a day and of the next one, in the shop's own time */
+function dayEnds(day){ return [new Date(day+"T00:00:00").getTime(), new Date(shiftDay(day,1)+"T00:00:00").getTime()]; }
+/* @ar @money — what house-account payments put toward each order, { order id: [payments] }, for one customer or all; a payment taken back is left out */
+function accountPaid(one){ const by={}; (one===undefined?(DB.customers||[]):one?[one]:[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(!p.void) (p.of||[]).forEach(x=>{ (by[x.id]=by[x.id]||[]).push({ ts:p.ts, store:p.store, type:p.type, cents:x.cents, part:x.part, f:x.f, account:true }); }); })); return by; }
+/* @ar @money @tax — shares a payment out over what the customer owes, oldest first: { of: [{order id, cents, part, f}], old: cents on a balance no order explains, such as one brought over from another system } */
+function shareOut(c, p){ const paid=accountPaid(c); let left=cents(p.amount);
+  const open=(DB.records||[]).filter(r=>(r.tenders||[]).some(t=>t.type==="account") && customerOf(r.customer)===c).map(r=>{ const ch=r.tenders.filter(t=>t.type==="account"); return { r, ts:ch[0].ts||r.ts||0, owed:ch.reduce((s,t)=>s+cents(t.amount),0)-(paid[r.id]||[]).reduce((s,x)=>s+x.cents,0) }; }).filter(x=>x.owed>0).sort((a,b)=>a.ts-b.ts);
+  let old=Math.min(left, Math.max(0, cents(c.balance)-open.reduce((s,x)=>s+x.owed,0))); left-=old; const of=[];
+  open.forEach(x=>{ const n=Math.min(left, x.owed); if(n<=0) return; left-=n; const e={ ts:p.ts, cents:n }, all=moneyIn(x.r, (paid[x.r.id]||[]).concat(e)), got=all.filter(y=>y.ts===p.ts && !y.t && y.cents===n).pop(); of.push({ id:x.r.id, cents:n, part:got.part, f:got.f }); });
+  return { of, old:old+left }; }
 /* HOUSE ACCOUNT PAYMENTS are kept on the customer, next to the balance they pay down, so the two travel together to every device and can never disagree. */
 /* @ar @settings — the ways a customer can pay their account: what the shop takes, and a check */
 function accountPayKinds(){ const t=(FLOW.endpoints.payment.tenders||[]).filter(x=>x==="cash"||x==="card"); return (t.length?t:["cash"]).concat("check"); }
@@ -1220,7 +1266,7 @@ function payAccount(key, amount, type){
   if(n<=0) return "Enter the amount they paid"; if(n>cents(c.balance)) return (c.name||c.phone)+" only owes "+money(c.balance);
   const p={ id:"P"+Date.now()+Math.random().toString(36).slice(2,6), ts:Date.now(), amount:n/100, type, by:actingStaff(), station:(boundStation()||{}).label||"" }, s=homeStore(); if(s) p.store=s;
   if(type==="card"){ const res=payAdapter().charge(n, p.id); if(!res||res.status!=="approved") return "Card "+((res&&res.message)||"declined"); if(res.ref) p.ref=res.ref; }
-  c.payments=(c.payments||[]).concat(p); c.balance=(cents(c.balance)-n)/100; saveDB(DB);
+  Object.assign(p, shareOut(c, p)); c.payments=(c.payments||[]).concat(p); c.balance=(cents(c.balance)-n)/100; saveDB(DB);
   logActivity("money", type+" payment "+money(p.amount)+" on account · "+(c.name||c.phone), null, p.amount); return null;
 }
 /* @ar @money @card @audit — takes back a payment entered by mistake: the balance returns, the payment stays on file marked void. Answers why not, or null */
@@ -1290,37 +1336,26 @@ function renderReport(app, station){
       flash("Settings saved"); render(); };
     grid.appendChild(save); det.appendChild(grid); app.appendChild(det);
   }
-  const dayAll=DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED"||r.status==="REFUNDED") && dayOf(r.ts)===day);
   // multi-store: scope the whole report to one store, with an all-stores roll-up when viewing "All"
   if(storesOn()){
     const chips=document.createElement("div"); chips.className="opts"; chips.style.margin="0 0 10px";
     const mk=(id,label)=>{ const b=document.createElement("button"); if((reportStore||"")===(id||"")) b.className="sel"; b.textContent=label; b.onclick=()=>{ reportStore=id; render(); }; chips.appendChild(b); };
     mk(null,"All stores"); storeList().forEach(s=>mk(s.id, s.name)); app.appendChild(chips);
     if(!reportStore){   // roll-up: net sales + orders per store (only when more than one store rang today)
-      const per={}; dayAll.filter(r=>r.status!=="REFUNDED").forEach(r=>{ const sid=r.storeId||"—"; per[sid]=per[sid]||{net:0,orders:0}; per[sid].net+=recordNet(r)-returnedMoney(r).net; per[sid].orders++; });
+      const per=daySales(day).stores;
       const ids=Object.keys(per);
       if(ids.length>1){ const rc=document.createElement("div"); rc.className="card"; rc.innerHTML="<div class='row'><b>By store</b> <span class='muted'>net sales "+(isToday?"today":day)+"</span></div>";
         let tot=0, to=0; ids.sort((a,b)=>per[b].net-per[a].net).forEach(sid=>{ tot+=per[sid].net; to+=per[sid].orders; const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>🏬 "+(storeName(sid)||sid)+" <span class='muted'>· "+per[sid].orders+" order(s)</span></span><span class='spacer'></span><span>"+money(per[sid].net)+"</span>"; rc.appendChild(row); });
         const t=document.createElement("div"); t.className="line"; t.innerHTML="<b>All stores</b> <span class='muted'>· "+to+" order(s)</span><span class='spacer'></span><b>"+money(tot)+"</b>"; rc.appendChild(t); app.appendChild(rc); }
     }
   }
-  const done = (storesOn() && reportStore) ? dayAll.filter(r=>r.storeId===reportStore) : dayAll;
   const L=(lab,val,bold)=>"<div class='line'>"+(bold?"<b>":"<span>")+lab+(bold?"</b>":"</span>")+"<span class='spacer'></span>"+(bold?"<b>":"<span>")+val+(bold?"</b>":"</span>")+"</div>";
-  // ---- daily sales summary (refund-aware: a refunded order's sale nets out). Sales go by the day of the order, money by the day it was taken ----
-  let net=0, tax=0, tips=0, disc=0, items=0, orders=0, cogs=0, roundUp=0; const cash=dayMoney(day, storesOn()&&reportStore), byTender=cash.by, byCat={}, byItem={}, byHour={};
-  const itemCost=(l)=>{ const it=FLOW.catalog.find(i=>i.id===l.catId); return (it&&+it.cost)||0; };
-  done.forEach(r=>{ const rf=r.status==="REFUNDED";
-    if(!rf){ orders++;
-      const back=returnedMoney(r), allSub=lineSubtotal(r), kept=r.lines.filter(l=>!l.returned).reduce((s,l)=>s+l.price*l.qty,0), sold=recordNet(r)-back.net;   // what stayed sold (line-level returns)
-      net += sold; tax += recordTax(r)-back.tax; tips += r.tip||0; disc += allSub>0?recordDiscount(r)*kept/allSub:0; roundUp += r.roundUp||0;
-      if(r.ts){ const hr=new Date(r.ts).getHours(); byHour[hr]=(byHour[hr]||0)+sold; }
-      r.lines.filter(l=>!l.returned).forEach(l=>{ items += l.qty; cogs += itemCost(l)*l.qty; byCat[l.category||"other"]=(byCat[l.category||"other"]||0)+l.price*l.qty;
-        const bi=byItem[l.name]=byItem[l.name]||{qty:0,rev:0,cost:0}; bi.qty+=l.qty; bi.rev+=l.price*l.qty; bi.cost+=itemCost(l)*l.qty; });
-    }
-  });
+  // ---- daily sales summary, on the cash basis: everything here goes by the day the money came in ----
+  const scope=storesOn()&&reportStore, cash=dayMoney(day, scope), byTender=cash.by, sales=daySales(day, scope), { net, tax, disc, items, orders, byCat, byItem, byHour }=sales, tips=sales.tip, cogs=sales.cost, roundUp=sales.up;
   const refunds=cash.back;   // what really went back that day, whole order or part
   const onAccount=byTender.account||0;   // charged to house accounts today — money owed, not money collected
-  const collected=Object.keys(byTender).filter(k=>k!=="account").reduce((s,k)=>s+byTender[k],0);
+  const collected=Object.keys(byTender).filter(k=>!/^(account|gift|loyalty)$/.test(k))   // a gift card's money came in when it was sold, and points never were money
+    .reduce((s,k)=>s+byTender[k],0);
   // ---- "how today went": one plain-language verdict fusing sales, margin, and labor — the first thing an owner sees ----
   if(isToday && (orders||refunds||collected)){
     const laborCost=dayLaborCost(day);
@@ -1339,9 +1374,10 @@ function renderReport(app, station){
   const sum=document.createElement("div"); sum.className="card";
   sum.innerHTML="<div class='row'><b>Sales summary</b></div>"
     + L("Orders", String(orders)) + L("Items sold", String(items))
-    + L("Net sales", money(net)) + (disc?L("Discounts","−"+money(disc)):"") + L("Tax collected", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
-    + L("Total collected", money(collected), true) + (cash.accounts?L("Of that, paid on house accounts", money(cash.accounts)):"") + (onAccount?L("On account (A/R)", money(onAccount)):"")
-    + "<div class='muted' style='margin-top:4px;font-size:13px'>Sales count on the day the order was made. Money counts on the day it was taken.</div>";
+    + L("Net sales", money(net)) + (disc>0.004?L("Discounts","−"+money(disc)):"") + L("Tax collected", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
+    + (sales.gift?L("Gift cards sold", money(sales.gift)):"") + (sales.old?L("Older balances paid", money(sales.old)):"")
+    + L("Total collected", money(collected), true) + (cash.accounts?L("Of that, paid on house accounts", money(cash.accounts)):"") + (byTender.gift?L("Paid with gift cards", money(byTender.gift)):"") + (byTender.loyalty?L("Paid with points", money(byTender.loyalty)):"") + (onAccount?L("On account (A/R)", money(onAccount)):"")
+    + "<div class='muted' style='margin-top:4px;font-size:13px'>Cash basis: a sale, its tax and its tip count on the day they are paid."+(onAccount?" What went on account counts when the account is paid.":"")+(sales.gift?" A gift card is not a sale until it is used.":"")+(sales.old?" Older balances were not rung up here, so the tax in them is not known.":"")+"</div>";
   app.appendChild(sum);
   // ---- community: charity round-ups collected today (only when the round-up option is on) ----
   if(FLOW.endpoints.payment.roundUp && roundUp>0){ const cause=(FLOW.endpoints.payment.roundUp.cause)||"a local cause";
@@ -1404,11 +1440,11 @@ function renderReport(app, station){
     const top=itemNames.sort((a,b)=>byItem[b].rev-byItem[a].rev).slice(0,8);
     const ti=document.createElement("div"); ti.className="card"; ti.innerHTML="<div class='row'><b>Top items</b><span class='spacer'></span><span class='muted'>by sales"+(haveCost?" · margin":"")+"</span></div>";
     top.forEach(n=>{ const bi=byItem[n]; const m=(haveCost && bi.rev>0)?Math.round((bi.rev-bi.cost)/bi.rev*100):null;
-      ti.innerHTML+="<div class='line'><span>"+n+" <small class='muted'>×"+bi.qty+"</small></span><span class='spacer'></span><span>"+money(bi.rev)+(m!=null?" <small class='muted'>· "+m+"%</small>":"")+"</span></div>"; });
+      ti.innerHTML+="<div class='line'><span>"+n+" "+(bi.qty?"<small class='muted'>×"+bi.qty+"</small>":"")+"</span><span class='spacer'></span><span>"+money(bi.rev)+(m!=null?" <small class='muted'>· "+m+"%</small>":"")+"</span></div>"; });
     app.appendChild(ti);
   }
   // ---- busy hours: when the money actually comes in, so staffing can match demand ----
-  const hrs=Object.keys(byHour).map(Number).sort((a,b)=>a-b);
+  const hrs=Object.keys(byHour).map(Number).filter(h=>byHour[h]>0).sort((a,b)=>a-b);
   if(hrs.length){ const mx=Math.max(...hrs.map(h=>byHour[h]));
     const fmtHr=h=>{ const ap=h<12?"a":"p"; const h12=(h%12)||12; return h12+ap; };
     const bh=document.createElement("div"); bh.className="card"; bh.innerHTML="<div class='row'><b>Busy hours</b><span class='spacer'></span><span class='muted'>net sales by hour</span></div>";
@@ -1567,8 +1603,7 @@ function renderReport(app, station){
   // ---- commission (only when the trade pays commission) ----
   const pct=(FLOW.commission&&FLOW.commission.pct)||0;
   if(FLOW.performers){
-    const per={};
-    done.forEach(r=>{ r.lines.filter(l=>l.performer).forEach(l=>{ per[l.performer]=per[l.performer]||{svc:0,tips:0}; per[l.performer].svc += l.price*l.qty; }); if(r.tip && r.tipTo){ per[r.tipTo]=per[r.tipTo]||{svc:0,tips:0}; per[r.tipTo].tips += r.tip; } });   // any line a performer did is commissionable — not just a hardcoded "service" category (salon, tattoo, barber, spa…)
+    const per=sales.staff;   // any line a performer did is commissionable, when it is paid for
     Object.keys(per).forEach(n=>{ const d=per[n]; const comm=+(d.svc*pct/100).toFixed(2); const c=document.createElement("div"); c.className="card";
       c.innerHTML="<div class='row'><b>"+n+"</b></div>"
         +"<div class='line'><span>Commissioned sales</span><span class='spacer'></span><span>"+money(d.svc)+"</span></div>"

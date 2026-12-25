@@ -21,6 +21,23 @@ endpoints: { tax: { rate: 0.0825 } }     // 8.25%, added on top of the price
 
 The rate is a decimal (0.0825 = 8.25%). Tax is added on top and shown as its own line. That's it.
 
+### Which day the tax counts on
+
+The report is on the **cash basis**: a sale and its tax count on the day the money comes in.
+
+- An order made on Monday and paid on Thursday is in Thursday's sales and tax.
+- A deposit counts when it is taken, with its share of the tax. The rest counts when the rest is paid.
+- What goes on a house account counts when the account is paid, oldest order first.
+- A refund comes off the day it is given. A day that is over never changes, even if you change your tax rate.
+- A gift card is not a sale until it is used.
+- A balance brought over from another system is shown as "Older balances paid". The tax in it is not known here, so ask
+  your accountant how to report it.
+
+**Check with your accountant that you may file this way.** States differ, and changing from one way to the other can need
+written permission: see [Kentucky](https://apps.legislature.ky.gov/law/kar/titles/103/031/011/),
+[Nebraska](https://regulations.justia.com/states/nebraska/revenue-department-of/title-316/chapter-1/section-316-1-009) and
+[Texas](https://law.cornell.edu/regulations/texas/34-Tex-Admin-Code-SS-3-302).
+
 ## 2. Tax **included** in the price (VAT / GST markets)
 
 Much of the world quotes prices tax-inclusive (EU VAT, UK, AU/NZ GST, etc.). Flip `included` and the price the
