@@ -1,15 +1,16 @@
 /* @proof @builder @build — the self-contained builder opened from disk assembles and previews a working POS with no server, using the engine embedded in it */
 const { execSync } = require('child_process');
-const path = require('path');
+const path = require('path'), fs = require('fs'), os = require('os');
 const { chromium } = require('playwright-core');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const ROOT = path.resolve(__dirname, '..');
 
 (async () => {
   const errors = [];
-  // build the self-contained file
-  const buildLog = execSync('node build.js', { cwd: ROOT }).toString().trim();
-  const url = 'file://' + path.join(ROOT, 'dist', 'custompos.html');
+  // build the self-contained file, in a folder of its own
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-one-file-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  const buildLog = execSync('node build.js "' + dir + '"', { cwd: ROOT }).toString().trim();
+  const url = 'file://' + path.join(dir, 'custompos.html');
 
   const b = await chromium.launch({ executablePath: EXE, args:['--no-sandbox'] });
   const ctx = await b.newContext(); const p = await ctx.newPage();

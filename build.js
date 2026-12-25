@@ -7,7 +7,8 @@
   works with no server — open it anywhere, or host it as customPOS.com. The builder normally fetches
   pos.html; here we inline it as window.__ENGINE_SRC__ (UTF-8-safe base64) so no network is needed.
 
-  Run:  node build.js   ->   dist/custompos.html
+  Run:  node build.js            ->   dist/custompos.html
+        node build.js <folder>   ->   <folder>/custompos.html
 */
 'use strict';
 const fs = require('fs');
@@ -39,7 +40,8 @@ const inject2 = '<script>window.__FACTS_BUNDLE__ = new TextDecoder().decode(Uint
   + Buffer.from(factsBundle, 'utf8').toString('base64') + '"), c=>c.charCodeAt(0)));<\/script>\n';
 
 const out = builder.replace('<script>', inject + inject2 + '<script>');   // prepend before the builder's own script
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const dest = path.join(root, 'dist', 'custompos.html');
+const folder = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'dist');
+fs.mkdirSync(folder, { recursive: true });
+const dest = path.join(folder, 'custompos.html');
 fs.writeFileSync(dest, out);
 console.log('wrote ' + path.relative(root, dest) + ' (' + out.length + ' bytes, engine ' + engine.length + ' inlined)');
