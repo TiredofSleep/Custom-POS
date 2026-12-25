@@ -12,7 +12,8 @@ const FLOW = { flowId: 'dm', label: 'Day Money', topology: 'linear', report: { s
   console.log('\n— the day\'s money —');
   const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] }), errors = [];
   const open = async (url, flow) => { const p = await (await b.newContext({ timezoneId: 'America/Chicago' })).newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); p.on('dialog', d => d.accept());
-    await p.addInitScript(f => { if (f) window.CUSTOMPOS_FLOW = f; const R = Date; const at = () => R.now() + (+localStorage.getItem('shift') || 0); class D extends R { constructor(...a) { if (a.length) super(...a); else super(at()); } static now() { return at(); } } window.Date = D; }, flow); await p.goto(url); return p; };
+    await p.addInitScript(f => { if (f) window.CUSTOMPOS_FLOW = f; const R = Date; const at = () => R.now() + (+localStorage.getItem('shift') || 0); class D extends R { constructor(...a) { if (a.length) super(...a); else super(at()); } static now() { return at(); } } window.Date = D; }, flow); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (typeof TILL !== 'undefined') TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
+  await p.goto(url); return p; };
   try {
     const p = await open(file('pos.html'), FLOW), main = () => p.locator('main').innerText(), at = async id => { await p.evaluate(i => { localStorage.setItem(skey(), i); render(); }, id); };
     const day = async n => { await p.evaluate(x => localStorage.setItem('shift', x * 86400000), n); await p.reload(); }, btn = n => p.getByRole('button', { name: n }).first();

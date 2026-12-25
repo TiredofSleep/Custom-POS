@@ -13,11 +13,12 @@ const FLOW = { flowId: 'sc', label: 'Sale Counts', topology: 'linear', branding:
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   try {
     await p.addInitScript((f) => { window.CUSTOMPOS_FLOW = f; window.shiftMs = 0; const R = Date; class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + window.shiftMs); } static now() { return R.now() + window.shiftMs; } } window.Date = D; }, FLOW);
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
     await p.goto('file://' + path.resolve(__dirname, '..', 'pos.html'));
     await p.evaluate(() => { let n = 0;
       window.goDay = (d) => { window.shiftMs += new Date(2026, 5, d, 9).getTime() - Date.now(); }; window.tick = () => { window.shiftMs += 1000; }; window.K = () => custKey(DB.customers[0]);
       window.order = (price, more) => { const r = Object.assign({ id: 'O' + (++n), number: n, ts: Date.now(), status: 'READY', tenders: [], customer: { name: 'Dee', phone: '5015550104' }, lines: [{ id: 'l' + n, name: 'Coat', price, qty: 1, catId: 'c', category: 'coats', path: ['bench'], stage: 1 }] }, more); stampTax(r); DB.records.push(r); saveDB(DB); return r; };
-      window.take = (o, type, amount) => { const r = DB.records.find((x) => x.id === o.id); tick(); addTender(r, { type, amount }); if (type === 'account') { const c = customerOf(r.customer); c.balance = (cents(c.balance) + cents(amount)) / 100; } settleOrder(r); saveDB(DB); };
+      window.take = (o, type, amount) => { const r = DB.records.find((x) => x.id === o.id); tick(); addTender(r, { type, amount }); settleOrder(r); saveDB(DB); };
       window.out = (r) => { tick(); routeDeliver({ id: 'x' }, [r.id]); return DB.records.find((x) => x.id === r.id); };
       window.rate = (v) => saveSettings({ tax: { rate: v } }); window.rule = (v) => saveSettings({ saleRules: saleRulesWith(v) });
       window.fresh = () => { DB.records = []; DB.customers = [{ name: 'Dee', phone: '5015550104', balance: 0 }]; delete DB.settings; saveDB(DB); FLOW.endpoints.tax = { rate: 0.1 }; goDay(1); };

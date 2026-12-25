@@ -3288,12 +3288,13 @@ __def("modules/settings.js", {"./define":"modules/define.js","../core/incfold":"
                     It needs the "settings" right and a PIN the hub checked: one tablet must not be able to change what every customer is charged.
 
    WHEN A SALE COUNTS is a list, not one value: a change starts with the day it is made (`from`) and the days before keep theirs, so a report of a month that is over
-   never changes. A change that reaches back is refused here (saleRuleNow), whatever a screen says. */
+   never changes. A change that reaches back is refused here (changeNow), whatever a screen says. */
 'use strict';
 const { defineModule } = require('./define');
 const incfold = require('../core/incfold');
 
 const AGG = 'settings', DAY_AND_A_BIT = 26 * 3600000;   /* the longest day of the year has 25 hours */
+const TAX_MAX = 0.25;                                   /* a new rate above this is a slip of the finger (825 for 8.25) */
 const LOGO_MAX = 200000;                                /* a fact is at most 256 KB as it travels, and every device keeps every one */
 /* each setting and what it may be: null when it is fine, or what is wrong with it. This may only widen after a release (a fact is kept for good) */
 const FIELDS = {
@@ -3315,8 +3316,9 @@ function vSet(p) {
   for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) return '"' + k + '" is not a setting'; const why = FIELDS[k](s[k]); if (why) return why; }
   return null;
 }
-/* @facts @settings @report — a new rule for when a sale counts starts with the day it is made: never earlier, never later */
-function saleRuleNow(p, who, staff, e) {
+/* @facts @settings @report @tax @validate — what a new change may not do, though one already on file stands: a tax rate nobody charges, or a rule for when a sale counts that starts on any day but the one it is made */
+function changeNow(p, who, staff, e) {
+  if (p.set.taxRate > TAX_MAX) return 'a sales tax rate over 25 percent is not taken: type 8.25 for 8.25%';
   const r = p.set.saleRule; if (!r) return null;
   return r.from <= e.at && e.at - r.from <= DAY_AND_A_BIT ? null : 'a change to when a sale counts starts today: days that are over stay as they are';
 }
@@ -3339,11 +3341,11 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 const SETTINGS = defineModule({
   name: 'settings', version: 1, layer: 'core', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the shop\'s settings, field by field, latest wins per field; when a sale counts is a dated list' },
-  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: saleRuleNow, doc: 'Settings changed. payload {set: {bizName?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, saleRule?}}.' } },
+  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, saleRule?}}.' } },
   views: { settings: fold }
 });
 
-module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX };
+module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX };
 
 });
 __def("modules/lots.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {

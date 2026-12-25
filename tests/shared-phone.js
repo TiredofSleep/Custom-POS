@@ -24,6 +24,7 @@ const rows = (list) => (list || []).map((c) => [c.name, c.points || 0, c.balance
     p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     await p.route((u) => u.pathname === '/pos.html', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(POS, 'utf8') }));
     await p.addInitScript((f) => { window.CUSTOMPOS_FLOW = f; }, FLOW);
+    await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
     await p.goto(base + '/pos.html?hub=' + base); await p.getByRole('button', { name: /^Register/ }).first().click(); return p; };
   const settle = (p) => p.waitForTimeout(400), mine = async (p) => rows(await p.evaluate(() => loadDB().customers));
   const text = async (p) => (await p.locator('main').innerText()).replace(/\s+/g, ' ');

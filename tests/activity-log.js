@@ -20,6 +20,7 @@ const FLOW = {
   const answers = [];
   p.on('dialog', async d => { const a = answers.shift(); await d.accept(a==null?'':a); });
   await p.addInitScript(f => { window.CUSTOMPOS_FLOW = f; }, FLOW);
+  await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (typeof TILL !== 'undefined') TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
   await p.goto(url);
   const T = async () => (await p.locator('main').innerText());
 

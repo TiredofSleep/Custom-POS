@@ -79,19 +79,64 @@ const ORDER_RANK = { INPROGRESS:1, READY:2, PAID:3, CLOSED:4, REFUNDED:5 };
 // churn the rev or re-broadcast the whole database.
 const bare = o => { if (!o) return ''; const { _rev, ...rest } = o; return JSON.stringify(rest); };
 
+/*<<JM>>*/
+/* MONEY IS LINES, AND LINES ARE NEVER REPLACED. Every payment, refund, house-account charge, gift card use and point is a line of its own with an id. When two copies of an order or a customer meet, the newer copy
+   gives the words and the lines of BOTH are kept, so no register can erase what another one took. A customer's balance, gift card money and points are what they were before there were lines, plus their lines.
+   This block is byte for byte the same in the register and the hub. Joining is the same whichever copy comes first, and joining twice changes nothing. */
+/* @money @merge — the lines of a list that are lines at all */
+function linesOf(a){ return Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : []; }
+/* @money @merge @identity — which line each one is: one charge at the card processor by its reference, any other by its id, and one from before lines had ids by what it says */
+function lineKeys(list){ const seen = {}; return list.map(t => { if (t.type === 'card' && t.ref && !t.refund) return 'card:' + t.ref; if (t.id) return 'id:' + t.id;
+  const k = 'old:' + JSON.stringify([t.type, t.amount, t.ts, t.ref, t.refund, t.idem]); seen[k] = (seen[k] || 0) + 1; return k + '#' + seen[k]; }); }
+/* @money @merge — one list with the lines of both, oldest first; the very same list when the other has nothing to add. `better` says when the other copy of one line is the one to keep */
+function joinLines(win, lose, better){ const w = linesOf(win), l = linesOf(lose); if (!l.length) return win; const at = new Map(lineKeys(w).map((k, i) => [k, i])); let out = null, added = false;
+  lineKeys(l).forEach((k, i) => { if (!at.has(k)) { out = out || w.slice(); out.push(l[i]); added = true; } else if (better && better(l[i], w[at.get(k)])) { out = out || w.slice(); out[at.get(k)] = l[i]; } });
+  if (added) out.sort((a, b) => (a.ts || 0) - (b.ts || 0) || (String(a.id || '') < String(b.id || '') ? -1 : 1)); return out || win; }
+/* @customer @money @ar @credit — what a customer's lines come to for one of "balance", "gift" (cents) or "points"; payments on the account are kept in a list of their own */
+function movesOf(c, k){ const s = startOf(c, k), after = x => !s || (x.ts || 0) > s.ts; let n = s ? +s.n || 0 : 0; linesOf(c.moves).forEach(m => { if (m.k === k && !m.start && after(m)) n += +m.n || 0; }); if (k === 'balance') linesOf(c.payments).forEach(p => { if (!p.void && after(p)) n -= Math.round((+p.amount || 0) * 100); }); return n; }
+/* @customer @import @money — the last time a number was simply told to us (a customer file brought in), or null: it stands for everything before it, so a list brought in on two computers is not added up twice */
+function startOf(c, k){ return linesOf(c.moves).reduce((s, m) => m.start && m.k === k && (!s || (m.ts || 0) > s.ts || (m.ts === s.ts && String(m.id) > String(s.id))) ? m : s, null); }
+/* @customer @money — the number kept on the customer, in the unit its lines use */
+function heldOf(c, k){ return k === 'points' ? +c.points || 0 : Math.round((+c[k] || 0) * 100); }
+/* @customer @merge @money @ar @credit — the newer copy of a customer with the money lines of both, and the balance, gift card money and points they come to */
+function joinCustomer(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true; const put = (k, v) => { if (v !== win[k]) { out[k] = v; same = false; } };
+  put('moves', joinLines(win.moves, lose.moves, (a, b) => (a.ts || 0) > (b.ts || 0))); put('payments', joinLines(win.payments, lose.payments, (a, b) => !!a.void && !b.void));
+  if (lose.textOk && (lose.textOk.at || 0) > ((win.textOk || {}).at || 0)) put('textOk', lose.textOk);
+  if (!same) ['balance', 'gift', 'points'].forEach(k => { const was = heldOf(win, k), s = startOf(out, k), from = s && !linesOf(win.moves).some(m => m.id === s.id) ? lose : win, n = heldOf(from, k) - movesOf(from, k) + movesOf(out, k); if (n !== was) out[k] = k === 'points' ? Math.round(n * 1e6) / 1e6 : n / 100; });
+  return same ? win : out; }
+/* @order @merge @money — true when a copy that knows an order was paid meets one that does not: it was paid for as it stood there, so a price or a discount changed meanwhile somewhere else does not count */
+function paidFirst(a, b){ const paid = r => r.status === 'PAID' || r.status === 'CLOSED' || r.status === 'REFUNDED'; return paid(a) && !paid(b) && !b.deleted; }
+/* @order @merge @money @refund — the winning copy of an order with the payments and refunds of both, the lines returned on either, and the sale if only one wrote it down */
+function joinRecord(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true;
+  const t = joinLines(win.tenders, lose.tenders); if (t !== win.tenders) { out.tenders = t; same = false; }
+  if (linesOf(lose.sold).length > linesOf(win.sold).length) { out.sold = lose.sold; same = false; }
+  const back = new Map(linesOf(lose.lines).filter(l => l.returned && l.id != null).map(l => [l.id, l])); if (back.size && linesOf(win.lines).some(l => !l.returned && back.has(l.id))) { same = false;
+    out.lines = win.lines.map(l => l && !l.returned && back.has(l.id) ? Object.assign({}, l, { returned: true, returnedTs: back.get(l.id).returnedTs }) : l); }
+  return same ? win : out; }
+/* @order @merge @identity — a computer that worked alone numbered its orders R1, R2, and so did the next one. Two different orders under one id (they were made at different moments) are kept apart: `mine` gives way and takes
+   an id made of the old one and its own moment, the same on every device. The payments of `people` follow. Returns the two lists, unchanged when nothing had to move */
+function keepApart(kept, mine, people){ const by = new Map(linesOf(kept).map(r => [r.id, r])), moved = {}; let any = false;
+  const list = (mine || []).map(r => { const k = r && by.get(r.id); if (!k || !k.ts || !r.ts || k.ts === r.ts || k.deleted || r.deleted) return r; any = true; moved[r.id] = r.id + '~' + Number(r.ts).toString(36); return Object.assign({}, r, { id: moved[r.id] }); });
+  if (!any) return { list: mine, people: people, any: false };
+  const hit = p => linesOf(p.of).some(x => moved[x.id]);
+  return { list: list, any: true, people: (people || []).map(c => c && linesOf(c.payments).some(hit) ? Object.assign({}, c, { payments: c.payments.map(p => p && hit(p) ? Object.assign({}, p, { of: p.of.map(x => x && moved[x.id] ? Object.assign({}, x, { id: moved[x.id] }) : x) }) : p) }) : c) }; }
+/*<</JM>>*/
+
 // @merge @invariant — upsert incoming into a COPY of the base keyed by `key`; the base is authoritative for what's present
 // (absence never deletes); a record — real or tombstone — replaces only when stampNewer says so. When
 // `advanceOnly` is set, a winning record's status can never fall below the status the base already held.
+// Either way the money lines of BOTH copies are kept (joinRecord, joinCustomer): the winner is only the winner of the words.
 // `ctx` carries this push's rev and gets `changed` set when a real add/change lands (so it gets stamped).
 function mergeArr(base, incoming, key, advanceOnly, ctx){
   const idOf = typeof key === 'function' ? key : r => r[key];   // a field name, or a rule such as custKey
   const by = new Map((base || []).map(r => [idOf(r), r]));
   (incoming || []).forEach(r => {
     const prev = by.get(idOf(r));
-    let win = (!prev || stampNewer(r.upd, prev.upd)) ? r : prev;
+    let win = (!prev || (advanceOnly && paidFirst(r, prev)) || (stampNewer(r.upd, prev.upd) && !(advanceOnly && paidFirst(prev, r)))) ? r : prev;
     if (advanceOnly && prev && ORDER_RANK[prev.status] > (ORDER_RANK[win.status] || 0)) {
       win = { ...win, status: prev.status };   // one-way law: a stale stamp cannot roll an order backward
     }
+    if (prev) win = (advanceOnly ? joinRecord : joinCustomer)(win, win === prev ? r : prev);   // nobody's payment, refund or charge is lost
     if (prev && bare(win) === bare(prev)) win = prev;                         // no real change -> keep stored copy + its _rev
     else if (ctx) { win = { ...win, _rev: ctx.rev }; ctx.changed = true; }    // a real add/change -> stamp this push's rev
     by.set(idOf(r), win);
@@ -102,8 +147,9 @@ function mergeArr(base, incoming, key, advanceOnly, ctx){
 function merge(store, incoming){
   if (!incoming) return store;
   const ctx = { rev: (store.rev || 0) + 1, changed: false };
-  store.records   = mergeArr(store.records   || [], incoming.records   || [], 'id', true, ctx);
-  store.customers = mergeArr(store.customers || [], incoming.customers || [], custKey, false, ctx);
+  const own = keepApart(store.records, incoming.records || [], incoming.customers || []);   // a computer joining with orders of its own
+  store.records   = mergeArr(store.records   || [], own.list, 'id', true, ctx);
+  store.customers = mergeArr(store.customers || [], own.people, custKey, false, ctx);
   store.seq = Math.max(store.seq || 0, incoming.seq || 0);
   if (ctx.changed) store.rev = ctx.rev;
   return store;

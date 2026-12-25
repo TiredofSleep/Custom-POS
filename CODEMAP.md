@@ -65,9 +65,9 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
-| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 74 |
+| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 75 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 326 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 360 |
 
 ## The facts engine
 
@@ -115,7 +115,7 @@ The original sync hub (whole records) and the programs around it.
 | [`backup.js`](backup.js) | an encrypted snapshot of a shop's data that proves itself when opened: a wrong passphrase or one changed byte is refused, never restored as garbage | `@backup` `@storage` | 3 |
 | [`check-invariants.js`](check-invariants.js) | read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy | `@invariant` `@audit` | 1 |
 | [`hub-replay.js`](hub-replay.js) | rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log | `@hub` `@archive` | 3 |
-| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 27 |
+| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 37 |
 | [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 21 |
 
 ## Texts to customers
@@ -273,6 +273,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **clock** | [`facts/test/harness.js`](facts/test/harness.js) | the test runner the imported proofs use, with one fixed time zone for every run |
 |  | [`engine-clock.js`](tests/engine-clock.js) | the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does |
 |  | [`shop-clock.js`](tests/shop-clock.js) | every time and date a person reads is the shop's own clock, not UTC: promised dates on tickets and tags, orders, quotes, the activity log, approvals, ID checks, stock changes and the auction sheet; orders… |
+| **credit** | [`credit-once.js`](tests/credit-once.js) | CREDIT IS SPENT ONCE AND OVERPAID MONEY GOES BACK: a gift card or points used on one open order are gone for the next, a reward never pays more than the order, and a customer who paid too much gets it back… |
 | **customer** | [`customers-no-phone.js`](tests/customers-no-phone.js) | customers saved without a phone stay separate people on every device and on the hub, an order never touches another person's balance, and an old copy never overwrites a newer one |
 |  | [`loyalty-giftcards.js`](tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
 |  | [`profile-recall.js`](tests/profile-recall.js) | a returning customer is recalled by phone, and one tap adds their usual order again with the same provider |
@@ -330,6 +331,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`roundup.js`](tests/roundup.js) | checkout offers to round up for a named cause, adds the difference to the balance, and the report totals what was given |
 |  | [`sale-counts.js`](tests/sale-counts.js) | a sale counts when it is picked up or handed over unless the owner chose the cash basis; the rate saved on each order is used, tax adds up as charged, and changing the rule or the rate never touches a day… |
 |  | [`split.js`](tests/split.js) | a check split evenly takes cash and card shares in turn, and the last share brings the balance to exactly zero |
+|  | [`till-press.js`](tests/till-press.js) | A PRESSED PAYMENT IS SAVED, ONCE: whatever a hub answer does in between, and however fast the finger is |
+|  | [`two-counters.js`](tests/two-counters.js) | NO COUNTER ERASES ANOTHER'S MONEY: payments, refunds and account charges made on two registers at the same moment are all kept, and too much money is said out loud |
 | **order** | [`age-check.js`](tests/age-check.js) | an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through |
 |  | [`deposit-and-flags.js`](tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |
 |  | [`ticket-numbers.js`](tests/ticket-numbers.js) | no two devices of one shop ever give the same ticket number: at the same moment, offline, after the hub restarts, and after it is restored from an older copy |
@@ -374,12 +377,14 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`kds.js`](tests/kds.js) | the kitchen display shows live tickets with a running prep timer, and bumping one clears it and makes the order ready to pay |
 |  | [`rules-and-fanout.js`](tests/rules-and-fanout.js) | a required choice blocks adding until made, a sold-out item disables itself, and makers see the choices but never the prices |
 | **storage** | [`facts/test/fake-idb.js`](facts/test/fake-idb.js) | a small in-memory IndexedDB, so the browser store can be proven in Node; it can be told to fail |
+|  | [`full-computer.js`](tests/full-computer.js) | A FAILED SAVE IS LOUD: on a computer with no room left an order stays on the screen under a red bar, money already taken is not forgotten, a warning comes well before, and old orders can be moved to a file |
 |  | [`mirror-persist.js`](tests/mirror-persist.js) | a corrupt saved shop is rebuilt from per-collection mirrors and never opens empty; a corrupt mirror is harmless and the next save repairs it |
 | **store** | [`multistore.js`](tests/multistore.js) | an order belongs to the device's store and the customer keeps it; drop-store orders say where they are assembled, and the tracker shows no prices |
 | **sync** | [`delta-pull.js`](tests/delta-pull.js) | a fresh device pulls everything, a caught-up one only the record that changed, and a pull never wipes the device's own local punches |
 |  | [`delta-push.js`](tests/delta-push.js) | ringing an order uploads only that order, and a save with nothing changed sends no request at all |
 |  | [`sync.js`](tests/sync.js) | an order rung on one device reaches the hub and appears on a second, separate device |
-| **tax** | [`tax-class.js`](tests/tax-class.js) | each line is taxed by its own class: exempt groceries add nothing, and a mixed basket taxes only the rest, unclassed items at the default |
+| **tax** | [`exempt-and-rate.js`](tests/exempt-and-rate.js) | an item marked not taxable is not taxed when it is rung up, a tax rate nobody charges is refused in the Office and the builder, and a refunded service pays no commission |
+|  | [`tax-class.js`](tests/tax-class.js) | each line is taxed by its own class: exempt groceries add nothing, and a mixed basket taxes only the rest, unclassed items at the default |
 |  | [`tax-included.js`](tests/tax-included.js) | tax inside the price never raises the total; checkout shows it as included and the report takes it out of net sales |
 |  | [`tax-receipt.js`](tests/tax-receipt.js) | a discount lowers the base the tax is worked on, and the receipt shows the same subtotal, discount, tax and total that was paid |
 |  | [`tax-zone.js`](tests/tax-zone.js) | an order is taxed at the shop's own rate until a delivery town is chosen, then at that town's, and switching back restores the shop's |

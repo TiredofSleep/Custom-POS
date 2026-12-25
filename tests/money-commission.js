@@ -8,6 +8,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   const ctx = await b.newContext(); const p = await ctx.newPage();
   p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
   p.on('pageerror', e => errors.push('pageerror: '+e.message));
+  await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (typeof TILL !== 'undefined') TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
   await p.goto(url);
   const B = async n => p.getByRole('button',{name:new RegExp('^'+n)}).first().click();
   const changeTo = async n => { await p.getByText('change station').click(); await B(n); };

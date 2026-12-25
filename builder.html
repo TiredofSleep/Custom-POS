@@ -678,8 +678,10 @@ function couponList(){ return Array.isArray(cfg.endpoints.discounts)?cfg.endpoin
 function addCoupon(){ const list=couponList(); list.push({code:"SAVE10", pct:10}); cfg.endpoints.discounts=list; render(); }
 /* @settings @money — removes a coupon; removing the last one leaves discounts on with the quick buttons */
 function removeCoupon(i){ const list=couponList(); list.splice(i,1); cfg.endpoints.discounts=list.length?list:true; render(); }
+/* @tax @settings @validate — a tax rate as typed, or null (and the box says why) when it is over 25 percent, which is a slip of the finger */
+function taxPct(box){ const v=Number(box.value)||0, no=v>25; box.setCustomValidity(no?'A sales tax rate over 25 percent is not taken. For 8.25% type 8.25':''); if(no) box.reportValidity(); return no?null:v; }
 /* @tax @settings — sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them */
-function setTax(v){ v=Number(v)||0; const prev=cfg.endpoints.tax||{}; if(v>0){ cfg.endpoints.tax={rate:v/100}; if(prev.included) cfg.endpoints.tax.included=true; if(Array.isArray(prev.zones)&&prev.zones.length) cfg.endpoints.tax.zones=prev.zones; if(prev.classes&&Object.keys(prev.classes).length) cfg.endpoints.tax.classes=prev.classes; } else delete cfg.endpoints.tax; }
+function setTax(v){ if(v===null) return; v=Number(v)||0; const prev=cfg.endpoints.tax||{}; if(v>0){ cfg.endpoints.tax={rate:v/100}; if(prev.included) cfg.endpoints.tax.included=true; if(Array.isArray(prev.zones)&&prev.zones.length) cfg.endpoints.tax.zones=prev.zones; if(prev.classes&&Object.keys(prev.classes).length) cfg.endpoints.tax.classes=prev.classes; } else delete cfg.endpoints.tax; }
 /* @tax @settings — names of the shop's tax classes, which decide whether an item's editor offers a class choice */
 function taxClassNames(){ const t=cfg.endpoints.tax; return (t&&t.classes)?Object.keys(t.classes):[]; }
 /* @tax @render @settings — editor for charging different rates by kind of item; a class with a blank name is dropped, and items without a class use the shop rate */
@@ -689,7 +691,7 @@ function taxClassesEditor(){   // per-category tax rates (grocery 0%, prepared f
   const rebuild=(es)=>{ const o={}; es.forEach(([k,v])=>{ const kk=(k||'').trim(); if(kk) o[kk]=(+v||0); }); if(Object.keys(o).length) cfg.endpoints.tax.classes=o; else delete cfg.endpoints.tax.classes; render(); };
   const rows=entries.map((pair,i)=>h('div',{class:'row2'},[
     h('input',{class:'nm', value:pair[0], placeholder:'class name (e.g. grocery)', onchange:e=>{ entries[i][0]=e.target.value; rebuild(entries); }}),
-    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+((+pair[1]||0)*100).toFixed(2), oninput:e=>{ entries[i][1]=(Number(e.target.value)||0)/100; }, onchange:()=>rebuild(entries)}),
+    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+((+pair[1]||0)*100).toFixed(2), oninput:e=>{ const v=taxPct(e.target); if(v!==null) entries[i][1]=v/100; }, onchange:()=>rebuild(entries)}),
     h('button',{class:'danger', onclick:()=>{ entries.splice(i,1); rebuild(entries); }},['×']) ]));
   return h('div',{class:'fld', style:'flex-direction:column;align-items:stretch'},[
     h('div',{},[ h('span',{class:'flab'},['Tax classes']), h('span',{class:'hint'},['charge different rates for different kinds of item (e.g. grocery 0%, prepared food 8%) — then set each item’s class in its editor; items with no class use the rate above']) ]),
@@ -705,7 +707,7 @@ function taxZonesEditor(){   // destination sales tax for delivery: name + rate 
   const zones=cfg.endpoints.tax.zones||[];
   const rows=zones.map((z,i)=>h('div',{class:'row2'},[
     h('input',{class:'nm', value:z.name, placeholder:'Town / area', oninput:e=>z.name=e.target.value}),
-    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+( (z.rate||0)*100).toFixed(2), oninput:e=>z.rate=(Number(e.target.value)||0)/100}),
+    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+( (z.rate||0)*100).toFixed(2), oninput:e=>{ const v=taxPct(e.target); if(v!==null) z.rate=v/100; }}),
     h('button',{class:'danger', onclick:()=>removeTaxZone(i)},['×']) ]));
   return h('div',{class:'fld', style:'flex-direction:column;align-items:stretch'},[
     h('div',{},[ h('span',{class:'flab'},['Delivery tax areas']), h('span',{class:'hint'},['deliveries are taxed at the destination\'s rate — add each town you deliver to (the shop\'s own rate above is the default)']) ]),
@@ -1044,7 +1046,7 @@ function render(){
         cfg.endpoints.notify ? h('div',{class:'fld'},[ h('span',{class:'flab'},['Ready message']), h('input',{class:'nm', style:'flex:1', value:cfg.endpoints.notify.template, oninput:e=>cfg.endpoints.notify.template=e.target.value, placeholder:'Hi {name}, your order #{number} at {biz} is ready.'}) ]) : null,
         cfg.endpoints.notify ? h('div',{class:'hint'},[cfg.endpoints.notify.auto ? 'One text goes out two minutes after an order is marked ready. This needs your own small server and a Twilio account (docs/SETUP.md has the steps). Until then it writes the message and you send it from your own phone.' : 'Your POS writes this message, and you send it from your own phone.']) : null,
         cfg.endpoints.notify ? h('div',{class:'hint'},['{name} {number} {biz} get filled in automatically'+((cfg.endpoints.payment&&cfg.endpoints.payment.deposit)?' — and {balance} shows what they still owe at pickup.':'.')]) : null,
-        h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number',step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(e.target.value)}), h('span',{class:'hint'},['leave blank if you don\'t charge sales tax']) ]),
+        h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number',step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(taxPct(e.target))}), h('span',{class:'hint'},['leave blank if you don\'t charge sales tax']) ]),
         saleRuleRow(),
         (cfg.endpoints.tax && ((cfg.stations||[]).some(s=>s.type==='route') || (cfg.endpoints.tax.zones&&cfg.endpoints.tax.zones.length))) ? taxZonesEditor() : null ]));
       app.appendChild(h('div',{},[ back(4), ' ', cont('Continue →',6) ]));
@@ -1137,7 +1139,7 @@ function render(){
         h('button',{class:cfg.endpoints.scan?'on':'', onclick:()=>toggleScan()},['barcode scan']),
         h('button',{class:cfg.endpoints.quotes?'on':'', onclick:()=>toggleQuotes()},['quotes / estimates']),
         h('button',{class:cfg.endpoints.coursing?'on':'', onclick:()=>toggleCoursing()},['course pacing']) ]),
-      h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number', step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(e.target.value)}),
+      h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number', step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(taxPct(e.target))}),
         h('button',{class:(cfg.endpoints.tax&&cfg.endpoints.tax.included)?'on':'', onclick:()=>toggleTaxIncluded()},[(cfg.endpoints.tax&&cfg.endpoints.tax.included)?'✓ tax included in price':'tax added on top']),
         h('span',{class:'flab'},['Deposit %']), h('input',{class:'sm',type:'number', value:(pay().deposit&&pay().deposit.pct)||'', placeholder:'0', oninput:e=>setDeposit(e.target.value)}),
         h('span',{class:'flab'},['Order timer']), h('select',{onchange:e=>setTimer(e.target.value)}, [["off","none"],["aging","prep timer (turns red)"],["due","promise-by / due date"]].map(([v,l])=>h('option',{value:v, selected:(cfg.timer?cfg.timer.mode:'off')===v},[l]))),

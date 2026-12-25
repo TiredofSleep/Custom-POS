@@ -406,18 +406,51 @@ function rebuildFromMirror(){
 }
 /* @storage @mirror — reads the whole shop from this device, healing from the mirror copies when the main save is missing or damaged */
 function loadDB(){
-  let d=null; try{ d=JSON.parse(localStorage.getItem(dkey())); }catch(e){ d=null; }
+  let d=null; try{ d=JSON.parse(savedText()); }catch(e){ d=null; }
   if(!d || typeof d!=="object" || !Array.isArray(d.records)) d=rebuildFromMirror();   // heal a corrupt/missing blob
   return dbDefaults(d);
 }
-/* @storage @mirror — writes the whole shop plus a copy of each changed collection, with no time stamping and no hub push; a full disk fails silently */
-function persistDB(db){
-  try{ localStorage.setItem(dkey(), JSON.stringify(db)); }catch(e){}     // canonical whole-DB blob (compat + heal source)
-  try{ const pfx=mirrorPrefix();                                          // mirror: rewrite only the parts that moved
+/* A SAVE THAT FAILS IS SAID. A browser gives one page room for so much and no more. When it is used up, what could not be written is held here, in the page, and read from here, so money already taken is not
+   forgotten while the page is open; a red bar stays until it is written. A new order is not taken at all unless a hub has it too (keepNew). It warns well before, and old orders can be moved to a file. */
+const SPACE={ held:null, since:0, refused:false, used:0, at:0, full:typeof navigator!=="undefined" && /^((?!chrome|chromium|android|crios|fxios|firefox|edg).)*safari/i.test(navigator.userAgent||"") ? 2.6e6 : 5.2e6 };   // characters; Safari gives half
+/* @storage — the shop as last saved, or as held in this page when there was no room to save it */
+function savedText(){ return SPACE.held && SPACE.held.key===dkey() ? SPACE.held.text : localStorage.getItem(dkey()); }
+/* @storage @mirror — removes the spare copy of each collection: it gives way before an order does, and an out-of-date one must never be healed from */
+function dropMirror(){ const pfx=mirrorPrefix(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0) localStorage.removeItem(k); }); }
+/* @storage @mirror @error — writes the whole shop plus a spare copy of each changed collection, with no time stamping and no hub push. False when there was no room: it is then held in the page, and said */
+function persistDB(db){ const text=JSON.stringify(db), put=()=>{ try{ localStorage.setItem(dkey(), text); return true; }catch(e){ return false; } }, twice=text.length*2.1<SPACE.full;
+  if(!twice) try{ dropMirror(); }catch(e){}
+  let ok=put(); if(!ok){ try{ dropMirror(); }catch(e){} ok=put(); }
+  if(ok){ SPACE.held=null; SPACE.since=0; SPACE.refused=false; } else { SPACE.held={ key:dkey(), text }; SPACE.since=SPACE.since||Date.now(); }
+  if(ok && twice) try{ const pfx=mirrorPrefix();                                          // spare copy: rewrite only the parts that moved
     for(const col in db){ if(!Object.prototype.hasOwnProperty.call(db,col)) continue;
       const cs=JSON.stringify(db[col]); if(localStorage.getItem(pfx+col)!==cs) localStorage.setItem(pfx+col, cs); }
-  }catch(e){}
-}
+  }catch(e){ try{ dropMirror(); }catch(e2){} }
+  spaceUsed(); saveBar(); return ok; }
+/* @storage — how much of this browser's room is used, 0 to 1, not counting the spare copy; measured now and then, or `now` */
+function spaceUsed(now){ if(now || Date.now()-SPACE.at>20000){ SPACE.at=Date.now(); let n=0; try{ const pfx=mirrorPrefix(); for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(pfx)!==0) n+=k.length+(localStorage.getItem(k)||"").length; } }catch(e){} SPACE.used=n/SPACE.full; } return SPACE.used; }
+/* @storage @order @error — call when a new order has been added, in place of saveDB. False when this computer is full and no hub has it: the order is taken off again, so the caller can leave it on the screen. One with money on it is kept in the page instead */
+function keepNew(rec){ const before=SPACE.held; if(saveDB(DB) || SYNC.on || (rec.tenders||[]).length) return true;
+  SPACE.held=before; SPACE.refused=true; freshDB(); saveBar(); return false; }
+/* @storage @error @screen — the bar at the top of every screen: red while something is not saved, yellow from 80 percent full, otherwise not there */
+function saveBar(){ if(typeof document==="undefined" || !document.body) return; const no=SPACE.held||SPACE.refused, pct=Math.floor(SPACE.used*100), near=!no && pct>=80; let b=document.getElementById("savebar");
+  if(!no && !near){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement("div"); b.id="savebar"; b.setAttribute("role","alert"); b.style.cssText="position:sticky;top:0;z-index:60;padding:10px 14px;font-weight:600"; document.body.insertBefore(b, document.body.firstChild); }
+  const say=!no ? "This computer's room for orders is "+pct+" percent full. In the Office, under Data & backup, press Move old orders." : SPACE.held ? "NOT SAVED. This computer is full. What was done since "+hmOf(SPACE.since)+" is only on this screen"+(SYNC.on?", and on the shop's hub when it can be reached":"")+". Do not close or reload this page." : "NOT SAVED. This computer is full, so the order was not taken. It is still on the screen.";
+  b.style.background=no?"#b42318":"#f5c542"; b.style.color=no?"#fff":"#222"; if(b.dataset.say===say) return; b.dataset.say=say; b.textContent=say+" ";
+  if(no) [["Save a copy to a file",()=>downloadFile(slug()+"-backup-"+todayStr()+".json", backupJSON(), "application/json")],["Try again",()=>{ if(SPACE.held) persistDB(loadDB()); else { SPACE.refused=false; saveBar(); } render(); }]].forEach(([l,f])=>{ const x=document.createElement("button"); x.textContent=l; x.style.margin="0 0 0 8px"; x.onclick=f; b.appendChild(x); }); }
+if(typeof window!=="undefined"){ window.addEventListener("beforeunload", e=>{ if(SPACE.held){ e.preventDefault(); e.returnValue=""; } }); setInterval(()=>{ if(SPACE.held) persistDB(loadDB()); }, 15000); }
+/* OLD ORDERS TO A FILE — the way to make room again. A finished order nobody has touched for half a year goes into a file with everything else, and off this computer. A hub keeps them all, and does not send them back here. */
+/* @order @report — the last moment anything happened to an order: made, paid, refunded, handed over, returned, or paid on account */
+function lastTouch(r, ac){ return Math.max(r.ts||0, ...(r.tenders||[]).map(t=>t.ts||0), ...(r.sold||[]).map(s=>s.ts||0), ...(r.lines||[]).map(l=>l.returnedTs||0), ...(ac||[]).map(x=>x.ts||0)); }
+/* @order @archive @ar @validate — the orders that can go: closed or refunded, untouched for so many days, with money that fits and nothing owed on an account */
+function oldOrders(days){ const cut=Date.now()-days*864e5, paid=accountPaid(); return (DB.records||[]).filter(r=>{ if(!(r.status==="CLOSED"||r.status==="REFUNDED") || r.deleted || moneyOff(r)) return false; const ac=paid[r.id]||[];
+  const owed=(r.tenders||[]).filter(t=>t.type==="account").reduce((s,t)=>s+cents(t.amount),0)-ac.reduce((s,x)=>s+x.cents,0); return owed<=0 && lastTouch(r, ac)<cut; }); }
+/* @order @archive @storage — takes those orders off this computer, once a file holds them; remembers up to when, so a hub does not bring them back and a report of those days says where they are. Returns how many went */
+function moveOut(days){ freshDB(); const go=new Set(oldOrders(days)); if(!go.size) return 0; const was=DB.movedOut||{}; DB.records=DB.records.filter(r=>!go.has(r)); DB.movedOut={ before:Date.now()-days*864e5, at:Date.now(), n:(was.n||0)+go.size };
+  saveDB(DB); spaceUsed(true); saveBar(); logActivity("admin", go.size+" old orders moved to a file and off this computer"); return go.size; }
+/* @order @archive @sync — true for an order from the hub that this computer has moved to a file and no longer keeps */
+function movedAway(r, out){ return !!out && (r.status==="CLOSED"||r.status==="REFUNDED") && lastTouch(r)<out.before; }
 /*<<CK>>*/
 /* @customer @sync @merge — who a customer is when two copies meet: the phone AND the name (capitals and spacing aside), so two people on one phone are two customers. `id` holds the old answer once either has changed. This block is the same in the register and the hub */
 function custKey(c){if(c&&c.id)return String(c.id);var ph=String((c&&c.phone)||'').trim(),nm=String((c&&c.name)||'').trim().replace(/\s+/g,' ').toLowerCase();return ph?ph+'|'+nm:(nm?'n:'+nm:'');}
@@ -445,8 +478,13 @@ function keepCustomer(who, storeId){ const k=custKey(who); let c=(DB.customers||
   if(storeId && !c.storeId) c.storeId=storeId;
   if(who.textOk && who.textOk.at>((c.textOk||{}).at||0)) c.textOk=who.textOk;   // their latest answer about texts
   return { c, ref:{ id:k, name:c.name, phone:c.phone } }; }
-/* @render @sync — true while someone is in a box on the screen: a redraw would wipe what they typed, so a hub answer waits for the next one */
-function typingNow(){ const a=document.activeElement, app=document.getElementById("app"); return !!(a && app && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
+let fingerDown=0, fingerUp=0, drawWaits=false; if(typeof window!=="undefined"){ const down=()=>{ clearTimeout(fingerUp); fingerDown=performance.now(); }, up=()=>{ clearTimeout(fingerUp); fingerUp=setTimeout(()=>{ fingerDown=0; if(drawWaits) drawSoon(); }, 60); };   // a touch screen sends the press itself a moment after the finger is up
+  window.addEventListener("pointerdown", down, true); ["pointerup","pointercancel","blur"].forEach(e=>window.addEventListener(e, x=>{ if(e!=="blur"||x.target===window) up(); }, true));
+  window.addEventListener("keydown", e=>{ if(e.key===" " && e.target && e.target.tagName==="BUTTON") down(); }, true); window.addEventListener("keyup", e=>{ if(e.key===" ") up(); }, true); }   // a button held with the space bar is pressed when the key comes up
+/* @render @sync — draws the screen for news from outside, now or, while somebody is typing or pressing, once the finger is up */
+function drawSoon(){ drawWaits=typingNow(); if(!drawWaits) render(); }
+/* @render @sync — true while someone is in a box on the screen, or has a finger on a button: a redraw would wipe what they typed or lose the tap, so a hub answer waits for the next one */
+function typingNow(){ if(fingerDown && performance.now()-fingerDown<5000) return true; const a=document.activeElement, app=document.getElementById("app"); return !!(a && app && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
 /* OPTIONAL multi-device sync — OFF unless a hub is configured (?hub=… / window.CUSTOMPOS_HUB / localStorage).
    When on, every save pushes to the hub and a poller pulls the merged DB, so separate devices share one POS. */
 /* @hub @permission @sync — headers for a call to a hub: this device's key goes along only to the very hub it was connected to, never to another address */
@@ -483,6 +521,9 @@ const SYNC = {
   // stampNewer picks the winner and the one-way status law holds, exactly as on the hub — a slow local clock
   // still can't be clobbered by a stale remote copy, and an order never rolls backward.
   applyRemote(db, rev){ if(!db) return; const local=loadDB();
+    if(local.movedOut){ const here=new Set((local.records||[]).map(r=>r.id)); db={ ...db, records:(db.records||[]).filter(r=>here.has(r.id) || !movedAway(r, local.movedOut)) }; }
+    const own=keepApart(db.records||[], local.records||[], local.customers||[]);   // this computer had orders of its own before it joined: they keep their place beside the shop's
+    if(own.any){ local.records=syncMergeArr([], own.list, "id", true); local.customers=own.people; this.owed=true; }
     local.records   = syncMergeArr(local.records||[],   db.records||[],   "id",    true);
     local.customers = syncMergeArr(local.customers||[], db.customers||[], custKey, false);
     local.seq = Math.max(local.seq||0, db.seq||0);
@@ -492,7 +533,7 @@ const SYNC = {
     this._pushedSeq=db.seq||0;   // what the hub holds now: a hub restored from an older copy is told the higher number again
     if(typeof rev==="number") this.rev = Math.max(this.rev||0, rev);
     this.applying=true; try{ persistDB(local); }catch(e){} this.applying=false;
-    DB=loadDB(); if(!typingNow()) render(); },   // the data is in either way; the next answer, 3 seconds on, draws it
+    freshDB(); drawSoon(); },   // the data is in either way; when somebody is typing, a later answer draws it
   // THE MIRROR (D1): fingerprint the local collections, ask the hub which disagree, and HEAL a named one by
   // forcing a full re-pull (reset rev/_pushed so the next pull is `?since=0` and the merge reconciles both ways).
   verify(){ if(!this.on) return Promise.resolve(null); const db=loadDB();
@@ -516,6 +557,48 @@ function stampNewer(a,b){ return stampScale(a)>=stampScale(b); }
 // One-way status law (mirrors hub.js ORDER_RANK): a stale stamp can pick whose fields win, but it can never
 // roll an order's status below what this device already knows — a race the hub also refuses server-side.
 const ORDER_RANK={ INPROGRESS:1, READY:2, PAID:3, CLOSED:4, REFUNDED:5 };
+/*<<JM>>*/
+/* MONEY IS LINES, AND LINES ARE NEVER REPLACED. Every payment, refund, house-account charge, gift card use and point is a line of its own with an id. When two copies of an order or a customer meet, the newer copy
+   gives the words and the lines of BOTH are kept, so no register can erase what another one took. A customer's balance, gift card money and points are what they were before there were lines, plus their lines.
+   This block is byte for byte the same in the register and the hub. Joining is the same whichever copy comes first, and joining twice changes nothing. */
+/* @money @merge — the lines of a list that are lines at all */
+function linesOf(a){ return Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : []; }
+/* @money @merge @identity — which line each one is: one charge at the card processor by its reference, any other by its id, and one from before lines had ids by what it says */
+function lineKeys(list){ const seen = {}; return list.map(t => { if (t.type === 'card' && t.ref && !t.refund) return 'card:' + t.ref; if (t.id) return 'id:' + t.id;
+  const k = 'old:' + JSON.stringify([t.type, t.amount, t.ts, t.ref, t.refund, t.idem]); seen[k] = (seen[k] || 0) + 1; return k + '#' + seen[k]; }); }
+/* @money @merge — one list with the lines of both, oldest first; the very same list when the other has nothing to add. `better` says when the other copy of one line is the one to keep */
+function joinLines(win, lose, better){ const w = linesOf(win), l = linesOf(lose); if (!l.length) return win; const at = new Map(lineKeys(w).map((k, i) => [k, i])); let out = null, added = false;
+  lineKeys(l).forEach((k, i) => { if (!at.has(k)) { out = out || w.slice(); out.push(l[i]); added = true; } else if (better && better(l[i], w[at.get(k)])) { out = out || w.slice(); out[at.get(k)] = l[i]; } });
+  if (added) out.sort((a, b) => (a.ts || 0) - (b.ts || 0) || (String(a.id || '') < String(b.id || '') ? -1 : 1)); return out || win; }
+/* @customer @money @ar @credit — what a customer's lines come to for one of "balance", "gift" (cents) or "points"; payments on the account are kept in a list of their own */
+function movesOf(c, k){ const s = startOf(c, k), after = x => !s || (x.ts || 0) > s.ts; let n = s ? +s.n || 0 : 0; linesOf(c.moves).forEach(m => { if (m.k === k && !m.start && after(m)) n += +m.n || 0; }); if (k === 'balance') linesOf(c.payments).forEach(p => { if (!p.void && after(p)) n -= Math.round((+p.amount || 0) * 100); }); return n; }
+/* @customer @import @money — the last time a number was simply told to us (a customer file brought in), or null: it stands for everything before it, so a list brought in on two computers is not added up twice */
+function startOf(c, k){ return linesOf(c.moves).reduce((s, m) => m.start && m.k === k && (!s || (m.ts || 0) > s.ts || (m.ts === s.ts && String(m.id) > String(s.id))) ? m : s, null); }
+/* @customer @money — the number kept on the customer, in the unit its lines use */
+function heldOf(c, k){ return k === 'points' ? +c.points || 0 : Math.round((+c[k] || 0) * 100); }
+/* @customer @merge @money @ar @credit — the newer copy of a customer with the money lines of both, and the balance, gift card money and points they come to */
+function joinCustomer(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true; const put = (k, v) => { if (v !== win[k]) { out[k] = v; same = false; } };
+  put('moves', joinLines(win.moves, lose.moves, (a, b) => (a.ts || 0) > (b.ts || 0))); put('payments', joinLines(win.payments, lose.payments, (a, b) => !!a.void && !b.void));
+  if (lose.textOk && (lose.textOk.at || 0) > ((win.textOk || {}).at || 0)) put('textOk', lose.textOk);
+  if (!same) ['balance', 'gift', 'points'].forEach(k => { const was = heldOf(win, k), s = startOf(out, k), from = s && !linesOf(win.moves).some(m => m.id === s.id) ? lose : win, n = heldOf(from, k) - movesOf(from, k) + movesOf(out, k); if (n !== was) out[k] = k === 'points' ? Math.round(n * 1e6) / 1e6 : n / 100; });
+  return same ? win : out; }
+/* @order @merge @money — true when a copy that knows an order was paid meets one that does not: it was paid for as it stood there, so a price or a discount changed meanwhile somewhere else does not count */
+function paidFirst(a, b){ const paid = r => r.status === 'PAID' || r.status === 'CLOSED' || r.status === 'REFUNDED'; return paid(a) && !paid(b) && !b.deleted; }
+/* @order @merge @money @refund — the winning copy of an order with the payments and refunds of both, the lines returned on either, and the sale if only one wrote it down */
+function joinRecord(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true;
+  const t = joinLines(win.tenders, lose.tenders); if (t !== win.tenders) { out.tenders = t; same = false; }
+  if (linesOf(lose.sold).length > linesOf(win.sold).length) { out.sold = lose.sold; same = false; }
+  const back = new Map(linesOf(lose.lines).filter(l => l.returned && l.id != null).map(l => [l.id, l])); if (back.size && linesOf(win.lines).some(l => !l.returned && back.has(l.id))) { same = false;
+    out.lines = win.lines.map(l => l && !l.returned && back.has(l.id) ? Object.assign({}, l, { returned: true, returnedTs: back.get(l.id).returnedTs }) : l); }
+  return same ? win : out; }
+/* @order @merge @identity — a computer that worked alone numbered its orders R1, R2, and so did the next one. Two different orders under one id (they were made at different moments) are kept apart: `mine` gives way and takes
+   an id made of the old one and its own moment, the same on every device. The payments of `people` follow. Returns the two lists, unchanged when nothing had to move */
+function keepApart(kept, mine, people){ const by = new Map(linesOf(kept).map(r => [r.id, r])), moved = {}; let any = false;
+  const list = (mine || []).map(r => { const k = r && by.get(r.id); if (!k || !k.ts || !r.ts || k.ts === r.ts || k.deleted || r.deleted) return r; any = true; moved[r.id] = r.id + '~' + Number(r.ts).toString(36); return Object.assign({}, r, { id: moved[r.id] }); });
+  if (!any) return { list: mine, people: people, any: false };
+  const hit = p => linesOf(p.of).some(x => moved[x.id]);
+  return { list: list, any: true, people: (people || []).map(c => c && linesOf(c.payments).some(hit) ? Object.assign({}, c, { payments: c.payments.map(p => p && hit(p) ? Object.assign({}, p, { of: p.of.map(x => x && moved[x.id] ? Object.assign({}, x, { id: moved[x.id] }) : x) }) : p) }) : c) }; }
+/*<</JM>>*/
 // The client half of the hub's mergeArr: fold an incoming (delta or full) set into the base keyed by `key`.
 // The base is authoritative for what's PRESENT (absence never deletes — a delta only ever upserts); a record
 // replaces its stored copy only when stampNewer says so; with advanceOnly, a winner's status can't fall.
@@ -524,8 +607,9 @@ function syncMergeArr(base, incoming, key, advanceOnly){
   const idOf=typeof key==="function"?key:r=>r[key];   // a field name, or a rule such as custKey
   const by=new Map((base||[]).map(r=>[idOf(r), r]));
   (incoming||[]).forEach(r=>{ const prev=by.get(idOf(r));
-    let win=(!prev || stampNewer(r.upd, prev.upd)) ? r : prev;
+    let win=(!prev || (advanceOnly && paidFirst(r, prev)) || (stampNewer(r.upd, prev.upd) && !(advanceOnly && paidFirst(prev, r)))) ? r : prev;
     if(advanceOnly && prev && ORDER_RANK[prev.status] > (ORDER_RANK[win.status]||0)) win={...win, status:prev.status};
+    if(prev) win=(advanceOnly?joinRecord:joinCustomer)(win, win===prev?r:prev);   // nobody's payment, refund or charge is lost
     by.set(idOf(r), win); });
   return [...by.values()];
 }
@@ -555,20 +639,31 @@ const NUMBERS = { low:100, busy:false,
 function nextNumber(){ if(!SYNC.on && !factsWanted()) return ++DB.seq;
   const n=NUMBERS.take(); if(n){ DB.seq=Math.max(DB.seq||0, n); return n; }
   const abc="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", a=new Uint8Array(5); crypto.getRandomValues(a); return "X"+Array.from(a,x=>abc[x%32]).join(""); }
-/* @order @identity @sync — a new order's own id. On one computer it is the ticket number; with a hub it also carries a random part, because two devices can ring the same number at the same moment and one order would replace the other */
-function orderId(seq){ if(!SYNC.on && !factsWanted()) return "R"+seq; const a=new Uint8Array(6); crypto.getRandomValues(a); return "R"+seq+"-"+Array.from(a,b=>("0"+b.toString(16)).slice(-2)).join(""); }
+/* @order @identity @sync — a new order's own id: its ticket number and a random part. Even on one computer, because the day a second one joins, two orders called R1 would be one */
+function orderId(seq){ return "R"+seq+"-"+newLineId(); }
+/* @identity @money @sync — an id nobody else will make, for an order or a line of money */
+function newLineId(){ const a=new Uint8Array(6); crypto.getRandomValues(a); return Array.from(a,b=>("0"+b.toString(16)).slice(-2)).join(""); }
 /* @storage @sync @clock — the normal save: stamps every changed order and customer with a new edit time, writes to the device, then pushes to the hub if one is set */
 function saveDB(db){
   // stamp a modification time on any record whose content changed, so hub merge keeps the newer copy
-  try{ const prev=JSON.parse(localStorage.getItem(dkey())||"{}"); const norm=r=>JSON.stringify({...r, upd:0});
+  try{ const prev=JSON.parse(savedText()||"{}"); const norm=r=>JSON.stringify({...r, upd:0});
     const was=new Map((prev.records||[]).map(r=>[r.id, norm(r)]));
     (db.records||[]).forEach(r=>{ if(was.get(r.id)!==norm(r)) r.upd=hlcNow(); });
     const had=new Map((prev.customers||[]).map(c=>[custKey(c), norm(c)]));   // without a stamp the hub's older copy of a customer would win
     (db.customers||[]).forEach(c=>{ if(had.get(custKey(c))!==norm(c)) c.upd=hlcNow(); });
   }catch(e){}
-  persistDB(db); if(SYNC.on && !SYNC.applying) SYNC.push();
+  const ok=persistDB(db); if(SYNC.on && !SYNC.applying) SYNC.push(); return ok;
 }
 let DB = loadDB();
+/* ONE ORDER, ONE OBJECT — the buttons on the screen hold the order they were drawn for. When the shop is read again behind them (a hub's answer while someone types, a text's result), the
+   orders and customers are brought up to date where they are, never swapped for new ones: a swap left every button working on a copy nobody would save. */
+/* @storage @order — makes one saved thing read exactly like another, keeping the object itself and its parts (matched by id, or by place) */
+function bringUp(old, now){ if(!old || !now || typeof old!=="object" || typeof now!=="object" || Array.isArray(old)!==Array.isArray(now)) return now;
+  if(Array.isArray(now)){ const was=old.slice(), by=new Map(was.filter(x=>x&&x.id!=null).map(x=>[x.id,x])); old.length=0; now.forEach((x,i)=>{ const k=x&&x.id!=null, o=k?by.get(x.id):was[i]&&was[i].id==null?was[i]:null; if(k) by.delete(x.id); old.push(bringUp(o, x)); }); return old; }   // each old one is used once, even when two carry one id
+  const keys=Object.keys(now), had=Object.keys(old), same=keys.length===had.length && keys.every((k,i)=>k===had[i]), kept=Object.assign({}, old); if(!same) had.forEach(k=>{ delete old[k]; });   // in the saved order: the hub compares them as text
+  keys.forEach(k=>{ old[k]=bringUp(kept[k], now[k]); }); return old; }
+/* @storage @order @customer — reads the shop again, as saved: the same orders and customers the screen is holding, brought up to date */
+function freshDB(){ const now=loadDB(), was=DB; if(was){ [["records",r=>r.id],["customers",custKey]].forEach(([col,key])=>{ const by=new Map((was[col]||[]).map(x=>[key(x),x])); now[col]=(now[col]||[]).map(x=>{ const k=key(x), o=by.get(k); by.delete(k); return bringUp(o, x); }); }); } DB=now; return DB; }
 
 /* FIRST-RUN SEED — a POS built with the builder's "Bring your data" step bakes window.CUSTOMPOS_SEED =
    { customers:[…] } so a migrated customer list is already there on first open. Catalog, inventory (item.stock)
@@ -614,7 +709,7 @@ function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(s.targetLaborPct!=null){ FLOW.labor=Object.assign({}, FLOW.labor||{}, {targetLaborPct:+s.targetLaborPct}); }
   }catch(e){} }
 /* @settings @admin @log — saves an owner's settings change, applies it at once and logs which settings were touched */
-function saveSettings(patch){ DB=loadDB(); keepRates();
+function saveSettings(patch){ freshDB(); keepRates();
   if(!patch.saleRules) delete patch.saleRules; DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
 applySettings();
 /* @settings @tax @report — before a setting changes: orders from before they kept their own tax rate and sale get today's written down, so the change cannot reach back to them; the caller saves */
@@ -630,7 +725,7 @@ function sharedOver(own, view){ const s=view.set, o=Object.assign({}, own);
 /* @settings @sync @audit — takes in what the hub says the settings are: saved, applied and logged here only when something is different; never redrawn while someone is typing */
 function sharedSettings(){ const v=FACTS.vw.logFold("settings"); if(!v.n) return;
   const own=loadDB().settings||{}, next=sharedOver(own, v); if(JSON.stringify(next)===JSON.stringify(own)) return;
-  DB=loadDB(); keepRates(); DB.settings=next; saveDB(DB); applySettings(); const by=FACTS.staff&&FACTS.staff.byId.get(v.last.by);
+  freshDB(); keepRates(); DB.settings=next; saveDB(DB); applySettings(); const by=FACTS.staff&&FACTS.staff.byId.get(v.last.by);
   logActivity("admin", "settings from "+v.last.station+(by?", by "+by.name:"")+" · "+Object.keys(next).filter(k=>JSON.stringify(next[k])!==JSON.stringify(own[k])).join(", ")); if(!typingNow()) render(); }
 /* @settings @sync @permission — shares the settings that were changed: the PIN is checked by the hub first, so nothing is written that it would refuse. Answers why not, or null when every computer will have it */
 async function shareSettings(set, empId, pin){
@@ -724,7 +819,7 @@ function orderTaxRate(r){ if(r && r.taxRate!=null) return r.taxRate; const t=FLO
 /* @money @tax @catalog — the tax rate for one line: the one saved on it, else zero if non-taxable or a gift card, then the item's tax class, then the order's rate */
 function lineTaxRate(l, r){ if(l.taxRate!=null) return l.taxRate; const t=FLOW.endpoints.tax; if(!t) return 0;
   if(l.taxable===false || l.category==="giftcard") return 0;
-  const it=(FLOW.catalog||[]).find(i=>i.id===l.catId); const cls=(it&&it.taxClass)||l.taxClass;
+  const it=(FLOW.catalog||[]).find(i=>i.id===l.catId); if(it&&it.taxable===false) return 0; const cls=(it&&it.taxClass)||l.taxClass;
   if(cls && t.classes && t.classes[cls]!=null) return +t.classes[cls]||0;
   return orderTaxRate(r); }
 /* @money @tax — the order's tax, worked line by line with any discount spread evenly, and pulled out of the price when tax is included */
@@ -771,33 +866,31 @@ function tendersLeft(r){ const by=new Map();
 function refundCard(ref, amt){ const pay=payAdapter(); if(!pay.refund) return false;
   try{ const res=pay.refund(ref, amt); return !!res && (res.status==="refunded" || res.status==="approved"); }catch(e){ return false; } }
 /* @refund @money @card — send cents back across the payments they came from, in proportion, never more than each still holds. Cards go
-   first; the first card that is declined stops everything after it, so the shop never hands over cash for a refund that half failed */
-function giveBack(r, amount){
-  const groups=tendersLeft(r), total=groups.reduce((s,g)=>s+g.left,0), given={}; amount=Math.min(amount, total);
+   first; the first card that is declined stops everything after it, so the shop never hands over cash for a refund that half failed. `last`: from this payment alone, when it still holds enough.
+   What goes back to an account, a gift card or points moves no money, so it is one and the same line when two computers do it at the same moment. Cash and cards really go back twice, and both stay on the books */
+function giveBack(r, amount, last){
+  const all=tendersLeft(r), one=last?all.filter(g=>g.left>=amount && g.type===last.type && (g.ref||"")===(last.ref||"")):[], groups=one.length?one:all, total=groups.reduce((s,g)=>s+g.left,0), given={}; amount=Math.min(amount, total);
   if(amount<=0) return { ok:true, given, cents:0 };
   groups.forEach(g=>{ const exact=amount*g.left/total; g.part=Math.floor(exact+1e-9); g.over=exact-g.part; });
   let spare=amount-groups.reduce((s,g)=>s+g.part,0); [...groups].sort((a,b)=>b.over-a.over).forEach(g=>{ if(spare>0 && g.part<g.left){ g.part++; spare--; } });
   let sent=0;
   for(const g of groups){ if(!g.part) continue;
     if(g.type==="card" && !refundCard(g.ref, g.part)) return { ok:false, given, cents:sent };
-    addTender(r, { type:g.type, amount:-g.part/100, refund:true, ref:g.ref }); given[g.type]=(given[g.type]||0)+g.part; sent+=g.part; }
+    addTender(r, { type:g.type, amount:-g.part/100, refund:true, ref:g.ref, id:/^(account|gift|loyalty)$/.test(g.type)?saleKey(r)+":back:"+g.type+":"+g.left:undefined }); given[g.type]=(given[g.type]||0)+g.part; sent+=g.part; }
   return { ok:true, given, cents:sent };
 }
 /* @refund @customer @ar @credit — undo what the sale did to its customer: money charged to a house account or taken from a gift card goes
-   back there, points earned are taken off and points spent returned, a refunded gift card loses its value. An account already paid off
+   back there (addTender), points earned are taken off and points spent returned, a refunded gift card loses its value. An account already paid off
    goes into credit: the customer paid that money */
 function unsettle(r, given, lines, whole){
   const c=customerOf(r.customer); if(!c) return;
-  if(given.account) c.balance=+((c.balance||0)-given.account/100).toFixed(2);
-  const pays=(r.tenders||[]).filter(t=>!t.refund), sum=(list)=>list.reduce((s,t)=>s+cents(t.amount),0);
-  if(sum(pays)<cents(recordTotal(r))) return;                                            // never fully paid: onPaid never ran, so there is nothing to undo
-  const cards=lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+cents(l.price*l.qty),0);
-  if(given.gift||cards) c.gift=Math.max(0, cents(c.gift)+(given.gift||0)-cards)/100;
-  const loy=FLOW.endpoints.loyalty, was=r.pointsUndone||{earned:0, spent:0}; if(!loy && !r.redeemPts) return;
-  const rate=loy?(loy.earnPerDollar||1):0, total=recordTotal(r), kept=whole?0:Math.max(0, total-returnedValue(r));
-  const loyalty=(r.tenders||[]).filter(t=>t.type==="loyalty"), paidIn=sum(loyalty.filter(t=>!t.refund)), backOut=-sum(loyalty.filter(t=>t.refund));
-  const now={ earned:(Math.floor(total)-Math.floor(kept+1e-9))*rate, spent:paidIn?Math.round((r.redeemPts||0)*backOut/paidIn):0 };
-  c.points=Math.max(0, (c.points||0)+(now.spent-was.spent)-(now.earned-was.earned)); r.pointsUndone=now;
+  const pays=(r.tenders||[]).filter(t=>!t.refund), sum=(list)=>list.reduce((s,t)=>s+cents(t.amount),0), key=saleKey(r), was=r.pointsUndone||{earned:0, spent:0}, loy=FLOW.endpoints.loyalty;   // the account and the gift card were seen to by addTender
+  const settled=sum(pays)>=cents(recordTotal(r));                                        // never fully paid: onPaid never ran, so it gave nothing to take back
+  if(settled) lines.filter(l=>l.category==="giftcard").forEach(l=>custLine(c, key+":"+l.id+":back", "gift", -cents(l.price*l.qty), r));
+  const loyalty=(r.tenders||[]).filter(t=>t.type==="loyalty"), used=loyalty.reduce((s,t)=>s+(t.pts||0),0)||r.redeemPts||0; if(!loy && !used) return;
+  const rate=loy&&settled?(loy.earnPerDollar||1):0, total=recordTotal(r), kept=whole?0:Math.max(0, total-returnedValue(r)), paidIn=sum(loyalty.filter(t=>!t.refund)), backOut=-sum(loyalty.filter(t=>t.refund));
+  const now={ earned:(Math.floor(total)-Math.floor(kept+1e-9))*rate, spent:paidIn?Math.round(used*backOut/paidIn):0 }, id=key+":undo", had=((c.moves||[]).find(m=>m.id===id)||{n:0}).n;
+  custLine(c, id, "points", had+Math.max(-Math.max(0, c.points||0), (now.spent-was.spent)-(now.earned-was.earned)), r); r.pointsUndone=now;
 }
 /* @refund @validate — why these lines cannot come back, in words, or null: a gift card that has been spent from is money already used */
 function refundBlocked(r, lines){
@@ -857,23 +950,35 @@ function cardTenders(r){ return (r.tenders||[]).filter(t=>t.type==="card" && !t.
    on its side too. The record is the source of truth. */
 /* Every payment says when it was taken, and in which store, because the drawer is counted by the day the money came in, not the day of the order. */
 /* @money @order — writes one payment (or refund) on an order, with what it was for: the only place that adds one */
-function addTender(r, t){ stampTax(r); t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t);
-  const e=moneyIn(r, accountPaid(customerOf(r.customer)||null)[r.id]).find(x=>x.t===t); if(e){ t.part=e.part; t.f=e.f; } return t; }
+function addTender(r, t){ stampTax(r); t.id=t.id||newLineId(); t.ts=Math.max(Date.now(), 1+Math.max(0, ...(r.tenders||[]).map(x=>x.ts||0).filter(x=>Math.abs(x-Date.now())<1000)));   // two in one press still have an order
+  const s=homeStore(), who=actingStaff(), c=customerOf(r.customer); if(s) t.store=s; if(who) t.by=who; (r.tenders=r.tenders||[]).push(t);
+  const e=moneyIn(r, accountPaid(c||null)[r.id]).find(x=>x.t===t); if(e){ t.part=e.part; t.f=e.f; t.before=e.before; }
+  if(t.type==="account") custLine(c, t.id, "balance", cents(t.amount), r); if(t.type==="gift") custLine(c, t.id, "gift", -cents(t.amount), r); if(t.type==="loyalty" && t.pts) custLine(c, t.id, "points", -t.pts, r);
+  return t; }
+/* @customer @money @ar @credit — writes one line on a customer's account ("balance"), gift card money ("gift", both in cents) or "points", and brings the number up to it. The same id again corrects that line instead of adding one. The caller saves */
+function custLine(c, id, k, n, r){ if(!c) return; const list=c.moves||[], was=list.find(m=>m.id===id), more=n-(was?+was.n||0:0); if(!more) return;
+  const m={ id, k, n, ts:Math.max(Date.now(), was?(was.ts||0)+1:0) }; if(r) m.order=r.number; const who=actingStaff(); if(who) m.by=who;
+  c.moves=was?list.map(x=>x===was?m:x):list.concat(m); const now=heldOf(c, k)+more; c[k]=k==="points"?now:now/100; }
+/* @customer @import @money — a number told to us, not earned here: it replaces what the lines before it came to, on every computer. The caller saves */
+function custStart(c, k, x){ const last=Math.max(0, ...linesOf(c.moves).concat(linesOf(c.payments)).map(m=>m.ts||0)); c[k]=x; if(x || last) c.moves=(c.moves||[]).concat({ id:newLineId(), k, n:heldOf(c, k), start:true, ts:Math.max(Date.now(), last+1) }); }
+/* @order @identity — the name an order's own lines on a customer start with: its moment and its id, so the same sale settled on two registers gives its points once */
+function saleKey(r){ return Number(r.ts||0).toString(36)+":"+r.id; }
 /* WHAT A PAYMENT WAS FOR — tips always count when the money comes in, and on the cash basis sales and tax do too. So every payment keeps how much of it was for what (part, in cents) and how much of
    the order was paid for once it was in (f, 0 to 1). Written down at that moment, so changing a price or a tax rate later never changes a day that is over.
    Several payments always add up to the order exactly: each one takes what the order comes to so far, less what the earlier ones took.
+   What came in beyond the order is nobody's sale (over): it has to go back. Each payment also keeps what was in before it (before): when another register had taken money it did not know of, it is worked out again.
    Charged to a house account is not money in; it counts when the account is paid. */
 /* @money @tax @report — what an order is made of, in whole cents: sales, tax, tip, charity round-up and gift cards sold; `whole` puts returned lines back in */
 function saleParts(r, whole){ const back=whole?{net:0,tax:0}:returnedMoney(r), all=cents(recordTotal(r))-(whole?0:cents(returnedValue(r)));
   const p={ tax:cents(recordTax(r)-back.tax), tip:cents(r.tip), up:cents(r.roundUp), gift:cents((r.lines||[]).filter(l=>l.category==="giftcard" && (whole||!l.returned)).reduce((s,l)=>s+lineMoney(r,l).net,0)) };
   p.net=all-p.tax-p.tip-p.up-p.gift; return { all, p }; }
 /* @money @report @ar — every time money came in or went back on an order, oldest first, each with its part and f; `paid` is what house-account payments put toward it. One saved before payments kept these is worked out here */
-function moneyIn(r, paid){ const ev=(r.tenders||[]).filter(t=>t.type!=="account").map(t=>({ t, ts:t.ts||r.ts||0, store:t.store||r.storeId, type:t.type, cents:cents(t.amount), refund:t.refund, part:t.part, f:t.f }))
-    .concat((paid||[]).map(x=>Object.assign({}, x))).sort((a,b)=>a.ts-b.ts), had={net:0,tax:0,tip:0,up:0,gift:0}; let sum=0;
-  ev.forEach((e,i)=>{ sum+=e.cents;
-    if(!e.part){ const { all, p }=saleParts(r, ev.slice(i+1).some(x=>x.refund)), share=all>0?Math.min(1, sum/all):(sum>0?1:0), now={}; let rest=sum;
-      ["tax","tip","up","gift"].forEach(k=>{ now[k]=sum>0&&all>0?Math.round(p[k]*share):0; rest-=now[k]; }); now.net=rest;
-      e.part={}; Object.keys(had).forEach(k=>{ e.part[k]=now[k]-had[k]; }); e.f=Math.max(0, +share.toFixed(6)); }
+function moneyIn(r, paid){ const ev=(r.tenders||[]).filter(t=>t.type!=="account").map(t=>({ t, ts:t.ts||r.ts||0, store:t.store||r.storeId, type:t.type, cents:cents(t.amount), refund:t.refund, part:t.part, f:t.f, was:t.before }))
+    .concat((paid||[]).map(x=>Object.assign({}, x))).sort((a,b)=>a.ts-b.ts), had={net:0,tax:0,tip:0,up:0,gift:0,over:0}; let sum=0;
+  ev.forEach((e,i)=>{ e.before=sum; sum+=e.cents;
+    if(!e.part || (e.was!=null && e.was!==e.before)){ const { all, p }=saleParts(r, ev.slice(i+1).some(x=>x.refund)), share=all>0?Math.min(1, sum/all):(sum>0?1:0), now={}; let rest=sum;
+      ["tax","tip","up","gift"].forEach(k=>{ now[k]=sum>0&&all>0?Math.round(p[k]*share):0; rest-=now[k]; }); now.over=Math.max(0, sum-Math.max(0, all)); now.net=rest-now.over;
+      e.part={}; Object.keys(had).forEach(k=>{ if(k!=="over" || now[k]!==had[k]) e.part[k]=now[k]-had[k]; }); e.f=Math.max(0, +share.toFixed(6)); }
     Object.keys(had).forEach(k=>{ had[k]+=e.part[k]||0; }); });
   return ev; }
 /* @money @order — call after a payment: an order with nothing left to pay is paid, and one already delivered is finished */
@@ -904,6 +1009,35 @@ function saleEvents(r, money){ const at={ cash:{net:0,tax:0,f:0}, completed:{net
     const rule=by||saleRule(x.ts), n=at[rule]; if(n.net===had.net && n.tax===had.tax && n.f===had.f) return;
     by=rule; out.push({ ts:x.ts, net:n.net-had.net, tax:n.tax-had.tax, f:n.f }); had={ net:n.net, tax:n.tax, f:n.f }; });
   return out; }
+/* MONEY THAT DOES NOT FIT ITS ORDER — two registers can take the same payment, or give the same refund, before they have heard of each other. Both stay on the books; what must not happen is that nobody is told. */
+/* @money @refund @validate @audit — what is wrong with an order's money, or null: { cents, title, words }. Not once somebody has said that very amount is dealt with */
+function moneyOff(r){ if(!r || r.deleted || !Array.isArray(r.lines)) return null; const held=cents(recordPaid(r)), bal=cents(recordBalance(r)), pays=(r.tenders||[]).filter(t=>!t.refund && t.amount>0); let o=null;
+  const over=r.status==="REFUNDED"?Math.max(0, held):Math.max(0, -bal);
+  if(held<0) o={ cents:held, title:(r.tenders||[]).filter(t=>t.refund).length>1?"Refunded twice":"Refunded too much", words:money(-held/100)+" more went back than came in" };
+  else if(over>1) o={ cents:over, over:true, title:pays.length>1 && pays.some(t=>Math.abs(cents(t.amount)-over)<=1)?"Paid twice":"Paid too much", words:money(over/100)+" more was taken than the order comes to" };
+  else if((r.status==="PAID"||r.status==="CLOSED") && bal>1) o={ cents:-bal, title:"Marked paid, but money is missing", words:money(bal/100)+" of it is not on the books" };
+  return o && r.moneySeen!==o.cents ? o : null; }
+/* @money @refund @permission — what a button about money going back does: a manager's PIN where the shop asks for one, else a yes, and never on a second tap */
+function askBack(label, number, go){ return ()=>{ if(tillTapped()) return; if(needsApproval("refund")) withApproval("refund", label+" on #"+number, go); else if(confirm(label+" on #"+number+"?")){ go(null); render(); } }; }
+/* @money @refund @credit @screen — the two ways to settle what came in beyond an order: hand it back, or keep it for the customer as gift card money when there is a customer. Returns true when there was something to settle */
+function overButtons(d, r){ const o=moneyOff(r); if(!o || !o.over) return false; const m=money(o.cents/100), add=(txt, cls, go)=>{ const g=document.createElement("button"); if(cls) g.className=cls; g.textContent=txt; g.style.margin="6px 8px 0 0"; g.onclick=askBack(txt, r.number, go); d.appendChild(g); };
+  add("Give back "+m, "primary", ()=>settleOver(r.id, o.cents)); if(r.status!=="REFUNDED" && FLOW.endpoints.customer.persist && customerOf(r.customer)) add("Keep "+m+" as credit", "", ()=>settleOver(r.id, o.cents, true)); return true; }
+/* @money @refund @screen @audit — the orders whose money does not fit, drawn at the counter and in the Office: what came in and went back, and a way to settle it. In the Office also gift cards spent twice over */
+function moneyOffCard(app, office){ const mine=r=>!reportStore || !office || r.storeId===reportStore, list=(DB.records||[]).filter(r=>mine(r) && moneyOff(r)), short=office?(DB.customers||[]).filter(c=>(c.gift||0)<-0.004 || (c.points||0)<-0.004):[]; if(!list.length && !short.length) return;
+  const c=document.createElement("div"); c.className="card moneyoff"; c.style.cssText="border-left:4px solid var(--bad)"; c.innerHTML="<div class='row'><b>⚠ The money does not fit</b></div>";
+  list.slice(-20).reverse().forEach(r=>{ const o=moneyOff(r), d=document.createElement("div"); d.className="mgroup";
+    d.innerHTML="<div><b>#"+factsEsc(r.number)+(r.customer?" · "+factsEsc(r.customer.name||r.customer.phone||""):"")+": "+o.title+".</b> "+o.words+".</div><div class='muted'>"+(r.tenders||[]).map(t=>factsEsc((t.refund?"back ":"")+t.type+" "+money(Math.abs(t.amount))+(t.ts?" at "+(dayOf(t.ts)===todayStr()?"":dayOf(t.ts)+" ")+hmOf(t.ts):"")+(t.by?" by "+t.by:""))).join(", ")+"</div>";
+    if(!office){ const m=document.createElement("div"); m.className="muted"; m.textContent=o.over && (r.status==="READY"||r.status==="PAID")?"Settle it on the order below.":"Settle it in the Office."; d.appendChild(m); }
+    else { const id=r.id, amt=o.cents; overButtons(d, r);
+      const k=document.createElement("button"); k.textContent="Dealt with"; k.style.marginTop="6px"; k.onclick=askBack("Mark "+money(Math.abs(amt)/100)+" as dealt with", r.number, who=>{ freshDB(); const now=DB.records.find(x=>x.id===id), n=now&&moneyOff(now); if(!n || n.cents!==amt) return; now.moneySeen=amt; saveDB(DB); logActivity("money", o.title+", "+money(Math.abs(amt)/100)+": marked as dealt with"+(who?" by "+who.name:""), now.number); }); d.appendChild(k); }
+    c.appendChild(d); });
+  short.forEach(x=>{ const d=document.createElement("div"); d.className="mgroup"; d.textContent=(x.name||x.phone)+": "+[(x.gift||0)<-0.004?"the gift card is "+money(-x.gift)+" below zero":"", (x.points||0)<-0.004?"the points are "+(-x.points)+" below zero":""].filter(Boolean).join(", and ")+". It was used on two computers at the same moment. The next credit they get makes up for it."; c.appendChild(d); });
+  app.appendChild(c); }
+/* @money @refund @card @credit — gives back what came in beyond an order, from the last payment when that covers it, or keeps it on the customer's gift balance; the sale itself stays as it is. Does nothing when the amount is no longer what the screen showed */
+function settleOver(id, amt, asCredit){ freshDB(); const r=(DB.records||[]).find(x=>x.id===id), o=r&&moneyOff(r), c=o&&customerOf(r.customer); if(!o || !o.over || o.cents!==amt || (asCredit && !c)){ flash("This order has changed. Look at it again."); return false; } TILL.at=performance.now();
+  if(asCredit){ keepSale(r); addTender(r, { type:"gift", amount:-amt/100, refund:true, credit:true }); noteSale(r); saveDB(DB); logActivity("money", "kept "+money(amt/100)+" paid too much as credit for "+(c.name||c.phone), r.number, amt/100); return true; }
+  keepSale(r); const res=giveBack(r, amt, (r.tenders||[]).filter(t=>!t.refund && t.amount>0).slice(-1)[0]); if(res.cents) r.refundedAt=nowHM(); noteSale(r); saveDB(DB);
+  logActivity("refund", (res.ok?"gave back ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" paid too much on #"+r.number, r.number, res.cents/100); if(!res.ok) flash("The card refund on #"+r.number+" was declined. Try again."); return res.ok; }
 /* @order @delivery — a finished order still in the shop, waiting for its customer; one delivered but not paid for is not */
 function waitingHere(r){ return r.status==="READY" && !r.deliveredAt; }
 /* @card @money — charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved */
@@ -947,14 +1081,14 @@ function textAgreed(r){ const c=customerOf(r.customer), ok=c&&c.textOk; return o
 function notTold(){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(!n||!n.auto||!hubTexts()) return []; return (DB.records||[]).filter(r=>waitingHere(r)&&r.customer&&r.autoTextAt&&!r.notified&&Date.now()-r.autoTextAt>TEXT_GROUP+60000)
   .map(r=>({ r, why:!r.customer.phone?"no phone number":!textAgreed(r)?"has not said yes to texts":"the text has not gone out" })); }
 /* @sms @order — texts one customer that their order is ready, or their orders in one text, through the hub; each order carries what became of it, so every device shows the same */
-function textReady(ids, replaces){ DB=loadDB(); const all=[].concat(ids).map(id=>(DB.records||[]).find(x=>x.id===id)).filter(r=>r&&r.customer&&r.customer.phone&&textAgreed(r)); if(!all.length) return;
+function textReady(ids, replaces){ freshDB(); const all=[].concat(ids).map(id=>(DB.records||[]).find(x=>x.id===id)).filter(r=>r&&r.customer&&r.customer.phone&&textAgreed(r)); if(!all.length) return;
   const key=r=>"ready:"+r.id+":"+(r.ts||0), last=all[all.length-1], n={ to:last.customer.phone, body:composeNotify(last, all), key:key(last), covers:all.map(key), replaces, status:"sending", sent:false, at:Date.now() };
   all.forEach(r=>{ r.notified=Object.assign({}, n); }); saveDB(DB); if(!typingNow()) render(); textSend(last.id); }
 /* @sms @hub @order — asks the hub for the text written on an order, exactly as written; asking again never sends it twice */
 function textSend(id){ const r=(loadDB().records||[]).find(x=>x.id===id), n=r&&r.notified; if(!n||!n.key) return; const tell=j=>(loadDB().records||[]).filter(x=>x.notified&&x.notified.key===n.key).forEach(x=>textResult(x.id, j));
   textsAsk("/v2/text",{ key:n.key, covers:n.covers, replaces:n.replaces, kind:"ready", to:n.to, body:n.body, agreed:textAgreed(r) }).then(tell, ()=>tell({ status:"unreached" })); }
 /* @sms @order — writes what the hub said about an order's text onto the order; saves and redraws only when it changed */
-function textResult(id, j){ DB=loadDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.notified||!j||!j.status) return; const n=r.notified; if(n.status===j.status && (n.why||"")===(j.why||"")) return;
+function textResult(id, j){ freshDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.notified||!j||!j.status) return; const n=r.notified; if(n.status===j.status && (n.why||"")===(j.why||"")) return;
   n.status=j.status; n.why=j.why||""; n.sent=/^(sent|delivered)$/.test(j.status); saveDB(DB); if(!typingNow()) render(); }
 /* @sms @render — what the counter reads about an order's text; "texted" only once Twilio took it */
 function textWords(n){ const w=n.why?": "+n.why:"";
@@ -1116,15 +1250,15 @@ function backupJSON(){ return JSON.stringify({ app:"customPOS", flowId:flowId(),
 /* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
 function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["name","phone","points","gift","balance"], ...cs.map(c=>[c.name||"",c.phone||"",c.points||0,c.gift||0,c.balance||0])]); }
 /* @archive @money @report @tax — one day's sales for the bookkeeper, the same figures as the report: a row for each order that was sold or paid toward that day, with only what counted that day, and what was paid on it */
-function salesCSV(day){ DB=loadDB(); const d=n=>(n/100).toFixed(2), said=e=>(e.account?"house account ":"")+e.type+(e.t&&e.t.deposit?" deposit":"")+":"+d(e.cents);
-  return csvRows([["order","ordered","time","status","items","sales","tax","tip","round_up","gift_cards_sold","older_balance","total","payments"],
-    ...daySales(day).rows.map(x=>x.r ? [x.r.number, dayOf(x.r.ts), timeOf(x.r), x.r.status, x.r.lines.map(l=>l.qty+"x "+l.name).join("; "), d(x.part.net), d(x.part.tax), d(x.part.tip), d(x.part.up), d(x.part.gift), "0.00", d(Object.values(x.part).reduce((s,n)=>s+n,0)), x.came.map(said).join("; ")]
-      : ["","",hmOf(x.p.ts),"house account",x.c.name||x.c.phone,"0.00","0.00","0.00","0.00","0.00",d(x.old),d(x.old),"house account "+x.p.type+":"+d(x.old)])]); }
+function salesCSV(day){ freshDB(); const d=n=>(n/100).toFixed(2), said=e=>(e.account?"house account ":"")+e.type+(e.t&&e.t.deposit?" deposit":"")+":"+d(e.cents);
+  return csvRows([["order","ordered","time","status","items","sales","tax","tip","round_up","gift_cards_sold","older_balance","total","payments","paid_too_much"],
+    ...daySales(day).rows.map(x=>x.r ? [x.r.number, dayOf(x.r.ts), timeOf(x.r), x.r.status, x.r.lines.map(l=>l.qty+"x "+l.name).join("; "), d(x.part.net), d(x.part.tax), d(x.part.tip), d(x.part.up), d(x.part.gift), "0.00", d(Object.values(x.part).reduce((s,n)=>s+n,0)-x.part.over), x.came.map(said).join("; "), d(x.part.over)]
+      : ["","",hmOf(x.p.ts),"house account",x.c.name||x.c.phone,"0.00","0.00","0.00","0.00","0.00",d(x.old),d(x.old),"house account "+x.p.type+":"+d(x.old),"0.00"])]); }
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
   ...FLOW.catalog.map(i=>[i.name, i.price, i.category||"", i.barcode||"", i.taxable!==false, tracksStock(i)?stockOnHand(i):"", i.reorderAt!=null?i.reorderAt:""])]); }
 /* @customer @import — adds or updates customers from a CSV file and returns the count: by phone and name; a fuller name renames the person, a different name at a known number is someone new, so nobody's balance is overwritten; an amount that cannot be read leaves what was there and is counted in importCustomersCSV.unread */
-function importCustomersCSV(text){ DB=loadDB(); let n=0, unread=0; const num=(c,k,v)=>{ if(v===undefined||v==="") return; const x=readAmount(v); if(x===null) unread++; else c[k]=x; };
+function importCustomersCSV(text){ freshDB(); let n=0, unread=0; const num=(c,k,v)=>{ if(v===undefined||v==="") return; const x=readAmount(v); if(x===null) unread++; else if(x!==(+c[k]||0) || c[k]==null) custStart(c, k, x); };
   const rows=csvParse(text).map(r=>r.map(s=>s.trim())).filter((c,i)=>!(i===0 && /name/i.test(c[0]) && /phone/i.test(c[1]||"")) && (c[0]||c[1]));
   rows.forEach(c=>{ const name=c[0], phone=c[1]||""; let cust;
     if(!phone) cust=(DB.customers||[]).find(x=>custKey(x)===custKey({name}));
@@ -1260,7 +1394,7 @@ async function withApproval(action, label, fn){
   const who = await pinOwner(pin, s=> s.role==="owner" || s.role==="manager");   // the setup's PINs on one computer; the hub's PIN hashes on several (the download carries no PINs)
   if(!who){ flash("Not authorized — a manager or owner PIN is required"); return; }
   fn(who);
-  DB=loadDB(); DB.approvals=DB.approvals||[]; DB.approvals.push({ action, label, by:who.name, at:nowHM(), ts:Date.now() }); saveDB(DB);
+  freshDB(); DB.approvals=DB.approvals||[]; DB.approvals.push({ action, label, by:who.name, at:nowHM(), ts:Date.now() }); saveDB(DB);
   logActivity("admin", action+" approved — "+(label||"")+" (by "+who.name+")");
   render();
 }
@@ -1279,13 +1413,13 @@ function dayExpenseTotal(day){ return dayExpenses(day).reduce((s,e)=>s+(+e.amoun
 /* @office @money @audit — append-only overhead entry for today; refuses a non-positive amount and answers false; also writes the activity log */
 function addExpense(amount, category, vendor, note){
   amount=+amount; if(!(amount>0)) return false;
-  DB=loadDB(); DB.expenses=DB.expenses||[];
+  freshDB(); DB.expenses=DB.expenses||[];
   DB.expenses.push({ id:"E"+Date.now(), ts:Date.now(), day:todayStr(), category:category||"other", vendor:(vendor||"").trim(), note:(note||"").trim(), amount:+amount.toFixed(2), emp:(typeof actingStaff==="function"?actingStaff():"") });
   logActivity("money", "expense · "+(category||"other")+((vendor||"").trim()?" · "+vendor.trim():""), null, amount);
   saveDB(DB); return true;
 }
 /* @office @money @audit — marks an expense void and logs it, never deletes the row; a second void does nothing */
-function voidExpense(id){ DB=loadDB(); const e=(DB.expenses||[]).find(x=>x.id===id); if(e && !e.void){ e.void=true; logActivity("money", "voided expense · "+(e.category||"other"), null, e.amount); saveDB(DB); } }
+function voidExpense(id){ freshDB(); const e=(DB.expenses||[]).find(x=>x.id===id); if(e && !e.void){ e.void=true; logActivity("money", "voided expense · "+(e.category||"other"), null, e.amount); saveDB(DB); } }
 /* THE DAY'S MONEY — counted by the day it was taken, whichever day the order was made: a cleaner's Monday order is paid on Thursday, and it is
    Thursday's drawer the cash is in. A payment from before payments had a time of their own counts on its order's day, as it always did. */
 /* @money @report @ar — every payment and refund of one day, on orders of any day and on house accounts, one store's or all: { by kind, back, accounts } */
@@ -1297,13 +1431,13 @@ function dayMoney(day, store){
 }
 /* @money @report @tax @ar — one day's sales, one store's or all, by the owner's rule for when a sale counts (saleEvents). Tips, round-ups and gift cards sold always go by the money. Money goes by where it was taken (dayMoney), a sale by the store whose order it is */
 function daySales(day, store){
-  const [from,to]=dayEnds(day), on=ts=>ts>=from && ts<to, paid=accountPaid(), o={ net:0, tax:0, tip:0, up:0, gift:0, old:0, disc:0, items:0, orders:0, cost:0, byCat:{}, byItem:{}, byHour:{}, stores:{}, staff:{}, rows:[] };
+  const [from,to]=dayEnds(day), on=ts=>ts>=from && ts<to, paid=accountPaid(), o={ net:0, tax:0, tip:0, up:0, gift:0, over:0, old:0, disc:0, items:0, orders:0, cost:0, byCat:{}, byItem:{}, byHour:{}, stores:{}, staff:{}, rows:[] };
   const who=n=>o.staff[n]=o.staff[n]||{svc:0,tips:0};
   (DB.records||[]).forEach(r=>{ if(store && r.storeId!==store) return; const ac=paid[r.id];
     if(!on(r.ts) && !(r.sold||[]).some(e=>on(e.ts)) && !(r.tenders||[]).some(t=>on(t.ts||r.ts)) && !(ac||[]).some(x=>on(x.ts))) return;
     const money=moneyIn(r, ac), came=money.filter(e=>on(e.ts)), ev=saleEvents(r, money), now=ev.filter(e=>on(e.ts)); if(!came.length && !now.length) return;
-    const was=ev.filter(e=>e.ts<from), f0=was.length?was[was.length-1].f:0, f1=now.length?now[now.length-1].f:f0, first=f1>0 && !was.some(e=>e.f>0), part={net:0,tax:0,tip:0,up:0,gift:0};
-    came.forEach(e=>["tip","up","gift"].forEach(k=>{ part[k]+=e.part[k]||0; }));
+    const was=ev.filter(e=>e.ts<from), f0=was.length?was[was.length-1].f:0, f1=now.length?now[now.length-1].f:f0, first=f1>0 && !was.some(e=>e.f>0), part={net:0,tax:0,tip:0,up:0,gift:0,over:0};
+    came.forEach(e=>["tip","up","gift","over"].forEach(k=>{ part[k]+=e.part[k]||0; }));
     now.forEach(e=>{ part.net+=e.net; part.tax+=e.tax; const h=new Date(e.ts).getHours(); o.byHour[h]=(o.byHour[h]||0)+e.net/100; });
     Object.keys(part).forEach(k=>{ o[k]+=part[k]; }); if(part.tip && r.tipTo) who(r.tipTo).tips+=part.tip/100; o.rows.push({ r, part, came });
     if(!now.length) return; const s=o.stores[r.storeId||"—"]=o.stores[r.storeId||"—"]||{net:0,orders:0}; s.net+=part.net/100; if(first){ o.orders++; s.orders++; }
@@ -1312,24 +1446,24 @@ function daySales(day, store){
       const it=(FLOW.catalog||[]).find(i=>i.id===l.catId), cost=((it&&+it.cost)||0)*l.qty*q, cat=l.category||"other", b=o.byItem[l.name]=o.byItem[l.name]||{qty:0,rev:0,cost:0};
       o.items+=n; o.cost+=cost; o.byCat[cat]=(o.byCat[cat]||0)+rev; b.qty+=n; b.rev+=rev; b.cost+=cost; if(sub>0) o.disc+=recordDiscount(r)*rev/sub; if(l.performer) who(l.performer).svc+=rev; }); });
   (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !on(p.ts) || (store && p.store!==store)) return; const n=p.of?(p.old||0):cents(p.amount); if(n){ o.old+=n; o.rows.push({ c, p, old:n }); } }));
-  ["net","tax","tip","up","gift","old"].forEach(k=>{ o[k]/=100; }); return o;
+  ["net","tax","tip","up","gift","over","old"].forEach(k=>{ o[k]/=100; }); return o;
 }
 /* @clock @report — the first moment of a day and of the next one, in the shop's own time */
 function dayEnds(day){ return [new Date(day+"T00:00:00").getTime(), new Date(shiftDay(day,1)+"T00:00:00").getTime()]; }
 /* @ar @money — what house-account payments put toward each order, { order id: [payments] }, for one customer or all; a payment taken back is left out */
-function accountPaid(one){ const by={}; (one===undefined?(DB.customers||[]):one?[one]:[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(!p.void) (p.of||[]).forEach(x=>{ (by[x.id]=by[x.id]||[]).push({ ts:p.ts, store:p.store, type:p.type, cents:x.cents, part:x.part, f:x.f, account:true }); }); })); return by; }
+function accountPaid(one){ const by={}; (one===undefined?(DB.customers||[]):one?[one]:[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(!p.void) (p.of||[]).forEach(x=>{ (by[x.id]=by[x.id]||[]).push({ ts:p.ts, store:p.store, type:p.type, cents:x.cents, part:x.part, f:x.f, was:x.before, account:true }); }); })); return by; }
 /* @ar @money @tax — shares a payment out over what the customer owes, oldest first: { of: [{order id, cents, part, f}], old: cents on a balance no order explains, such as one brought over from another system } */
 function shareOut(c, p){ const paid=accountPaid(c); let left=cents(p.amount);
   const open=(DB.records||[]).filter(r=>(r.tenders||[]).some(t=>t.type==="account") && customerOf(r.customer)===c).map(r=>{ const ch=r.tenders.filter(t=>t.type==="account"); return { r, ts:ch[0].ts||r.ts||0, owed:ch.reduce((s,t)=>s+cents(t.amount),0)-(paid[r.id]||[]).reduce((s,x)=>s+x.cents,0) }; }).filter(x=>x.owed>0).sort((a,b)=>a.ts-b.ts);
   let old=Math.min(left, Math.max(0, cents(c.balance)-open.reduce((s,x)=>s+x.owed,0))); left-=old; const of=[];
-  open.forEach(x=>{ const n=Math.min(left, x.owed); if(n<=0) return; left-=n; const e={ ts:p.ts, cents:n }, all=moneyIn(x.r, (paid[x.r.id]||[]).concat(e)), got=all.filter(y=>y.ts===p.ts && !y.t && y.cents===n).pop(); of.push({ id:x.r.id, cents:n, part:got.part, f:got.f }); });
+  open.forEach(x=>{ const n=Math.min(left, x.owed); if(n<=0) return; left-=n; const e={ ts:p.ts, cents:n }, all=moneyIn(x.r, (paid[x.r.id]||[]).concat(e)), got=all.filter(y=>y.ts===p.ts && !y.t && y.cents===n).pop(); of.push({ id:x.r.id, cents:n, part:got.part, f:got.f, before:got.before }); });
   return { of, old:old+left }; }
 /* HOUSE ACCOUNT PAYMENTS are kept on the customer, next to the balance they pay down, so the two travel together to every device and can never disagree. */
 /* @ar @settings — the ways a customer can pay their account: what the shop takes, and a check */
 function accountPayKinds(){ const t=(FLOW.endpoints.payment.tenders||[]).filter(x=>x==="cash"||x==="card"); return (t.length?t:["cash"]).concat("check"); }
 /* @ar @money @card @audit — takes a payment on a house account: lowers the balance and keeps the payment. Answers why not, or null when it is done */
 function payAccount(key, amount, type){
-  DB=loadDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), n=cents(amount); if(!c) return "That customer is no longer on file";
+  freshDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), n=cents(amount); if(!c) return "That customer is no longer on file";
   if(n<=0) return "Enter the amount they paid"; if(n>cents(c.balance)) return (c.name||c.phone)+" only owes "+money(c.balance);
   const p={ id:"P"+Date.now()+Math.random().toString(36).slice(2,6), ts:Date.now(), amount:n/100, type, by:actingStaff(), station:(boundStation()||{}).label||"" }, s=homeStore(); if(s) p.store=s;
   if(type==="card"){ const res=payAdapter().charge(n, p.id); if(!res||res.status!=="approved") return "Card "+((res&&res.message)||"declined"); if(res.ref) p.ref=res.ref; }
@@ -1338,7 +1472,7 @@ function payAccount(key, amount, type){
 }
 /* @ar @money @card @audit — takes back a payment entered by mistake: the balance returns, the payment stays on file marked void. Answers why not, or null */
 function voidAccountPay(key, id, who){
-  DB=loadDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), p=c&&(c.payments||[]).find(x=>x.id===id); if(!p||p.void) return "That payment is already taken back";
+  freshDB(); const c=(DB.customers||[]).find(x=>custKey(x)===key), p=c&&(c.payments||[]).find(x=>x.id===id); if(!p||p.void) return "That payment is already taken back";
   if(p.type==="card" && !refundCard(p.ref, cents(p.amount))) return "The card refund was declined";
   c.payments=c.payments.map(x=>x.id===id?{...x, void:Date.now(), voidBy:who?who.name:""}:x); c.balance=(cents(c.balance)+cents(p.amount))/100; saveDB(DB);
   logActivity("void", p.type+" payment "+money(p.amount)+" on account taken back · "+(c.name||c.phone), null, p.amount); return null;
@@ -1347,7 +1481,7 @@ function voidAccountPay(key, id, who){
 function drawerCounts(day, store){ return (DB.drawerCounts||[]).filter(d=>d.day===day && (d.store||"")===(store||"")); }
 /* @report @money @audit — keeps a drawer count beside what should have been there at that moment; a recount is added, never written over the first */
 function saveDrawerCount(day, store, start, taken, counted){
-  counted=cents(counted)/100; DB=loadDB(); const should=cents(start)+cents(taken), off=cents(counted)-should;
+  counted=cents(counted)/100; freshDB(); const should=cents(start)+cents(taken), off=cents(counted)-should;
   DB.drawerCounts=(DB.drawerCounts||[]).concat({ id:"D"+Date.now(), ts:Date.now(), day, store:store||"", start:cents(start)/100, expected:should/100, counted, by:actingStaff(), station:(boundStation()||{}).label||"" }); saveDB(DB);
   logActivity("money", "drawer counted "+money(counted)+", "+overShort(off), null, counted);
 }
@@ -1404,6 +1538,7 @@ function renderReport(app, station){
     else if(FACTS.on){ say(FACTS.ready?"To share settings with your other computers, set a PIN here first. Until then they stay on this computer.":"This computer is not connected to your hub, so a change stays on this computer. Once it is connected, the shop's shared settings take over.", "setNote"); if(FACTS.ready) renderFactsTeam(grid); }
     const save=document.createElement("button"); save.className="primary"; save.textContent="Save settings"; save.style.marginTop="8px";
     save.onclick=async()=>{ const presets=tips.value.split(",").map(x=>+x.trim()).filter(x=>x>0);
+      if(+rate.value>25){ flash("A sales tax rate over 25 percent is not taken. For 8.25% type 8.25"); return; }
       const form={ bizName:(biz.value||"").trim()||FLOW.branding.name,
                      brandColor:color.value, logo:logoData,
                      tax:{ rate:Math.max(0,(+rate.value||0)/100), included:!!incl.checked },
@@ -1432,6 +1567,8 @@ function renderReport(app, station){
     }
   }
   const L=(lab,val,bold)=>"<div class='line'>"+(bold?"<b>":"<span>")+lab+(bold?"</b>":"</span>")+"<span class='spacer'></span>"+(bold?"<b>":"<span>")+val+(bold?"</b>":"</span>")+"</div>";
+  moneyOffCard(app, true);
+  if(DB.movedOut && dayEnds(day)[0]<DB.movedOut.before){ const m=document.createElement("div"); m.className="card"; m.textContent="Orders this old were moved to a file on "+dayOf(DB.movedOut.at)+". The figures below leave them out; the file"+(SYNC.on?", and your hub,":"")+" has them."; app.appendChild(m); }
   // ---- daily sales summary: sales and tax by the owner's rule for when a sale counts, money by the day it came in ----
   const onCash=saleRule(dayEnds(day)[1]-1)==="cash", scope=storesOn()&&reportStore, cash=dayMoney(day, scope), byTender=cash.by, sales=daySales(day, scope), { net, tax, disc, items, orders, byCat, byItem, byHour }=sales, tips=sales.tip, cogs=sales.cost, roundUp=sales.up;
   const refunds=cash.back;   // what really went back that day, whole order or part
@@ -1458,7 +1595,7 @@ function renderReport(app, station){
   sum.innerHTML="<div class='row'><b>Sales summary</b></div>"
     + L("Orders", String(orders)) + L("Items sold", String(items))
     + L("Net sales", money(net)) + (disc>0.004?L("Discounts","−"+money(disc)):"") + L("Sales tax", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
-    + (sales.gift?L("Gift cards sold", money(sales.gift)):"") + (onCash&&sales.old?L("Older balances paid", money(sales.old)):"")
+    + (sales.gift?L("Gift cards sold", money(sales.gift)):"") + (onCash&&sales.old?L("Older balances paid", money(sales.old)):"") + (Math.abs(sales.over)>0.004?L("Paid too much, not a sale", money(sales.over)):"")
     + L("Total collected", money(collected), true) + (cash.accounts?L("Of that, paid on house accounts", money(cash.accounts)):"") + (byTender.gift?L("Paid with gift cards", money(byTender.gift)):"") + (byTender.loyalty?L("Paid with points", money(byTender.loyalty)):"") + (onAccount?L("On account (A/R)", money(onAccount)):"")
     + (waiting.length?L("Paid, not picked up yet", waiting.length+" · "+money(waiting.reduce((s,r)=>{ const p=saleParts(r).p; return s+p.net+p.tax; },0)/100)):"")
     + "<div class='muted' style='margin-top:4px;font-size:13px'>"+(onCash ? "Cash basis: a sale and its tax count on the day they are paid."+(onAccount?" What went on account counts when the account is paid.":"")+(sales.old?" Older balances were not rung up here, so the tax in them is not known.":"")
@@ -1623,7 +1760,7 @@ function renderReport(app, station){
       amt.placeholder=(+c.balance).toFixed(2); amt.step="0.01"; amt.style.width="90px";
       const how=document.createElement("select"); how.className="arkind"; how.style.marginRight="6px"; accountPayKinds().forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; how.appendChild(o); });
       const pb=document.createElement("button"); pb.textContent="Record payment"; pb.style.padding="4px 10px"; const key=custKey(c), all=c.balance;   // left empty, they paid the lot
-      pb.onclick=()=>{ const why=payAccount(key, amt.value===""?all:amt.value, how.value); if(why){ flash(why); return; } render(); };
+      pb.onclick=()=>{ if(tillTapped()) return; const why=payAccount(key, amt.value===""?all:amt.value, how.value); if(why){ flash(why); return; } TILL.at=performance.now(); render(); };   // a second tap finds the box empty, which means "the lot"
       row.appendChild(amt); row.appendChild(how); row.appendChild(pb); hc.appendChild(row); });
     const paid=[]; (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(dayOf(p.ts)===day) paid.push({c, p}); })); paid.sort((a,b)=>a.p.ts-b.p.ts);
     if(paid.length){ const t=document.createElement("div"); t.className="muted"; t.style.marginTop="8px"; t.textContent="Payments "+(isToday?"today":"on "+day); hc.appendChild(t); }
@@ -1736,6 +1873,8 @@ function renderReport(app, station){
     +"<div class='muted' style='margin:2px 0 10px'>Your data lives only in this file (plus your optional hub). Back it up regularly — it's plain, portable, and yours.</div>";
   const mkBtn=(label,fn,cls)=>{ const b=document.createElement("button"); if(cls) b.className=cls; b.textContent=label; b.style.margin="0 8px 8px 0"; b.onclick=fn; return b; };
   bk.appendChild(mkBtn("⬇ Backup (JSON)", ()=>downloadFile(slug()+"-backup-"+todayStr()+".json", backupJSON(), "application/json"), "primary"));
+  const old=oldOrders(180).length; if(old) bk.appendChild(mkBtn("⬇ Move old orders to a file ("+old+")", ()=>{ downloadFile(slug()+"-backup-"+todayStr()+".json", backupJSON(), "application/json");
+    if(!confirm("A file with everything was just saved. Check that it is there, and keep it safe.\n\nTake "+old+" finished orders that nobody has touched for 180 days off this computer? They stay in the file"+(SYNC.on?" and on your hub":"")+".")) return; const n=moveOut(180); flash(n+" old orders moved"); render(); }));
   bk.appendChild(mkBtn("⬇ Customers (CSV)", ()=>downloadFile(slug()+"-customers.csv", customersCSV(), "text/csv")));
   bk.appendChild(mkBtn("⬇ Catalog (CSV)", ()=>downloadFile(slug()+"-catalog.csv", catalogCSV(), "text/csv")));
   bk.appendChild(mkBtn("⬇ Sales "+day+" (CSV)", ()=>downloadFile(slug()+"-sales-"+day+".csv", salesCSV(day), "text/csv")));
@@ -1794,9 +1933,9 @@ function incidentTypes(){ return (FLOW.safety && FLOW.safety.types) || INCIDENT_
 /* @employee @report — safety incidents nobody has acknowledged; nothing calls it, the office screen filters its own list */
 function openIncidents(){ return (DB.incidents||[]).filter(i=>!i.ack); }
 /* @employee @report — the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept */
-function ackIncident(id){ DB=loadDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i) i.ack=true; saveDB(DB); render(); }
+function ackIncident(id){ freshDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i) i.ack=true; saveDB(DB); render(); }
 /* @employee @sms @report — saves a safety report or panic alert, then texts the configured manager phone if a sender is connected; the screen is told whether it really went, and a failed text never blocks the record */
-function fileIncident(staff, type, note, urgent){ DB=loadDB(); DB.incidents=DB.incidents||[];
+function fileIncident(staff, type, note, urgent){ freshDB(); DB.incidents=DB.incidents||[];
   const rec={ id:"I"+Date.now(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
   DB.incidents.push(rec);
   const phone=FLOW.safety && FLOW.safety.alertPhone;   // alert a manager if configured — never blocks the record
@@ -2207,7 +2346,7 @@ let bookForm = { name:"", service:"", time:"", staff:"" };
 function providerNames(){ return (FLOW.performers) || (FLOW.staff||[]).map(s=>s.name); }
 /* @booking @order @intake — turns a booking into a one-line order at list price on its normal path and marks the booking with its order number */
 function checkInBooking(bk){
-  DB=loadDB(); const number=nextNumber();
+  freshDB(); const number=nextNumber();
   const item=FLOW.catalog.find(i=>i.id===bk.service);
   const line={ id:"L"+number, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
   const rec={ id:orderId(number), number, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
@@ -2232,7 +2371,7 @@ function renderBooking(app, station){
   const provs=providerNames();
   if(provs.length){ const st=document.createElement("select"); st.id="bkStaff"; st.innerHTML="<option value=''>— anyone —</option>"+provs.map(n=>"<option"+(bookForm.staff===n?" selected":"")+">"+n+"</option>").join(""); st.onchange=e=>bookForm.staff=e.target.value; f.appendChild(mk("With", st)); }
   const add=document.createElement("button"); add.className="primary"; add.textContent="Book it"; add.style.marginTop="8px";
-  add.onclick=()=>{ if(!bookForm.service||!bookForm.time){ flash("Pick a service and a time"); return; } DB=loadDB(); DB.bookings.push({ id:"B"+Date.now(), name:bookForm.name, service:bookForm.service, time:bookForm.time, staff:bookForm.staff, status:"BOOKED" }); bookForm={ name:"", service:"", time:"", staff:"" }; saveDB(DB); render(); };
+  add.onclick=()=>{ if(!bookForm.service||!bookForm.time){ flash("Pick a service and a time"); return; } freshDB(); DB.bookings.push({ id:"B"+Date.now(), name:bookForm.name, service:bookForm.service, time:bookForm.time, staff:bookForm.staff, status:"BOOKED" }); bookForm={ name:"", service:"", time:"", staff:"" }; saveDB(DB); render(); };
   f.appendChild(add); app.appendChild(f);
   // today's schedule (sorted by time)
   const list=(DB.bookings||[]).slice().sort((a,b)=>(a.time||"").localeCompare(b.time||""));
@@ -2242,7 +2381,7 @@ function renderBooking(app, station){
     const done=bk.status==="CHECKEDIN";
     row.innerHTML="<span><b>"+(bk.time||"—")+"</b> · "+(bk.name||"Guest")+" — "+item.name+(bk.staff?" <span class='pill'>"+bk.staff+"</span>":"")+(done?" <span class='pill clock good'>checked in #"+bk.orderNo+"</span>":"")+"</span><span class='spacer'></span>";
     if(!done){ const ci=document.createElement("button"); ci.className="good"; ci.textContent="Check in"; ci.style.padding="4px 10px"; ci.onclick=()=>checkInBooking(bk); row.appendChild(ci); }
-    else { const cx=document.createElement("button"); cx.textContent="Remove"; cx.style.padding="4px 10px"; cx.onclick=()=>{ DB=loadDB(); DB.bookings=DB.bookings.filter(x=>x.id!==bk.id); saveDB(DB); render(); }; row.appendChild(cx); }
+    else { const cx=document.createElement("button"); cx.textContent="Remove"; cx.style.padding="4px 10px"; cx.onclick=()=>{ freshDB(); DB.bookings=DB.bookings.filter(x=>x.id!==bk.id); saveDB(DB); render(); }; row.appendChild(cx); }
     sc.appendChild(row); });
   app.appendChild(sc);
 }
@@ -2266,7 +2405,7 @@ function bumpRecord(r){ r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.
    station; FLOW.route.days seeds the day chips. Inert without a route station. */
 /* @route @screen @driver — driver's manifest: schedule stops, filter by day, mark picked up or delivered; ready orders match a stop by phone, else name */
 function renderRoute(app, station){
-  DB=loadDB(); DB.stops=DB.stops||[];
+  freshDB(); DB.stops=DB.stops||[];
   app.innerHTML="<h2>"+station.label+"</h2>";
   const days=(FLOW.route&&FLOW.route.days)||[];
   // schedule a stop
@@ -2279,7 +2418,7 @@ function renderRoute(app, station){
   else { const di=document.createElement("input"); di.placeholder="day"; di.value=stopForm.day; di.oninput=e=>stopForm.day=e.target.value; f.appendChild(di); }
   const ks=document.createElement("select"); ["both","pickup","delivery"].forEach(k=>{ const o=document.createElement("option"); o.value=k; o.textContent=k; if(stopForm.kind===k)o.selected=true; ks.appendChild(o); }); ks.onchange=e=>stopForm.kind=e.target.value; f.appendChild(ks);
   const add=document.createElement("button"); add.className="primary"; add.textContent="Add stop"; add.style.marginLeft="8px";
-  add.onclick=()=>{ if(!stopForm.phone&&!stopForm.name){ flash("Add a customer"); return; } DB=loadDB(); DB.stops=DB.stops||[];
+  add.onclick=()=>{ if(!stopForm.phone&&!stopForm.name){ flash("Add a customer"); return; } freshDB(); DB.stops=DB.stops||[];
     const typed=(stopForm.name||"").trim(), at=atPhone(stopForm.phone, typed), others=at.all.map(x=>x.name).join(", ");
     if(!at.hit && at.all.length){ if(!typed){ flash("That number is shared by "+others+" — type the name"); return; }
       if(!confirm("That number is on file for "+others+". Add "+typed+" as someone new?\n\nCancel goes back, to use a name on file.")) return; } DB.stops.push({ id:"S"+Date.now(), custId:at.hit?custKey(at.hit):custKey({ phone:(stopForm.phone||"").trim(), name:typed||(stopForm.phone||"").trim() }), phone:(stopForm.phone||"").trim(), name:((stopForm.name||"").trim()||(stopForm.phone||"").trim()), address:(stopForm.address||"").trim(), day:stopForm.day, kind:stopForm.kind, status:"OPEN" }); stopForm={ phone:"",name:"",address:"",day:stopForm.day,kind:"both" }; saveDB(DB); render(); };
@@ -2300,12 +2439,12 @@ function renderRoute(app, station){
     if(s.kind!=="delivery" && !s.pickedUp){ const pu=document.createElement("button"); pu.className="good"; pu.textContent="✓ Picked up"; pu.onclick=()=>routePickup(s); c.appendChild(pu); }
     if(s.pickedUp){ const b=document.createElement("span"); b.className="pill clock good"; b.style.marginRight="8px"; b.textContent="picked up → #"+s.pickupOrder; c.appendChild(b); }
     if(s.kind!=="pickup"){ const dv=document.createElement("button"); dv.className="primary"; dv.style.marginLeft="8px"; dv.textContent=s.delivered?"delivered ✓":("Delivered ("+ready.length+")"); dv.disabled=s.delivered||!ready.length; dv.onclick=()=>routeDeliver(s, ready.map(r=>r.id)); c.appendChild(dv); }
-    const rm=document.createElement("button"); rm.textContent="✕"; rm.title="Remove stop"; rm.style.cssText="margin-left:8px;padding:4px 10px"; rm.onclick=()=>{ DB=loadDB(); DB.stops=(DB.stops||[]).filter(x=>x.id!==s.id); saveDB(DB); render(); }; c.appendChild(rm);
+    const rm=document.createElement("button"); rm.textContent="✕"; rm.title="Remove stop"; rm.style.cssText="margin-left:8px;padding:4px 10px"; rm.onclick=()=>{ freshDB(); DB.stops=(DB.stops||[]).filter(x=>x.id!==s.id); saveDB(DB); render(); }; c.appendChild(rm);
     app.appendChild(c); });
 }
 /* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
-  DB=loadDB(); const number=nextNumber();
+  freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
   const on=customerOf(rec.customer); if(on || s.phone) rec.customer=keepCustomer(on ? {...on, id:custKey(on)} : rec.customer, storesOn()&&rec.storeId).ref;
@@ -2315,7 +2454,7 @@ function routePickup(s){
 }
 /* @route @delivery @order — marks the ready orders and the stop delivered; a paid order is finished, and one with money still owed stays open at the counter until it is paid */
 function routeDeliver(s, ids){
-  DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(!r || r.deliveredAt || (r.status!=="READY" && r.status!=="PAID")) return;
+  freshDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(!r || r.deliveredAt || (r.status!=="READY" && r.status!=="PAID")) return;
     keepSale(r); r.deliveredAt=nowHM(); noteSale(r); const owed=recordBalance(r); if(r.status==="PAID") r.status="CLOSED"; else settleOrder(r); noteSale(r);
     logActivity("order", "delivered"+(owed>0.0001?", "+money(owed)+" still to pay":""), r.number); });
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.delivered=true; } saveDB(DB); render();
@@ -2333,8 +2472,8 @@ function renderKDS(app, station){
     // held courses waiting to be fired
     if(coursingOn()){ const held=r.lines.filter(l=>!courseReleased(r,l));
       if(held.length){ const h=document.createElement("div"); h.className="muted"; h.style.marginTop="4px"; h.textContent="held: "+held.map(l=>l.qty+"× "+l.name).join(", ")+" ("+courseLabel(fc+1)+")"; c.appendChild(h); } }
-    const bump=document.createElement("button"); bump.className="primary"; bump.textContent="Bump ✓"; bump.style.marginTop="10px"; bump.onclick=()=>{ bumpRecord(r); saveDB(DB); render(); }; c.appendChild(bump);
-    if(heldCourses(r)){ const fire=document.createElement("button"); fire.textContent="🔥 Fire "+courseLabel((r.firedCourse||1)+1); fire.style.margin="10px 0 0 8px"; fire.onclick=()=>fireNextCourse(r); c.appendChild(fire); }
+    const bump=document.createElement("button"); bump.className="primary"; bump.textContent="Bump ✓"; bump.style.marginTop="10px"; const course=r.firedCourse||1; bump.onclick=()=>{ if((r.firedCourse||1)!==course){ render(); return; } bumpRecord(r); saveDB(DB); render(); }; c.appendChild(bump);
+    if(heldCourses(r)){ const fire=document.createElement("button"); fire.textContent="🔥 Fire "+courseLabel((r.firedCourse||1)+1); fire.style.margin="10px 0 0 8px"; const fired=r.firedCourse||1; fire.onclick=()=>{ if((r.firedCourse||1)===fired) fireNextCourse(r); else render(); }; c.appendChild(fire); }
     app.appendChild(c); });
 }
 
@@ -2360,7 +2499,7 @@ function floorStateById(id){ return floorStates().find(s=>s.id===id) || floorSta
 function tableRec(t){ const r=(DB.tables||{})[t.id]; return { state:(r&&r.state)||floorStates()[0].id, since:(r&&r.since)||null, seatedTs:(r&&r.seatedTs)||null }; }
 // state change also drives turn-time analytics: a "turn" runs from leaving Empty until returning to Empty
 /* @floor @report — saves a table's state; leaving empty starts a turn and returning to empty logs it for turn-time stats */
-function setTableState(id, state){ DB=loadDB(); DB.tables=DB.tables||{}; DB.turns=DB.turns||[];
+function setTableState(id, state){ freshDB(); DB.tables=DB.tables||{}; DB.turns=DB.turns||[];
   const emptyId=floorStates()[0].id; const now=Date.now(); const prev=DB.tables[id]||{}; let seatedTs=prev.seatedTs||null;
   const wasEmpty=!prev.state || prev.state===emptyId;
   if(wasEmpty && state!==emptyId) seatedTs=now;                               // a table just got seated — turn begins
@@ -2457,12 +2596,12 @@ function timeoffReq(id, day){ return (DB.timeoff||[]).find(t=>t.staffId===id && 
 /* @schedule @employee — requests waiting for a manager, shown as a queue under the schedule grid */
 function pendingTimeoff(){ return (DB.timeoff||[]).filter(t=>t.status==="pending"); }
 /* @schedule @employee — files a pending day-off request; a second one for the same day is ignored */
-function requestTimeoff(id, name, day, reason){ DB=loadDB(); DB.timeoff=DB.timeoff||[];
+function requestTimeoff(id, name, day, reason){ freshDB(); DB.timeoff=DB.timeoff||[];
   if(DB.timeoff.some(t=>t.staffId===id && t.day===day && t.status!=="denied")){ render(); return; }   // one open request per day
   DB.timeoff.push({ id:"T"+Date.now()+day, staffId:id, name, day, reason:reason||"", status:"pending", ts:Date.now() }); saveDB(DB); render();
 }
 /* @schedule @permission @employee — a manager's decision; approving deletes that day's shift and un-publishes the week, denying also cancels an approved day */
-function setTimeoff(reqId, status){ DB=loadDB(); const t=(DB.timeoff||[]).find(x=>x.id===reqId); if(!t) return;
+function setTimeoff(reqId, status){ freshDB(); const t=(DB.timeoff||[]).find(x=>x.id===reqId); if(!t) return;
   t.status=status;
   if(status==="approved"){ DB.shifts=(DB.shifts||[]).filter(s=>!(s.staffId===t.staffId && s.day===t.day));   // can't be both off and scheduled
     DB.schedule=DB.schedule||{}; delete DB.schedule.published; delete DB.schedule.notified; }
@@ -2472,11 +2611,11 @@ function setTimeoff(reqId, status){ DB=loadDB(); const t=(DB.timeoff||[]).find(x
 /* @schedule — shifts put up for coverage, listed in the worker portal for others to claim */
 function offeredShifts(){ return (DB.shifts||[]).filter(s=>s.offered); }
 /* @schedule — puts a shift up for coverage; it stays with its owner until someone takes it */
-function offerShift(shiftId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) s.offered=true; saveDB(DB); render(); }
+function offerShift(shiftId){ freshDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) s.offered=true; saveDB(DB); render(); }
 /* @schedule — takes a shift back off the coverage list; its owner never changed */
-function cancelOffer(shiftId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) delete s.offered; saveDB(DB); render(); }
+function cancelOffer(shiftId){ freshDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(s) delete s.offered; saveDB(DB); render(); }
 /* @schedule @employee — moves a shift to another person; refuses if they are approved off or already working that day, and un-publishes the week */
-function coverShift(shiftId, toId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(!s) return;
+function coverShift(shiftId, toId){ freshDB(); const s=(DB.shifts||[]).find(x=>x.id===shiftId); if(!s) return;
   if((DB.timeoff||[]).some(t=>t.staffId===toId && t.day===s.day && t.status==="approved")){ flash("They're approved off that day"); render(); return; }
   if((DB.shifts||[]).some(x=>x.staffId===toId && x.day===s.day)){ flash("They're already scheduled that day"); render(); return; }
   s.staffId=toId; delete s.offered;
@@ -2485,7 +2624,7 @@ function coverShift(shiftId, toId){ DB=loadDB(); const s=(DB.shifts||[]).find(x=
 }
 /* @schedule — replaces a person's shift for a day, or clears it with no times; refuses on an approved day off, and any edit un-publishes the week */
 function setShift(id, day, start, end){
-  DB=loadDB();
+  freshDB();
   if(start && end && (DB.timeoff||[]).some(t=>t.staffId===id && t.day===day && t.status==="approved")){
     flash(((FLOW.staff||[]).find(s=>s.id===id)||{}).name+" is approved off "+SCHED_DAYS[day]+" — clear the day off first"); render(); return; }
   DB.shifts=(DB.shifts||[]).filter(s=>!(s.staffId===id && s.day===day));
@@ -2495,12 +2634,12 @@ function setShift(id, day, start, end){
 }
 /* @schedule @sms — stamps the week as posted and texts each scheduled worker their shifts when a sender is connected; only names whose text really went are kept */
 function publishSchedule(){
-  DB=loadDB(); DB.schedule=DB.schedule||{}; DB.schedule.published=Date.now(); DB.schedule.notified=[];
+  freshDB(); DB.schedule=DB.schedule||{}; DB.schedule.published=Date.now(); DB.schedule.notified=[];
   const at=DB.schedule.published, notes=DB.schedule.texts={};
   if(FLOW.endpoints && FLOW.endpoints.notify){ (FLOW.staff||[]).forEach(w=>{ const sh=staffShifts(w.id); if(sh.length){
     const body="Hi "+w.name+", your shifts are posted — "+sh.sort((a,b)=>a.day-b.day).map(s=>SCHED_DAYS[s.day]+" "+s.start+"–"+s.end).join(", ")+".";
     if(hubTexts()){ if(!w.phone){ notes[w.name]="no phone number"; return; } notes[w.name]="sending";
-      const said=j=>{ DB=loadDB(); if(!DB.schedule||DB.schedule.published!==at) return; DB.schedule.texts[w.name]=/^(sent|delivered)$/.test(j.status)?"texted":j.status==="held"?"gets it after 8 in the morning":"not texted"+(j.why?" ("+j.why+")":""); saveDB(DB); if(!typingNow()) render(); };
+      const said=j=>{ freshDB(); if(!DB.schedule||DB.schedule.published!==at) return; DB.schedule.texts[w.name]=/^(sent|delivered)$/.test(j.status)?"texted":j.status==="held"?"gets it after 8 in the morning":"not texted"+(j.why?" ("+j.why+")":""); saveDB(DB); if(!typingNow()) render(); };
       textsAsk("/v2/text",{ key:"shifts:"+at+":"+w.id, kind:"schedule", to:w.phone, body:body }).then(said, ()=>said({ why:"the hub could not be reached" })); return; }
     const res=notifyAdapter().send(w.phone||"", body); if(res && res.status==="sent") DB.schedule.notified.push(w.name); } }); }
   saveDB(DB); render();
@@ -2590,7 +2729,7 @@ function renderSchedule(app, station){
 /* @employee — shout-outs received by a person, newest first; the portal and the clock-in welcome show them */
 function kudosFor(id){ return (DB.kudos||[]).filter(k=>k.to===id).sort((a,b)=>(b.ts||0)-(a.ts||0)); }
 /* @employee — saves a thank-you note to a teammate; ignored without a recipient or a note */
-function giveKudos(fromName, toId, toName, note){ if(!toId||!note) return; DB=loadDB(); DB.kudos=DB.kudos||[];
+function giveKudos(fromName, toId, toName, note){ if(!toId||!note) return; freshDB(); DB.kudos=DB.kudos||[];
   DB.kudos.push({ id:"K"+Date.now(), from:fromName||"A teammate", to:toId, toName, note, ts:Date.now(), day:todayStr() }); saveDB(DB); render(); }
 
 /* WORKER PORTAL — the worker's own view: log in by PIN, see your week, hours, and pay, claim open shifts
@@ -2792,7 +2931,7 @@ let selCell = null;    // scheduling: the {staffId, day} cell being edited
 /* @customer @intake — puts a customer on the draft by phone, or opens the "who is it?" choice when the number is on file and the name does not settle it */
 function attachCustomer(phone, name){
   phone=(phone||"").trim(); name=(name||"").trim(); if(!phone) return;
-  DB=loadDB(); const at=atPhone(phone, name); draft.custPick=null; draft.look=null;
+  freshDB(); const at=atPhone(phone, name); draft.custPick=null; draft.look=null;
   if(at.hit) putCustomer(at.hit, unnamed(at.hit)&&name);
   else if(at.all.length) draft.custPick={ phone, name };
   else addCustomerAt(phone, name);
@@ -2811,17 +2950,17 @@ function renderCustomerPick(c){ const pick=draft.custPick, t=document.createElem
   const add=document.createElement("button"); add.className="primary"; add.textContent="Add as a new customer"; add.onclick=()=>{ if(!nm.value.trim()){ flash("Type their name"); return; } addCustomerAt(pick.phone, nm.value); render(); }; row.appendChild(add);
   const no=document.createElement("button"); no.textContent="Cancel"; no.style.marginLeft="8px"; no.onclick=()=>{ draft.custPick=null; render(); }; row.appendChild(no); c.appendChild(row); }
 /* loyalty + gift card settlement, applied once when a record is paid */
-/* @customer @credit @money — settles loyalty points and gift balance; does not guard against repeats, so callers run it once as the order turns paid */
+/* @customer @credit @money — what a sale gives its customer once it is paid: points, and the value of gift cards bought. Safe to repeat: every line has its own id. What was spent came off when it was pressed (addTender) */
 function onPaid(r){
   if(!r.customer) return;
   const loy=FLOW.endpoints.loyalty;
   const c=customerOf(r.customer); if(!c) return;
   c.points=c.points||0; c.gift=c.gift||0;
-  if(loy) c.points += Math.floor(recordTotal(r))*(loy.earnPerDollar||1);               // earn on the ticket
-  const gc=r.lines.filter(l=>l.category==="giftcard").reduce((s,l)=>s+l.price*l.qty,0); // gift cards bought credit balance
-  if(gc) c.gift += gc;
-  if(r.redeemPts) c.points = Math.max(0, c.points - r.redeemPts);                       // spend redeemed points
-  if(r.giftUsed)  c.gift   = Math.max(0, c.gift - r.giftUsed);                          // spend gift balance
+  const key=saleKey(r), old=(r.tenders||[]).filter(t=>!t.id && !t.refund);               // one from before payments had an id: what it spent comes off now
+  if(loy) custLine(c, key+":earn", "points", Math.floor(recordTotal(r))*(loy.earnPerDollar||1), r);                        // earn on the ticket, once, however many registers settle it
+  r.lines.filter(l=>l.category==="giftcard").forEach(l=>custLine(c, key+":"+l.id+":card", "gift", cents(l.price*l.qty), r));   // gift cards bought credit balance
+  if(r.redeemPts && old.some(t=>t.type==="loyalty")) custLine(c, key+":spent", "points", -Math.min(c.points, r.redeemPts), r);
+  if(r.giftUsed && old.some(t=>t.type==="gift")) custLine(c, key+":gift", "gift", -Math.min(cents(c.gift), cents(r.giftUsed)), r);
 }
 /* @customer @render @intake — look up or add a customer on the draft, with points, gift balance and one-tap usual order; hidden unless the flow keeps customers */
 function renderCustomerBar(app, station){
@@ -2942,14 +3081,14 @@ function renderIntake(app, station){
   // quotes / estimates: save the current draft to come back to, or load a saved one into the order
   if(FLOW.endpoints.quotes){
     const sq=document.createElement("button"); sq.textContent="Save as quote"; sq.style.margin="0 0 0 8px"; sq.disabled=!draft.lines.length||!!pending;
-    sq.onclick=()=>{ DB=loadDB(); DB.quoteSeq=(DB.quoteSeq||0)+1; DB.quotes.push({ id:"Q"+DB.quoteSeq, num:DB.quoteSeq, lines:draft.lines.map(l=>({...l})), customer:draft.customer||null, total:+draft.lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2), createdAt:nowHM() }); draft={lines:[]}; saveDB(DB); render(); }; app.appendChild(sq);
+    sq.onclick=()=>{ freshDB(); DB.quoteSeq=(DB.quoteSeq||0)+1; DB.quotes.push({ id:"Q"+DB.quoteSeq, num:DB.quoteSeq, lines:draft.lines.map(l=>({...l})), customer:draft.customer||null, total:+draft.lines.reduce((s,l)=>s+l.price*l.qty,0).toFixed(2), createdAt:nowHM() }); draft={lines:[]}; saveDB(DB); render(); }; app.appendChild(sq);
     const quotes=DB.quotes||[];
     if(quotes.length){ const qc=document.createElement("div"); qc.className="card"; qc.style.marginTop="12px"; qc.innerHTML="<div class='row'><b>Saved quotes</b></div>";
       quotes.forEach(q=>{ const row=document.createElement("div"); row.className="line";
         row.innerHTML="<span>Quote #"+q.num+" · "+q.lines.length+" item(s) · "+money(q.total)+(q.customer?" <small class='muted'>"+(q.customer.name||q.customer.phone)+"</small>":"")+"</span><span class='spacer'></span>";
         const load=document.createElement("button"); load.className="good"; load.textContent="Load"; load.style.padding="4px 10px";
-        load.onclick=()=>{ draft={ lines:q.lines.map(l=>({...l, stage:0})), customer:q.customer||undefined }; DB=loadDB(); DB.quotes=DB.quotes.filter(x=>x.id!==q.id); saveDB(DB); render(); }; row.appendChild(load);
-        const del=document.createElement("button"); del.textContent="×"; del.style.padding="4px 10px"; del.style.marginLeft="6px"; del.onclick=()=>{ DB=loadDB(); DB.quotes=DB.quotes.filter(x=>x.id!==q.id); saveDB(DB); render(); }; row.appendChild(del);
+        load.onclick=()=>{ draft={ lines:q.lines.map(l=>({...l, stage:0})), customer:q.customer||undefined }; freshDB(); DB.quotes=DB.quotes.filter(x=>x.id!==q.id); saveDB(DB); render(); }; row.appendChild(load);
+        const del=document.createElement("button"); del.textContent="×"; del.style.padding="4px 10px"; del.style.marginLeft="6px"; del.onclick=()=>{ freshDB(); DB.quotes=DB.quotes.filter(x=>x.id!==q.id); saveDB(DB); render(); }; row.appendChild(del);
         qc.appendChild(row); });
       app.appendChild(qc); }
   }
@@ -3043,7 +3182,7 @@ function priceItem(item){
 /* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
-  DB=loadDB(); const number=nextNumber();
+  freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
   if(draft.tableId){ rec.tableId = draft.tableId;   // ring the check to its table; nudge an empty table to "occupied"
@@ -3058,7 +3197,7 @@ function sendDraft(){
     const kept=keepCustomer(draft.customer, storesOn()&&rec.storeId), c=kept.c; rec.customer=kept.ref;   // and their home store, the first time
     c.lastItems = rec.lines.map(l=>({ catId:l.catId, name:l.name, price:l.price, qty:l.qty, category:l.category, path:(l.path||[]).slice(), performer:l.performer||null, modLabel:l.modLabel||"", flags:(l.flags||[]).slice() }));
   }
-  DB.records.push(rec); saveDB(DB);
+  DB.records.push(rec); if(!keepNew(rec)){ render(); return; }   // no room: the order stays on the screen, and the bar says why
   logActivity("order", "created — "+rec.lines.length+" item(s), "+money(recordTotal(rec))+(rec.customer?" · "+rec.customer.name:""), rec.number);
   if(paidDown>0) logActivity("money", draft.takeDeposit+" deposit "+money(paidDown), rec.number, paidDown);
   draft=null; render();
@@ -3070,11 +3209,11 @@ function sendDraft(){
 function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
-  DB=loadDB(); const number=nextNumber();
+  freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
-  DB.records.push(rec); saveDB(DB);
+  DB.records.push(rec); if(!keepNew(rec)){ render(); return; }
   logActivity("order", "quick-drop — "+n+" piece(s) taken in"+(rec.customer?" · "+rec.customer.name:""), rec.number);
   draft=null; render();
 }
@@ -3141,7 +3280,7 @@ function renderPipeline(app, station){
     if(station.reconcile){ const inN=pieceCount(mine), outN=pieceCount(mine.filter(l=>reconChecked(r,station,l))); const rc=document.createElement("div"); rc.className="muted"; rc.style.cssText="margin:6px 0"+(reconOk?"":";color:var(--bad)"); rc.textContent=outN+" of "+inN+" pieces counted out"+(reconOk?" ✓":" — count every piece to continue"); c.appendChild(rc); }
     const needAck = hasFlags && !r.acked;   // acknowledged once per record; persists + broadcasts
     if(needAck){ const a=document.createElement("button"); a.className="primary"; a.textContent="⚠ Acknowledge & continue"; a.style.marginTop="10px"; a.onclick=()=>{ r.acked=true; saveDB(DB); render(); }; c.appendChild(a); }
-    else { const b=document.createElement("button"); b.className="good"; b.textContent="Mark done here"; b.style.marginTop="10px"; b.disabled=!checksOk || (station.reconcile && !reconOk); b.onclick=()=>{ mine.forEach(l=>l.stage++); afterChange(r); render(); }; c.appendChild(b); }
+    else { const b=document.createElement("button"); b.className="good"; b.textContent="Mark done here"; b.style.marginTop="10px"; b.disabled=!checksOk || (station.reconcile && !reconOk); b.onclick=()=>{ mine.forEach(l=>{ if(l.path[l.stage]===station.id) l.stage++; }); afterChange(r); render(); }; c.appendChild(b); }   // one already moved on by another screen stays where it is
     app.appendChild(c); });
 }
 
@@ -3245,10 +3384,21 @@ function receiptPanel(r){
   return wrap;
 }
 /* ===================================== CHECKOUT ===================================== */
+/* A PRESS AT THE TILL — the screen may be older than the order: the other register can take the money while this one is typing. So a press looks the order up again, and does nothing but say so when
+   it is no longer what the screen shows. And for a moment after money is taken, no button takes any: a second tap must not pay a second share, or close the order. */
+const TILL={ at:0, wait:900 };
+/* @money @order — what the buttons on an order's card were drawn from: when this differs, the card is out of date */
+function tillSeen(r){ const c=customerOf(r.customer)||{}; return JSON.stringify([r.status, recordTotal(r), recordBalance(r), (r.tenders||[]).length, c.gift||0, c.points||0]); }
+/* @money @validate — true for a moment after a payment was taken: the press is a second tap. It is said, and the screen drawn again, so nobody thinks it counted */
+function tillTapped(){ if(!TILL.at || Math.abs(performance.now()-TILL.at)>=TILL.wait) return false; flash("One moment, a payment was just taken. Press again if you meant it."); render(); return true; }
+/* @money @order @card — what a button on an order's card does: act on the order as it is now, or say that it has changed. Once money came in or the order moved on, the next moment's presses are ignored, counted from when the work was done: a slow computer hands over the second tap late */
+function tillPress(r, act){ const id=r.id, seen=tillSeen(r); return ()=>{ if(tillTapped()) return; freshDB(); const now=(DB.records||[]).find(x=>x.id===id);
+  if(!now || tillSeen(now)!==seen){ flash("Order #"+r.number+" was changed on another computer. Look at it again before you go on."); cashPad=null; render(); return; }
+  const was=[now.status, (now.tenders||[]).length].join(); try{ act(now); } finally{ if([now.status, (now.tenders||[]).length].join()!==was) TILL.at=performance.now(); } }; }
 /* @money @screen @card — pickup and payment: tips, discounts, tax area, ID check before any tender, split, cash, card, house account, then close and text */
 function renderCheckout(app, station){
   const h=document.createElement("h2"); h.textContent=station.type==="central"?"Ready for pickup":station.label; app.appendChild(h);
-  const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID");
+  moneyOffCard(app); const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID");
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No orders ready to check out."; app.appendChild(e); }
   recs.forEach(r=>{ const c=document.createElement("div"); c.className="card"; const bal=recordBalance(r);
     c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+r.status+"</span>"+(r.deliveredAt?" <span class='pill route'>delivered</span>":clockChip(r))+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+timeOf(r)+"</span></div>";
@@ -3262,7 +3412,7 @@ function renderCheckout(app, station){
       const mkOpt=(val,label)=>{ const o=document.createElement("option"); o.value=val; o.textContent=label; if((r.taxZone||"")===val) o.selected=true; sel.appendChild(o); };
       mkOpt("", "Here at the shop — "+(base*100).toFixed(2)+"%");
       FLOW.endpoints.tax.zones.forEach(z=>mkOpt(z.name, z.name+" — "+((+z.rate||0)*100).toFixed(2)+"%"));
-      sel.onchange=()=>{ const v=sel.value; if(v) r.taxZone=v; else delete r.taxZone; stampTax(r, true); logActivity("money", "tax area set to "+(v||"shop")+" ("+(orderTaxRate(r)*100).toFixed(2)+"%)", r.number); saveDB(DB); render(); };
+      sel.onchange=tillPress(r, r=>{ const v=sel.value; if(v) r.taxZone=v; else delete r.taxZone; stampTax(r, true); logActivity("money", "tax area set to "+(v||"shop")+" ("+(orderTaxRate(r)*100).toFixed(2)+"%)", r.number); saveDB(DB); render(); });
       wrap.appendChild(sel); c.appendChild(wrap);
     }
     // tip UI (money-math): presets on the service subtotal, attributed to the provider
@@ -3271,8 +3421,8 @@ function renderCheckout(app, station){
       const base=r.lines.filter(l=>l.performer).reduce((s,l)=>s+l.price*l.qty,0) || recordTotal(r);
       const wrap=document.createElement("div"); wrap.className="mgroup"; wrap.innerHTML="<div class='lbl'>Tip</div>";
       const opts=document.createElement("div"); opts.className="opts";
-      tipCfg.presets.forEach(p=>{ const amt=+(base*p/100).toFixed(2); const on=Math.abs((r.tip||0)-amt)<0.005; const b=document.createElement("button"); if(on) b.className="sel"; b.textContent=p+"% "+money(amt); b.onclick=()=>{ r.tip=amt; r.tipTo=firstPerformer(r); saveDB(DB); render(); }; opts.appendChild(b); });
-      const no=document.createElement("button"); if(!r.tip) no.className="sel"; no.textContent="No tip"; no.onclick=()=>{ r.tip=0; r.tipTo=null; saveDB(DB); render(); }; opts.appendChild(no);
+      tipCfg.presets.forEach(p=>{ const amt=+(base*p/100).toFixed(2); const on=Math.abs((r.tip||0)-amt)<0.005; const b=document.createElement("button"); if(on) b.className="sel"; b.textContent=p+"% "+money(amt); b.onclick=tillPress(r, r=>{ r.tip=amt; r.tipTo=firstPerformer(r); saveDB(DB); render(); }); opts.appendChild(b); });
+      const no=document.createElement("button"); if(!r.tip) no.className="sel"; no.textContent="No tip"; no.onclick=tillPress(r, r=>{ r.tip=0; r.tipTo=null; saveDB(DB); render(); }); opts.appendChild(no);
       wrap.appendChild(opts); c.appendChild(wrap);
     }
     // round up for charity (opt-in) — offer to round the total up to the next dollar for a local cause
@@ -3282,10 +3432,10 @@ function renderCheckout(app, station){
       const wrap=document.createElement("div"); wrap.className="mgroup"; wrap.innerHTML="<div class='lbl'>Round up for "+cause+"</div>";
       const opts=document.createElement("div"); opts.className="opts";
       if(r.roundUp){ const done=document.createElement("div"); done.className="muted"; done.textContent="♥ Rounded up "+money(r.roundUp)+" for "+cause+" — thank you!"; wrap.appendChild(done);
-        const clr=document.createElement("button"); clr.textContent="Undo"; clr.onclick=()=>{ delete r.roundUp; saveDB(DB); render(); }; opts.appendChild(clr);
-      } else if(up>0.0001){ const b=document.createElement("button"); b.textContent="♥ Round up to "+money(Math.ceil(base))+" (+"+money(up)+")"; b.onclick=()=>{ r.roundUp=up; saveDB(DB); render(); }; opts.appendChild(b);
-        const no=document.createElement("button"); no.textContent="No thanks"; no.onclick=()=>{ r.roundUp=0; saveDB(DB); render(); }; opts.appendChild(no);
-      } else { const b=document.createElement("button"); b.textContent="♥ Add $1 for "+cause; b.onclick=()=>{ r.roundUp=1; saveDB(DB); render(); }; opts.appendChild(b); }
+        const clr=document.createElement("button"); clr.textContent="Undo"; clr.onclick=tillPress(r, r=>{ delete r.roundUp; saveDB(DB); render(); }); opts.appendChild(clr);
+      } else if(up>0.0001){ const b=document.createElement("button"); b.textContent="♥ Round up to "+money(Math.ceil(base))+" (+"+money(up)+")"; b.onclick=tillPress(r, r=>{ r.roundUp=up; saveDB(DB); render(); }); opts.appendChild(b);
+        const no=document.createElement("button"); no.textContent="No thanks"; no.onclick=tillPress(r, r=>{ r.roundUp=0; saveDB(DB); render(); }); opts.appendChild(no);
+      } else { const b=document.createElement("button"); b.textContent="♥ Add $1 for "+cause; b.onclick=tillPress(r, r=>{ r.roundUp=1; saveDB(DB); render(); }); opts.appendChild(b); }
       wrap.appendChild(opts); c.appendChild(wrap);
     }
     // discounts (opt-in per flow)
@@ -3295,16 +3445,16 @@ function renderCheckout(app, station){
       if(coupons){   // named coupon codes: type a code to apply its % or $ off
         const box=document.createElement("div"); box.className="opts";
         const inp=document.createElement("input"); inp.id="couponCode"; inp.placeholder="Coupon code"; inp.style.width="140px"; if(r.coupon) inp.value=r.coupon;
-        const apply=document.createElement("button"); apply.textContent="Apply"; apply.onclick=()=>{ const code=(inp.value||"").trim().toUpperCase(); const co=coupons.find(x=>String(x.code).toUpperCase()===code); if(!co){ flash("No such coupon"); return; } r.discount = co.pct ? +(lineSubtotal(r)*co.pct/100).toFixed(2) : (co.amount||0); r.coupon=co.code; logActivity("discount", "coupon "+co.code+" applied (−"+money(r.discount)+")", r.number, r.discount); saveDB(DB); render(); };
-        const clr=document.createElement("button"); clr.textContent="Clear"; clr.onclick=()=>{ r.discount=0; delete r.coupon; saveDB(DB); render(); };
+        const apply=document.createElement("button"); apply.textContent="Apply"; apply.onclick=tillPress(r, r=>{ const code=(inp.value||"").trim().toUpperCase(); const co=coupons.find(x=>String(x.code).toUpperCase()===code); if(!co){ flash("No such coupon"); return; } r.discount = co.pct ? +(lineSubtotal(r)*co.pct/100).toFixed(2) : (co.amount||0); r.coupon=co.code; logActivity("discount", "coupon "+co.code+" applied (−"+money(r.discount)+")", r.number, r.discount); saveDB(DB); render(); });
+        const clr=document.createElement("button"); clr.textContent="Clear"; clr.onclick=tillPress(r, r=>{ r.discount=0; delete r.coupon; saveDB(DB); render(); });
         box.appendChild(inp); box.appendChild(apply); box.appendChild(clr); wrap.appendChild(box);
         if(r.coupon){ const ap=document.createElement("div"); ap.className="muted"; ap.style.marginTop="4px"; ap.textContent="✓ "+r.coupon+" applied"; wrap.appendChild(ap); }
       } else {
         const opts=document.createElement("div"); opts.className="opts";
-        const mk=(lab,fn,on)=>{ const bb=document.createElement("button"); if(on) bb.className="sel"; bb.textContent=lab; bb.onclick=()=>{ fn(); if((r.discount||0)>0) logActivity("discount", lab+" (−"+money(r.discount)+")", r.number, r.discount); saveDB(DB); render(); }; opts.appendChild(bb); };
-        mk("10% off", ()=>{ r.discount=+(lineSubtotal(r)*0.10).toFixed(2); }, Math.abs((r.discount||0)-lineSubtotal(r)*0.10)<0.005 && r.discount);
-        mk("$5 off", ()=>{ r.discount=5; }, r.discount===5);
-        mk("None", ()=>{ r.discount=0; delete r.coupon; }, !r.discount);
+        const mk=(lab,fn,on)=>{ const bb=document.createElement("button"); if(on) bb.className="sel"; bb.textContent=lab; bb.onclick=tillPress(r, r=>{ fn(r); if((r.discount||0)>0) logActivity("discount", lab+" (−"+money(r.discount)+")", r.number, r.discount); saveDB(DB); render(); }); opts.appendChild(bb); };
+        mk("10% off", r=>{ r.discount=+(lineSubtotal(r)*0.10).toFixed(2); }, Math.abs((r.discount||0)-lineSubtotal(r)*0.10)<0.005 && r.discount);
+        mk("$5 off", r=>{ r.discount=5; }, r.discount===5);
+        mk("None", r=>{ r.discount=0; delete r.coupon; }, !r.discount);
         wrap.appendChild(opts);
       }
       c.appendChild(wrap);
@@ -3313,8 +3463,8 @@ function renderCheckout(app, station){
     // redemptions: gift card balance + loyalty points (both attached to the customer)
     if(r.customer && r.status==="READY" && bal>0.0001){
       const cust=customerOf(r.customer)||{}; const loy=FLOW.endpoints.loyalty;
-      if((cust.gift||0)>0 && !r.giftUsed){ const amt=Math.min(cust.gift, bal); const b=document.createElement("button"); b.textContent="Pay with gift card "+money(amt); b.style.margin="8px 8px 0 0"; b.onclick=()=>{ addTender(r, {type:"gift",amount:amt}); r.giftUsed=amt; logActivity("money", "gift card "+money(amt), r.number); saveDB(DB); render(); }; c.appendChild(b); }
-      if(loy && (cust.points||0)>=loy.redeemPoints && !r.redeemPts){ const b=document.createElement("button"); b.textContent="Redeem "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")"; b.style.margin="8px 8px 0 0"; b.onclick=()=>{ addTender(r, {type:"loyalty",amount:loy.redeemValue}); r.redeemPts=loy.redeemPoints; logActivity("money", "redeemed "+loy.redeemPoints+" pts (−"+money(loy.redeemValue)+")", r.number); saveDB(DB); render(); }; c.appendChild(b); }
+      if((cust.gift||0)>0 && !r.giftUsed){ const amt=Math.min(cust.gift, bal); const b=document.createElement("button"); b.textContent="Pay with gift card "+money(amt); b.style.margin="8px 8px 0 0"; b.onclick=tillPress(r, r=>{ addTender(r, {type:"gift",amount:amt}); r.giftUsed=amt; logActivity("money", "gift card "+money(amt), r.number); saveDB(DB); render(); }); c.appendChild(b); }
+      if(loy && (cust.points||0)>=loy.redeemPoints && !r.redeemPts){ const worth=Math.min(loy.redeemValue, bal); const b=document.createElement("button"); b.textContent="Redeem "+loy.redeemPoints+" pts (−"+money(worth)+")"; b.style.margin="8px 8px 0 0"; b.onclick=tillPress(r, r=>{ addTender(r, {type:"loyalty",amount:worth,pts:loy.redeemPoints}); r.redeemPts=loy.redeemPoints; logActivity("money", "redeemed "+loy.redeemPoints+" pts (−"+money(worth)+")", r.number); saveDB(DB); render(); }); c.appendChild(b); }
     }
     (r.tenders||[]).filter(t=>t.type==="card").forEach(t=>{ const cl=document.createElement("div"); cl.className="line"; cl.innerHTML="<span class='muted'>"+cardLabel(t)+"</span><span class='spacer'></span><span>"+money(t.amount)+"</span>"; c.appendChild(cl); });
     // totals: subtotal / discount / tax (shown when either applies)
@@ -3331,11 +3481,11 @@ function renderCheckout(app, station){
         const gate=document.createElement("div"); gate.className="mgroup"; gate.style.cssText="border:1px solid var(--bad);border-radius:8px;padding:10px;margin-top:10px";
         gate.innerHTML="<div style='color:var(--bad);font-weight:700'>⚠ Age-restricted order</div><div class='muted'>This order has items that require the customer to be "+ageReq+"+. Check a photo ID before selling.</div>";
         const ok=document.createElement("button"); ok.className="primary"; ok.style.marginTop="8px"; ok.textContent="✓ ID checked — customer is "+ageReq+"+";
-        ok.onclick=()=>{ const st=boundStation(); const at=nowHM();
+        ok.onclick=tillPress(r, r=>{ const st=boundStation(); const at=nowHM();
           r.ageVerified={ req:ageReq, at, day:todayStr(), station:(st&&st.label)||"" };   // defensible record: what was required, when, at which station
           DB.ageLog=DB.ageLog||[]; DB.ageLog.push({ number:r.number, req:ageReq, at, day:todayStr(), station:(st&&st.label)||"" });
           logActivity("idcheck", "ID checked — customer verified "+ageReq+"+", r.number);
-          saveDB(DB); render(); };
+          saveDB(DB); render(); });
         gate.appendChild(ok);
         c.appendChild(gate); app.appendChild(c); return;   // no tenders until verified
       }
@@ -3343,26 +3493,26 @@ function renderCheckout(app, station){
       if(FLOW.endpoints.payment.split){
         const wrap=document.createElement("div"); wrap.className="mgroup"; wrap.innerHTML="<div class='lbl'>Split evenly</div>";
         const opts=document.createElement("div"); opts.className="opts";
-        [2,3,4].forEach(n=>{ const bb=document.createElement("button"); if(r.splitWays===n) bb.className="sel"; bb.textContent=n+" ways"; bb.onclick=()=>{ r.splitWays=n; r.splitShare=+(recordTotal(r)/n).toFixed(2); saveDB(DB); render(); }; opts.appendChild(bb); });
-        const no=document.createElement("button"); if(!r.splitWays) no.className="sel"; no.textContent="No split"; no.onclick=()=>{ delete r.splitWays; delete r.splitShare; saveDB(DB); render(); }; opts.appendChild(no);
+        [2,3,4].forEach(n=>{ const bb=document.createElement("button"); if(r.splitWays===n) bb.className="sel"; bb.textContent=n+" ways"; bb.onclick=tillPress(r, r=>{ r.splitWays=n; r.splitShare=+(recordTotal(r)/n).toFixed(2); saveDB(DB); render(); }); opts.appendChild(bb); });
+        const no=document.createElement("button"); if(!r.splitWays) no.className="sel"; no.textContent="No split"; no.onclick=tillPress(r, r=>{ delete r.splitWays; delete r.splitShare; saveDB(DB); render(); }); opts.appendChild(no);
         wrap.appendChild(opts); c.appendChild(wrap);
         if(r.splitWays){ const paidShares=Math.round((recordTotal(r)-bal)/r.splitShare); const info=document.createElement("div"); info.className="muted"; info.style.margin="4px 0"; info.textContent=r.splitWays+" shares · "+money(r.splitShare)+" each · "+paidShares+" of "+r.splitWays+" paid"; c.appendChild(info); }
       }
       const payAmt = r.splitWays ? Math.min(r.splitShare, bal) : bal;
       const label = r.splitWays ? "Take share " : (paid>0?"Take balance ":"Take payment ");
-      const b=document.createElement("button"); b.className="primary"; b.textContent=label+money(payAmt)+" cash"; b.style.marginTop="10px"; b.onclick=()=>{ addTender(r, {type:"cash",amount:payAmt}); logActivity("money", "cash "+money(payAmt), r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }; c.appendChild(b);
+      const b=document.createElement("button"); b.className="primary"; b.textContent=label+money(payAmt)+" cash"; b.style.marginTop="10px"; b.onclick=tillPress(r, r=>{ addTender(r, {type:"cash",amount:payAmt}); logActivity("money", "cash "+money(payAmt), r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }); c.appendChild(b);
       // make change: enter what the customer handed over and see the change due (the cash-drawer moment)
       const mc=document.createElement("button"); mc.textContent="＄ Make change"; mc.style.margin="10px 0 0 8px"; mc.onclick=()=>{ cashPad={ recId:r.id, received:payAmt }; render(); }; c.appendChild(mc);
       if((FLOW.endpoints.payment.tenders||[]).includes("card")){
         const cb=document.createElement("button"); cb.textContent=(r.splitWays?"Share by card ":"Pay by card ")+money(payAmt); cb.style.margin="10px 0 0 8px";
         const idemKey=r.id+":card:"+Math.round(payAmt*100)+":"+cardTenders(r).length;   // stable across a double-tap of THIS button
-        cb.onclick=()=>{ const res=chargeCardOnce(r, payAmt, idemKey); if(res.status==="approved"){ if(!res.dedup){ const t=res.tender; logActivity("money", "card "+money(payAmt)+(t&&t.brand?" ("+t.brand+" ••"+t.last4+")":""), r.number); } settleOrder(r); saveDB(DB); render(); } else { logActivity("money", "card declined "+money(payAmt), r.number); flash("Card "+(res.message||"declined")); } };
+        cb.onclick=tillPress(r, r=>{ const res=chargeCardOnce(r, payAmt, idemKey); if(res.status==="approved"){ if(!res.dedup){ const t=res.tender; logActivity("money", "card "+money(payAmt)+(t&&t.brand?" ("+t.brand+" ••"+t.last4+")":""), r.number); } settleOrder(r); saveDB(DB); render(); } else { logActivity("money", "card declined "+money(payAmt), r.number); flash("Card "+(res.message||"declined")); } });
         c.appendChild(cb);
       }
       // house account: put it on the customer's tab (A/R) — settles the order now, they pay it later
       if((FLOW.endpoints.payment.tenders||[]).includes("account") && r.customer && r.customer.phone){
         const ab=document.createElement("button"); ab.textContent="Charge to account "+money(payAmt); ab.style.margin="10px 0 0 8px";
-        ab.onclick=()=>{ addTender(r, {type:"account",amount:payAmt}); const cust=customerOf(r.customer); if(cust){ cust.balance=+((cust.balance||0)+payAmt).toFixed(2); } logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); settleOrder(r); saveDB(DB); render(); }; c.appendChild(ab);
+        ab.onclick=tillPress(r, r=>{ addTender(r, {type:"account",amount:payAmt}); logActivity("money", "charged to account "+money(payAmt)+(r.customer?" · "+r.customer.name:""), r.number); settleOrder(r); saveDB(DB); render(); }); c.appendChild(ab);
       }
       // cash change-making: enter amount tendered, see change due, then take the cash
       if(cashPad && cashPad.recId===r.id){
@@ -3375,19 +3525,20 @@ function renderCheckout(app, station){
         pad.appendChild(row);
         const cd=document.createElement("div"); cd.id="changeDue"; cd.style.cssText="font-size:18px;font-weight:700;margin:8px 0"; cd.textContent="Change due "+money(Math.max(0,(cashPad.received||0)-payAmt)); pad.appendChild(cd);
         const conf=document.createElement("button"); conf.id="cashConfirm"; conf.className="primary"; conf.textContent="✓ Take "+money(payAmt); conf.disabled=(cashPad.received||0)<payAmt-0.0001;
-        conf.onclick=()=>{ const recv=+(cashPad.received||payAmt).toFixed(2); const chg=+(recv-payAmt).toFixed(2); addTender(r, { type:"cash", amount:payAmt, tendered:recv, change:chg }); logActivity("money", "cash "+money(payAmt)+" (tendered "+money(recv)+", change "+money(chg)+")", r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }; pad.appendChild(conf);
+        conf.onclick=tillPress(r, r=>{ if(!cashPad) return; const recv=+(cashPad.received||payAmt).toFixed(2); const chg=+(recv-payAmt).toFixed(2); addTender(r, { type:"cash", amount:payAmt, tendered:recv, change:chg }); logActivity("money", "cash "+money(payAmt)+" (tendered "+money(recv)+", change "+money(chg)+")", r.number); settleOrder(r); cashPad=null; saveDB(DB); render(); }); pad.appendChild(conf);
         const cx=document.createElement("button"); cx.textContent="Cancel"; cx.style.marginLeft="8px"; cx.onclick=()=>{ cashPad=null; render(); }; pad.appendChild(cx);
         c.appendChild(pad);
       }
     }
-    else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=()=>{ settleOrder(r); saveDB(DB); render(); }; c.appendChild(b); }   // fully covered by deposit/gift/loyalty
-    else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=()=>{ keepSale(r); r.status="CLOSED"; noteSale(r); saveDB(DB); render(); }; c.appendChild(b); }
+    else if(overButtons(c, r)){}   // more came in than it costs: settle that first
+    else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=tillPress(r, r=>{ settleOrder(r); saveDB(DB); render(); }); c.appendChild(b); }   // fully covered by deposit/gift/loyalty
+    else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=tillPress(r, r=>{ keepSale(r); r.status="CLOSED"; noteSale(r); saveDB(DB); render(); }); c.appendChild(b); }
     const rb=document.createElement("button"); rb.textContent=receiptOpen[r.id]?"Hide receipt":"🧾 Receipt"; rb.style.margin="10px 0 0 8px"; rb.onclick=()=>{ receiptOpen[r.id]=!receiptOpen[r.id]; render(); }; c.appendChild(rb);
     // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
     if(FLOW.endpoints.notify && r.customer && r.customer.phone && !r.deliveredAt && (r.status==="READY"||r.status==="PAID")){
       if(!r.notified){ const nb=document.createElement("button"); nb.textContent=textingOn()?"📱 Text ready":"✏️ Write ready text"; nb.style.margin="10px 0 0 8px";
         if(hubTexts() && !textAgreed(r)){ const q=document.createElement("div"); q.className="muted"; q.style.marginTop="8px"; q.textContent="Before the first text, ask: “"+TEXT_ASK+"”"; c.appendChild(q); nb.textContent="They said yes, text them"; }
-        nb.onclick=()=>{ if(hubTexts()){ if(!textAgreed(r)){ DB=loadDB(); const now=DB.records.find(x=>x.id===r.id); if(now) keepCustomer({...now.customer, textOk:textAnswer(true)}); saveDB(DB); } textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
+        nb.onclick=()=>{ if(hubTexts()){ if(!textAgreed(r)){ freshDB(); const now=DB.records.find(x=>x.id===r.id); if(now) keepCustomer({...now.customer, textOk:textAnswer(true)}); saveDB(DB); } textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
       else if(r.notified.status){ const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; nl.textContent=textWords(r.notified)+": “"+r.notified.body+"”"; c.appendChild(nl);
         if(/^(failed|cancelled)$/.test(r.notified.status) && r.status==="READY" && hubTexts()){ const ab=document.createElement("button"); ab.textContent="Try the text again"; ab.style.marginTop="6px"; ab.onclick=()=>textReady(r.id); c.appendChild(ab); } }
       else { const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; const went=r.notified.sent===undefined?textingOn():r.notified.sent; nl.textContent=(went?"✓ Texted "+r.notified.to:"Not sent. Text this to "+r.notified.to+" yourself")+": “"+r.notified.body+"”"; c.appendChild(nl); }
@@ -3398,7 +3549,7 @@ function renderCheckout(app, station){
   if(closed){ const f=document.createElement("p"); f.className="muted center"; f.textContent=closed+" order(s) completed today."; app.appendChild(f); }
 }
 
-window.addEventListener("storage",(e)=>{ if(e.key===dkey()||e.key===skey()||e.key==="custompos_flow") render(); });
+window.addEventListener("storage",(e)=>{ if(e.key===dkey()||e.key===skey()||e.key==="custompos_flow"){ if(e.key===dkey()) freshDB(); drawSoon(); } });
 SYNC.pull(); setInterval(()=>SYNC.pull(), 3000);   // poll the hub when one is configured (a device can be connected after the page opens)
 /* @startup @hub @identity — a device's own connect link (#connect=name~token): it fills in the connect form, and leaves the address bar at once */
 (function(){ const m=/^#connect=([^~]+)~([A-Za-z0-9]{20,})$/.exec(location.hash||""); if(!m) return; try{ FACTS.pre={ name:decodeURIComponent(m[1]), token:m[2] }; FACTS.open=true; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();

@@ -20,6 +20,7 @@ const FLOW = {
   p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
   p.on('pageerror', e => errors.push('pageerror: '+e.message));
   await p.addInitScript(f => { window.CUSTOMPOS_FLOW = f; }, FLOW);
+  await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (typeof TILL !== 'undefined') TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause
   await p.goto(url);
   const T = async () => (await p.locator('main').innerText());
   const changeTo = async n => { await p.getByText('change station').click(); await p.getByRole('button',{name:n}).first().click(); };
