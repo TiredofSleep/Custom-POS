@@ -100,7 +100,7 @@ function eq(name, got, want) { const good = JSON.stringify(got) === JSON.stringi
   await run(() => { sale([L('a', 10, { catId: 'w' }), L('b', 30)], [{ type: 'cash', amount: 49 }], { tip: 5 }); returnLines(R(), ['a']); });
   await p.getByText('change station').click(); await p.getByRole('button', { name: /^Office/ }).first().click();
   let t = await text();
-  eq('the report adds up after a return: sales, tax and tips are what was collected', [/Net sales\s*\$30\.00/, /Tax collected\s*\$3\.00/, /Tips\s*\$5\.00/, /Refunds\s*\u2212\$11\.00/, /Total collected\s*\$38\.00/].map((x) => x.test(t)), [true, true, true, true, true]);
+  eq('the report adds up after a return: sales, tax and tips are what was collected', [/Net sales\s*\$30\.00/, /Sales tax\s*\$3\.00/, /Tips\s*\$5\.00/, /Refunds\s*\u2212\$11\.00/, /Total collected\s*\$38\.00/].map((x) => x.test(t)), [true, true, true, true, true]);
   // while the owner types a PIN, a sync replaces every order with a fresh copy: the refund must land on the live one
   await run(() => { const real = window.pinOwner; window.pinOwner = async (...a) => { const w = await real(...a); DB = JSON.parse(JSON.stringify(DB)); return w; }; });
   await p.getByRole('button', { name: /^Refund$/ }).first().click();

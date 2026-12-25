@@ -614,7 +614,8 @@ function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(s.targetLaborPct!=null){ FLOW.labor=Object.assign({}, FLOW.labor||{}, {targetLaborPct:+s.targetLaborPct}); }
   }catch(e){} }
 /* @settings @admin @log — saves an owner's settings change, applies it at once and logs which settings were touched */
-function saveSettings(patch){ DB=loadDB(); DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
+function saveSettings(patch){ DB=loadDB(); (DB.records||[]).forEach(r=>{ keepSale(r); stampTax(r); });   // orders from before they kept their own rate get today's before it can change
+  if(!patch.saleRules) delete patch.saleRules; DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
 applySettings();
 
 /* @demo @settings — switches this device to another business, dropping any half-built order and loading that business's own data */
@@ -666,39 +667,43 @@ function assembledAt(r){ if(!storesOn() || !r.storeId) return ""; const p=plantS
 function lineSubtotal(r){ return r.lines.reduce((s,l)=> s + l.price*l.qty, 0); }
 /* @money @price — the discount in force, never more than the order's subtotal */
 function recordDiscount(r){ return Math.min(r.discount||0, lineSubtotal(r)); }
-/* @money @tax — says whether shelf prices already contain the tax, which flips how net and total are worked out */
-function taxIncluded(){ return !!(FLOW.endpoints.tax && FLOW.endpoints.tax.included); }
+/* THE TAX RATE IS SAVED ON EACH ORDER when it is made. An order is always worked out with its own rate, never the shop's rate today: a rate that changes in July
+   must not change what June's customers were charged, nor what June's report says. */
+/* @money @tax @order — writes today's rates on an order and on any line that has none yet; a rate already there stays. `again` is for an order whose tax area was changed */
+function stampTax(r, again){ if(again){ delete r.taxInc; delete r.taxRate; (r.lines||[]).forEach(l=>{ delete l.taxRate; }); }
+  if(r.taxInc==null) r.taxInc=taxIncluded(); if(r.taxRate==null) r.taxRate=orderTaxRate(r); (r.lines||[]).forEach(l=>{ if(l.taxRate==null) l.taxRate=lineTaxRate(l,r); }); return r; }
+/* @money @tax — says whether prices already contain the tax, which flips how net and total are worked out: as the order was made, else as the shop is set now */
+function taxIncluded(r){ if(r && r.taxInc!=null) return r.taxInc; return !!(FLOW.endpoints.tax && FLOW.endpoints.tax.included); }
 /* Tax rate for an order. Default is the shop's own (origin) rate. When FLOW.endpoints.tax.zones is configured
    (destination-based sales tax — e.g. a delivery into another town/jurisdiction), an order tagged with a
    taxZone is taxed at that zone's rate instead. General: delivery, a truck that parks in different towns, a
    caterer billing the event's address. Backward-compatible — no zones ⇒ the flat rate, exactly as before. */
-/* @money @tax — the order's tax rate: its delivery zone's rate when zones are set up, else the shop's own rate */
-function orderTaxRate(r){ const t=FLOW.endpoints.tax; if(!t) return 0;
+/* @money @tax — the order's tax rate: the one saved on it, else its delivery zone's rate when zones are set up, else the shop's own rate */
+function orderTaxRate(r){ if(r && r.taxRate!=null) return r.taxRate; const t=FLOW.endpoints.tax; if(!t) return 0;
   if(r && r.taxZone && Array.isArray(t.zones)){ const z=t.zones.find(z=>z.name===r.taxZone); if(z) return +z.rate||0; }
   return +t.rate||0; }
 /* Rate for ONE line. Non-taxable items (taxable:false) and gift cards are 0. When FLOW.endpoints.tax.classes
    is configured (states that tax categories differently — grocery exempt, prepared food/soda taxed), an item's
    taxClass picks that class's rate; otherwise the order's default (zone-aware) rate applies. Lets a single
    basket mix rates line by line. Backward-compatible — no classes ⇒ every taxable line uses the default rate. */
-/* @money @tax @catalog — the tax rate for one line: zero if non-taxable or a gift card, then the item's tax class, then the order's rate */
-function lineTaxRate(l, r){ const t=FLOW.endpoints.tax; if(!t) return 0;
+/* @money @tax @catalog — the tax rate for one line: the one saved on it, else zero if non-taxable or a gift card, then the item's tax class, then the order's rate */
+function lineTaxRate(l, r){ if(l.taxRate!=null) return l.taxRate; const t=FLOW.endpoints.tax; if(!t) return 0;
   if(l.taxable===false || l.category==="giftcard") return 0;
   const it=(FLOW.catalog||[]).find(i=>i.id===l.catId); const cls=(it&&it.taxClass)||l.taxClass;
   if(cls && t.classes && t.classes[cls]!=null) return +t.classes[cls]||0;
   return orderTaxRate(r); }
 /* @money @tax — the order's tax, worked line by line with any discount spread evenly, and pulled out of the price when tax is included */
 function recordTax(r){                                   // per-LINE rate (class/zone aware); non-taxable & gift cards excluded; discount prorated
-  const t=FLOW.endpoints.tax; if(!t) return 0;
   const sub=lineSubtotal(r); if(sub<=0) return 0;
   const discFactor=(sub-recordDiscount(r))/sub;                        // spread any discount evenly across lines
-  let tax=0; const inc=taxIncluded();
+  let tax=0; const inc=taxIncluded(r);
   r.lines.forEach(l=>{ const rate=lineTaxRate(l,r); if(!rate) return; const base=l.price*l.qty*discFactor;
     tax += inc ? base*rate/(1+rate)                                    // VAT-style: tax already inside the price
                : base*rate; });                                        // added on top
-  return +tax.toFixed(2);
+  return Math.round(tax*100+1e-6)/100;                                  // half a cent goes up; a computer keeps 0.355 as slightly less
 }
 /* @money — what the customer owes in all: discounted lines, added tax, tip and charity round-up; line returns do not lower it */
-function recordTotal(r){ return +(lineSubtotal(r) - recordDiscount(r) + (taxIncluded()?0:recordTax(r)) + (r.tip||0) + (r.roundUp||0)).toFixed(2); }   // included tax is already inside the price; roundUp = optional charity add-on
+function recordTotal(r){ return +(lineSubtotal(r) - recordDiscount(r) + (taxIncluded(r)?0:recordTax(r)) + (r.tip||0) + (r.roundUp||0)).toFixed(2); }   // included tax is already inside the price; roundUp = optional charity add-on
 // age-restricted items (tobacco/alcohol/lottery): an item's ageRestricted (true→21, or a number) drives an ID-check gate at checkout
 /* @catalog @validate — the minimum age to buy a line's item, read from the live catalog, or zero when unrestricted */
 function lineAge(l){ const it=FLOW.catalog.find(i=>i.id===l.catId); const a=it&&it.ageRestricted; return a===true?21:(+a||0); }
@@ -717,12 +722,12 @@ function firstPerformer(r){ const l=r.lines.find(x=>x.performer); return l?l.per
 function cents(n){ return Math.round((+n||0)*100); }
 /* @refund @money @tax — one line's share of the sale after its part of any discount: {net, tax}, the tax being that line's own */
 function lineMoney(r, l){ const sub=lineSubtotal(r); if(sub<=0) return {net:0, tax:0};
-  const base=l.price*l.qty*(sub-recordDiscount(r))/sub, rate=lineTaxRate(l,r), tax=taxIncluded()?base*rate/(1+rate):base*rate;
-  return { net:taxIncluded()?base-tax:base, tax }; }
+  const base=l.price*l.qty*(sub-recordDiscount(r))/sub, rate=lineTaxRate(l,r), tax=taxIncluded(r)?base*rate/(1+rate):base*rate;
+  return { net:taxIncluded(r)?base-tax:base, tax }; }
 /* @refund @report — net and tax over the lines already returned, so a report can take off exactly what a return gave back */
 function returnedMoney(r){ return (r.lines||[]).filter(l=>l.returned).reduce((o,l)=>{ const m=lineMoney(r,l); return {net:o.net+m.net, tax:o.tax+m.tax}; }, {net:0, tax:0}); }
 /* @refund @money — what the returned lines are worth to the customer, tax in: an order with a return owes that much less */
-function returnedValue(r){ const m=returnedMoney(r); return cents(m.net+m.tax)/100; }
+function returnedValue(r){ const m=returnedMoney(r); return cents(m.net+m.tax+1e-8)/100; }
 /* @refund @money — the payments an order still holds, in cents, one entry per card (by its reference) or kind of payment; cards first */
 function tendersLeft(r){ const by=new Map();
   (r.tenders||[]).forEach(t=>{ const k=t.type+"|"+(t.ref||""); const g=by.get(k)||{type:t.type, ref:t.ref, left:0}; g.left+=cents(t.amount); by.set(k,g); });
@@ -770,7 +775,7 @@ function refundBlocked(r, lines){
 function refundRecord(r){
   if(!r || r.status==="REFUNDED") return false;
   const lines=(r.lines||[]).filter(l=>!l.returned), blocked=refundBlocked(r, lines); if(blocked){ flash(blocked); return false; }
-  const res=giveBack(r, tendersLeft(r).reduce((s,g)=>s+g.left,0)); if(res.ok) r.status="REFUNDED";
+  keepSale(r); const res=giveBack(r, tendersLeft(r).reduce((s,g)=>s+g.left,0)); if(res.ok) r.status="REFUNDED"; noteSale(r);
   unsettle(r, res.given, res.ok?lines:[], res.ok);
   if(res.cents) r.refundedAt=nowHM();
   logActivity("refund", (res.ok?"full refund ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" on #"+r.number+" — "+lines.length+" item(s)", r.number, res.cents/100);
@@ -784,9 +789,10 @@ function returnLines(r, lineIds){
   const lines=(r.lines||[]).filter(l=>lineIds.includes(l.id) && !l.returned); if(!lines.length) return false;
   if(r.lines.every(l=>l.returned||lines.includes(l))){ const all=refundRecord(r); if(all) lines.forEach(l=>{ l.returned=true; l.returnedTs=Date.now(); }); saveDB(DB); render(); return all; }
   const blocked=refundBlocked(r, lines); if(blocked){ flash(blocked); return false; }
-  lines.forEach(l=>{ l.returned=true; l.returnedTs=Date.now(); });
+  keepSale(r); lines.forEach(l=>{ l.returned=true; l.returnedTs=Date.now(); });
   const res=giveBack(r, Math.max(0, cents(recordPaid(r))-cents(recordTotal(r)-returnedValue(r))));   // whatever is held beyond the value of what they keep
   if(!res.ok) lines.forEach(l=>{ delete l.returned; delete l.returnedTs; });
+  noteSale(r);
   unsettle(r, res.given, res.ok?lines:[], false);
   if(res.cents) r.refundedAt=nowHM();
   logActivity("refund", (res.ok?"line refund ":"CARD REFUND DECLINED, only ")+money(res.cents/100)+" on #"+r.number+" — "+lines.map(l=>l.name).join(", "), r.number, res.cents/100);
@@ -816,9 +822,9 @@ function cardTenders(r){ return (r.tenders||[]).filter(t=>t.type==="card" && !t.
    on its side too. The record is the source of truth. */
 /* Every payment says when it was taken, and in which store, because the drawer is counted by the day the money came in, not the day of the order. */
 /* @money @order — writes one payment (or refund) on an order, with what it was for: the only place that adds one */
-function addTender(r, t){ t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t);
+function addTender(r, t){ stampTax(r); t.ts=Date.now(); const s=homeStore(); if(s) t.store=s; (r.tenders=r.tenders||[]).push(t);
   const e=moneyIn(r, accountPaid(customerOf(r.customer)||null)[r.id]).find(x=>x.t===t); if(e){ t.part=e.part; t.f=e.f; } return t; }
-/* CASH BASIS — a sale, its tax and its tip count when the money comes in. So every payment keeps how much of it was for what (part, in cents) and how much of
+/* WHAT A PAYMENT WAS FOR — tips always count when the money comes in, and on the cash basis sales and tax do too. So every payment keeps how much of it was for what (part, in cents) and how much of
    the order was paid for once it was in (f, 0 to 1). Written down at that moment, so changing a price or a tax rate later never changes a day that is over.
    Several payments always add up to the order exactly: each one takes what the order comes to so far, less what the earlier ones took.
    Charged to a house account is not money in; it counts when the account is paid. */
@@ -836,7 +842,33 @@ function moneyIn(r, paid){ const ev=(r.tenders||[]).filter(t=>t.type!=="account"
     Object.keys(had).forEach(k=>{ had[k]+=e.part[k]||0; }); });
   return ev; }
 /* @money @order — call after a payment: an order with nothing left to pay is paid, and one already delivered is finished */
-function settleOrder(r){ if(r.status!=="READY" || recordBalance(r)>0.0001) return; r.status="PAID"; onPaid(r); if(r.deliveredAt) r.status="CLOSED"; }
+function settleOrder(r){ keepSale(r); if(r.status==="READY" && recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); if(r.deliveredAt) r.status="CLOSED"; } noteSale(r); }
+/* WHEN A SALE COUNTS — the owner's choice (Office, Business settings). As it comes: on the day the order is picked up or delivered, paid or not, house accounts too.
+   Cash basis: on the day the money comes in, for shops whose state lets them file that way. Settings stay on the computer they were made on, so an order never
+   depends on them: it keeps both stories, what each payment was for (moneyIn) and when it was handed over (r.sold), and the report picks. */
+/* @money @report @pickup @delivery — the customer has the goods: closed, delivered, or paid for with nothing to make, which is handed across the counter there and then */
+function handedOver(r){ return r.status==="CLOSED" || !!r.deliveredAt || (r.status==="PAID" && (r.lines||[]).every(l=>!(l.path||[]).length)); }
+/* @money @report @tax — writes down a sale when it is handed over, and what a return or refund takes off it afterwards; safe to call at any time. The caller saves */
+function noteSale(r){ const was=r.sold||[]; if(!was.length && (!handedOver(r) || r.status==="REFUNDED")) return;
+  stampTax(r); const p=r.status==="REFUNDED"?{net:0,tax:0}:saleParts(r).p, f=r.status==="REFUNDED"?0:1, net=p.net-was.reduce((s,x)=>s+x.net,0), tax=p.tax-was.reduce((s,x)=>s+x.tax,0);
+  if(!was.length || net || tax || f!==was[was.length-1].f) r.sold=was.concat({ ts:Date.now(), net, tax, f }); }
+/* @money @report — call before changing an order: one handed over before orders kept this gets its past written down first, so the change lands on its own day */
+function keepSale(r){ if(!r.sold && r.status!=="INPROGRESS"){ const s=soldBefore(r); if(s.length) r.sold=s; } }
+/* @money @report — the sale of an order that never wrote one down, worked out from its payments: sold when the last one was made, less what went back later. Also for one closed by a computer running an older copy, so no sale is ever lost. A refunded one with its own tax rate and no sale written on it was never handed over */
+function soldBefore(r){ if(r.status==="REFUNDED" && r.taxRate!=null) return []; const back=(r.tenders||[]).filter(t=>t.refund), paid=(r.tenders||[]).filter(t=>!t.refund), all=r.status==="REFUNDED"; if(!handedOver(r) && !(all && paid.length)) return [];
+  const w=saleParts(r, true).p, p=all?{net:0,tax:0}:saleParts(r).p, ts=Math.max(0, ...paid.map(t=>t.ts||0))||r.ts||0, one={ ts, net:w.net, tax:w.tax, f:1 };
+  return all||w.net!==p.net||w.tax!==p.tax ? [one, { ts:Math.max(ts, ...back.map(t=>t.ts||0)), net:p.net-w.net, tax:p.tax-w.tax, f:all?0:1 }] : [one]; }
+/* @money @report @settings — which rule was in force at a moment: "cash", or "completed" for picked up or handed over. A change starts with the day it is made, so days that are over keep theirs */
+function saleRule(ts){ const log=((DB&&DB.settings)||{}).saleRules||[]; return log.reduce((b,x)=>x.from<=ts?x.rule:b, (FLOW.report&&FLOW.report.sales)==="cash"?"cash":"completed"); }
+/* @money @report @settings — the owner's choice from today on, kept beside the earlier ones; returns the list to save */
+function saleRulesWith(rule){ const from=dayEnds(todayStr())[0]; return (((DB&&DB.settings)||{}).saleRules||[]).filter(x=>x.from<from).concat({ from, rule }); }
+/* @money @report @tax — when an order's sales and tax count, in cents: [{ts, net, tax, f}]. An order counts once: whichever rule counts it first keeps it to the end, so changing the rule can neither count a sale twice nor lose one */
+function saleEvents(r, money){ const at={ cash:{net:0,tax:0,f:0}, completed:{net:0,tax:0,f:0} }, out=[]; let by=null, had={net:0,tax:0,f:0};
+  money.map(e=>({ ts:e.ts, k:"cash", net:e.part.net||0, tax:e.part.tax||0, f:e.f })).concat((r.sold||soldBefore(r)).map(e=>({ ts:e.ts, k:"completed", net:e.net, tax:e.tax, f:e.f }))).sort((a,b)=>a.ts-b.ts).forEach(x=>{
+    const a=at[x.k]; a.net+=x.net; a.tax+=x.tax; a.f=x.f; if(!money.length && !a.net && !a.tax) at.cash=a;   // nothing to pay: no money will ever come in for it
+    const rule=by||saleRule(x.ts), n=at[rule]; if(n.net===had.net && n.tax===had.tax && n.f===had.f) return;
+    by=rule; out.push({ ts:x.ts, net:n.net-had.net, tax:n.tax-had.tax, f:n.f }); had={ net:n.net, tax:n.tax, f:n.f }; });
+  return out; }
 /* @order @delivery — a finished order still in the shop, waiting for its customer; one delivered but not paid for is not */
 function waitingHere(r){ return r.status==="READY" && !r.deliveredAt; }
 /* @card @money — charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved */
@@ -1048,10 +1080,10 @@ function readAmount(v){ let s=String(v==null?"":v).trim(), minus=/^\(.*\)$/.test
 function backupJSON(){ return JSON.stringify({ app:"customPOS", flowId:flowId(), exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
 /* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
 function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["name","phone","points","gift","balance"], ...cs.map(c=>[c.name||"",c.phone||"",c.points||0,c.gift||0,c.balance||0])]); }
-/* @archive @money @report @tax — one day's sales for the bookkeeper, the same figures as the report: a row for each order money came in for that day, with only what came in that day */
+/* @archive @money @report @tax — one day's sales for the bookkeeper, the same figures as the report: a row for each order that was sold or paid toward that day, with only what counted that day, and what was paid on it */
 function salesCSV(day){ DB=loadDB(); const d=n=>(n/100).toFixed(2), said=e=>(e.account?"house account ":"")+e.type+(e.t&&e.t.deposit?" deposit":"")+":"+d(e.cents);
   return csvRows([["order","ordered","time","status","items","sales","tax","tip","round_up","gift_cards_sold","older_balance","total","payments"],
-    ...daySales(day).rows.map(x=>x.r ? [x.r.number, dayOf(x.r.ts), timeOf(x.r), x.r.status, x.r.lines.map(l=>l.qty+"x "+l.name).join("; "), d(x.part.net), d(x.part.tax), d(x.part.tip), d(x.part.up), d(x.part.gift), "0.00", d(Object.values(x.part).reduce((s,n)=>s+n,0)), x.now.map(said).join("; ")]
+    ...daySales(day).rows.map(x=>x.r ? [x.r.number, dayOf(x.r.ts), timeOf(x.r), x.r.status, x.r.lines.map(l=>l.qty+"x "+l.name).join("; "), d(x.part.net), d(x.part.tax), d(x.part.tip), d(x.part.up), d(x.part.gift), "0.00", d(Object.values(x.part).reduce((s,n)=>s+n,0)), x.came.map(said).join("; ")]
       : ["","",hmOf(x.p.ts),"house account",x.c.name||x.c.phone,"0.00","0.00","0.00","0.00","0.00",d(x.old),d(x.old),"house account "+x.p.type+":"+d(x.old)])]); }
 /* @catalog @archive @inventory — exports the item list with barcode, taxable flag, on-hand and reorder point */
 function catalogCSV(){ return csvRows([["name","price","category","barcode","taxable","on_hand","reorder_at"],
@@ -1228,22 +1260,22 @@ function dayMoney(day, store){
   (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !that(p.ts) || (store && p.store!==store)) return; add(p.type, cents(p.amount)); accounts+=cents(p.amount); }));
   Object.keys(by).forEach(k=>{ by[k]/=100; }); return { by, back:back/100, accounts:accounts/100 };
 }
-/* @money @report @tax @ar — one day's sales on the cash basis, one store's or all: what was paid for that day, whichever day it was ordered. Money goes by where it was taken (dayMoney), a sale by the store whose order it is */
+/* @money @report @tax @ar — one day's sales, one store's or all, by the owner's rule for when a sale counts (saleEvents). Tips, round-ups and gift cards sold always go by the money. Money goes by where it was taken (dayMoney), a sale by the store whose order it is */
 function daySales(day, store){
   const [from,to]=dayEnds(day), on=ts=>ts>=from && ts<to, paid=accountPaid(), o={ net:0, tax:0, tip:0, up:0, gift:0, old:0, disc:0, items:0, orders:0, cost:0, byCat:{}, byItem:{}, byHour:{}, stores:{}, staff:{}, rows:[] };
   const who=n=>o.staff[n]=o.staff[n]||{svc:0,tips:0};
-  (DB.records||[]).forEach(r=>{ if(store && r.storeId!==store) return; const ac=paid[r.id], free=!(r.tenders||[]).length && on(r.ts) && (r.status==="PAID"||r.status==="CLOSED") && !recordTotal(r);   // nothing to pay is a sale too
-    if(!free && !(r.tenders||[]).some(t=>on(t.ts||r.ts)) && !(ac||[]).some(x=>on(x.ts))) return;
-    const ev=moneyIn(r, ac), now=ev.filter(e=>on(e.ts)); if(!now.length && !free) return;
-    const was=ev.filter(e=>e.ts<from), f0=was.length?was[was.length-1].f:0, f1=free?1:now[now.length-1].f, first=f1>0 && !was.some(e=>e.f>0), part={net:0,tax:0,tip:0,up:0,gift:0};
-    now.forEach(e=>{ Object.keys(part).forEach(k=>{ part[k]+=e.part[k]||0; }); const h=new Date(e.ts).getHours(); o.byHour[h]=(o.byHour[h]||0)+(e.part.net||0)/100; });
-    Object.keys(part).forEach(k=>{ o[k]+=part[k]; }); if(part.tip && r.tipTo) who(r.tipTo).tips+=part.tip/100;
-    const s=o.stores[r.storeId||"—"]=o.stores[r.storeId||"—"]||{net:0,orders:0}; s.net+=part.net/100; if(first){ o.orders++; s.orders++; }
+  (DB.records||[]).forEach(r=>{ if(store && r.storeId!==store) return; const ac=paid[r.id];
+    if(!on(r.ts) && !(r.sold||[]).some(e=>on(e.ts)) && !(r.tenders||[]).some(t=>on(t.ts||r.ts)) && !(ac||[]).some(x=>on(x.ts))) return;
+    const money=moneyIn(r, ac), came=money.filter(e=>on(e.ts)), ev=saleEvents(r, money), now=ev.filter(e=>on(e.ts)); if(!came.length && !now.length) return;
+    const was=ev.filter(e=>e.ts<from), f0=was.length?was[was.length-1].f:0, f1=now.length?now[now.length-1].f:f0, first=f1>0 && !was.some(e=>e.f>0), part={net:0,tax:0,tip:0,up:0,gift:0};
+    came.forEach(e=>["tip","up","gift"].forEach(k=>{ part[k]+=e.part[k]||0; }));
+    now.forEach(e=>{ part.net+=e.net; part.tax+=e.tax; const h=new Date(e.ts).getHours(); o.byHour[h]=(o.byHour[h]||0)+e.net/100; });
+    Object.keys(part).forEach(k=>{ o[k]+=part[k]; }); if(part.tip && r.tipTo) who(r.tipTo).tips+=part.tip/100; o.rows.push({ r, part, came });
+    if(!now.length) return; const s=o.stores[r.storeId||"—"]=o.stores[r.storeId||"—"]||{net:0,orders:0}; s.net+=part.net/100; if(first){ o.orders++; s.orders++; }
     const sub=lineSubtotal(r), here=(l,ts)=>!l.returned || (l.returnedTs||0)>=ts;
     (r.lines||[]).forEach(l=>{ if(l.category==="giftcard") return; const q=(here(l,to)?f1:0)-(here(l,from)?f0:0), n=first&&here(l,to)?l.qty:0, rev=l.price*l.qty*q; if(!q && !n) return;
       const it=(FLOW.catalog||[]).find(i=>i.id===l.catId), cost=((it&&+it.cost)||0)*l.qty*q, cat=l.category||"other", b=o.byItem[l.name]=o.byItem[l.name]||{qty:0,rev:0,cost:0};
-      o.items+=n; o.cost+=cost; o.byCat[cat]=(o.byCat[cat]||0)+rev; b.qty+=n; b.rev+=rev; b.cost+=cost; if(sub>0) o.disc+=recordDiscount(r)*rev/sub; if(l.performer) who(l.performer).svc+=rev; });
-    o.rows.push({ r, part, now }); });
+      o.items+=n; o.cost+=cost; o.byCat[cat]=(o.byCat[cat]||0)+rev; b.qty+=n; b.rev+=rev; b.cost+=cost; if(sub>0) o.disc+=recordDiscount(r)*rev/sub; if(l.performer) who(l.performer).svc+=rev; }); });
   (DB.customers||[]).forEach(c=>(c.payments||[]).forEach(p=>{ if(p.void || !on(p.ts) || (store && p.store!==store)) return; const n=p.of?(p.old||0):cents(p.amount); if(n){ o.old+=n; o.rows.push({ c, p, old:n }); } }));
   ["net","tax","tip","up","gift","old"].forEach(k=>{ o[k]/=100; }); return o;
 }
@@ -1305,7 +1337,7 @@ function renderReport(app, station){
   if(isToday && station.view && station.view.money){
     const t=FLOW.endpoints.tax||{}; const tip=(FLOW.endpoints.payment&&FLOW.endpoints.payment.tip)||{};
     const det=document.createElement("details"); det.className="card"; det.style.padding="0 14px";
-    const sm=document.createElement("summary"); sm.style.cssText="cursor:pointer;padding:12px 0;font-weight:600"; sm.textContent="⚙️ Business settings — logo, brand color, tax, tips"; det.appendChild(sm);
+    const sm=document.createElement("summary"); sm.style.cssText="cursor:pointer;padding:12px 0;font-weight:600"; sm.textContent="⚙️ Business settings — logo, brand color, tax, tips, when a sale counts"; det.appendChild(sm);
     const grid=document.createElement("div"); grid.style.cssText="padding:0 0 12px";
     const field=(label,el)=>{ const w=document.createElement("div"); w.className="fld"; w.style.margin="6px 0"; const l=document.createElement("span"); l.className="flab"; l.textContent=label; l.style.cssText="display:inline-block;min-width:190px;color:var(--dim)"; w.appendChild(l); w.appendChild(el); grid.appendChild(w); return el; };
     // ---- MAKE IT YOURS (first) — a shop's logo + brand color, so the whole app looks like THEIR brand ----
@@ -1326,13 +1358,17 @@ function renderReport(app, station){
     const incl=document.createElement("input"); incl.type="checkbox"; incl.checked=!!t.included; field("Tax included in prices", incl);
     const tips=document.createElement("input"); tips.type="text"; tips.value=(tip.presets||[]).join(", "); tips.placeholder="15, 18, 20"; tips.style.width="120px"; field("Tip presets (%)", tips);
     const lab=document.createElement("input"); lab.type="number"; lab.value=(FLOW.labor&&FLOW.labor.targetLaborPct)||""; lab.placeholder="28"; lab.style.width="90px"; field("Target labor (% of sales)", lab);
+    const say=(txt,id)=>{ const d=document.createElement("div"); d.className="muted"; if(id) d.id=id; d.style.cssText="font-size:13px;margin:0 0 8px"; d.textContent=txt; grid.appendChild(d); return d; };
+    say("A new tax rate is for new orders. Orders already made keep the rate they were made with.");
+    const when=document.createElement("select"); when.id="saleRule"; [["completed","when it is picked up or handed over"],["cash","when it is paid (cash basis)"]].forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; when.appendChild(o); }); when.value=saleRule(Date.now()); field("A sale and its tax count", when);
+    const warn=say("", "saleRuleNote"), tell=()=>{ warn.textContent=(when.value==="cash" ? "Your state may require its permission before you file sales tax this way. Ask your accountant or the state first." : "Sales charged to a house account count when the order goes out, not when the account is paid.")+(when.value!==saleRule(Date.now())?" The change starts today. Days that are over stay as they are.":"")+(SYNC.on?" Set this on every computer you read the report on.":""); }; when.onchange=tell; tell();
     const save=document.createElement("button"); save.className="primary"; save.textContent="Save settings"; save.style.marginTop="8px";
     save.onclick=()=>{ const presets=tips.value.split(",").map(x=>+x.trim()).filter(x=>x>0);
       saveSettings({ bizName:(biz.value||"").trim()||FLOW.branding.name,
                      brandColor:color.value, logo:logoData,
                      tax:{ rate:Math.max(0,(+rate.value||0)/100), included:!!incl.checked },
                      tipPresets:presets.length?presets:undefined,
-                     targetLaborPct: lab.value!==""?+lab.value:undefined });
+                     targetLaborPct: lab.value!==""?+lab.value:undefined, saleRules: when.value!==saleRule(Date.now())?saleRulesWith(when.value):undefined });
       flash("Settings saved"); render(); };
     grid.appendChild(save); det.appendChild(grid); app.appendChild(det);
   }
@@ -1350,8 +1386,8 @@ function renderReport(app, station){
     }
   }
   const L=(lab,val,bold)=>"<div class='line'>"+(bold?"<b>":"<span>")+lab+(bold?"</b>":"</span>")+"<span class='spacer'></span>"+(bold?"<b>":"<span>")+val+(bold?"</b>":"</span>")+"</div>";
-  // ---- daily sales summary, on the cash basis: everything here goes by the day the money came in ----
-  const scope=storesOn()&&reportStore, cash=dayMoney(day, scope), byTender=cash.by, sales=daySales(day, scope), { net, tax, disc, items, orders, byCat, byItem, byHour }=sales, tips=sales.tip, cogs=sales.cost, roundUp=sales.up;
+  // ---- daily sales summary: sales and tax by the owner's rule for when a sale counts, money by the day it came in ----
+  const onCash=saleRule(dayEnds(day)[1]-1)==="cash", scope=storesOn()&&reportStore, cash=dayMoney(day, scope), byTender=cash.by, sales=daySales(day, scope), { net, tax, disc, items, orders, byCat, byItem, byHour }=sales, tips=sales.tip, cogs=sales.cost, roundUp=sales.up;
   const refunds=cash.back;   // what really went back that day, whole order or part
   const onAccount=byTender.account||0;   // charged to house accounts today — money owed, not money collected
   const collected=Object.keys(byTender).filter(k=>!/^(account|gift|loyalty)$/.test(k))   // a gift card's money came in when it was sold, and points never were money
@@ -1371,13 +1407,17 @@ function renderReport(app, station){
     hd.innerHTML="<div style='font-size:18px;font-weight:700'>"+verdict+"</div><div class='muted' style='margin-top:2px'>"+bits.join(" · ")+"</div>";
     app.appendChild(hd);
   }
+  const waiting=isToday && !onCash ? DB.records.filter(r=>r.status==="PAID" && !handedOver(r) && !(scope && r.storeId!==scope)) : [];
   const sum=document.createElement("div"); sum.className="card";
   sum.innerHTML="<div class='row'><b>Sales summary</b></div>"
     + L("Orders", String(orders)) + L("Items sold", String(items))
-    + L("Net sales", money(net)) + (disc>0.004?L("Discounts","−"+money(disc)):"") + L("Tax collected", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
-    + (sales.gift?L("Gift cards sold", money(sales.gift)):"") + (sales.old?L("Older balances paid", money(sales.old)):"")
+    + L("Net sales", money(net)) + (disc>0.004?L("Discounts","−"+money(disc)):"") + L("Sales tax", money(tax)) + (tips?L("Tips", money(tips)):"") + (refunds?L("Refunds","−"+money(refunds)):"")
+    + (sales.gift?L("Gift cards sold", money(sales.gift)):"") + (onCash&&sales.old?L("Older balances paid", money(sales.old)):"")
     + L("Total collected", money(collected), true) + (cash.accounts?L("Of that, paid on house accounts", money(cash.accounts)):"") + (byTender.gift?L("Paid with gift cards", money(byTender.gift)):"") + (byTender.loyalty?L("Paid with points", money(byTender.loyalty)):"") + (onAccount?L("On account (A/R)", money(onAccount)):"")
-    + "<div class='muted' style='margin-top:4px;font-size:13px'>Cash basis: a sale, its tax and its tip count on the day they are paid."+(onAccount?" What went on account counts when the account is paid.":"")+(sales.gift?" A gift card is not a sale until it is used.":"")+(sales.old?" Older balances were not rung up here, so the tax in them is not known.":"")+"</div>";
+    + (waiting.length?L("Paid, not picked up yet", waiting.length+" · "+money(waiting.reduce((s,r)=>{ const p=saleParts(r).p; return s+p.net+p.tax; },0)/100)):"")
+    + "<div class='muted' style='margin-top:4px;font-size:13px'>"+(onCash ? "Cash basis: a sale and its tax count on the day they are paid."+(onAccount?" What went on account counts when the account is paid.":"")+(sales.old?" Older balances were not rung up here, so the tax in them is not known.":"")
+      : "A sale and its tax count on the day the order is picked up or handed over, paid or not. Money and tips count on the day they come in."+(waiting.length?" An order that is paid but still here counts when it goes out: press Done on it.":""))
+    +(sales.gift?" A gift card is not a sale until it is used.":"")+"</div>";
   app.appendChild(sum);
   // ---- community: charity round-ups collected today (only when the round-up option is on) ----
   if(FLOW.endpoints.payment.roundUp && roundUp>0){ const cause=(FLOW.endpoints.payment.roundUp.cause)||"a local cause";
@@ -2124,7 +2164,7 @@ function checkInBooking(bk){
   const item=FLOW.catalog.find(i=>i.id===bk.service);
   const line={ id:"L"+number, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
   const rec={ id:orderId(number), number, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
-  if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
+  stampTax(rec); if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
   if(storesOn()) rec.storeId = homeStore() || defaultStoreId();
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
   DB.records.push(rec);
@@ -2229,7 +2269,7 @@ function routePickup(s){
 /* @route @delivery @order — marks the ready orders and the stop delivered; a paid order is finished, and one with money still owed stays open at the counter until it is paid */
 function routeDeliver(s, ids){
   DB=loadDB(); (ids||[]).forEach(id=>{ const r=DB.records.find(x=>x.id===id); if(!r || r.deliveredAt || (r.status!=="READY" && r.status!=="PAID")) return;
-    r.deliveredAt=nowHM(); const owed=recordBalance(r); if(r.status==="PAID") r.status="CLOSED"; else settleOrder(r);
+    keepSale(r); r.deliveredAt=nowHM(); noteSale(r); const owed=recordBalance(r); if(r.status==="PAID") r.status="CLOSED"; else settleOrder(r); noteSale(r);
     logActivity("order", "delivered"+(owed>0.0001?", "+money(owed)+" still to pay":""), r.number); });
   const st=(DB.stops||[]).find(x=>x.id===s.id); if(st){ st.delivered=true; } saveDB(DB); render();
 }
@@ -2961,7 +3001,7 @@ function sendDraft(){
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
   if(draft.tableId){ rec.tableId = draft.tableId;   // ring the check to its table; nudge an empty table to "occupied"
     DB.tables=DB.tables||{}; const cur=DB.tables[draft.tableId]; if(!cur || cur.state==="empty" || !cur.state){ DB.tables[draft.tableId]={ state:"ordered", since:Date.now(), seatedTs:(cur&&cur.seatedTs)||Date.now() }; } }
-  rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
+  rec.status = allComplete(rec) ? "READY" : "INPROGRESS"; stampTax(rec);
   const dep = FLOW.endpoints.payment.deposit;
   const paidDown = draft.takeDeposit && dep ? +(recordTotal(rec)*dep.pct/100).toFixed(2) : 0;
   if(paidDown>0){   // a deposit is cash or a card like any other payment, so it is in the drawer count and goes back the same way
@@ -3092,7 +3132,7 @@ function renderDetail(app, station){
   app.appendChild(c);
   if(printOn() && rec.lines.some(l=>l.serialized)){ const pg=document.createElement("button"); pg.textContent="🖨 Print tags"; pg.style.marginRight="8px"; pg.onclick=()=>rec.lines.filter(l=>l.serialized).forEach(l=>printDoc("tag",docTag(rec,l),{storeId:rec.storeId,number:rec.number,tag:l.tag})); app.appendChild(pg); }
   const done=document.createElement("button"); done.className="good"; done.textContent="Done detailing"; done.disabled=!rec.lines.length||!!pending;
-  done.onclick=()=>{ delete rec.undetailed; delete rec.dropCount; rec.detailedAt=nowHM(); rec.status=allComplete(rec)?"READY":"INPROGRESS"; if(rec.status==="READY") autoText(rec); editingId=null; pending=null; saveDB(DB); render(); };
+  done.onclick=()=>{ stampTax(rec); delete rec.undetailed; delete rec.dropCount; rec.detailedAt=nowHM(); rec.status=allComplete(rec)?"READY":"INPROGRESS"; if(rec.status==="READY") autoText(rec); editingId=null; pending=null; saveDB(DB); render(); };
   app.appendChild(done);
   const back=document.createElement("button"); back.textContent="← Back"; back.style.marginLeft="8px"; back.onclick=()=>{ editingId=null; pending=null; render(); }; app.appendChild(back);
 }
@@ -3150,7 +3190,7 @@ function receiptPanel(r){
   const line=(l,v,b)=>"<div class='line'>"+(b?"<b>":"<span class='muted'>")+l+(b?"</b>":"</span>")+"<span class='spacer'></span>"+(b?"<b>":"<span>")+v+(b?"</b>":"</span>")+"</div>";
   const rows=r.lines.map(l=>"<div class='line'><span>"+l.qty+"× "+l.name+(l.modLabel?" ("+l.modLabel+")":"")+(l.serialized&&l.tag?" <small class='muted'>["+(l.tagLabel||"Tag")+" "+l.tag+"]</small>":"")+"</span><span class='spacer'></span><span>"+money(l.price*l.qty)+"</span></div>").join("");
   const hr="<hr style='border:none;border-top:1px dashed var(--line)'>";
-  const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded()?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
+  const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded(r)?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
   const tenders=(r.tenders||[]).map(t=>line((t.type==="card"?cardLabel(t):t.type[0].toUpperCase()+t.type.slice(1))+(t.deposit?" deposit":""), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
   wrap.innerHTML="<div class='center'><b>"+FLOW.branding.name+"</b><div class='muted'>Order #"+r.number+" · "+timeOf(r)+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
@@ -3175,7 +3215,7 @@ function renderCheckout(app, station){
       const mkOpt=(val,label)=>{ const o=document.createElement("option"); o.value=val; o.textContent=label; if((r.taxZone||"")===val) o.selected=true; sel.appendChild(o); };
       mkOpt("", "Here at the shop — "+(base*100).toFixed(2)+"%");
       FLOW.endpoints.tax.zones.forEach(z=>mkOpt(z.name, z.name+" — "+((+z.rate||0)*100).toFixed(2)+"%"));
-      sel.onchange=()=>{ const v=sel.value; if(v) r.taxZone=v; else delete r.taxZone; logActivity("money", "tax area set to "+(v||"shop")+" ("+(orderTaxRate(r)*100).toFixed(2)+"%)", r.number); saveDB(DB); render(); };
+      sel.onchange=()=>{ const v=sel.value; if(v) r.taxZone=v; else delete r.taxZone; stampTax(r, true); logActivity("money", "tax area set to "+(v||"shop")+" ("+(orderTaxRate(r)*100).toFixed(2)+"%)", r.number); saveDB(DB); render(); };
       wrap.appendChild(sel); c.appendChild(wrap);
     }
     // tip UI (money-math): presets on the service subtotal, attributed to the provider
@@ -3235,7 +3275,7 @@ function renderCheckout(app, station){
     const totLine=(lab,val)=>{ const d=document.createElement("div"); d.className="line"; d.innerHTML="<span class='muted'>"+lab+"</span><span class='spacer'></span><span>"+val+"</span>"; c.appendChild(d); };
     if(disc||tax){ totLine("Subtotal", money(sub)); }
     if(disc){ totLine("Discount", "−"+money(disc)); }
-    if(tax){ const hasZones=FLOW.endpoints.tax&&Array.isArray(FLOW.endpoints.tax.zones)&&FLOW.endpoints.tax.zones.length; const suffix=hasZones?(" ("+(orderTaxRate(r)*100).toFixed(2)+"%"+(r.taxZone?" · "+r.taxZone:"")+")"):""; totLine((taxIncluded()?"Tax (incl.)":"Tax")+suffix, money(tax)); }
+    if(tax){ const hasZones=FLOW.endpoints.tax&&Array.isArray(FLOW.endpoints.tax.zones)&&FLOW.endpoints.tax.zones.length; const suffix=hasZones?(" ("+(orderTaxRate(r)*100).toFixed(2)+"%"+(r.taxZone?" · "+r.taxZone:"")+")"):""; totLine((taxIncluded(r)?"Tax (incl.)":"Tax")+suffix, money(tax)); }
     const t=document.createElement("div"); t.className="line"; t.innerHTML="<b>Balance</b><span class='spacer'></span><b>"+money(bal)+"</b>"; c.appendChild(t);
     if(r.status==="READY"&&bal>0.0001){ const paid=recordPaid(r);
       // age-restricted gate: if the order has 21+/18+ items, block payment until the ID is checked
@@ -3294,7 +3334,7 @@ function renderCheckout(app, station){
       }
     }
     else if(r.status==="READY"){ const b=document.createElement("button"); b.className="good"; b.textContent="Complete (paid)"; b.style.marginTop="10px"; b.onclick=()=>{ settleOrder(r); saveDB(DB); render(); }; c.appendChild(b); }   // fully covered by deposit/gift/loyalty
-    else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=()=>{ r.status="CLOSED"; saveDB(DB); render(); }; c.appendChild(b); }
+    else if(r.status==="PAID"){ const b=document.createElement("button"); b.className="good"; b.textContent="Done — close"; b.style.marginTop="10px"; b.onclick=()=>{ keepSale(r); r.status="CLOSED"; noteSale(r); saveDB(DB); render(); }; c.appendChild(b); }
     const rb=document.createElement("button"); rb.textContent=receiptOpen[r.id]?"Hide receipt":"🧾 Receipt"; rb.style.margin="10px 0 0 8px"; rb.onclick=()=>{ receiptOpen[r.id]=!receiptOpen[r.id]; render(); }; c.appendChild(rb);
     // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
     if(FLOW.endpoints.notify && r.customer && r.customer.phone && !r.deliveredAt && (r.status==="READY"||r.status==="PAID")){

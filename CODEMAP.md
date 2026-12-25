@@ -64,9 +64,9 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
-| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 72 |
+| [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 74 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 311 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 319 |
 
 ## The facts engine
 
@@ -324,6 +324,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`day-money.js`](tests/day-money.js) | the drawer is counted by the day money came in: old orders paid today, deposits, house accounts, refunds; an unpaid delivery stays open; prices import as written |
 |  | [`deposit-balance.js`](tests/deposit-balance.js) | a deposit is taken at intake, the ready text carries what is still owed, and the staff board shows the balance due |
 |  | [`roundup.js`](tests/roundup.js) | checkout offers to round up for a named cause, adds the difference to the balance, and the report totals what was given |
+|  | [`sale-counts.js`](tests/sale-counts.js) | a sale counts when it is picked up or handed over unless the owner chose the cash basis; the rate saved on each order is used, tax adds up as charged, and changing the rule or the rate never touches a day… |
 |  | [`split.js`](tests/split.js) | a check split evenly takes cash and card shares in turn, and the last share brings the balance to exactly zero |
 | **order** | [`age-check.js`](tests/age-check.js) | an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through |
 |  | [`deposit-and-flags.js`](tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |

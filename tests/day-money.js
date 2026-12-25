@@ -4,7 +4,7 @@
 const { chromium } = require('playwright-core'), path = require('path');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', file = f => 'file://' + path.resolve(__dirname, '..', f);
 let bad = 0; const say = (ok, w) => { console.log((ok ? '  ✓ ' : '  ✗ ') + w); if (!ok) bad++; };
-const FLOW = { flowId: 'dm', label: 'Day Money', topology: 'linear', branding: { name: 'Day Money', brandColor: '#456' },
+const FLOW = { flowId: 'dm', label: 'Day Money', topology: 'linear', report: { sales: 'cash' }, branding: { name: 'Day Money', brandColor: '#456' },
   endpoints: { customer: { persist: true }, payment: { tenders: ['cash', 'card', 'account'], closeGate: 'balanceLE0', deposit: { pct: 50 } } }, staff: [],
   catalog: [{ id: 's', name: 'Suit', price: 40, category: 'service', path: [] }, { id: 'c', name: 'Coat', price: 30, category: 'service', path: ['bench'] }],
   stations: [{ id: 'reg', type: 'central', label: 'Counter', view: { money: true } }, { id: 'bench', type: 'production', label: 'Bench', view: {} }, { id: 'route', type: 'route', label: 'Route', view: { money: true } }, { id: 'office', type: 'report', label: 'Office', view: { money: true } }] };

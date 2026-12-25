@@ -2428,3 +2428,21 @@ Two things came out of it. A gift card used to count as a sale twice, once when 
 
 The proof trades 28 random days four times over. The first version of it proved nothing: its random numbers were stuck in a loop, and then its orders were never
 saved. It passed the balance check both times because there was nothing to balance. It now has to show that it really sold, refunded and collected.
+
+---
+
+### 2026-12-25 — When a sale counts is the owner's choice
+
+Cash basis was the only choice for a few hours. Some states allow it for sales tax only with permission, so it is now a setting the owner turns on, with that warning
+beside it. As it comes, a sale and its tax count when the order is picked up or handed over, house accounts included.
+
+Settings do not travel between computers, so a register cannot be trusted to know the rule. Each order keeps both stories instead: what every payment was for, and
+when it was handed over. The report picks. An order belongs to whichever rule counted it first, so changing the setting in the middle of a month neither counts a
+sale twice nor loses one.
+
+Two traps came from a shop that has run for years. A report that uses the rate of today rewrites finished months when the rate changes, so every order now keeps its
+own rate. And tax added up before it is rounded comes out a little less than was collected, so it is added up as charged. Checking that showed half a cent being
+rounded down, because a computer holds 0.355 as slightly less; it goes up now.
+
+Random months, with the rate and the rule changing in the middle, found what the written cases missed: an order refunded before anyone picked it up was booked as a
+sale on one day and a refund on another. It was never a sale.

@@ -23,20 +23,37 @@ The rate is a decimal (0.0825 = 8.25%). Tax is added on top and shown as its own
 
 ### Which day the tax counts on
 
-The report is on the **cash basis**: a sale and its tax count on the day the money comes in.
+This is a setting: Office → Business settings → "A sale and its tax count". The builder has it too, beside the tax rate.
 
-- An order made on Monday and paid on Thursday is in Thursday's sales and tax.
-- A deposit counts when it is taken, with its share of the tax. The rest counts when the rest is paid.
+**When it is picked up or handed over.** This is how it comes.
+
+- An order made on Monday and picked up on Thursday is in Thursday's sales and tax, paid or not.
+- A sale charged to a house account counts when the order goes out, not when the account is paid.
+- A deposit is not a sale yet. It is in the drawer, and it becomes part of the sale when the order goes out.
+- An order that is paid but still in the shop is listed as "Paid, not picked up yet". Press **Done** when it goes out.
+- Something with nothing to make counts when it is paid for, because it is handed over then.
+
+**When it is paid (cash basis).** You turn this on.
+
+- A sale and its tax count when the money comes in. A deposit counts when it is taken, with its share of the tax.
 - What goes on a house account counts when the account is paid, oldest order first.
-- A refund comes off the day it is given. A day that is over never changes, even if you change your tax rate.
-- A gift card is not a sale until it is used.
 - A balance brought over from another system is shown as "Older balances paid". The tax in it is not known here, so ask
   your accountant how to report it.
 
-**Check with your accountant that you may file this way.** States differ, and changing from one way to the other can need
-written permission: see [Kentucky](https://apps.legislature.ky.gov/law/kar/titles/103/031/011/),
-[Nebraska](https://regulations.justia.com/states/nebraska/revenue-department-of/title-316/chapter-1/section-316-1-009) and
-[Texas](https://law.cornell.edu/regulations/texas/34-Tex-Admin-Code-SS-3-302).
+**Your state may require its permission before you file sales tax on the cash basis.**
+[Arkansas](https://www.law.cornell.edu/regulations/arkansas/006-05-06-Ark-Code-R-005-GR-78) does (rule GR-78), and
+[Kentucky](https://apps.legislature.ky.gov/law/kar/titles/103/031/011/) and
+[Nebraska](https://regulations.justia.com/states/nebraska/revenue-department-of/title-316/chapter-1/section-316-1-009)
+want it before you change from one way to the other. Ask your accountant or the state first.
+
+With either choice:
+
+- A refund comes off the day it is given, and a gift card is not a sale until it is used.
+- Every order keeps the tax rate it was made with. A new rate is for new orders only.
+- The tax on the report is the tax each customer was charged, added up in whole cents.
+- A day that is over never changes. If you change the setting, it starts that day, and an order that was already counted
+  is not counted again.
+- Settings stay on the computer you make them on. Set this on every computer where you read the report.
 
 ## 2. Tax **included** in the price (VAT / GST markets)
 
@@ -48,7 +65,7 @@ endpoints: { tax: { rate: 0.20, included: true } }   // 20% VAT already inside t
 ```
 
 - The **total the customer pays does not change** — the tax is a slice of it, not an add-on.
-- The report's "Net sales" excludes the tax; "Tax collected" shows the backed-out portion.
+- The report's "Net sales" excludes the tax; "Sales tax" shows the backed-out portion.
 - Receipts label it "Tax (incl.)".
 - Builder: the Pay step has a **"tax included in price / added on top"** toggle.
 

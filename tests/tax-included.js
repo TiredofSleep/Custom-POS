@@ -36,7 +36,7 @@ const FLOW = {
   await changeTo(/^Office/);
   const rep = await T();
   // net sales excludes the tax that was inside the price; tax still reported; collected = 110
-  const reportOk = /Net sales\s*\$100\.00/.test(rep) && /Tax collected\s*\$10\.00/.test(rep) && /Total collected\s*\$110\.00/.test(rep);
+  const reportOk = /Net sales\s*\$100\.00/.test(rep) && /Sales tax\s*\$10\.00/.test(rep) && /Total collected\s*\$110\.00/.test(rep);
 
   await b.close();
   console.log('checkout:', co.replace(/\n+/g,' | '));

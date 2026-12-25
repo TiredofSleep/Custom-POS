@@ -39,7 +39,7 @@ const FLOW = {
 
   const ok = {
     net:   /Net sales\s*\$10\.00/.test(rep),           // only the Widget still sold
-    tax:   /Tax collected\s*\$1\.00/.test(rep),         // tax on $10
+    tax:   /Sales tax\s*\$1\.00/.test(rep),         // tax on $10
     refund:/Refunds\s*−\$22\.00/.test(rep),             // Gadget's share of the total
     collected: /Total collected\s*\$11\.00/.test(rep),  // $33 − $22
     cash:  /Cash\s*\$11\.00/.test(rep),
