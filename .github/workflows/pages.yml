@@ -1,9 +1,8 @@
 name: deploy demo to GitHub Pages
 
+# Never starts by itself: ci.yml calls it once every test has passed on the same commit.
 on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,7 +11,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -23,12 +22,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # an older commit whose tests finish late must not replace a newer website
+      - name: Is this still the newest version?
+        id: newest
+        run: |
+          head="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$head" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "A newer commit ($head) is on main. This one is not published."; fi
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
 
       # Publish a static site: the landing page + the builder + the engine + the self-contained one-file build.
       - name: Assemble the site
+        if: steps.newest.outputs.yes == 'true'
         run: |
           mkdir -p _site
           node build.js                       # produces dist/custompos.html (engine inlined)
@@ -55,8 +62,10 @@ jobs:
           echo 'custompos.org' > _site/CNAME
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.newest.outputs.yes == 'true'
         with:
           path: _site
 
       - id: deploy
+        if: steps.newest.outputs.yes == 'true'
         uses: actions/deploy-pages@v4

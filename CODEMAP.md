@@ -248,6 +248,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`auction-unify.js`](tests/auction-unify.js) | the three office screens are ONE system over the shared book (book.js). crm.html WRITES the merchant book; pipeline.html and reconcile.html READ it |
 |  | [`auction-volume.js`](tests/auction-volume.js) | the card-volume forecast matches hand-worked figures and shows its assumptions; it refuses to invent a sales cadence from a single sale |
 |  | [`hibid.js`](tests/hibid.js) | lot CSVs from any system map themselves, rows with no lot number are skipped, many stations' lots merge, and duplicates are flagged before upload |
+| **audit** | [`publish-gate.js`](tests/publish-gate.js) | THE WEBSITE CHANGES ONLY AFTER EVERY TEST PASSED on that very commit: read from the workflow files, with each way round it planted and caught |
 | **backup** | [`backup-encrypt.js`](tests/backup-encrypt.js) | an encrypted backup returns byte-identical; a wrong passphrase or one flipped byte throws instead of handing back a plausible wrong shop |
 |  | [`backup-verify.js`](tests/backup-verify.js) | a backup is restored and counted: half the customers gone, stale or undecryptable all fail, and one never verified reads as unknown, not good |
 |  | [`backup.js`](tests/backup.js) | the owner downloads the whole shop as JSON and CSV, merges customers back in from CSV, and restoring a backup replaces the data |

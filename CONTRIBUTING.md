@@ -44,6 +44,12 @@ Every change is verified in a real browser with **zero console errors** before i
 
 - **Add or update a test** for what you changed. Tests live in `tests/`, each drives the actual app via
   Playwright and fails on any console error.
+- **Show the test failing first.** Write it before the fix, or break the rule in a copy and see it go red. A test that
+  has never failed proves nothing.
+- **A change to money, customers, saved data or the server gets a second reader** told to break it. The commit message
+  says what they found.
+- **Nothing is published until every test has passed on that commit.** `ci.yml` publishes; nothing else does
+  (`tests/publish-gate.js`).
 - **Run the whole suite** and make sure it's green:
   ```bash
   npm i -D playwright-core

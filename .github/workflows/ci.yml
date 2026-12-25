@@ -5,10 +5,20 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  # every test runs once: the list is dealt out to four machines, and all four must pass
   browser-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [ 1, 2, 3, 4 ]
     steps:
       - uses: actions/checkout@v4
 
@@ -27,4 +37,14 @@ jobs:
         run: |
           export CHROMIUM_EXE="$(node -e "console.log(require('playwright-core').chromium.executablePath())")"
           echo "Using Chromium at $CHROMIUM_EXE"
-          npm test
+          node run-tests.js --part ${{ matrix.part }}/4
+
+  # The website changes only after every test has passed on this very commit. Nothing else publishes it (tests/publish-gate.js).
+  publish:
+    needs: browser-tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

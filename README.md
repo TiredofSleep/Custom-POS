@@ -25,7 +25,7 @@
 > **Status: working product, active build.** The public home of customPOS — generalized from a real
 > single-file POS that ran a two-location wet cleaner (now runnable here as the [Single-PC Edition](#the-single-pc-edition--the-real-one-in-one-file)). A landing page, a builder wizard, a
 > [gallery of 24 ready-to-run trade templates](docs/TEMPLATES.md), a full-featured engine, a sync hub, and
-> record-only card payments are all live and tested (**154 test suites, zero console errors**). Star/watch to follow along.
+> record-only card payments are all live and tested (**155 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
@@ -183,7 +183,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
   ([`packs/auction/catalog.html`](packs/auction/catalog.html) + [`hibid.js`](packs/auction/hibid.js)): an auctioneer
   who already pays for HiBid keeps it, but clerks lots across **unlimited free workstations** (live hub sync) and
   exports **one** configurable HiBid / Auction Flex upload through their single paid account.
-- ✅ **Tested** — 123 browser test suites (plus 31 pure-Node proof suites) in [`tests/`](tests), each driving the
+- ✅ **Tested** — 123 browser test suites (plus 32 pure-Node proof suites) in [`tests/`](tests), each driving the
   real app or library, all green with zero console errors.
 
 **Next:** the worker portal on personal-device auth, calendar-dated PTO balances, and hosting customPOS.com.
@@ -211,8 +211,8 @@ npx playwright install chromium              # playwright-core ships no browser
 export CHROMIUM_EXE="$(node -e "console.log(require('playwright-core').chromium.executablePath())")"
 npm test                                     # runs every tests/*.js, fails on any console error
 ```
-CI runs the same suite on every push (see the badge above). A GitHub Pages workflow publishes the landing page +
-builder + demo engine (`.github/workflows/pages.yml`).
+CI runs the same suite on every push (see the badge above). Only when every test has passed on that commit does it publish
+the landing page + builder + demo engine (`.github/workflows/pages.yml`).
 
 ## License
 
