@@ -442,6 +442,7 @@ function keepCustomer(who, storeId){ const k=custKey(who); let c=(DB.customers||
   if(!c){ c={ phone:who.phone, name:who.name }; if(custKey(c)!==k) c.id=k; DB.customers.push(c); }
   else if(who.name && who.name!==c.name){ c.id=k; c.name=who.name; }   // the id holds who they were, so their old orders still find them
   if(storeId && !c.storeId) c.storeId=storeId;
+  if(who.textOk && who.textOk.at>((c.textOk||{}).at||0)) c.textOk=who.textOk;   // their latest answer about texts
   return { c, ref:{ id:k, name:c.name, phone:c.phone } }; }
 /* @render @sync — true while someone is in a box on the screen: a redraw would wipe what they typed, so a hub answer waits for the next one */
 function typingNow(){ const a=document.activeElement, app=document.getElementById("app"); return !!(a && app && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
@@ -820,17 +821,30 @@ function customSender(){ return notifyAdapter()!==NOTIFY.record; }
 /* TEXTS THROUGH THE HUB — a device asks, the hub decides and sends (texts/texts.js): one text per key, STOP, quiet hours, the daily cap. So asking
    twice with one key is always safe, from any device, and that is how a text whose answer was lost gets settled. */
 const TEXTS = { on:false, replies:[], busy:false };
+const TEXT_GROUP = 15*60000;   // orders for one person that keep coming ready share a text, but nobody waits longer than this for it
 const TEXT_WAIT = 120000, TEXT_OLD = 12*3600000;   // an automatic text goes 2 minutes after "ready" (time to undo a slip), and never for old news
 /* @sms @hub — true when this device is connected to a hub that has texting switched on */
 function hubTexts(){ return TEXTS.on && FACTS.ready && !customSender(); }
 /* @sms @hub — asks this device's hub one texting question; throws when the hub cannot be reached or refuses */
 async function textsAsk(door, body){ const r=await fetch(FACTS.hub+door,{method:"POST",headers:hubHeaders(FACTS.hub),body:JSON.stringify(body)}); const j=await r.json(); if(!r.ok && !j.status) throw new Error(j.refused||"the hub refused"); return j; }
 /* @sms @order — marks an order that has just become ready for an automatic text, when the shop asked for those; orders that were ready before are never marked */
-function autoText(r){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(n && n.auto && r.customer && r.customer.phone && !r.notified && !r.autoTextAt) r.autoTextAt=Date.now(); }
-/* @sms @order — texts one customer that their order is ready, through the hub; the order carries what became of it, so every device shows the same */
-function textReady(id){ DB=loadDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.customer||!r.customer.phone) return;
-  const n=r.notified={ to:r.customer.phone, body:composeNotify(r), key:"ready:"+r.id+":"+(r.ts||0), status:"sending", sent:false, at:Date.now() }; saveDB(DB); if(!typingNow()) render();
-  textsAsk("/v2/text",{ key:n.key, kind:"ready", to:n.to, body:n.body }).then(j=>textResult(id, j), ()=>textResult(id, { status:"unreached" })); }
+function autoText(r){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(n && n.auto && r.customer && !r.notified) r.autoTextAt=Date.now(); }
+/* the words said to a customer before the shop may text them; what they heard is kept with their yes */
+const TEXT_ASK="May we text you at this number when your order is ready? You can reply STOP at any time.";
+/* @sms @customer @permission — a customer's answer about texts, as it is kept: when, how, on which device, and the words they were told */
+function textAnswer(yes){ return { at:Date.now(), no:!yes, how:"asked at the counter", by:(factsCfg()||{}).station||"", words:TEXT_ASK }; }
+/* @sms @customer @permission — the yes an order's customer gave to texts at this very number, or null */
+function textAgreed(r){ const c=customerOf(r.customer), ok=c&&c.textOk; return ok && !ok.no && phoneDigits(c.phone)===phoneDigits(r.customer.phone) ? ok : null; }
+/* @sms @order @report — ready orders whose customer was never told, and why: a clean delivery log says nothing about a text that was never tried */
+function notTold(){ const n=FLOW.endpoints&&FLOW.endpoints.notify; if(!n||!n.auto||!hubTexts()) return []; return (DB.records||[]).filter(r=>r.status==="READY"&&r.customer&&r.autoTextAt&&!r.notified&&Date.now()-r.autoTextAt>TEXT_GROUP+60000)
+  .map(r=>({ r, why:!r.customer.phone?"no phone number":!textAgreed(r)?"has not said yes to texts":"the text has not gone out" })); }
+/* @sms @order — texts one customer that their order is ready, or their orders in one text, through the hub; each order carries what became of it, so every device shows the same */
+function textReady(ids, replaces){ DB=loadDB(); const all=[].concat(ids).map(id=>(DB.records||[]).find(x=>x.id===id)).filter(r=>r&&r.customer&&r.customer.phone&&textAgreed(r)); if(!all.length) return;
+  const key=r=>"ready:"+r.id+":"+(r.ts||0), last=all[all.length-1], n={ to:last.customer.phone, body:composeNotify(last, all), key:key(last), covers:all.map(key), replaces, status:"sending", sent:false, at:Date.now() };
+  all.forEach(r=>{ r.notified=Object.assign({}, n); }); saveDB(DB); if(!typingNow()) render(); textSend(last.id); }
+/* @sms @hub @order — asks the hub for the text written on an order, exactly as written; asking again never sends it twice */
+function textSend(id){ const r=(loadDB().records||[]).find(x=>x.id===id), n=r&&r.notified; if(!n||!n.key) return; const tell=j=>(loadDB().records||[]).filter(x=>x.notified&&x.notified.key===n.key).forEach(x=>textResult(x.id, j));
+  textsAsk("/v2/text",{ key:n.key, covers:n.covers, replaces:n.replaces, kind:"ready", to:n.to, body:n.body, agreed:textAgreed(r) }).then(tell, ()=>tell({ status:"unreached" })); }
 /* @sms @order — writes what the hub said about an order's text onto the order; saves and redraws only when it changed */
 function textResult(id, j){ DB=loadDB(); const r=(DB.records||[]).find(x=>x.id===id); if(!r||!r.notified||!j||!j.status) return; const n=r.notified; if(n.status===j.status && (n.why||"")===(j.why||"")) return;
   n.status=j.status; n.why=j.why||""; n.sent=/^(sent|delivered)$/.test(j.status); saveDB(DB); if(!typingNow()) render(); }
@@ -843,9 +857,12 @@ function textWords(n){ const w=n.why?": "+n.why:"";
 async function textsTick(){ if(TEXTS.busy) return; if(!FACTS.ready || !(FLOW.endpoints&&FLOW.endpoints.notify)){ TEXTS.on=false; return; } TEXTS.busy=true;
   try{ const now=Date.now(), recs=(loadDB().records||[]), open=recs.filter(r=>r.notified&&r.notified.key&&/^(sending|unreached|held|sent|unknown)$/.test(r.notified.status)&&now-(r.notified.at||0)<3*86400000).slice(-200);
     const j=await textsAsk("/v2/text-status",{ keys:open.map(r=>r.notified.key) }), was=TEXTS.on, wrote=TEXTS.replies.length; TEXTS.on=!!j.on; TEXTS.replies=j.replies||[];
-    open.forEach(r=>{ const t=(j.texts||{})[r.notified.key]; if(t) textResult(r.id, t); else if(/^(sending|unreached)$/.test(r.notified.status) && now-r.notified.at>20000 && now-r.notified.at<TEXT_OLD && r.status==="READY" && hubTexts()) textReady(r.id);
-      if(r.notified.status==="held" && r.status!=="READY") textsAsk("/v2/text",{ cancel:r.notified.key }).catch(()=>{}); });
-    if(hubTexts()) recs.forEach(r=>{ if(r.autoTextAt && !r.notified && r.status==="READY" && now-r.autoTextAt>=TEXT_WAIT && now-r.autoTextAt<TEXT_OLD) textReady(r.id); });
+    open.forEach(r=>{ const t=(j.texts||{})[r.notified.key]; if(t) textResult(r.id, t); else if(/^(sending|unreached)$/.test(r.notified.status) && now-r.notified.at>20000 && now-r.notified.at<TEXT_OLD && r.status==="READY" && hubTexts()) textSend(r.id);
+      if(r.notified.status==="held" && !recs.some(x=>x.status==="READY"&&x.notified&&x.notified.key===r.notified.key)) textsAsk("/v2/text",{ cancel:r.notified.key }).catch(()=>{}); });
+    if(hubTexts()){ const by={}; recs.forEach(r=>{ if(r.autoTextAt && !r.notified && r.status==="READY" && r.customer && r.customer.phone && now-r.autoTextAt<TEXT_OLD && textAgreed(r)) (by[custKey(r.customer)]=by[custKey(r.customer)]||[]).push(r); });
+      Object.values(by).forEach(g=>{ g.sort((a,b)=>a.autoTextAt-b.autoTextAt||(a.id<b.id?-1:1)); if(now-g[g.length-1].autoTextAt<TEXT_WAIT && now-g[0].autoTextAt<TEXT_GROUP) return;
+        const last=g[g.length-1], held=recs.filter(x=>x.status==="READY"&&x.notified&&x.notified.status==="held"&&x.customer&&custKey(x.customer)===custKey(last.customer)&&x.customer.phone===last.customer.phone);   // one still waiting for morning joins this text
+        textReady(held.concat(g).map(r=>r.id), held.map(r=>r.notified.key)); }); }
     if((was!==TEXTS.on || wrote!==TEXTS.replies.length) && !typingNow()) render();
   }catch(e){} finally{ TEXTS.busy=false; } }
 /* @sms @employee — true when a safety alert can really reach a manager: a sender is connected and a manager phone is set */
@@ -853,9 +870,10 @@ function canAlert(){ return textingOn() && !!(FLOW.safety && FLOW.safety.alertPh
 /* @sms @port — picks the text sender named in the flow, falling back to one that records the message but sends nothing */
 function notifyAdapter(){ const pr=(FLOW.endpoints.notify&&FLOW.endpoints.notify.provider)||"record"; return NOTIFY[pr]||NOTIFY.record; }
 /* @sms @order — fills the shop's ready-message template with name, order number, shop, status and balance due */
-function composeNotify(r){
+function composeNotify(r, all){
   const t=(FLOW.endpoints.notify&&FLOW.endpoints.notify.template)||"Hi {name}, your order #{number} at {biz} is ready.";
-  return t.replace(/\{name\}/g, (r.customer&&r.customer.name)||"there").replace(/\{number\}/g, r.number).replace(/\{biz\}/g, FLOW.branding.name).replace(/\{status\}/g, STATUS_LABEL[r.status]||r.status).replace(/\{balance\}/g, money(Math.max(0,recordBalance(r))));
+  const say=(all||[]).length>1 ? t.replace(/\b(order|repair)(?= #?\{number\})/gi,"$1s").replace(/ is (?=(all )?(ready|done)\b)/g," are ") : t;   // "orders #2 and #3 are ready"
+  return say.replace(/\{name\}/g, (r.customer&&r.customer.name)||"there").replace(/(#?)\{number\}/g, (m,h)=>{ const n=(all||[r]).map(x=>h+x.number); return n.length>1?n.slice(0,-1).join(", ")+" and "+n[n.length-1]:n[0]; }).replace(/\{biz\}/g, FLOW.branding.name).replace(/\{status\}/g, STATUS_LABEL[r.status]||r.status).replace(/\{balance\}/g, money((all||[r]).reduce((s,x)=>s+Math.max(0,recordBalance(x)),0)));
 }
 /* @order @station — true once a line has passed every station on its path */
 function lineComplete(l){ return l.stage >= l.path.length; }
@@ -1419,11 +1437,13 @@ function renderReport(app, station){
     }
   }
   // ---- texts that need a person: one that did not arrive, and what customers wrote back ----
-  { const bad=(DB.records||[]).filter(r=>r.status==="READY"&&r.notified&&/^(failed|undelivered|unknown|stopped)$/.test(r.notified.status||""));
-    if(bad.length || TEXTS.replies.length){ const tc=document.createElement("div"); tc.className="card"; tc.id="textsCard"; tc.innerHTML="<div class='row'><b>Texts</b></div>";
+  { const bad=(DB.records||[]).filter(r=>r.status==="READY"&&r.notified&&/^(failed|undelivered|unknown|stopped|cancelled)$/.test(r.notified.status||"")), quietly=notTold();
+    if(bad.length || quietly.length || TEXTS.replies.length){ const tc=document.createElement("div"); tc.className="card"; tc.id="textsCard"; tc.innerHTML="<div class='row'><b>Texts</b></div>";
       const line=t=>{ const d=document.createElement("div"); d.className="line"; d.textContent=t; tc.appendChild(d); };
       bad.forEach(r=>line("#"+r.number+" "+((r.customer&&r.customer.name)||"")+": "+textWords(r.notified)));
-      if(TEXTS.replies.length){ const h=document.createElement("div"); h.className="muted"; h.style.marginTop="8px"; h.textContent="Customers wrote back"; tc.appendChild(h); TEXTS.replies.slice(0,20).forEach(t=>line(t.from+": “"+t.body+"” · "+new Date(t.at).toLocaleString())); }
+      quietly.forEach(x=>line("#"+x.r.number+" "+(x.r.customer.name||"")+" was not told it is ready: "+x.why+". Call "+(x.r.customer.phone||"them")));
+      if(TEXTS.replies.length){ const h=document.createElement("div"); h.className="muted"; h.style.marginTop="8px"; h.textContent="Customers wrote back"; tc.appendChild(h); TEXTS.replies.slice(0,20).forEach(t=>{ line(t.from+": “"+t.body+"” · "+new Date(t.at).toLocaleString()+(t.stopped?" · no longer texted":t.stop?" · They may be asking you to stop.":""));
+        if(t.stop && !t.stopped){ const b=document.createElement("button"); b.textContent="Stop texting "+t.from; b.onclick=()=>{ b.disabled=true; textsAsk("/v2/text",{ stop:t.from }).then(()=>{ t.stopped=true; render(); }, ()=>{ b.disabled=false; flash("Not saved: the hub could not be reached. Try again."); }); }; tc.appendChild(b); } }); }
       app.appendChild(tc); } }
   // ---- refunds (back-office: reverse a paid order to its original tender) ----
   const refundable=DB.records.filter(r=>(r.status==="PAID"||r.status==="CLOSED") && recordPaid(r)>0.0001);
@@ -2600,6 +2620,9 @@ function renderCustomerBar(app, station){
     const clr=document.createElement("button"); clr.textContent="✕"; clr.onclick=()=>{ draft.customer=null; render(); }; head.appendChild(clr);
     c.appendChild(head);
     if(atPhone(draft.customer.phone).all.length){ const o=document.createElement("button"); o.textContent="Someone else at this number"; o.style.cssText="margin-top:6px;padding:4px 10px;font-size:13px"; o.onclick=()=>{ draft.custPick={ phone:draft.customer.phone, name:"" }; draft.customer=null; render(); }; c.appendChild(o); }
+    if(hubTexts() && draft.customer.phone){ const c0=customerOf(draft.customer)||{}, ans=[draft.customer.textOk,c0.textOk].filter(Boolean).sort((a,b)=>b.at-a.at)[0], q=document.createElement("div"); q.id="textAsk"; q.className="muted"; q.style.marginTop="6px";
+      q.textContent=!ans?"Ask: “"+TEXT_ASK+"” ":ans.no?"No ready texts for them. ":"✓ Said yes to ready texts. "; const say=(t,v)=>{ const b=document.createElement("button"); b.textContent=t; b.style.cssText="margin:4px 6px 0 0;padding:4px 10px;font-size:13px"; b.onclick=()=>{ draft.customer.textOk=textAnswer(v); render(); }; q.appendChild(b); };
+      if(!ans||ans.no) say(ans?"They said yes now":"They said yes",true); if(!ans) say("They said no",false); else if(!ans.no) say("Take back",false); c.appendChild(q); }
     if((draft.customer.points||0)||(draft.customer.gift||0)){ const info=document.createElement("div"); info.className="muted"; info.style.marginTop="6px"; info.textContent=(draft.customer.points||0)+" pts · gift card "+money(draft.customer.gift||0); c.appendChild(info); }
     if(draft.customer.lastItems && draft.customer.lastItems.length){
       const u=document.createElement("button"); u.className="good"; u.style.marginTop="8px";
@@ -3147,9 +3170,10 @@ function renderCheckout(app, station){
     // notify: text the customer their order is ready (with no sender connected it only writes the message for staff to send)
     if(FLOW.endpoints.notify && r.customer && r.customer.phone && (r.status==="READY"||r.status==="PAID")){
       if(!r.notified){ const nb=document.createElement("button"); nb.textContent=textingOn()?"📱 Text ready":"✏️ Write ready text"; nb.style.margin="10px 0 0 8px";
-        nb.onclick=()=>{ if(hubTexts()){ textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
+        if(hubTexts() && !textAgreed(r)){ const q=document.createElement("div"); q.className="muted"; q.style.marginTop="8px"; q.textContent="Before the first text, ask: “"+TEXT_ASK+"”"; c.appendChild(q); nb.textContent="They said yes, text them"; }
+        nb.onclick=()=>{ if(hubTexts()){ if(!textAgreed(r)){ DB=loadDB(); const now=DB.records.find(x=>x.id===r.id); if(now) keepCustomer({...now.customer, textOk:textAnswer(true)}); saveDB(DB); } textReady(r.id); return; } const body=composeNotify(r); const res=notifyAdapter().send(r.customer.phone, body); if(res.status==="sent"||res.status==="recorded"){ r.notified={ to:res.to, body:res.body, sent:res.status==="sent" }; saveDB(DB); render(); } else { flash("Text failed"); } }; c.appendChild(nb); }
       else if(r.notified.status){ const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; nl.textContent=textWords(r.notified)+": “"+r.notified.body+"”"; c.appendChild(nl);
-        if(r.notified.status==="failed" && hubTexts()){ const ab=document.createElement("button"); ab.textContent="Try the text again"; ab.style.marginTop="6px"; ab.onclick=()=>textReady(r.id); c.appendChild(ab); } }
+        if(/^(failed|cancelled)$/.test(r.notified.status) && r.status==="READY" && hubTexts()){ const ab=document.createElement("button"); ab.textContent="Try the text again"; ab.style.marginTop="6px"; ab.onclick=()=>textReady(r.id); c.appendChild(ab); } }
       else { const nl=document.createElement("div"); nl.className="muted"; nl.style.marginTop="8px"; const went=r.notified.sent===undefined?textingOn():r.notified.sent; nl.textContent=(went?"✓ Texted "+r.notified.to:"Not sent. Text this to "+r.notified.to+" yourself")+": “"+r.notified.body+"”"; c.appendChild(nl); }
     }
     if(receiptOpen[r.id]) c.appendChild(receiptPanel(r));

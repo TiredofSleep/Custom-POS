@@ -2333,3 +2333,14 @@ found out. The server now makes the copy itself, then opens it to check.
 Then the texts. One order is one text, even with two tablets pressing at once, a crash in the middle, or an answer that never comes back. STOP is
 remembered, nights are quiet, and "texted" appears only after Twilio takes the message. All of it is proven against a stand-in. No real text has
 been sent, and no real server has been set up from the guide.
+
+---
+
+### 2026-12-24 — What a shop that really texts knows
+
+A shop that has sent texts for months told us how it goes. About one in a hundred fails, and the failures were not the worst part. Customers were
+missed while the delivery log looked perfect, because it lists only texts that were tried. The office now also lists ready orders nobody was told about.
+
+Three of our own mistakes turned up. Someone answering YES to a question had their answer thrown away. Three orders ready together were three
+texts. And nothing kept a customer's yes, or the words they were told. Orders that come ready together now share one text, YES is kept for the shop to read, and there
+is no ready text without a recorded yes.

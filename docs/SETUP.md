@@ -60,10 +60,10 @@ Leave this out if you are happy to send the ready message from your own phone.
 2. Buy a local phone number that can send texts.
 3. Register your business for texting. US phone companies require it (Twilio calls it
    [A2P 10DLC](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc)) and unregistered texts get blocked. Have your legal business name, address
-   and tax number (EIN) ready. Describe what you send: "Tells a customer their order is ready for pickup." Twilio shows the fees before you pay, and
-   approval can take days or longer.
-4. Ask before you text. When you take a phone number, say it is used to text them when the order is ready, and put that on a sign at the counter.
-   Twilio will ask how customers agree.
+   and tax number (EIN) ready. Describe what you send: "Tells a customer their order is ready for pickup." It must match what you
+   really send: if you ever text links, say so. Twilio shows the fees before you pay, and approval can take days or longer.
+4. Ask before you text. The counter screen shows the words to say, and keeps each customer's answer with the date. Nobody gets a ready text without
+   a yes, so customers you bring in from an old system have to be asked once. Tell Twilio this is how customers agree.
 5. Type the account's three values into the settings file on the server yourself. Claude Code can open the file for you. It does not need to see them.
 
 Then say:
@@ -72,7 +72,9 @@ Then say:
 
 **What it does.** Two minutes after an order is marked ready, the customer gets one text. The two minutes let you undo a slip. Nobody is texted between
 9 at night and 8 in the morning. Anyone who replies STOP is not texted again unless they reply START. If a text does not arrive, the office
-screen says so and asks you to call. It does not send marketing.
+screen says so and asks you to call. It also lists ready orders whose customer was never told, and why. Orders that come ready together share one text. When
+someone writes "please stop texting me" in their own words, Twilio does nothing, so the office screen points it out with a button to stop. It does not
+send marketing.
 
 ---
 
@@ -108,11 +110,15 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
 
 1. The owner fills in the Twilio lines of `/etc/custompos.env`. Check that they are filled in without printing them. Set `CUSTOMPOS_TZ` to the shop's
    time zone.
-2. On the Twilio number, set "A message comes in" to `https://<address>/v2/twilio/reply`, method POST. If the shop uses a Messaging Service, set
-   it there instead. Delivery reports need no setup.
+2. Registration puts the Twilio number in a Messaging Service. **Leave it there:** taking it out makes every text fail (error 30034). The service's own
+   setting for incoming messages overrides the number's, so set both to `https://<address>/v2/twilio/reply`, method POST, and set the backup address
+   to something the shop owns or leave it empty. Check that neither still points at an old system. Delivery reports need no setup.
+   If the shop texted from another system before, get its list of people who said STOP and load it before the first text:
+   `node tools/stop-list.js <file>`, with the settings loaded as for `add-device.js`.
 3. In the builder, "text customers when ready" and "send it by itself" must both be on. If they were not, change the shop's file and replace it.
 4. Set `CUSTOMPOS_TEXTS=on` and restart the service. Its log says `texts: on`, or says what is missing.
 5. Try it with the owner's own phone. Mark a test order ready, wait two minutes, and check that one text arrives and the order says it was delivered.
-   Reply STOP, and check that a second test order is refused. Reply START, and check that a third arrives. Reply with a question, and check that it
-   shows in the office. Do not call it done until all of these have happened.
+   Reply STOP, and check that a second test order is refused. Reply START, and check that a third arrives. Reply YES and then with a
+   question, and check that both show in the office. Then try a landline, an order marked ready after 9 at night, and one marked ready with the tablet's
+   internet off. Do not call it done until all of these have happened.
 6. To stop all texts at any time, set `CUSTOMPOS_TEXTS=off` and restart the service.

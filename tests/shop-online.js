@@ -52,6 +52,14 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     const both = await Promise.all([A, B].map(p => until(p, () => loadDB().records.length === 2))); say(both.every(Boolean) && idA !== idB, 'two tablets ring at the same moment and both orders are kept, on both');
     say(await until(A, () => loadDB().customers.length === 2), 'and so are both customers');
     say(await N.evaluate(() => loadDB().records.length) === 0, 'the tablet without a key has seen none of it');
+    /* nobody is texted who was not asked: the shop sees who was not told instead */
+    const idL = await ring(A, 's', 'Lee', '5015550144'); await A.evaluate(id => { DB = loadDB(); const r = DB.records.find(x => x.id === id); r.lines[0].stage = 1; afterChange(r); r.autoTextAt -= 20 * 60000; saveDB(DB); render(); }, idL); await A.evaluate(() => textsTick()); await A.waitForTimeout(300);
+    say(got.length === 0 && await A.evaluate(id => { const n = notTold(); return n.length === 1 && n[0].r.id === id && /not said yes/.test(n[0].why); }, idL), 'no yes, no text: the order is listed as "not told", with the reason');
+    /* the counter asks, and the answer stays with the customer */
+    await A.goto(link); await until(A, () => FACTS.ready && TEXTS.on); await A.getByRole('button', { name: /^Counter/ }).first().click(); await A.fill('#custPhone', '501-555-0142'); await A.getByRole('button', { name: 'Look up / attach' }).click();
+    say(/May we text you/.test(await A.locator('#textAsk').innerText()), 'the counter screen says what to ask'); await A.getByRole('button', { name: 'They said yes', exact: true }).click(); say(/Said yes/.test(await A.locator('#textAsk').innerText()), 'and shows the yes');
+    await A.evaluate(() => { DB = loadDB(); keepCustomer(draft.customer); draft = null; saveDB(DB); });
+    say(await until(B, () => { const c = loadDB().customers.find(x => x.name === 'Dana'); return c && c.textOk && c.textOk.at > 0 && /reply STOP/.test(c.textOk.words) && c.textOk.by === 'Front counter'; }), 'every device has the yes: when, where, and the words they were told');
     /* ready → an automatic text, two minutes later, once, from whichever tablet gets there */
     await A.evaluate(id => { DB = loadDB(); const r = DB.records.find(x => x.id === id); r.lines[0].stage = 1; afterChange(r); render(); }, idA);
     await A.evaluate(() => textsTick()); await A.waitForTimeout(300); say(got.length === 0, 'marked ready: nothing goes out yet (time to undo a slip)');
@@ -60,6 +68,10 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     say(got.length === 1 && got[0].To === '+15015550142' && /Hi Dana, order #\d+ is ready\./.test(got[0].Body), 'then one text goes to the right person, though two tablets both tried (' + got.length + ')');
     /* an order that was ready before, or was picked up already, is left alone */
     await B.evaluate(id => { DB = loadDB(); const r = DB.records.find(x => x.id === id); r.lines[0].stage = 1; afterChange(r); r.autoTextAt -= 121000; r.status = 'CLOSED'; saveDB(DB); }, idB); await B.evaluate(() => textsTick()); await B.waitForTimeout(400); say(got.length === 1, 'an order picked up first gets no text');
+    /* two orders for one person, ready together: one text that names both, and it only goes when the newer one is two minutes old */
+    const [g1, g2] = [await ring(A, 's', 'Dana', '5015550142'), await ring(A, 's', 'Dana', '5015550142')]; const mark = (id, ago) => A.evaluate(([id, ago]) => { DB = loadDB(); const r = DB.records.find(x => x.id === id); if (r.status !== 'READY') { r.lines[0].stage = 1; afterChange(r); } r.autoTextAt = Date.now() - ago; saveDB(DB); }, [id, ago]);
+    got.length = 0; await mark(g1, 130000); await mark(g2, 10000); await A.evaluate(() => textsTick()); await A.waitForTimeout(300); say(got.length === 0, 'a second order just became ready: the first waits for it');
+    await mark(g2, 125000); await A.evaluate(() => textsTick()); await until(A, ids => ids.every(id => (loadDB().records.find(x => x.id === id).notified || {}).status === 'sent'), [g1, g2]); say(got.length === 1 && /orders #\d+ and #\d+ are ready/.test(got[0].Body), 'then one text names both (' + (got[0] || {}).Body + ')'); got.length = 1;
     /* the hub goes quiet mid-text: asked again with the same key, never a second text */
     const twice = await A.evaluate(async id => { const r = loadDB().records.find(x => x.id === id), n = r.notified; const a = await textsAsk('/v2/text', { key: n.key, kind: 'ready', to: n.to, body: n.body }); return a.status; }, idA); say(twice === 'sent' && got.length === 1, 'asking again with the same key sends nothing more');
     /* a lost tablet */
@@ -68,11 +80,15 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     say(await A.evaluate(() => { SYNC.pull(); return !SYNC.refused; }), 'the other one carries on');
     /* the key goes only to the shop's own hub */
     say(await A.evaluate(u => !hubHeaders('https://elsewhere.example')['x-custompos-token'] && !!hubHeaders(u)['x-custompos-token'] && !hubHeaders(u + '.evil.example')['x-custompos-token'], base), 'a device sends its key to its own hub and no other address');
+    /* people who told an old system STOP */
+    const lf = path.join(dir, 'old-stops.csv'); fs.writeFileSync(lf, 'name,phone\nRae,(501) 555-0143\nSam,1-501-555-0160\nRae,501.555.0143\norder,12345678901234\n'); const sl = k => spawnSync(process.execPath, [path.join(ROOT, 'tools/stop-list.js'), lf], { env: Object.assign({}, env, { CUSTOMPOS_LOCAL_URL: base, CUSTOMPOS_ADMIN_KEY: k }), encoding: 'utf8' }), s0 = sl('wrong-key-wrong-key'), s1 = sl(KEY);
+    say(s0.status === 1 && /NOT FINISHED/.test(s0.stderr) && /2 numbers found, 2 new/.test(s1.stdout), 'an old stop list loads, for the operator only');
+    say(await A.evaluate(async () => (await textsAsk('/v2/text', { key: 'ready:old', kind: 'ready', to: '5015550143', body: 'x', agreed: { at: 1, words: 'x' } })).status) === 'stopped', 'and nobody on it is texted');
     say(fs.existsSync(path.join(dir, 'data', 'orders.json')) && fs.existsSync(path.join(dir, 'data', 'texts.json')), 'the shop\'s data all sits in one folder, outside the app');
     /* a copy taken while the shop runs, checked by opening it; and one that cannot be made says so */
     const cp = path.join(dir, 'data', 'copies'), copy = k => spawnSync(process.execPath, [path.join(ROOT, 'tools/copy-shop.js')], { env: Object.assign({}, env, { CUSTOMPOS_LOCAL_URL: base, CUSTOMPOS_ADMIN_KEY: k }), encoding: 'utf8' }); const c1 = copy(KEY), c2 = copy('not-the-operator-key'), kept = fs.readdirSync(cp);
     const { DatabaseSync } = require('node:sqlite'), cd = new DatabaseSync(path.join(cp, kept[0], 'facts.db'), { readOnly: true }), devs = cd.prepare("SELECT v FROM meta WHERE k = 'devices'").get(); cd.close();
-    say(/2 orders/.test(c1.stdout) && kept.length === 1 && /Front counter/.test(devs ? devs.v : '') && fs.existsSync(path.join(cp, kept[0], 'texts.json')), 'a backup copy taken while the shop runs holds the orders, the texts and the devices');
+    say(/5 orders/.test(c1.stdout) && kept.length === 1 && /Front counter/.test(devs ? devs.v : '') && fs.existsSync(path.join(cp, kept[0], 'texts.json')), 'a backup copy taken while the shop runs holds the orders, the texts and the devices');
     say(c2.status === 1 && /NO COPY/.test(c2.stderr) && kept.length === 1, 'without the operator key no copy is made, and it says so');
     /* a build that would leak is refused before it is online */
     const refused = f => { const p = path.join(dir, 'x.html'); fs.writeFileSync(p, f); const a2 = args.slice(); a2[a2.length - 1] = p; a2[a2.indexOf('--db') + 1] = path.join(dir, 'other', 'f.db'); return (spawnSync(process.execPath, a2, { env: env, encoding: 'utf8', timeout: 8000 }).stderr || ''); };

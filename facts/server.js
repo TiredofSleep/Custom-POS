@@ -18,7 +18,8 @@
      POST /v2/admin/revoke    the OPERATOR ends a device's access      header x-custompos-admin; body { station }
      POST /v2/admin/copy      a checked copy of the shop's data, beside it  header x-custompos-admin (tools/copy-shop.js)
      GET  /v2/admin/watch     who is behind, refusing or revoked       header x-custompos-admin
-     POST /v2/text            a device asks for one text               header x-custompos-token; body { key, kind, to, body } or { cancel: key }
+     POST /v2/text            a device asks for one text               header x-custompos-token; body { key, kind, to, body } or { cancel: key } or { stop: number }
+     POST /v2/admin/stop      numbers never to text (an old system's list)  header x-custompos-admin; body { numbers } (tools/stop-list.js)
      POST /v2/text-status     what became of its texts, and whether texting is on, and what customers wrote back   header x-custompos-token
      POST /v2/twilio/…        Twilio's own two calls back, believed only with its signature (texts/texts.js)
    THE SHARED RECORDS NEED A DEVICE KEY TOO: with --with-blob, everything under /api/ (orders, customers) answers only an enrolled device
@@ -190,12 +191,13 @@ function startHubServer(opts) {
         readJson(req, res, function (j) {
           if (url === '/v2/text-status') { send(res, 200, texts ? Object.assign(texts.status(j.keys), { replies: texts.replies().slice(0, 50) }) : { on: false, texts: {}, replies: [] }); return; }
           if (!texts) { send(res, 200, { status: 'off', why: 'texting is not switched on' }); return; }
+          if (j.stop) { try { send(res, 200, texts.stopNumbers([j.stop])); } catch (e) { send(res, 500, { refused: e.message }); } return; }
           if (j.cancel) { send(res, 200, texts.cancel(j.cancel)); return; }
           texts.send(j).then(function (r) { send(res, 200, r); }, function (e) { console.error('[texts] ' + (e && e.stack || e)); send(res, 500, { status: 'unknown', why: 'the server had a problem, so it may or may not have gone out' }); });
         });
         return;
       }
-      if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke', '/v2/admin/copy'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
+      if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke', '/v2/admin/copy', '/v2/admin/stop'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
       if (url.indexOf('/v2/admin/') === 0 && !operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; }
       readJson(req, res, function (j) {
         try {
@@ -223,6 +225,7 @@ function startHubServer(opts) {
               .then(function (r) { send(res, 200, r); }, function () { send(res, 500, { ok: false, refused: 'the PIN could not be checked' }); });
             return;
           }
+          if (url === '/v2/admin/stop') { if (!texts) { send(res, 503, { refused: 'this hub does not keep texts' }); return; } send(res, 200, texts.stopNumbers(Array.isArray(j.numbers) ? j.numbers : [])); return; }
           if (url === '/v2/admin/copy') {   /* only this program can copy its database: it holds the file locked */
             if (!store || !opts.db) { send(res, 503, { refused: 'there is no database to copy' }); return; }
             try { const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { console.error('[copy] ' + e.message); send(res, 500, { refused: String(e.message) }); }

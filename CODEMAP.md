@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 71 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 289 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 293 |
 
 ## The facts engine
 
@@ -122,7 +122,7 @@ The shop's texts, sent by its server through its own Twilio account.
 
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
-| [`texts/texts.js`](texts/texts.js) | THE SHOP'S TEXTS: the hub sends them through the shop's own Twilio account, once each, and remembers what became of every one | `@sms` `@hub` `@port` | 19 |
+| [`texts/texts.js`](texts/texts.js) | THE SHOP'S TEXTS: the hub sends them through the shop's own Twilio account, once each, and remembers what became of every one | `@sms` `@hub` `@port` | 23 |
 
 ## The auction pack: pages
 
@@ -200,6 +200,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/import-facts.js`](tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
 | [`tools/persona-templates.wf.js`](tools/persona-templates.wf.js) | an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates | `@template` `@builder` |  |
+| [`tools/stop-list.js`](tools/stop-list.js) | load the people who told an old texting system STOP, so this one never texts them | `@sms` `@import` `@permission` | 1 |
 | [`tools/try-flow.js`](tools/try-flow.js) | try a settings file in the real engine: does it load with no console errors, and can it ring up a sale | `@builder` `@audit` | 1 |
 | [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) | run the processor's whole validation list against the TEST system and print every reference number their form asks for | `@card` `@install` | 14 |
 
@@ -207,7 +208,7 @@ Run by a person or by the build, never by a shop.
 
 | Server | Addresses |
 |---|---|
-| [`facts/server.js`](facts/server.js) | `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/watch` · `/v2/health` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
+| [`facts/server.js`](facts/server.js) | `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
 | [`hub.js`](hub.js) | `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/verify` |
 | [`payments/pay-server.js`](payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 

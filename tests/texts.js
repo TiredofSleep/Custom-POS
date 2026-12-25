@@ -20,7 +20,7 @@ async function suite(M, loud) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-texts-')), tw = await standIn(); let clock = NOON, n = 0; const open = [];
   const settings = over => Object.assign({ sid: 'ACtest', token: 'secret-token', from: '+15005550006', publicUrl: 'http://shop.test', tz: 'America/Chicago', on: true, perDay: 300, base: tw.url, timeoutMs: 400, missing: [] }, over);
   const start = (file, over) => { const t = M.openTexts({ file: file || path.join(dir, 'b' + (++n) + '.json'), settings: settings(over), now: () => clock, allowHttp: true, say: function () {} }); open.push(t); return t; };
-  const ask = (key, to, kind) => ({ key: key, kind: kind || 'ready', to: to == null ? '(501) 555-0142' : to, body: 'Hi Dana, your order #12 is ready.' });
+  const ask = (key, to, kind) => ({ key: key, kind: kind || 'ready', to: to == null ? '(501) 555-0142' : to, body: 'Hi Dana, your order #12 is ready.', agreed: { at: NOON - 1000, how: 'asked at the counter', words: 'May we text you?' } });
   const sign = (door, p) => crypto.createHmac('sha1', 'secret-token').update('http://shop.test' + door + Object.keys(p).sort().map(k => k + p[k]).join('')).digest('base64');
   try {
     let t = start(), r = await t.send(ask('ready:R1'));
@@ -35,7 +35,7 @@ async function suite(M, loud) {
     say(t.callback('/v2/twilio/status', p, 'bm9wZQ==') === 403 && t.callback('/v2/twilio/status', p, undefined) === 403 && t.status(['ready:R4']).texts['ready:R4'].status === 'sent', 'a delivery report without Twilio\'s signature is refused');
     say(t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)) === 204 && t.status(['ready:R4']).texts['ready:R4'].status === 'delivered', 'a signed one marks the text delivered');
     p = { MessageSid: sid, MessageStatus: 'sent' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)); say(t.status(['ready:R4']).texts['ready:R4'].status === 'delivered', 'a late "sent" does not undo it');
-    await t.send(ask('ready:R5')); p = { MessageSid: 'SM2', MessageStatus: 'undelivered', ErrorCode: '30006' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p));
+    await t.send(ask('ready:R5', '5015550151')); p = { MessageSid: 'SM2', MessageStatus: 'undelivered', ErrorCode: '30006' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p));
     r = t.status(['ready:R5']).texts['ready:R5']; say(r.status === 'undelivered' && /landline/.test(r.why), 'a landline is reported in words');
     // STOP
     p = { From: '+15015550142', Body: ' Stop! ' }; say(t.callback('/v2/twilio/reply', p, 'x') === 403 && t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)) === 200, 'a signed STOP is taken, an unsigned one is not');
@@ -44,7 +44,18 @@ async function suite(M, loud) {
     let t2 = start(f0); r = await t2.send(ask('ready:R7')); say(r.status === 'stopped' && tw.got.length === 0, 'and still not after the server restarts');
     p = { From: '+15015550142', Body: 'What time do you close?' }; t2.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)); say(t2.replies()[0].body === 'What time do you close?', 'any other reply is kept for the shop to read');
     p = { From: '+15015550142', Body: 'START' }; t2.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)); r = await t2.send(ask('ready:R6')); say(r.status === 'sent', 'START lets them be texted again');
-    tw.how = 'stopped'; t = start(); r = await t.send(ask('ready:R1')); tw.how = 'ok'; tw.got.length = 0; const again = await t.send(ask('ready:R9')); say(r.status === 'stopped' && again.status === 'stopped' && !tw.got.length, 'a STOP only Twilio knew about is learned from its answer');
+    t = start(); p = { From: '+15015550142', Body: 'stop' }; t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)); p = { From: '+15015550142', Body: 'Yes' }; t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p));
+    say(t.replies().length === 1 && t.replies()[0].body === 'Yes' && (await t.send(ask('ready:Y1'))).status === 'sent', 'YES is both: they can be texted again, and the shop still sees their answer');
+    for (const x of ['Please stop texting me', 'dont text this number', 'I want to opt out', 'remove me']) { p = { From: '+15015550147', Body: x }; t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)); say(t.replies()[0].stop === true && !t.replies()[0].stopped, 'pointed out to the shop: "' + x + '"'); }
+    p = { From: '+15015550148', Body: 'I will stop by at 5' }; t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p)); const by5 = await t.send(ask('ready:Y2', '5015550148')); say(by5.status === 'sent', 'but nobody is stopped by a guess ("I will stop by at 5")');
+    t.stopNumbers(['(501) 555-0147', 'not a number']); tw.got.length = 0; say(t.replies().some(x => x.stopped) && (await t.send(ask('ready:Y3', '5015550147'))).status === 'stopped' && !tw.got.length, 'a number the shop stops is not texted');
+    // consent, groups, landlines, plain characters
+    t = start(); for (const no of [undefined, {}, { at: NOON }, { words: 'x' }]) { r = await t.send(Object.assign(ask('ready:C1'), { agreed: no })); say(r.status === 'failed' && /said yes/.test(r.why) && !tw.got.length, 'no ready text without a recorded yes (' + JSON.stringify(no) + ')'); }
+    const g3 = Object.assign(ask('ready:G3'), { covers: ['ready:G1', 'ready:G2', 'ready:G3'] }); await t.send(g3); const g1 = await t.send(ask('ready:G1')); await t.send(Object.assign(ask('ready:G2'), { covers: g3.covers })); say(tw.got.length === 1 && g1.status === 'sent' && t.status(['ready:G2']).texts['ready:G2'].status === 'sent', 'orders named in one text are not texted again one by one');
+    await t.send(ask('ready:L1', '5015550149')); p = { MessageSid: 'SM2', MessageStatus: 'undelivered', ErrorCode: '30006' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)); tw.got.length = 0; r = await t.send(ask('ready:L2', '5015550149')); say(r.status === 'failed' && /landline/.test(r.why) && !tw.got.length, 'a landline is not tried again');
+    await t.send(ask('ready:P1', '5015550150')); p = { MessageSid: 'SM1', MessageStatus: 'undelivered', ErrorCode: '30003' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)); say((await t.send(ask('ready:P2', '5015550150'))).status === 'sent', 'a phone that was only switched off is');
+    tw.got.length = 0; await t.send(Object.assign(ask('ready:P3'), { body: 'It’s ready — “Dana” … 2 × shirts' })); say(/^It's ready - "Dana" \.\.\. 2 x shirts/.test(tw.got[0].Body), 'fancy characters are sent as plain ones');
+    tw.got.length = 0; tw.how = 'stopped'; t = start(); r = await t.send(ask('ready:R1')); tw.how = 'ok'; tw.got.length = 0; const again = await t.send(ask('ready:R9')); say(r.status === 'stopped' && again.status === 'stopped' && !tw.got.length, 'a STOP only Twilio knew about is learned from its answer');
     // plain refusals, lost answers, crashes
     tw.how = 'refuse'; t = start(); r = await t.send(ask('ready:R1')); say(r.status === 'failed' && /not a phone number/.test(r.why), 'a refusal is "failed", with the reason'); tw.how = 'ok'; tw.got.length = 0; r = await t.send(ask('ready:R1')); say(r.status === 'sent' && tw.got.length === 1, 'and can be tried again');
     for (const how of ['hangup', 'silent', 'broken']) { tw.how = how; tw.got.length = 0; const f = path.join(dir, how + '.json'); t = start(f); r = await t.send(ask('ready:R1')); tw.how = 'ok'; const r2 = await t.send(ask('ready:R1')); const r3 = await start(f).send(ask('ready:R1')); say(r.status === 'unknown' && r2.status === 'unknown' && r3.status === 'unknown' && tw.got.length === 1, 'answer lost (' + how + '): "unknown", and never sent twice'); }
@@ -56,6 +67,7 @@ async function suite(M, loud) {
     say(t.cancel('ready:R2').ok && !t.cancel('alert:9').ok, 'a waiting text can be taken back; a sent one cannot');
     p = { From: '+15015550144', Body: 'stop' }; t.callback('/v2/twilio/reply', p, sign('/v2/twilio/reply', p));
     clock = DAWN; t = start(fn); await Promise.all([t.morning(), t.morning()]); await t.morning(); say(tw.got.length === 1 && tw.got[0].To === '+15015550142', 'after 8 the right one goes out, once: not the one taken back, not the one who said STOP');
+    clock = NIGHT; t = start(); await t.send(ask('ready:R1')); await t.send(Object.assign(ask('ready:R2'), { covers: ['ready:R1', 'ready:R2'], replaces: ['ready:R1'] })); clock = DAWN; tw.got.length = 0; await t.morning(); say(tw.got.length === 1, 'two orders ready the same night are one text in the morning');
     clock = NIGHT; t = start(); await t.send(ask('ready:R1')); clock = NIGHT + 34 * 3600000; tw.got.length = 0; await t.morning(); say(tw.got.length === 0 && t.status(['ready:R1']).texts['ready:R1'].status === 'failed', 'one that waited over a day is dropped'); clock = NOON;
     // limits and settings
     t = start(null, { perDay: 2 }); await t.send(ask('a:01')); await t.send(ask('a:02')); tw.got.length = 0; r = await t.send(ask('a:03')); say(r.status === 'failed' && /daily limit/.test(r.why) && !tw.got.length, 'the daily limit holds');
@@ -71,7 +83,7 @@ async function suite(M, loud) {
 }
 const PLANTED = [
   ['texts are not written down before sending', "    try { save(); } catch (e) { t.status = 'failed'; t.why = 'the server could not write it down, so it was not sent'; delete t.sentAt; if (first) delete book.hello[t.to]; say(e.message); return view(t); }\n", ''],
-  ['the same key sends again', "if (had && had.status !== 'failed' && had.status !== 'stopped') return view(had);", ''],
+  ['the same key sends again', "if (had && !/^(failed|stopped|cancelled)$/.test(had.status)) return view(had);", ''],
   ['a lost answer reads as failed', "t.status = 'unknown'; t.why = 'Twilio did not answer", "t.status = 'failed'; t.why = 'Twilio did not answer"],
   ['a crash while sending is forgotten', "if (t.status === 'sending') {", 'if (false) {'],
   ['STOP is ignored', "if (book.stop[to]) return", 'if (false) return'],
@@ -79,6 +91,11 @@ const PLANTED = [
   ['signatures are not checked', 'if (!signed(cfg.token, cfg.publicUrl + door, params, signature)) return 403;', ''],
   ['nothing waits for morning', 'return h < 8 || h >= 21;', 'return false;'],
   ['the daily limit is ignored', 'if (sentToday() >= cfg.perDay)', 'if (false)'],
+  ['a missing yes is ignored', "if (kind === 'ready' && !(+yes.at > 0 && yes.words))", 'if (false)'],
+  ['covered orders are texted again', "(t.covers || []).indexOf(k) >= 0", 'false'],
+  ['YES is swallowed', "word === 'YES' || ", ''],
+  ['landlines are tried again', 'if (book.landline[to])', 'if (false)'],
+  ['the night\'s first text stays too', "o.status === 'held' && o.to === to", 'false'],
   ['a damaged record starts empty', "if (!j || !j.texts || !j.stop) throw", 'if (false) throw'] ];
 (async () => {
   console.log('\n— texts through the hub (stand-in Twilio; nothing real is sent) —');

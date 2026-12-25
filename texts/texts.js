@@ -3,6 +3,9 @@
      · one key is one text. It is written to disk BEFORE Twilio is called, so two tablets, five presses or a crash never send it twice;
      · when Twilio's answer is lost the text is "unknown", never sent again by itself: Twilio takes no key of its own that would make a repeat safe;
      · someone who replied STOP is not texted, by any device, until they reply START;
+     · a "ready" text needs the customer's yes: when they agreed, how, and the words they were told, kept with the text;
+     · several orders ready together are one text: it names them all (`covers`), and none of them is texted again;
+     · a number the phone company called a landline is not tried again;
      · from 9 at night to 8 in the morning, shop time, a text waits (an emergency alert does not), and one that waited over a day is dropped;
      · an off switch (CUSTOMPOS_TEXTS=on turns it on) and a daily cap, because a lost tablet could otherwise run up the shop's bill;
      · only ready messages, posted shifts and safety alerts. Marketing needs written consent, so there is no kind for it.
@@ -20,6 +23,10 @@ const WHY = { 21211: 'that is not a phone number that can be texted', 21614: 'th
 
 /* @sms @parse — a typed phone number as Twilio wants it (+1 for a ten-digit US number), or null when it cannot be one */
 function e164(v) { const s = String(v == null ? '' : v).trim(), d = s.replace(/\D/g, ''); if (/^\+/.test(s)) return /^[1-9]\d{7,14}$/.test(d) ? '+' + d : null; if (d.length === 10 && /^[2-9]/.test(d)) return '+1' + d; if (d.length === 11 && /^1[2-9]/.test(d)) return '+' + d; return null; }
+/* @sms @parse — the same words in plain characters: one long dash or curly quote makes the phone companies bill a text as up to three */
+function plain(s) { return s.replace(/[\u2010-\u2015]/g, '-').replace(/[\u2018\u2019\u201B\u2032]/g, "'").replace(/[\u201C-\u201F]/g, '"').replace(/\u2026/g, '...').replace(/\u2022/g, '-').replace(/\u00D7/g, 'x').replace(/[\u00A0\u2002-\u200A\u202F]/g, ' '); }
+/* @sms @parse — a reply in the customer's own words that sounds like "stop": Twilio acts only on the single word, so a person must read it */
+function soundsLikeStop(s) { return /\b(stop|unsubscribe|opt(ing)?[ -]?out|remove (me|my)|leave me alone|(do not|don'?t|quit|no more) (text|messag|contact)\w*)\b/i.test(plain(s)); }
 /* @sms @clock — the hour on the shop's own clock, whatever clock the server keeps */
 function hourIn(tz, at) { return +new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date(at)); }
 /* @sms @permission — Twilio's signature over the exact address it called and what it sent, compared in constant time */
@@ -57,7 +64,7 @@ function openTexts(opts) {
   const cfg = opts.settings, file = opts.file, now = opts.now || Date.now, say = opts.say || function (m) { console.error('[texts] ' + m); };
   if (cfg.on && cfg.missing.length) throw new Error('texting is switched on but not set up: ' + cfg.missing.join(', '));
   if (cfg.on) { try { hourIn(cfg.tz, 0); } catch (e) { throw new Error('CUSTOMPOS_TZ is not a time zone (for example America/Chicago): ' + cfg.tz); } if (!/^https:\/\//.test(cfg.publicUrl) && !opts.allowHttp) throw new Error('CUSTOMPOS_PUBLIC_URL must start with https://'); }
-  let book = { texts: {}, stop: {}, hello: {}, replies: [] };
+  let book = { texts: {}, stop: {}, hello: {}, landline: {}, replies: [] };
   if (fs.existsSync(file)) { let j = null; try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {} if (!j || !j.texts || !j.stop) throw new Error('the record of sent texts cannot be read (' + path.basename(file) + '): nothing is sent until it is restored, or someone who said STOP could be texted'); book = Object.assign(book, j); }
   /* a send the last run never heard about: it may have gone out, so it is not repeated */
   Object.keys(book.texts).forEach(function (k) { const t = book.texts[k]; if (t.status === 'sending') { t.status = 'unknown'; t.why = 'the server stopped while sending'; } });
@@ -69,6 +76,8 @@ function openTexts(opts) {
   function keep() { try { save(); return true; } catch (e) { say('the record of texts could not be saved: ' + e.message); return false; } }
   /* @sms — what a device may know about one text (never the account, never another customer's words) */
   function view(t) { return { status: t.status, why: t.why || '' }; }
+  /* @sms — the text a key belongs to: its own, or a live one that already covered it along with other orders */
+  function find(k) { if (book.texts[k]) return book.texts[k]; const c = Object.keys(book.texts).filter(function (x) { const t = book.texts[x]; return (t.covers || []).indexOf(k) >= 0 && !/^(failed|stopped|cancelled)$/.test(t.status); })[0]; return c ? book.texts[c] : null; }
   /* @sms @clock — true while the shop's customers are asleep */
   function quiet() { const h = hourIn(cfg.tz, now()); return h < 8 || h >= 21; }
   /* @sms — how many texts went to Twilio in the last 24 hours */
@@ -93,15 +102,21 @@ function openTexts(opts) {
 
   /* @sms @hub @validate — a device asks for one text; answers what became of it. The same key gives the same answer, except that a text Twilio plainly refused may be tried again */
   async function send(ask) {
-    const key = String(ask && ask.key || ''), kind = String(ask && ask.kind || ''), body = String(ask && ask.body || '').trim(), to = e164(ask && ask.to);
+    const key = String(ask && ask.key || ''), kind = String(ask && ask.kind || ''), body = plain(String(ask && ask.body || '')).trim(), to = e164(ask && ask.to);
     if (!cfg.on) return { status: 'off', why: 'texting is not switched on' };
     if (!/^[A-Za-z0-9:_.-]{3,120}$/.test(key) || !KINDS[kind]) return { status: 'failed', why: 'the request was not understood' };
-    const had = book.texts[key]; if (had && had.status !== 'failed' && had.status !== 'stopped') return view(had);
+    const had = find(key); if (had && !/^(failed|stopped|cancelled)$/.test(had.status)) return view(had);
+    const covers = (Array.isArray(ask.covers) ? ask.covers : []).slice(0, 30).map(String).filter(function (k) { return /^[A-Za-z0-9:_.-]{3,120}$/.test(k); }), yes = ask.agreed || {};
     if (!to) return { status: 'failed', why: 'that is not a phone number that can be texted' };
     if (!body || body.length > MAX_BODY) return { status: 'failed', why: body ? 'the message is too long' : 'the message is empty' };
     if (book.stop[to]) return { status: 'stopped', why: WHY[21610] };
+    if (book.landline[to]) return { status: 'failed', why: WHY[30006] };
+    if (kind === 'ready' && !(+yes.at > 0 && yes.words)) return { status: 'failed', why: 'they have not said yes to texts' };
     if (sentToday() >= cfg.perDay) { say('the daily limit of ' + cfg.perDay + ' texts is reached'); return { status: 'failed', why: 'the shop\'s daily limit of ' + cfg.perDay + ' texts is reached' }; }
     const t = book.texts[key] = { to: to, body: body, kind: kind, at: now(), status: 'held' };
+    /* a text still waiting for morning gives way to a newer one that names its order too */
+    (Array.isArray(ask.replaces) ? ask.replaces : []).slice(0, 30).forEach(function (k) { const o = book.texts[String(k)]; if (o && o !== t && o.status === 'held' && o.to === to) { o.status = 'cancelled'; o.why = 'a newer text covers it'; } });
+    if (covers.length) t.covers = covers; if (yes.at) t.agreed = { at: +yes.at, how: String(yes.how || '').slice(0, 60), by: String(yes.by || '').slice(0, 80), words: String(yes.words || '').slice(0, 300) };
     if (kind !== 'alert' && quiet()) { t.why = 'it goes out after 8 in the morning'; try { save(); } catch (e) { delete book.texts[key]; say(e.message); return { status: 'failed', why: 'the server could not write it down, so it was not sent' }; } return view(t); }
     return hand(key);
   }
@@ -118,11 +133,11 @@ function openTexts(opts) {
     return n;
   }
   /* @sms — what became of these texts, for the screens that asked; `on` tells a device whether to offer texting at all */
-  function status(keys) { const out = {}; (Array.isArray(keys) ? keys : []).slice(0, 200).forEach(function (k) { const t = book.texts[String(k)]; if (t) out[k] = view(t); }); return { on: cfg.on, texts: out }; }
+  function status(keys) { const out = {}; (Array.isArray(keys) ? keys : []).slice(0, 200).forEach(function (k) { const t = find(String(k)); if (t) out[k] = view(t); }); return { on: cfg.on, texts: out }; }
 
   const early = {};   /* a delivery report that arrived before Twilio's own answer to the send */
   /* @sms — write one delivery report onto its text; a late "sent" never undoes "delivered" */
-  function land(t, st, code) { if (st === 'delivered') { t.status = 'delivered'; t.why = ''; } else if ((st === 'undelivered' || st === 'failed') && t.status !== 'delivered') { t.status = 'undelivered'; t.why = WHY[code] || ('the phone company did not deliver it' + (code ? ' (' + code + ')' : '')); } }
+  function land(t, st, code) { if (st === 'delivered') { t.status = 'delivered'; t.why = ''; } else if ((st === 'undelivered' || st === 'failed') && t.status !== 'delivered') { if (+code === 30006) book.landline[t.to] = now(); t.status = 'undelivered'; t.why = WHY[code] || ('the phone company did not deliver it' + (code ? ' (' + code + ')' : '')); } }
   /* @sms @hub @permission — Twilio calling back at `door` with its signature: a delivery report, or a customer's reply. Answers the HTTP code */
   function callback(door, params, signature) {
     if (!cfg.on) return 404;
@@ -136,13 +151,16 @@ function openTexts(opts) {
     const from = e164(params.From), word = String(params.Body || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
     if (!from) return 204;
     if (STOPS.indexOf(word) >= 0) book.stop[from] = now(); else if (STARTS.indexOf(word) >= 0) delete book.stop[from];
-    else { book.replies.push({ from: from, body: String(params.Body || '').slice(0, 500), at: now() }); book.replies = book.replies.slice(-200); }
+    /* YES means "text me again" to Twilio, and it is also how people answer a question: it is kept for the shop to read as well */
+    if (word === 'YES' || (STOPS.indexOf(word) < 0 && STARTS.indexOf(word) < 0)) { const said = String(params.Body || '').slice(0, 500), r = { from: from, body: said, at: now() }; if (soundsLikeStop(said)) r.stop = true; book.replies.push(r); book.replies = book.replies.slice(-200); }
     return keep() ? 200 : 500;   /* a STOP that could not be kept is not answered "done": Twilio tries again */
   }
+  /* @sms @permission — the shop stops texting these numbers: a customer who asked in their own words, or an old system's stop list. Only the customer can undo it, with START */
+  function stopNumbers(list) { let added = 0, bad = 0; list.forEach(function (x) { const n = e164(x); if (!n) { bad++; return; } if (!book.stop[n]) { book.stop[n] = now(); added++; } }); if (!keep()) throw new Error('the stop list could not be saved'); return { ok: true, added: added, unreadable: bad, total: Object.keys(book.stop).length }; }
   /* @sms — what customers wrote back, newest first, for the shop to read */
-  function replies() { return book.replies.slice().reverse(); }
+  function replies() { return book.replies.map(function (r) { return Object.assign({ stopped: !!book.stop[r.from] }, r); }).reverse(); }
   if (Object.keys(book.texts).length) keep();
   const timer = setInterval(function () { morning().catch(function (e) { say(String(e && e.message)); }); }, 60000); timer.unref();
-  return { on: cfg.on, send: send, cancel: cancel, status: status, callback: callback, replies: replies, morning: morning, close: function () { clearInterval(timer); } };
+  return { on: cfg.on, send: send, cancel: cancel, status: status, callback: callback, replies: replies, stopNumbers: stopNumbers, morning: morning, close: function () { clearInterval(timer); } };
 }
 module.exports = { openTexts: openTexts, settingsFrom: settingsFrom, e164: e164, signed: signed };
