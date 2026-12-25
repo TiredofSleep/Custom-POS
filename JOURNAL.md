@@ -2344,3 +2344,16 @@ missed while the delivery log looked perfect, because it lists only texts that w
 Three of our own mistakes turned up. Someone answering YES to a question had their answer thrown away. Three orders ready together were three
 texts. And nothing kept a customer's yes, or the words they were told. Orders that come ready together now share one text, YES is kept for the shop to read, and there
 is no ready text without a recorded yes.
+
+---
+
+### 2026-12-25 — "Fix ticket numbers"
+
+Two counters could print the same number on two customers' tickets, because each one counted for itself. The server now gives each device its own set of
+200 numbers. They last through a day offline, a restart, and a server put back from an older copy. A device that has never reached the server gives
+a code instead of guessing a number.
+
+It costs tidy counting: the front counter may be at 14 while the back room is at 203. A shop with one computer still counts 1, 2, 3.
+
+One more thing came out of it. When the server could not write to its disk, it still told the device "got it". It now says no, and the device keeps the
+order and sends it again.

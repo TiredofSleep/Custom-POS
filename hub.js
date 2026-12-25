@@ -38,8 +38,8 @@ const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdo
 /* @hub @storage — the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub */
 function load(){ if (!fs.existsSync(DATA)) return { records:[], seq:0, customers:[] };
   try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { throw new Error('the shop\'s orders cannot be read (' + DATA + '). Nothing was changed. Restore a copy, or move that file away to start empty.'); } }
-/* @hub @storage — write the whole shared data to disk: a new file renamed over the old, so a power cut never leaves half a shop; a failed write is said in the log, the devices still hold their copies */
-function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); const tmp = DATA + '.new'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DATA); } catch (e) { console.error('the shared data could not be saved: ' + e.message); } }
+/* @hub @storage — write the whole shared data to disk: a new file renamed over the old, so a power cut never leaves half a shop; a failed write is said in the log and answers false, the devices still hold their copies */
+function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); const tmp = DATA + '.new'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DATA); return true; } catch (e) { console.error('the shared data could not be saved: ' + e.message); return false; } }
 
 /* ===== SYNC CONTRACT v1 — generalized from the Ozark reference (docs/PHASE-2-SUBSTRATE.md, Stage A) =====
    The three laws a multi-station POS (a cleaner with a counter, a plant and a van) cannot run without:
@@ -256,6 +256,17 @@ function verifyFingerprints(store, fps){
 
 let DB = load();
 
+const NUMBER_BLOCK = 200;   // how many ticket numbers a device is given at a time: enough for a long day offline
+/* @hub @order @identity — hand one device the next block of ticket numbers, for it alone. It starts above every number handed out, used by an order, or known to the
+   asking device (so a hub restored from an older copy does not repeat any), and is on disk before the device hears of it; null when it could not be kept */
+function reserveNumbers(store, known){
+  const sane = n => (Number.isSafeInteger(n) && n > 0 && n < 1e9 ? n : 0);
+  const from = (store.records || []).reduce((m, r) => Math.max(m, sane(r && r.number)), Math.max(sane(store.seq), sane(known))) + 1, to = from + NUMBER_BLOCK - 1, before = store.seq;
+  store.seq = to;
+  if (!save(store)) { store.seq = before; return null; }
+  return { from, to };
+}
+
 /* @hub — let a page served from anywhere talk to this hub */
 function cors(res){ res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS'); }
 
@@ -278,10 +289,19 @@ function handle(req, res) {
     let body = '';
     req.on('data', d => { body += d; if (body.length > 60e6) req.destroy(); });
     req.on('end', () => {
-      try { const j = JSON.parse(body || '{}'); DB = commit(DB, j.db); save(DB); } catch (e) {}
+      let kept = true; try { const j = JSON.parse(body || '{}'); DB = commit(DB, j.db); kept = save(DB); } catch (e) {}
       res.setHeader('Content-Type', 'application/json');
+      if (!kept) { res.statusCode = 503; return res.end('{"error":"the shared data could not be saved"}'); }   // never "got it" for an order that is not on disk: the device sends it again
       res.end(JSON.stringify({ db: DB, rev: DB.rev || 0 }));
     });
+    return;
+  }
+  if (url === '/api/numbers' && req.method === 'POST') {          // a device asks for ticket numbers of its own
+    let body = ''; req.on('data', d => { body += d; if (body.length > 1e4) req.destroy(); });
+    req.on('end', () => { let known = 0; try { known = JSON.parse(body || '{}').seq; } catch (e) {}
+      const b = reserveNumbers(DB, known); res.setHeader('Content-Type', 'application/json');
+      if (!b) { res.statusCode = 503; return res.end('{"error":"the numbers could not be saved"}'); }
+      res.end(JSON.stringify(b)); });
     return;
   }
   if (url === '/api/health') { res.setHeader('Content-Type','application/json'); return res.end(JSON.stringify({ ok:true, rev:DB.rev||0, records:(DB.records||[]).length })); }

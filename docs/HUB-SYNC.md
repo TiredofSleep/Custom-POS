@@ -52,6 +52,13 @@ a silent gap — it's called out here on purpose.
 The merge is unit-tested in [`tests/hub-merge.js`](../tests/hub-merge.js) (newer-wins, stale-rejected, union-add,
 no-upd fallback, customer upsert, seq-max) and end-to-end in [`tests/sync.js`](../tests/sync.js).
 
+## Ticket numbers
+
+Two devices that count for themselves print the same number on two tickets. So a device asks the hub for numbers (`POST /api/numbers`, body `{ seq }`) and
+gets a block of 200 that nobody else gets, `{ from, to }`. The hub writes the block to disk before answering. A device asks again when it has fewer than
+100 left, so it can work offline for a long day. With none left it uses a code such as `X7KQ2M`. A block starts above every number handed out, used by an
+order, or known to the asking device, so a hub restored from an older copy does not repeat any. Gaps are normal.
+
 ## Security & auth
 
 There are two ways to run a hub, and only one belongs on the internet.

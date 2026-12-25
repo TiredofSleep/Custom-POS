@@ -475,7 +475,7 @@ const SYNC = {
     try{ fetch(this.url().replace(/\/$/,"")+"/api/db",{method:"POST",headers:hubHeaders(this.url()),body:JSON.stringify({db:payload})}).then(r=>this.answer(r,true)).then(j=>{ if(j) this.applyRemote(j.db, j.rev); }).catch(()=>{ this.owed=true; }); }catch(e){ this.owed=true; } },
   // DELTA PULL (Stage B1): ask only for what moved since the rev we hold. A fresh device (rev 0) gets the
   // whole set; a caught-up device gets a few KB. The hub answers {db:{records,customers,seq}, rev, delta?}.
-  pull(){ if(!this.on||this.waiting()) return; try{ fetch(this.url().replace(/\/$/,"")+"/api/db?since="+(this.rev||0),{headers:hubHeaders(this.url(), true)}).then(r=>this.answer(r,false)).then(j=>{ if(!j) return; this.applyRemote(j.db, j.rev); if(this.owed){ this.owed=false; this.push(); } }).catch(()=>{}); }catch(e){} },
+  pull(){ if(!this.on||this.waiting()) return; try{ fetch(this.url().replace(/\/$/,"")+"/api/db?since="+(this.rev||0),{headers:hubHeaders(this.url(), true)}).then(r=>this.answer(r,false)).then(j=>{ if(!j) return; this.applyRemote(j.db, j.rev); if(this.owed || (DB.seq||0)>(j.db.seq||0)){ this.owed=false; this.push(); } NUMBERS.refill(); }).catch(()=>{}); }catch(e){} },
   // Merge the hub's records/customers INTO the local DB (never replace it wholesale). Two reasons: (1) a delta
   // carries only what changed, so a merge is the only correct way to fold it in; (2) the hub syncs only
   // records+customers, so replacing would wipe this device's local-only collections (punches, bookings…).
@@ -488,7 +488,7 @@ const SYNC = {
     // remember exactly what the hub reported it holds, so the next push sends only genuinely-newer local edits
     (db.records  ||[]).forEach(r=>{ this._pushed["r:"+r.id]   =this._sig(r); });
     (db.customers||[]).forEach(c=>{ this._pushed["c:"+custKey(c)]=this._sig(c); });
-    this._pushedSeq=Math.max(this._pushedSeq||0, db.seq||0);
+    this._pushedSeq=db.seq||0;   // what the hub holds now: a hub restored from an older copy is told the higher number again
     if(typeof rev==="number") this.rev = Math.max(this.rev||0, rev);
     this.applying=true; try{ persistDB(local); }catch(e){} this.applying=false;
     DB=loadDB(); if(!typingNow()) render(); },   // the data is in either way; the next answer, 3 seconds on, draws it
@@ -536,6 +536,24 @@ function fpHash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h*33)^s.charCodeAt
 /* @mirror @sync — one short value for a whole collection, the same whatever order it is in */
 function fingerprint(list,key){var a=(list||[]).map(function(r){return String(r&&r[key])+':'+fpHash(JSON.stringify(r));});a.sort();return{n:a.length,hash:fpHash(a.join('|'))};}
 /*<</FP>>*/
+/* TICKET NUMBERS — one computer simply counts. With a hub, two devices counting for themselves would print the same number on two customers' tickets, so
+   the hub gives each device a block of numbers nobody else gets (hub.js reserveNumbers), and the device uses them up, on or off the internet. They are kept
+   apart from the shop's data, so a restored backup never brings used numbers back. */
+const NUMBERS = { low:100, busy:false,
+  /* @order @storage — where this device keeps its numbers: per setup and per hub, since another hub's numbers mean nothing here */
+  key(){ return "custompos_numbers_"+(FLOW.flowId||"")+"_"+String(SYNC.url()).replace(/\/+$/,""); },
+  /* @order @storage — the blocks still held, or none when they cannot be read */
+  read(){ try{ const a=JSON.parse(localStorage.getItem(this.key())||"[]"); return Array.isArray(a)?a.filter(b=>b&&b.from<=b.to):[]; }catch(e){ return []; } },
+  /* @order @identity — the next number of this device's own, marked used before anyone sees it; 0 when there is none, or it could not be marked */
+  take(){ const a=this.read(); if(!a.length) return 0; const n=a[0].from++; try{ localStorage.setItem(this.key(), JSON.stringify(a.filter(b=>b.from<=b.to))); }catch(e){ return 0; } return n; },
+  /* @order @hub @sync — asks the hub for another block while there are still plenty left, so a day offline does not run out */
+  refill(){ if(this.busy || this.read().reduce((s,b)=>s+b.to-b.from+1,0)>=this.low) return; this.busy=true; const key=this.key(), base=SYNC.url();
+    fetch(base.replace(/\/$/,"")+"/api/numbers",{method:"POST",headers:hubHeaders(base),body:JSON.stringify({seq:loadDB().seq||0})}).then(r=>r.ok?r.json():null)
+      .then(b=>{ if(b && b.from>0 && b.to>=b.from && key===this.key()) localStorage.setItem(key, JSON.stringify(this.read().concat({from:b.from,to:b.to}))); }).catch(()=>{}).finally(()=>{ this.busy=false; }); } };
+/* @order @identity — the number for a new order (the caller has just loaded DB and saves it). A device of a shared shop with no numbers of its own yet, never connected or offline for hundreds of orders, gives a code like X7KQ2M instead: never a plain number somebody else may hold */
+function nextNumber(){ if(!SYNC.on && !factsWanted()) return ++DB.seq;
+  const n=NUMBERS.take(); if(n){ DB.seq=Math.max(DB.seq||0, n); return n; }
+  const abc="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", a=new Uint8Array(5); crypto.getRandomValues(a); return "X"+Array.from(a,x=>abc[x%32]).join(""); }
 /* @order @identity @sync — a new order's own id. On one computer it is the ticket number; with a hub it also carries a random part, because two devices can ring the same number at the same moment and one order would replace the other */
 function orderId(seq){ if(!SYNC.on && !factsWanted()) return "R"+seq; const a=new Uint8Array(6); crypto.getRandomValues(a); return "R"+seq+"-"+Array.from(a,b=>("0"+b.toString(16)).slice(-2)).join(""); }
 /* @storage @sync @clock — the normal save: stamps every changed order and customer with a new edit time, writes to the device, then pushes to the hub if one is set */
@@ -1997,10 +2015,10 @@ let bookForm = { name:"", service:"", time:"", staff:"" };
 function providerNames(){ return (FLOW.performers) || (FLOW.staff||[]).map(s=>s.name); }
 /* @booking @order @intake — turns a booking into a one-line order at list price on its normal path and marks the booking with its order number */
 function checkInBooking(bk){
-  DB=loadDB(); DB.seq++;
+  DB=loadDB(); const number=nextNumber();
   const item=FLOW.catalog.find(i=>i.id===bk.service);
-  const line={ id:"L"+DB.seq, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
-  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
+  const line={ id:"L"+number, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
+  const rec={ id:orderId(number), number, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
   if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
   if(storesOn()) rec.storeId = homeStore() || defaultStoreId();
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
@@ -2094,8 +2112,8 @@ function renderRoute(app, station){
 }
 /* @route @pickup @order — opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station */
 function routePickup(s){
-  DB=loadDB(); DB.seq++;
-  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
+  DB=loadDB(); const number=nextNumber();
+  const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:0, fromRoute:s.id, status:"INPROGRESS", customer:{ id:s.custId, name:s.name, phone:s.phone } };
   if(storesOn()) rec.storeId = storeForOrder(rec.customer);
   const on=customerOf(rec.customer); if(on || s.phone) rec.customer=keepCustomer(on ? {...on, id:custKey(on)} : rec.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec);
@@ -2830,8 +2848,8 @@ function priceItem(item){
 /* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
-  DB=loadDB(); DB.seq++;
-  const rec={ id:orderId(DB.seq), number:DB.seq, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
+  DB=loadDB(); const number=nextNumber();
+  const rec={ id:orderId(number), number, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
   if(draft.tableId){ rec.tableId = draft.tableId;   // ring the check to its table; nudge an empty table to "occupied"
     DB.tables=DB.tables||{}; const cur=DB.tables[draft.tableId]; if(!cur || cur.state==="empty" || !cur.state){ DB.tables[draft.tableId]={ state:"ordered", since:Date.now(), seatedTs:(cur&&cur.seatedTs)||Date.now() }; } }
@@ -2854,8 +2872,8 @@ function sendDraft(){
 function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
   const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
-  DB=loadDB(); DB.seq++;
-  const rec={ id:orderId(DB.seq), number:DB.seq, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
+  DB=loadDB(); const number=nextNumber();
+  const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec); saveDB(DB);

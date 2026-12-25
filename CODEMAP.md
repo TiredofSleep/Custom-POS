@@ -66,7 +66,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 71 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 293 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 294 |
 
 ## The facts engine
 
@@ -113,7 +113,7 @@ The original sync hub (whole records) and the programs around it.
 | [`backup.js`](backup.js) | an encrypted snapshot of a shop's data that proves itself when opened: a wrong passphrase or one changed byte is refused, never restored as garbage | `@backup` `@storage` | 3 |
 | [`check-invariants.js`](check-invariants.js) | read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy | `@invariant` `@audit` | 1 |
 | [`hub-replay.js`](hub-replay.js) | rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log | `@hub` `@archive` | 3 |
-| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 25 |
+| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 26 |
 | [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 21 |
 
 ## Texts to customers
@@ -209,7 +209,7 @@ Run by a person or by the build, never by a shop.
 | Server | Addresses |
 |---|---|
 | [`facts/server.js`](facts/server.js) | `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
-| [`hub.js`](hub.js) | `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/verify` |
+| [`hub.js`](hub.js) | `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/numbers` · `/api/verify` |
 | [`payments/pay-server.js`](payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 
 ## The proofs, by subject
@@ -322,6 +322,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`split.js`](tests/split.js) | a check split evenly takes cash and card shares in turn, and the last share brings the balance to exactly zero |
 | **order** | [`age-check.js`](tests/age-check.js) | an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through |
 |  | [`deposit-and-flags.js`](tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |
+|  | [`ticket-numbers.js`](tests/ticket-numbers.js) | no two devices of one shop ever give the same ticket number: at the same moment, offline, after the hub restarts, and after it is restored from an older copy |
 |  | [`timer.js`](tests/timer.js) | a waiting ticket turns from green to red as it ages, and an order past its promised time shows overdue |
 | **payroll** | [`day-hours.js`](tests/day-hours.js) | tips, labor hours and labor cost count only the hours worked on that day; a shift past midnight is split, breaks come off the day they fell on, a missed clock-out earns nothing, and the shares add up to the… |
 |  | [`money-commission.js`](tests/money-commission.js) | a service cannot be added without its performer; the report credits them commission and tips, and their chair never shows prices |

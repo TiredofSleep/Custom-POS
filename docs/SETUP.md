@@ -47,6 +47,10 @@ Then say:
 
 When it is done you get one link for each device. Open each link once on its own device and press **Connect**. A link works like a door key, so do
 not post it. On the first device, open the time clock and set up your team's PINs.
+If one computer already has orders on it, connect that one first, so new ticket numbers start after its last one.
+
+**Ticket numbers.** Each device gets its own set of 200 numbers, so no two devices print the same one, even offline. The front counter may be at 14 while
+the back room is at 203. A device that has never reached the server gives a code like X7KQ2M instead.
 
 **If a tablet is lost,** say: "Turn off the device called ___." It stops seeing the shop at once.
 

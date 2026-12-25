@@ -47,9 +47,10 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     for (const p of [A, B]) { await p.getByRole('button', { name: 'Connect', exact: true }).click(); await until(p, () => FACTS.ready && TEXTS.on); }
     say(await A.evaluate(() => FACTS.ready && TEXTS.on), 'one tap connects it, and it learns that texting is on');
     /* both ring ticket 1 at the same moment */
-    const ring = (p, item, who, phone) => p.evaluate(([i, w, ph]) => { DB = loadDB(); DB.seq++; const c = FLOW.catalog.find(x => x.id === i), k = keepCustomer({ name: w, phone: ph }); const r = { id: orderId(DB.seq), number: DB.seq, lines: [{ id: 'L' + DB.seq, catId: c.id, name: c.name, price: c.price, qty: 1, path: c.path, stage: 0, flags: [], modLabel: '' }], tenders: [], ts: Date.now(), createdAt: nowHM(), status: 'INPROGRESS', customer: k.ref }; DB.records.push(r); afterChange(r); render(); return r.id; }, [item, who, phone]);
+    const ring = (p, item, who, phone) => p.evaluate(([i, w, ph]) => { DB = loadDB(); const number = nextNumber(); const c = FLOW.catalog.find(x => x.id === i), k = keepCustomer({ name: w, phone: ph }); const r = { id: orderId(number), number, lines: [{ id: 'L' + number, catId: c.id, name: c.name, price: c.price, qty: 1, path: c.path, stage: 0, flags: [], modLabel: '' }], tenders: [], ts: Date.now(), createdAt: nowHM(), status: 'INPROGRESS', customer: k.ref }; DB.records.push(r); afterChange(r); render(); return r.id; }, [item, who, phone]);
     const [idA, idB] = await Promise.all([ring(A, 's', 'Dana', '5015550142'), ring(B, 's', 'Rae', '5015550143')]);
     const both = await Promise.all([A, B].map(p => until(p, () => loadDB().records.length === 2))); say(both.every(Boolean) && idA !== idB, 'two tablets ring at the same moment and both orders are kept, on both');
+    const nums = await A.evaluate(() => loadDB().records.map(r => r.number)); say(new Set(nums).size === 2 && nums.every(n => typeof n === 'number'), 'with two different ticket numbers (' + nums.join(' and ') + ')');
     say(await until(A, () => loadDB().customers.length === 2), 'and so are both customers');
     say(await N.evaluate(() => loadDB().records.length) === 0, 'the tablet without a key has seen none of it');
     /* nobody is texted who was not asked: the shop sees who was not told instead */
