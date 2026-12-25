@@ -44,7 +44,7 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     const N = await tab('N', link); N.off = true; await N.waitForSelector('#connectNotice'); say(/not connected to your shop/.test(await text(N)), 'a tablet without a key says it is not connected');
     const A = await tab('A', lA), B = await tab('B', lB);
     say(!/connect=/.test(A.url()) && await A.inputValue('#factsStation') === 'Front counter', 'the link fills in the form and leaves the address bar');
-    for (const p of [A, B]) { await p.getByRole('button', { name: 'Connect', exact: true }).click(); await until(p, () => FACTS.ready && TEXTS.on); }
+    for (const p of [A, B]) { await p.getByRole('button', { name: 'Connect', exact: true }).click(); await until(p, () => FACTS.ready && TEXTS.on && NUMBERS.read().length > 0); }
     say(await A.evaluate(() => FACTS.ready && TEXTS.on), 'one tap connects it, and it learns that texting is on');
     /* both ring ticket 1 at the same moment */
     const ring = (p, item, who, phone) => p.evaluate(([i, w, ph]) => { DB = loadDB(); const number = nextNumber(); const c = FLOW.catalog.find(x => x.id === i), k = keepCustomer({ name: w, phone: ph }); const r = { id: orderId(number), number, lines: [{ id: 'L' + number, catId: c.id, name: c.name, price: c.price, qty: 1, path: c.path, stage: 0, flags: [], modLabel: '' }], tenders: [], ts: Date.now(), createdAt: nowHM(), status: 'INPROGRESS', customer: k.ref }; DB.records.push(r); afterChange(r); render(); return r.id; }, [item, who, phone]);

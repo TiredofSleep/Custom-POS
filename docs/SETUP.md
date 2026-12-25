@@ -12,7 +12,7 @@ You do not need to know how to code. You need [Claude Code](https://claude.com/c
 **You** are yours alone: accounts, passwords, payment cards and keys. Do not paste a password or a key into the chat.
 
 > **How far this has been tested.** The server, its locks and the texting are tested automatically on every change, with a stand-in for Twilio.
-> They have not yet been run in a real shop, on a real rented server, or with a real Twilio account. Try it for a week beside what you use now.
+> The server steps have also been rehearsed on a clean Ubuntu 24.04 machine beside another site. None of it has run in a real shop yet, or with a real Twilio account. Try it for a week beside what you use now.
 
 ---
 
@@ -88,7 +88,7 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
 
 1. Check that the address points to the server before going on. Caddy cannot get a certificate until it does. **Add DNS records only. Never edit or delete one.**
 2. Update Ubuntu, turn on `unattended-upgrades`, and allow only OpenSSH, 80 and 443 in `ufw`. Allow OpenSSH before enabling it.
-3. Install Node 22 or newer so that `/usr/bin/node` exists, and Caddy, each from its own official package source.
+3. Install Node 22.13 or newer so that `/usr/bin/node` exists, and Caddy, each from its own official package source.
 4. Make a system user `custompos` with no login. Put this repository in `/opt/custompos`, owned by root, with no filled-in secrets in it.
 5. Copy `custompos.env.example` to `/etc/custompos.env`, owned by root, mode 600. Fill in the operator key (`openssl rand -hex 32`, written straight
    into the file and never printed) and the address. Leave texts off.
@@ -109,6 +109,13 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
 `custompos`, and start the service.
 
 **To change the POS or update:** make a copy first, replace the file or the repository, restart the service, and repeat the checks in point 8.
+
+## For Claude Code: trying it beside another site
+
+To try all this with made-up orders on a server that already runs something else, use [`deploy/server/try.sh`](../deploy/server/try.sh). It has its own user,
+folder, port and memory limit, and leaves the firewall, DNS and installed programs alone. It adds one marked block to the Caddyfile after Caddy has checked it,
+watches the other site, and puts the old file back if that site stops answering. `remove` takes everything away. The steps are at the top of the file. Do not
+follow "the server" above on a shared machine: those steps assume the machine is the shop's own.
 
 ## For Claude Code: texts
 

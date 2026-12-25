@@ -1,6 +1,6 @@
 # Every function, by keyword and by file
 
-**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. 1255 functions.
+**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. 1259 functions.
 
 From a terminal, with today's line numbers: `node tools/code-index.js --find money refund`. For where things live, see [CODEMAP.md](../CODEMAP.md).
 
@@ -42,7 +42,7 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 ### Keeping every device the same
 
 - **`@sync`** — `builder.html`: guideFinish, assemble · `facts/core/event.js`: newId, verify · `facts/core/log.js`: goodAck, goodUnack, goodAdopt, goodMark, ackRow · `facts/core/registry.js`: effectsDigest · `facts/core/station.js`: strip, makeStation, markAt, restoreMark, witnessed, atCursor, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, refusedLast, outbox, setEpoch, applyAcks, failCommit, commit, withTile · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: howFar, newEpoch, makeHub, bytesOf, rescueOver, handInDevice, tooLarge, pullSlice, stranded, countRefused, dayOf, aheadOf, noteClock, takeNewEpoch, restamp, factAt, rewound, rewindCheck, receive, reseed, pull, pullInfo, buildNote, note, changesSince, status, stationCounts, watch · `facts/hub/sqlite-store.js`: hashById · `facts/station/record.js`: saver · `facts/store/browser.js`: makeStore, markRow · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, detach, newPullOut, applyAnswer, pullFailed, atOf, pull, pullAsync, home, homeAsync · `hub.js`: custKey, fpHash, fingerprint · `packs/auction/catalog.html`: status, schedulePush, start, stop, pull, pushField · `packs/auction/crm.html`: shared, renderShare · `packs/auction/pipeline.html`: renderBar, renderSend · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: hub, setHub · `packs/shared/office.js`: sync, beat · `pos.html`: custKey, typingNow, hubHeaders, hlcNow, stampScale, stampNewer, syncMergeArr, fpHash, fingerprint, orderId, saveDB, textsTick, factsPull, factsSettle, factsAfter, factsRecord, factsOwedCount, factsStatusText, stationStatus, stationGate, stationWaiting
-- **`@hub`** — `builder.html`: guideFinish · `facts/aggregates/staff.js`: outrankedAlert · `facts/core/staff.js`: settingsRuled, settingsPinChecked, pinChecked · `facts/core/station.js`: setEpoch · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: clone, newEpoch, tokenHash, deepFreeze, goodStationId, makeHub, bytesOf, snapshot, saveOnce, save, retrySave, tell, stageAlert, applyAlerts, unapplyAlerts, raise, activeDevices, enroll, revoke, enrolled, bandOf, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf, accessRefusal, strangerKnocked, tooLarge, pullSlice, countRefused, takeNewEpoch, restamp, factAt, factsBetween, rewound, rewindCheck, receive, checkConflicts, conflictsOf, conflictsLater, flushConflicts, fileByAgg, unfileByAgg, facts, freezeAll, aggHead, reseed, pull, scopeNote, scopeOf, buildNote, note, changesSince, get, eventsOf, stationsKnown, status, stationCounts, watch · `facts/hub/pingrant.js`: grantsFor, key, current, genuine, verify, check, door, renew · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, readJson, readForm, close · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, pull, pullAsync, home, homeAsync · `hub-replay.js`: readLog, newestCheckpointAtOrBefore, replay · `hub.js`: load, save, merge, deltaSince, ckptPath, appendLog, writeCheckpoint, shapeGuard, stampSanitize, blobStore, walkBlobs, blobGuard, commit, verifyFingerprints, reserveNumbers, cors, handle, fromHere · `packs/auction/catalog.html`: wanted, loadBundle · `packs/shared/office.js`: connect · `pos.html`: hubUrl, crashHeaders, record, hubHeaders, hubTexts, textsAsk, textSend, textsTick, connectNotice, factsConnect, factsDisconnect, factsPull · `texts/texts.js`: settingsFrom, openTexts, send, callback · `tools/code-index.js`: doorsIn
+- **`@hub`** — `builder.html`: guideFinish · `facts/aggregates/staff.js`: outrankedAlert · `facts/core/staff.js`: settingsRuled, settingsPinChecked, pinChecked · `facts/core/station.js`: setEpoch · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: clone, newEpoch, tokenHash, deepFreeze, goodStationId, makeHub, bytesOf, snapshot, saveOnce, save, retrySave, tell, stageAlert, applyAlerts, unapplyAlerts, raise, activeDevices, enroll, revoke, enrolled, bandOf, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf, accessRefusal, strangerKnocked, tooLarge, pullSlice, countRefused, takeNewEpoch, restamp, factAt, factsBetween, rewound, rewindCheck, receive, checkConflicts, conflictsOf, conflictsLater, flushConflicts, fileByAgg, unfileByAgg, facts, freezeAll, aggHead, reseed, pull, scopeNote, scopeOf, buildNote, note, changesSince, get, eventsOf, stationsKnown, status, stationCounts, watch · `facts/hub/pingrant.js`: grantsFor, key, current, genuine, verify, check, door, renew · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, readJson, readForm, close · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, pull, pullAsync, home, homeAsync · `hub-replay.js`: readLog, newestCheckpointAtOrBefore, replay · `hub.js`: load, save, merge, deltaSince, ckptPath, appendLog, writeCheckpoint, shapeGuard, stampSanitize, blobStore, walkBlobs, blobGuard, commit, verifyFingerprints, reserveNumbers, cors, handle, fromHere · `packs/auction/catalog.html`: wanted, loadBundle · `packs/shared/office.js`: connect · `pos.html`: hubUrl, crashHeaders, record, hubHeaders, hubTexts, textsAsk, textSend, textsTick, connectNotice, factsConnect, factsDisconnect, factsPull · `texts/texts.js`: settingsFrom, openTexts, send, callback · `tools/code-index.js`: doorsIn · `tools/try-shop.js`: ask, device
 - **`@merge`** — `hub.js`: custKey, stampScale, stampNewer, mergeArr, merge, commit · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer, newLot · `packs/auction/hibid.js`: mergeLots · `packs/shared/feed.js`: mergeFeeds · `packs/shared/import.js`: samePerson, dedupeKey · `pos.html`: custKey, stampNewer, syncMergeArr
 - **`@delta`** — `hub.js`: bare, deltaSince · `packs/auction/catalog.html`: pull · `packs/shared/feed.js`: deltaSince
 - **`@mirror`** — `hub.js`: fpHash, fingerprint, verifyFingerprints · `pos.html`: mirrorPrefix, rebuildFromMirror, loadDB, persistDB, fpHash, fingerprint
@@ -72,7 +72,7 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 - **`@timeclock`** — `builder.html`: guideTeam, setWelcome · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, openShiftId, sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules, detectConflicts · `facts/modules/timeclock.js`: vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift · `pos.html`: nowHM, dayMs, dayWork, dayLaborCost, laborRules, openPunch, missedOut, onBreak, curBreak, breakMs, workedMs, hoursToday, earnedToday, breakDue, factsRefresh, factsCloseHistory, clockKitFor, stationStatus, stationTeam, stationGate, clockStaff, pinOwner, stationWaiting, clockEnter, clockKit, clockNow, clockIn, clockOut, startBreak, endBreak, renderTimeclock
 - **`@schedule`** — `pos.html`: breakDue, parseHM, shiftHrs, staffShifts, cellShift, weeklyHours, timeoffReq, pendingTimeoff, requestTimeoff, setTimeoff, offeredShifts, offerShift, cancelOffer, coverShift, setShift, publishSchedule, renderSchedule, renderWorker
 - **`@owner`** — `facts/aggregates/staff.js`: view · `facts/core/staff.js`: addAbility, can, isOwner, employeeSaveCheck · `facts/modules/staff.js`: employeeRule
-- **`@identity`** — `builder.html`: uid · `facts/core/station.js`: loadAccessNow, saveAccessNow · `facts/hub/hub.js`: activeDevices, rescueOver, enroll, revoke, enrolled, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf · `hub.js`: reserveNumbers · `packs/auction/catalog.html`: uid · `packs/shared/crm.js`: mint · `packs/shared/office.js`: tidyUrl · `pos.html`: nextNumber, orderId, withApproval, factsConnect, clockEnter, genUnitTag
+- **`@identity`** — `builder.html`: uid · `facts/core/station.js`: loadAccessNow, saveAccessNow · `facts/hub/hub.js`: activeDevices, rescueOver, enroll, revoke, enrolled, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf · `hub.js`: reserveNumbers · `packs/auction/catalog.html`: uid · `packs/shared/crm.js`: mint · `packs/shared/office.js`: tidyUrl · `pos.html`: nextNumber, orderId, withApproval, factsConnect, clockEnter, genUnitTag · `tools/try-shop.js`: device
 
 ### The record of what happened
 
@@ -83,7 +83,7 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 - **`@invariant`** — `check-invariants.js`: checkInvariants · `facts/core/station.js`: validMs, effectRowValid, applyAcks · `hub.js`: mergeArr · `packs/auction/feemath.js`: FeeMathError, refuse, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, isoDate, div, roundBp, roundMilliPct, sumCents, checkBrackets, optCap, checkBuyback, optTitledFee, checkSched, checkLines, checkPrem, checkTaxTerms, checkTerms, checkPayments, checkFees, checkAdjustments, checkDeductions, extraHoldback · `packs/shared/reconcile.js`: isVerified
 - **`@archive`** — `hub-replay.js`: newestCheckpointAtOrBefore, replay · `hub.js`: ckptPath, writeCheckpoint · `pos.html`: activityCSV, downloadFile, csvCell, csvRows, backupJSON, customersCSV, salesCSV, catalogCSV, slug
 - **`@docs`** — `builder.html`: genClaudeMd · `facts/core/registry.js`: allTypes, allAggregates, catalogMarkdown · `packs/shared/submit.js`: renderDocument · `tools/code-index.js`: commentEnding, readLabel, fileLabel, functionsIn, listFiles, survey, problems, keywords, cell, at, mapText, indexText, staleness, find
-- **`@proof`** — `facts/core/event.js`: canonFast · `facts/hub/projections.js`: stats · `facts/station/views.js`: memoCheck, checkSay, canonOf · `tools/import-facts.js`: isProof, proofsWrong, verify
+- **`@proof`** — `facts/core/event.js`: canonFast · `facts/hub/projections.js`: stats · `facts/station/views.js`: memoCheck, checkSay, canonOf · `tools/import-facts.js`: isProof, proofsWrong, verify · `tools/sample-shop.js`: sampleShop · `tools/try-shop.js`: say
 
 ### Running the business
 
@@ -121,7 +121,7 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 
 ### Making a POS, and the public site
 
-- **`@builder`** — `builder.html`: h, uid, flashB, chooseTrade, HI, enabledCount, addStation, moveStation, floorTables, addTable, removeTable, addItem, removeItem, genClaudeMd, jsonInScript, assemble, blobUrl, buildAndShow, render
+- **`@builder`** — `builder.html`: h, uid, flashB, chooseTrade, HI, enabledCount, addStation, moveStation, floorTables, addTable, removeTable, addItem, removeItem, genClaudeMd, jsonInScript, assemble, blobUrl, buildAndShow, render · `tools/sample-shop.js`: sampleShop
 - **`@wizard`** — `builder.html`: startGuide, guideTrade, ensureStation, dropStation, guideTeam, guideFinish, render
 - **`@build`** — `builder.html`: assemble · `contact.html`: write · `packs/auction/directory.js`: buildDirectory · `packs/auction/sitegen.js`: generate · `packs/shared/feed.js`: buildFeed · `packs/shared/lead.js`: buildLead
 - **`@template`** — `builder.html`: chooseTrade, guideTrade, genClaudeMd
@@ -1711,6 +1711,12 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `urlsToSend` | the URLs to announce: the paths given on the command line, else every page the sitemap lists | `@seo` |
 | `send` | one POST to the shared IndexNow endpoint; any participating engine shares it with the others | `@seo` `@website` |
 
+### tools/sample-shop.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `sampleShop` | the made-up shop as the builder would hand it over: the app with the engine and the shop's settings inside | `@builder` `@proof` |
+
 ### tools/stop-list.js
 
 | Function | What it does | Keywords |
@@ -1722,6 +1728,14 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | Function | What it does | Keywords |
 |---|---|---|
 | `findChromium` | the installed browser, wherever this machine keeps it | `@chrome` |
+
+### tools/try-shop.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `say` | one check, said out loud | `@proof` |
+| `ask` | one call to the server, through its public address unless told otherwise: { code, json } | `@hub` |
+| `device` | give a made-up device its key, and the headers it would send | `@hub` `@identity` |
 
 ### tools/validate-cardconnect.js
 

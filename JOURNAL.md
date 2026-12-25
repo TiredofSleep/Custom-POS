@@ -2357,3 +2357,14 @@ It costs tidy counting: the front counter may be at 14 while the back room is at
 
 One more thing came out of it. When the server could not write to its disk, it still told the device "got it". It now says no, and the device keeps the
 order and sends it again.
+
+---
+
+### 2026-12-25 — Trying it on a borrowed server
+
+The setup guide had never met a real server, and the owner offered a spot on one that already runs another site. The guide's steps assume the machine
+is the shop's own, so following them there could have taken the other site down. The try-out is a script instead: it keeps to its own corner, watches the
+neighbor, backs out if the neighbor suffers, and cleans up after itself.
+
+It was rehearsed first on a throwaway machine with a pretend neighbor. The rehearsal broke the neighbor on purpose, crashed the server and put a copy back. The
+neighbor answered every request during the normal run, and nothing was left behind.

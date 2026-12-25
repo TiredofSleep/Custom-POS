@@ -200,8 +200,10 @@ Run by a person or by the build, never by a shop.
 | [`tools/import-facts.js`](tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
 | [`tools/persona-templates.wf.js`](tools/persona-templates.wf.js) | an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates | `@template` `@builder` |  |
+| [`tools/sample-shop.js`](tools/sample-shop.js) | write a made-up shop's file for several computers, to try a server with before a real shop is on it | `@builder` `@proof` `@deploy` | 1 |
 | [`tools/stop-list.js`](tools/stop-list.js) | load the people who told an old texting system STOP, so this one never texts them | `@sms` `@import` `@permission` | 1 |
 | [`tools/try-flow.js`](tools/try-flow.js) | try a settings file in the real engine: does it load with no console errors, and can it ring up a sale | `@builder` `@audit` | 1 |
+| [`tools/try-shop.js`](tools/try-shop.js) | try a running server the way a shop would use it, with made-up orders: strangers refused, two devices sharing, their own ticket numbers, a lost tablet shut off | `@hub` `@proof` `@deploy` | 3 |
 | [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) | run the processor's whole validation list against the TEST system and print every reference number their form asks for | `@card` `@install` | 14 |
 
 ## The addresses each server answers
@@ -274,6 +276,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`shared-phone.js`](tests/shared-phone.js) | two people who share one phone number stay two customers: the till asks who it is, each keeps their own account, points and orders, on every computer, through a file, a rename and the route |
 |  | [`winback.js`](tests/winback.js) | the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited |
 | **demo** | [`repair-trade.js`](tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
+| **deploy** | [`try-server.js`](tests/try-server.js) | the try-out that runs beside another site: its checks pass on a good server and fail on a bad one, and its one change to the web server's file comes out exactly |
 | **detail** | [`detail.js`](tests/detail.js) | a quick drop holds only a piece count until the detail bench itemizes it; each piece gets its price and tag, then the order moves on to assembly |
 | **docs** | [`code-index.js`](tests/code-index.js) | THE MAP IS TRUE: every function and file in this repo's own source carries a label from the closed keyword list, and CODEMAP.md and docs/CODE-INDEX.md are what those labels say today |
 | **employee** | [`facts/test/proofs/995-staff-shared.test.js`](facts/test/proofs/995-staff-shared.test.js) | the staff rules, with the abilities coming from a list the business writes |
