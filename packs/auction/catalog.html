@@ -167,6 +167,9 @@ function newLot(d){ d = d||{}; return { id:"lot:"+uid(), type:"lot", lines:[], u
 /* @auction @feed — the lot without ids, stamps or blanks, the form the export and checking library expects */
 function lotFieldsOnly(r){ var o={}; HB.FIELD_KEYS.forEach(function(k){ var v=r[k]; if(v!=null && v!=="") o[k]=v; }); return o; }
 
+/* @hub @permission — adds the shop code a plain hub asks for: from the link it prints (#code=), or typed once in the register on this same address */
+function hubHead(at, h){ try{ var m=/[#&]code=([A-Za-z0-9-]{8,40})/.exec(location.hash||""); if(m){ localStorage.setItem("custompos_hub_code", JSON.stringify({ at:String(at).replace(/\/+$/,""), code:m[1].toUpperCase() })); history.replaceState(null, "", location.pathname+location.search); }
+    var s=JSON.parse(localStorage.getItem("custompos_hub_code")||"null"); if(s && s.at===String(at).replace(/\/+$/,"")) h["x-custompos-code"]=s.code; }catch(e){} return h; }
 /* ================= HUB SYNC (optional; the POS hub protocol: POST/GET /api/db, merge by id) ================= */
 var sync = {
   rev:0, pushed:{}, timer:null, on:false, lastErr:false,
@@ -179,12 +182,12 @@ var sync = {
   push(){ if(!this.on) return;
     var recs = state.lots.filter(function(r){ return sync.pushed[r.id] !== sync.sig(r); });
     if(!recs.length) return;
-    try{ fetch(this.url()+"/api/db",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({db:{records:recs,customers:[],seq:0}})})
+    try{ fetch(this.url()+"/api/db",{method:"POST",headers:hubHead(this.url(),{"Content-Type":"application/json"}),body:JSON.stringify({db:{records:recs,customers:[],seq:0}})})
       .then(function(r){ return r.json(); }).then(function(j){ sync.applyRemote(j.db, j.rev); sync.lastErr=false; status(); })
       .catch(function(){ sync.lastErr=true; status(); }); }catch(e){ this.lastErr=true; status(); }
   },
   pull(){ if(!this.on) return;
-    try{ fetch(this.url()+"/api/db?since="+(this.rev||0)).then(function(r){ return r.json(); })
+    try{ fetch(this.url()+"/api/db?since="+(this.rev||0),{headers:hubHead(this.url(),{})}).then(function(r){ return r.json(); })
       .then(function(j){ sync.applyRemote(j.db, j.rev); sync.lastErr=false; status(); })
       .catch(function(){ sync.lastErr=true; status(); }); }catch(e){ this.lastErr=true; status(); }
   },

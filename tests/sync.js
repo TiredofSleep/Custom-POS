@@ -1,6 +1,6 @@
 /* @proof @sync @hub — an order rung on one device reaches the hub and appears on a second, separate device */
 const path = require('path'), fs = require('fs'), os = require('os');
-const DATA = path.join(os.tmpdir(), 'custompos-hub-test-' + process.pid + '.json');
+const DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-hub-test-')), 'db.json');
 try { fs.unlinkSync(DATA); } catch (e) {}
 process.env.DATA = DATA;                       // fresh hub store, set BEFORE requiring hub.js
 const hub = require('../hub.js');

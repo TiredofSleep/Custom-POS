@@ -20,8 +20,7 @@ const FLOW = {
   const ctx = await b.newContext(); const p = await ctx.newPage();
   p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
   p.on('pageerror', e => errors.push('pageerror: '+e.message));
-  const pins = ['1111','9999'];                          // first a staff PIN (denied), then an owner PIN (approved)
-  p.on('dialog', d => d.accept(pins.shift()));
+  const yes = async (pin) => { await p.fill('#yesWhy', 'rung wrong'); await p.fill('#yesPin', pin); await p.click('#yesGo'); await p.waitForTimeout(150); };   // first a staff PIN (denied), then an owner PIN (approved)
   await p.addInitScript(f => { window.CUSTOMPOS_FLOW = f; }, FLOW);
   await p.goto(url);
   const status = async () => p.evaluate(()=>JSON.parse(localStorage.getItem('custompos_demo_appr')).records[0].status);
@@ -36,16 +35,16 @@ const FLOW = {
   });
 
   // attempt 1 — staff PIN 1111 -> NOT authorized, order stays PAID
-  await p.getByRole('button',{name:/^Refund$/}).click();
+  await p.getByRole('button',{name:/^Refund$/}).click(); await yes('1111');
   const afterDeny = await status();
   // attempt 2 — owner PIN 9999 -> approved, order becomes REFUNDED
-  await p.getByRole('button',{name:/^Refund$/}).click();
+  await yes('9999');
   const afterApprove = await status();
   const audit = await p.evaluate(()=>JSON.parse(localStorage.getItem('custompos_demo_appr')).approvals||[]);
 
   await b.close();
   const gateOk = afterDeny==='PAID' && afterApprove==='REFUNDED';
-  const auditOk = audit.length===1 && audit[0].by==='Owner' && audit[0].action==='refund';
+  const auditOk = audit.length===1 && audit[0].by==='Owner' && audit[0].action==='refund' && audit[0].why==='rung wrong';
 
   console.log('status after staff PIN / after owner PIN:', afterDeny, '/', afterApprove);
   console.log('audit:', JSON.stringify(audit));

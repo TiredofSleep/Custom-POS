@@ -119,8 +119,8 @@ open/close **recurring checklists** with photo/count/signature capture; per-cust
       chips + a day filter. General (any pickup/delivery route). Verified in-browser (0 errors) + `tests/route.js`.
       (pos.html: `renderRoute`/`routePickup`/`routeDeliver`.)
       ↳ (scan-to-rack folds into Stage 4's scan/print seam; a driver field can extend the stop record.)
-- [x] **Stage 6 — Roles + money-gating** (Gap 9) — SHIPPED. Opt-in via `FLOW.endpoints.approvals = {refund:true}`
-      + `FLOW.staff` roles (`owner`/`manager` may approve). A gated action (refund / line-return) prompts for a
+- [x] **Stage 6 — Roles + money-gating** (Gap 9) — SHIPPED. On by itself once an owner or manager has a PIN; `FLOW.endpoints.approvals` switches parts of it off
+      (`false`, or `{refund:false}`), and `FLOW.staff` roles (`owner`/`manager`) may approve. A gated action (refund / line-return) prompts for a
       manager/owner PIN at the moment of the action; a wrong or staff-only PIN is denied, an approver's PIN runs
       it, and every approval is written to an audit log (`DB.approvals`) shown on the office screen. Inert
       without the config. Generalizes "staff requests → owner approves" (the anti-theft gate). Verified

@@ -7,7 +7,7 @@
 // the idle save still fired a request, so "the idle save sends nothing" and "the 2nd push carries 1" are
 // claims the pre-fix code cannot satisfy.
 const path = require('path'), fs = require('fs'), os = require('os');
-const DATA = path.join(os.tmpdir(), 'custompos-push-test-' + process.pid + '.json');
+const DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-push-test-')), 'db.json');
 try { fs.unlinkSync(DATA); } catch (e) {}
 process.env.DATA = DATA;
 const hub = require('../hub.js');

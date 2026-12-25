@@ -8,7 +8,7 @@ const FLOW = {
   branding:{ name:"Chain Cleaners", brandColor:"#2ea043" },
   endpoints:{ customer:{persist:true}, payment:{tenders:["cash"], closeGate:"balanceLE0"} },
   stores:[ {id:"ark", name:"Arkadelphia", plant:true}, {id:"hs", name:"Hot Springs"} ],   // plant + a drop store
-  catalog:[ {id:"g1", name:"Shirt", price:6.50, category:"press", path:["assembly","rack"]} ],  // no mods -> adds directly
+  catalog:[ {id:"g1", name:"Shirt", price:6.50, category:"press", path:["assembly"]} ],  // no mods -> adds directly
   stations:[
     {id:"counter", type:"central",    label:"Front Counter",     view:{money:true}},
     {id:"assembly",type:"production",  label:"Assembly",          view:{money:false}},

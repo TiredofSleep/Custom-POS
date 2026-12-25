@@ -4,7 +4,7 @@
 // that throws on every 3s poll is ONE fault, not 400), CAPS per page-load, and batches to a hub endpoint
 // OUTSIDE the synced DB (a crash must never ride the merge to every station). Browser + hub.
 const path = require('path'), fs = require('fs'), os = require('os');
-const DATA = path.join(os.tmpdir(), 'custompos-crash-'+process.pid+'.json');
+const DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-crash-')), 'db.json');
 try { fs.unlinkSync(DATA); } catch(e){}
 process.env.DATA = DATA;
 const hub = require('../hub.js');

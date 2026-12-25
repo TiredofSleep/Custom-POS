@@ -8,6 +8,8 @@
      · a number the phone company called a landline is not tried again;
      · from 9 at night to 8 in the morning, shop time, a text waits (an emergency alert does not), and one that waited over a day is dropped;
      · an off switch (CUSTOMPOS_TEXTS=on turns it on) and a daily cap, because a lost tablet could otherwise run up the shop's bill;
+     · an alert goes only to the shop's own alert number and a schedule only to the team's numbers, never to a number a device names;
+     · one device may ask for so many in an hour; after that it takes an owner's or manager's PIN, and the shop is told;
      · only ready messages, posted shifts and safety alerts. Marketing needs written consent, so there is no kind for it.
    Twilio's two calls back (delivered or not, and what a customer replied) are believed only with Twilio's own signature.
    The account's secret comes from the server's environment and never leaves this file. No dependencies. */
@@ -54,7 +56,7 @@ function twilioCall(cfg, form) {
 /* @sms @hub @settings — the shop's texting settings from the server's environment; `missing` names what is not filled in */
 function settingsFrom(env) {
   const c = { sid: env.CUSTOMPOS_TWILIO_SID || '', token: env.CUSTOMPOS_TWILIO_TOKEN || '', from: env.CUSTOMPOS_TWILIO_FROM || '', publicUrl: String(env.CUSTOMPOS_PUBLIC_URL || '').replace(/\/+$/, ''), tz: env.CUSTOMPOS_TZ || '',
-    on: String(env.CUSTOMPOS_TEXTS || '').toLowerCase() === 'on', perDay: Math.max(1, +env.CUSTOMPOS_TEXTS_PER_DAY || 300), base: 'https://api.twilio.com', timeoutMs: 20000 };
+    on: String(env.CUSTOMPOS_TEXTS || '').toLowerCase() === 'on', perDay: Math.max(1, +env.CUSTOMPOS_TEXTS_PER_DAY || 300), perHour: Math.max(1, +env.CUSTOMPOS_TEXTS_PER_HOUR || 60), base: 'https://api.twilio.com', timeoutMs: 20000 };
   c.missing = [['CUSTOMPOS_TWILIO_SID', c.sid], ['CUSTOMPOS_TWILIO_TOKEN', c.token], ['CUSTOMPOS_TWILIO_FROM', c.from], ['CUSTOMPOS_PUBLIC_URL', c.publicUrl], ['CUSTOMPOS_TZ', c.tz]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
   return c;
 }
@@ -64,6 +66,7 @@ function openTexts(opts) {
   const cfg = opts.settings, file = opts.file, now = opts.now || Date.now, say = opts.say || function (m) { console.error('[texts] ' + m); };
   if (cfg.on && cfg.missing.length) throw new Error('texting is switched on but not set up: ' + cfg.missing.join(', '));
   if (cfg.on) { try { hourIn(cfg.tz, 0); } catch (e) { throw new Error('CUSTOMPOS_TZ is not a time zone (for example America/Chicago): ' + cfg.tz); } if (!/^https:\/\//.test(cfg.publicUrl) && !opts.allowHttp) throw new Error('CUSTOMPOS_PUBLIC_URL must start with https://'); }
+  const nums = function (l) { return (l || []).map(e164).filter(Boolean); }, own = { alert: nums((opts.own || {}).alert), schedule: nums((opts.own || {}).staff) }, tell = opts.tell || function () {}, allowed = {}, warned = {}, HOUR = 3600000, ALERTS_A_DAY = 50;
   let book = { texts: {}, stop: {}, hello: {}, landline: {}, replies: [] };
   if (fs.existsSync(file)) { let j = null; try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {} if (!j || !j.texts || !j.stop) throw new Error('the record of sent texts cannot be read (' + path.basename(file) + '): nothing is sent until it is restored, or someone who said STOP could be texted'); book = Object.assign(book, j); }
   /* a send the last run never heard about: it may have gone out, so it is not repeated */
@@ -82,6 +85,12 @@ function openTexts(opts) {
   function quiet() { const h = hourIn(cfg.tz, now()); return h < 8 || h >= 21; }
   /* @sms — how many texts went to Twilio in the last 24 hours */
   function sentToday() { const cut = now() - DAY; return Object.keys(book.texts).filter(function (k) { const t = book.texts[k]; return t.sentAt && t.sentAt > cut; }).length; }
+  /* @sms @permission — true when this device has asked for as many texts in the last hour as it may; alerts do not count, and a manager's yes lifts it for an hour */
+  function burst(who) { if ((allowed[who] || 0) > now()) return false; const cut = now() - HOUR; return Object.keys(book.texts).filter(function (k) { const t = book.texts[k]; return t.at > cut && t.kind !== 'alert' && (t.from || '') === (who || ''); }).length >= (cfg.perHour || 60); }
+  /* @sms @watchdog — tells the shop something once an hour, however often it happens */
+  function tellOnce(key, a) { if ((warned[key] || 0) > now() - HOUR) return; warned[key] = now(); tell(a); }
+  /* @sms @permission — a manager said yes: this device may text past its hourly limit for one hour */
+  function allow(who, by) { allowed[who] = now() + HOUR; delete warned['burst:' + who]; say(by + ' let ' + who + ' send more texts for an hour'); return { ok: true }; }
 
   /* @sms @port — hand one written-down text to Twilio and record the answer; the caller has checked every rule */
   async function hand(key) {
@@ -101,7 +110,7 @@ function openTexts(opts) {
   }
 
   /* @sms @hub @validate — a device asks for one text; answers what became of it. The same key gives the same answer, except that a text Twilio plainly refused may be tried again */
-  async function send(ask) {
+  async function send(ask, who) {
     const key = String(ask && ask.key || ''), kind = String(ask && ask.kind || ''), body = plain(String(ask && ask.body || '')).trim(), to = e164(ask && ask.to);
     if (!cfg.on) return { status: 'off', why: 'texting is not switched on' };
     if (!/^[A-Za-z0-9:_.-]{3,120}$/.test(key) || !KINDS[kind]) return { status: 'failed', why: 'the request was not understood' };
@@ -112,8 +121,10 @@ function openTexts(opts) {
     if (book.stop[to]) return { status: 'stopped', why: WHY[21610] };
     if (book.landline[to]) return { status: 'failed', why: WHY[30006] };
     if (kind === 'ready' && !(+yes.at > 0 && yes.words)) return { status: 'failed', why: 'they have not said yes to texts' };
-    if (sentToday() >= cfg.perDay) { say('the daily limit of ' + cfg.perDay + ' texts is reached'); return { status: 'failed', why: 'the shop\'s daily limit of ' + cfg.perDay + ' texts is reached' }; }
-    const t = book.texts[key] = { to: to, body: body, kind: kind, at: now(), status: 'held' };
+    if (own[kind] && own[kind].indexOf(to) < 0) { say('a device asked to text a number that is not the shop\'s own as "' + kind + '"'); return { status: 'failed', why: kind === 'alert' ? 'that is not the shop\'s alert number' : 'that number is not on the team' }; }
+    if (kind !== 'alert' && burst(who)) { tellOnce('burst:' + who, { kind: 'many-texts', station: who || '', note: 'It asked for ' + (cfg.perHour || 60) + ' texts in an hour. The rest wait for a manager\'s PIN.' }); return { status: 'failed', needsYes: true, why: 'this device sent many texts in an hour, so it needs a manager\'s PIN' }; }
+    if (kind === 'alert' ? Object.keys(book.texts).filter(function (k) { const t = book.texts[k]; return t.kind === 'alert' && t.at > now() - DAY; }).length >= ALERTS_A_DAY : sentToday() >= cfg.perDay) { tellOnce('day', { kind: 'text-limit', station: who || '', note: 'The daily limit of texts is reached. No more go out until tomorrow.' }); say('the daily limit of ' + cfg.perDay + ' texts is reached'); return { status: 'failed', why: 'the shop\'s daily limit of ' + cfg.perDay + ' texts is reached' }; }
+    const t = book.texts[key] = { to: to, body: body, kind: kind, at: now(), status: 'held' }; if (who) t.from = who;
     /* a text still waiting for morning gives way to a newer one that names its order too */
     (Array.isArray(ask.replaces) ? ask.replaces : []).slice(0, 30).forEach(function (k) { const o = book.texts[String(k)]; if (o && o !== t && o.status === 'held' && o.to === to) { o.status = 'cancelled'; o.why = 'a newer text covers it'; } });
     if (covers.length) t.covers = covers; if (yes.at) t.agreed = { at: +yes.at, how: String(yes.how || '').slice(0, 60), by: String(yes.by || '').slice(0, 80), words: String(yes.words || '').slice(0, 300) };
@@ -161,6 +172,6 @@ function openTexts(opts) {
   function replies() { return book.replies.map(function (r) { return Object.assign({ stopped: !!book.stop[r.from] }, r); }).reverse(); }
   if (Object.keys(book.texts).length) keep();
   const timer = setInterval(function () { morning().catch(function (e) { say(String(e && e.message)); }); }, 60000); timer.unref();
-  return { on: cfg.on, send: send, cancel: cancel, status: status, callback: callback, replies: replies, stopNumbers: stopNumbers, morning: morning, close: function () { clearInterval(timer); } };
+  return { on: cfg.on, allow: allow, send: send, cancel: cancel, status: status, callback: callback, replies: replies, stopNumbers: stopNumbers, morning: morning, close: function () { clearInterval(timer); } };
 }
 module.exports = { openTexts: openTexts, settingsFrom: settingsFrom, e164: e164, signed: signed };

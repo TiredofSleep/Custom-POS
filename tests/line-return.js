@@ -17,6 +17,7 @@ const FLOW = {
   const b = await chromium.launch({ executablePath: EXE, args:['--no-sandbox'] });
   const ctx = await b.newContext(); const p = await ctx.newPage();
   p.on('console', m => { if (m.type()==='error') errors.push(m.text()); });
+  p.on('dialog', d => d.accept());   // giving money back asks first
   p.on('pageerror', e => errors.push('pageerror: '+e.message));
   await p.addInitScript(f => { window.CUSTOMPOS_FLOW = f; }, FLOW);
   await p.addInitScript(() => addEventListener('DOMContentLoaded', () => { if (typeof TILL !== 'undefined') TILL.wait = 0; }));   // this proof presses faster than a hand; till-press.js proves the pause

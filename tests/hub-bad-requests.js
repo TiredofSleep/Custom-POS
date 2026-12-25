@@ -12,7 +12,7 @@ function assert(name, cond){ console.log((cond?'✓':'✗')+' '+name); if(!cond)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cphub-'));
 const app = path.join(tmp, 'app'), sib = path.join(tmp, 'appx');
 fs.mkdirSync(app); fs.mkdirSync(sib);
-fs.copyFileSync(path.join(__dirname, '..', 'hub.js'), path.join(app, 'hub.js'));
+for (const f of ['hub.js', 'hub-guard.js', 'hub-notices.js', 'check-invariants.js']) fs.copyFileSync(path.join(__dirname, '..', f), path.join(app, f));
 fs.writeFileSync(path.join(app, 'builder.html'), 'HELLO-BUILDER');
 fs.writeFileSync(path.join(sib, 'secret.txt'), 'SIBLING-SECRET');
 

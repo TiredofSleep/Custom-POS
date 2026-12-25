@@ -76,8 +76,8 @@ shop already runs one, so follow its shape.
 | Promise dates | Skip closed days and holidays, know rush, and can be changed. The old date stays on record | Part: a fixed time after the order |
 | Known place | "Ready" always names where the order is. A scan moves it | Missing |
 | Split and combine | Move some pieces to a new order. The money paid and the discounts follow the pieces, to the cent | Missing (splitting a *check* is here) |
-| Wrong customer | Move one order to the right person, with its money | Missing |
-| Void, redo, reopen | Each one takes a reason. Staff ask and the owner approves. A redo charges nothing | Missing |
+| Wrong customer | Move one order to the right person, with its money | Here: "Fix this order" |
+| Void, redo, reopen | Each one takes a reason. Staff ask and the owner approves. A redo charges nothing | Part: void and undo a payment, with a reason and a PIN. No redo |
 | Notes, reminders, photos | A reminder can block the next step until it is checked off. Photos stay with the piece | Part: step checklists |
 | Shelf count | What should be here, what is missing, what should not be here | Missing |
 | Never collected | Reminder texts at set ages, an optional storage fee, and a list for the owner | Missing |
@@ -89,8 +89,8 @@ shop already runs one, so follow its shape.
 |---|---|---|
 | Exact to the cent | One place does the math. Any split of an amount adds back up to the same cents | Part: dollar decimals |
 | Payments | Cash, check, card, account, store credit. Prepay, and pay now but pick up later | Part |
-| Refunds | Staff ask, the owner approves. The amount comes from the order, never typed. The money goes back the way it came, never more than was paid and never twice | Part: a PIN gate, line returns |
-| Discounts | Staff can ask, the owner answers | Part: a PIN gate, no request list |
+| Refunds | Staff ask, the owner approves. The amount comes from the order, never typed. The money goes back the way it came, never more than was paid and never twice | Here, with the PIN checked by the server too. No request list |
+| Discounts | Staff can ask, the owner answers | Part: a PIN and a reason, checked by the server too. No request list |
 | Store credit | Suggested by staff, given by the owner, spent on a named order | Part: gift card balance |
 | Cash rounding | A switch, for places without pennies. Each rounded cent is recorded | Missing |
 | Cash drawer | Opens at a set amount, counted by bills and coins, over or short, a printed slip, a bank deposit | Part: one box, and the count is not saved |
@@ -126,10 +126,10 @@ shop already runs one, so follow its shape.
 |---|---|---|
 | Works offline | Every computer keeps recording. Texts wait too, and each goes out once when the internet returns | Facts for the time clock. The rest keeps working offline too, but a newer save can replace someone else's when it reconnects |
 | Backups | Hourly, encrypted, a copy kept elsewhere, and restores that are actually tested | Part: old records only, not the facts database |
-| Problems reach a person | Failed backups, a computer that stopped sending, low disk or memory, and failed texts land on a list someone sees | Missing |
+| Problems reach a person | Failed backups, a computer that stopped sending, low disk or memory, and failed texts land on a list someone sees | Part: "Needs attention" in the Office. It does not text the owner |
 | Off switches | Cards, texts, e-mail and automatic jobs each have one. Off means nothing leaves, and the screen says so | Missing in `facts/server.js` |
 | New computer | Joins with a short code or QR from one already connected. Can be cut off at once | Part: the operator makes a token |
-| Updates | Every computer picks up the new version by itself, never while someone is in the middle of something | Missing |
+| Updates | Every computer picks up the new version by itself, never while someone is in the middle of something | Here, for registers on the server |
 | Small server | The whole business runs on the smallest cloud server sold. Do not load all history into memory to answer a question | Keep it that way |
 
 ### Switch on if the business wants it (modules)

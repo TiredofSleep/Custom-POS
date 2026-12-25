@@ -27,7 +27,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
   process.env.DATA = path.join(tmp, 'blob.json');
   const { startHubServer } = require('../facts/server');
   const S = require('../facts/modules/staff'), TCM = require('../facts/modules/timeclock');
-  const blobH = require('../hub.js').server.listeners('request')[0];
+  const blobH = require('../hub.js').handle;
   const bundle = require('../facts/bundle').build();
   const srv = await startHubServer({ db: path.join(tmp, 'facts.db'), adminKey: ADMIN, modules: [S.STAFF, TCM.TIMECLOCK], grantSecret: 'test-pass-signer-clockkit', notify: function () {}, fallback: function (req, res) { blobH(req, res); } });
   const enroll = async function (station) { const r = await fetch(srv.url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station: station }) }); return (await r.json()).token; };

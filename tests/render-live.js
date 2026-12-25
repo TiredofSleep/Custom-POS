@@ -14,8 +14,8 @@ const FLOW = {
   branding:{ name:'Ozark-shaped Cleaner', brandColor:'#1f6feb' },
   endpoints:{ customer:{persist:true, account:true}, payment:{ tenders:['cash','card'], closeGate:'balanceLE0' }, notify:{ template:'ready' } },
   staff:[ {id:'e1', name:'Alex', pin:'1', phone:'5551111'} ],
-  catalog:[ {id:'p', name:'Press Shirt', price:4.5, category:'service', path:['clean'], cost:1 },
-            {id:'d', name:'Dry Clean', price:9, category:'service', path:['clean'], cost:2 } ],
+  catalog:[ {id:'p', name:'Press Shirt', price:4.5, category:'service', path:['press'], cost:1 },
+            {id:'d', name:'Dry Clean', price:9, category:'service', path:['press'], cost:2 } ],
   stations:[
     {id:'counter', type:'central',   label:'Front Counter', view:{money:true}},
     {id:'detail',  type:'detail',    label:'Detail',        view:{money:true}},

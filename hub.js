@@ -20,7 +20,8 @@
   Point a device at it:  open  http://<host>:8090/pos.html?hub=http://<host>:8090
   (A downloaded POS can also set window.CUSTOMPOS_HUB or localStorage 'custompos_hub'.)
 
-  SECURITY NOTE: this hub has no login, so it answers only the shop's own network: a caller from the
+  SECURITY NOTE: this hub knows no people. Every other computer needs the shop code it prints when it starts,
+  and it answers only the shop's own network: a caller from the
   internet, or through a web proxy, gets a 403. For the internet use facts/server.js --with-blob, where
   every device has its own key (docs/SETUP.md). Card
   secrets NEVER live here or in the browser — only in a payments adapter's own server env.
@@ -36,10 +37,13 @@ const DATA = process.env.DATA || path.join(ROOT, 'hub-data', 'db.json');
 const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdown', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
 
 /* @hub @storage — the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub */
-function load(){ if (!fs.existsSync(DATA)) return { records:[], seq:0, customers:[] };
+function load(){ if (!fs.existsSync(DATA)) { const sign = [DATA + '.numbers', path.join(path.dirname(DATA), 'delta-log.jsonl')].find(f => fs.existsSync(f));   // there was a shop here: an empty one in its place would look fine and be copied over the good copies
+    if (sign) throw new Error('the shop\'s orders are missing (' + DATA + '), but this shop had some: ' + sign + ' is still there. Nothing was changed. Put the newest copy back (docs/SETUP.md). To start an empty shop on purpose, use a new, empty data folder.');
+    return { records:[], seq:0, customers:[] }; }
   try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (e) { throw new Error('the shop\'s orders cannot be read (' + DATA + '). Nothing was changed. Restore a copy, or move that file away to start empty.'); } }
+let saveBad = 0;   // since when the orders could not be saved, 0 while they can
 /* @hub @storage — write the whole shared data to disk: a new file renamed over the old, so a power cut never leaves half a shop; a failed write is said in the log and answers false, the devices still hold their copies */
-function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); const tmp = DATA + '.new'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DATA); return true; } catch (e) { console.error('the shared data could not be saved: ' + e.message); return false; } }
+function save(db){ try { fs.mkdirSync(path.dirname(DATA), { recursive:true }); const tmp = DATA + '.new'; fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DATA); if (saveBad) { saveBad = 0; notices.done('orders-not-saved'); } return true; } catch (e) { console.error('the shared data could not be saved: ' + e.message); if (!saveBad) saveBad = Date.now(); notices.add({ key: 'orders-not-saved', kind: 'orders-not-saved', note: e.message }); return false; } }
 
 /* ===== SYNC CONTRACT v1 — generalized from the Ozark reference (docs/PHASE-2-SUBSTRATE.md, Stage A) =====
    The three laws a multi-station POS (a cleaner with a counter, a plant and a van) cannot run without:
@@ -92,8 +96,10 @@ function lineKeys(list){ const seen = {}; return list.map(t => { if (t.type === 
 function joinLines(win, lose, better){ const w = linesOf(win), l = linesOf(lose); if (!l.length) return win; const at = new Map(lineKeys(w).map((k, i) => [k, i])); let out = null, added = false;
   lineKeys(l).forEach((k, i) => { if (!at.has(k)) { out = out || w.slice(); out.push(l[i]); added = true; } else if (better && better(l[i], w[at.get(k)])) { out = out || w.slice(); out[at.get(k)] = l[i]; } });
   if (added) out.sort((a, b) => (a.ts || 0) - (b.ts || 0) || (String(a.id || '') < String(b.id || '') ? -1 : 1)); return out || win; }
-/* @customer @money @ar @credit — what a customer's lines come to for one of "balance", "gift" (cents) or "points"; payments on the account are kept in a list of their own */
-function movesOf(c, k){ const s = startOf(c, k), after = x => !s || (x.ts || 0) > s.ts; let n = s ? +s.n || 0 : 0; linesOf(c.moves).forEach(m => { if (m.k === k && !m.start && after(m)) n += +m.n || 0; }); if (k === 'balance') linesOf(c.payments).forEach(p => { if (!p.void && after(p)) n -= Math.round((+p.amount || 0) * 100); }); return n; }
+/* @customer @money @ar @credit — what a customer's lines come to for one of "balance", "gift" (cents) or "points"; payments on the account are kept in a list of their own. A line that takes a whole sale back (`whole`) stands for the lines that took back parts of it (`of`) */
+function movesOf(c, k){ const s = startOf(c, k), after = x => counted(s, x); const all = linesOf(c.moves).filter(m => m.k === k && !m.start && after(m)), whole = new Set(all.filter(m => m.whole).map(m => m.whole)); let n = s ? +s.n || 0 : 0; all.forEach(m => { if (m.whole || !whole.has(m.of)) n += +m.n || 0; }); if (k === 'balance') linesOf(c.payments).forEach(p => { if (!p.void && after(p)) n -= Math.round((+p.amount || 0) * 100); }); return n; }
+/* @customer @import @money @clock — whether a line comes on top of the number we were told: it was made on that very number, whatever the clock said, or after it. Two computers' clocks are never quite the same */
+function counted(s, x){ return !s || x.s === s.id || (x.ts || 0) > s.ts; }
 /* @customer @import @money — the last time a number was simply told to us (a customer file brought in), or null: it stands for everything before it, so a list brought in on two computers is not added up twice */
 function startOf(c, k){ return linesOf(c.moves).reduce((s, m) => m.start && m.k === k && (!s || (m.ts || 0) > s.ts || (m.ts === s.ts && String(m.id) > String(s.id))) ? m : s, null); }
 /* @customer @money — the number kept on the customer, in the unit its lines use */
@@ -102,14 +108,22 @@ function heldOf(c, k){ return k === 'points' ? +c.points || 0 : Math.round((+c[k
 function joinCustomer(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true; const put = (k, v) => { if (v !== win[k]) { out[k] = v; same = false; } };
   put('moves', joinLines(win.moves, lose.moves, (a, b) => (a.ts || 0) > (b.ts || 0))); put('payments', joinLines(win.payments, lose.payments, (a, b) => !!a.void && !b.void));
   if (lose.textOk && (lose.textOk.at || 0) > ((win.textOk || {}).at || 0)) put('textOk', lose.textOk);
+  if (lose.acct && (lose.acct.ts || 0) > ((win.acct || {}).ts || 0)) put('acct', lose.acct);
   if (!same) ['balance', 'gift', 'points'].forEach(k => { const was = heldOf(win, k), s = startOf(out, k), from = s && !linesOf(win.moves).some(m => m.id === s.id) ? lose : win, n = heldOf(from, k) - movesOf(from, k) + movesOf(out, k); if (n !== was) out[k] = k === 'points' ? Math.round(n * 1e6) / 1e6 : n / 100; });
   return same ? win : out; }
 /* @order @merge @money — true when a copy that knows an order was paid meets one that does not: it was paid for as it stood there, so a price or a discount changed meanwhile somewhere else does not count */
-function paidFirst(a, b){ const paid = r => r.status === 'PAID' || r.status === 'CLOSED' || r.status === 'REFUNDED'; return paid(a) && !paid(b) && !b.deleted; }
-/* @order @merge @money @refund — the winning copy of an order with the payments and refunds of both, the lines returned on either, and the sale if only one wrote it down */
+function paidFirst(a, b){ const paid = r => r.status === 'PAID' || r.status === 'CLOSED' || r.status === 'REFUNDED'; return paid(a) && !paid(b) && !b.deleted && turnOf(a) >= turnOf(b); }
+/* @order @merge @money — how often a payment on this order was undone and the order opened again: the copy that knows of it is further on than one that still says paid */
+function turnOf(r){ return +r.turn || 0; }
+/* @order @merge — how far along an order is, for one that was not opened again in between */
+function rankOf(r){ return ['INPROGRESS', 'READY', 'PAID', 'CLOSED', 'REFUNDED'].indexOf(r.status); }
+/* @order @merge @money @refund — the winning copy of an order with the payments and refunds of both, the lines returned on either, how far along it is, the refund of all of it, and the sale if only one wrote it down */
 function joinRecord(win, lose){ if (!lose || win.deleted || lose.deleted) return win; const out = Object.assign({}, win); let same = true;
   const t = joinLines(win.tenders, lose.tenders); if (t !== win.tenders) { out.tenders = t; same = false; }
   if (linesOf(lose.sold).length > linesOf(win.sold).length) { out.sold = lose.sold; same = false; }
+  const on = win.status === 'REFUNDED' ? 0 : lose.status === 'REFUNDED' ? 1 : turnOf(lose) - turnOf(win) || rankOf(lose) - rankOf(win); if (on > 0) { out.status = lose.status; same = false; }
+  if (turnOf(lose) > turnOf(win)) { out.turn = lose.turn; same = false; }
+  if (out.status === 'REFUNDED') ['refundedAt', 'refundBy', 'refundWhy', 'voided'].forEach(k => { if (lose[k] && !win[k]) { out[k] = lose[k]; same = false; } });
   const back = new Map(linesOf(lose.lines).filter(l => l.returned && l.id != null).map(l => [l.id, l])); if (back.size && linesOf(win.lines).some(l => !l.returned && back.has(l.id))) { same = false;
     out.lines = win.lines.map(l => l && !l.returned && back.has(l.id) ? Object.assign({}, l, { returned: true, returnedTs: back.get(l.id).returnedTs }) : l); }
   return same ? win : out; }
@@ -133,7 +147,7 @@ function mergeArr(base, incoming, key, advanceOnly, ctx){
   (incoming || []).forEach(r => {
     const prev = by.get(idOf(r));
     let win = (!prev || (advanceOnly && paidFirst(r, prev)) || (stampNewer(r.upd, prev.upd) && !(advanceOnly && paidFirst(prev, r)))) ? r : prev;
-    if (advanceOnly && prev && ORDER_RANK[prev.status] > (ORDER_RANK[win.status] || 0)) {
+    if (advanceOnly && prev && turnOf(prev) === turnOf(win) && ORDER_RANK[prev.status] > (ORDER_RANK[win.status] || 0)) {
       win = { ...win, status: prev.status };   // one-way law: a stale stamp cannot roll an order backward
     }
     if (prev) win = (advanceOnly ? joinRecord : joinCustomer)(win, win === prev ? r : prev);   // nobody's payment, refund or charge is lost
@@ -170,13 +184,14 @@ function deltaSince(store, since){
    a rebuild that quietly drops a rev is the "error that renders as good news" the reference warns against. */
 const DATA_DIR = path.dirname(DATA);
 const LOG = path.join(DATA_DIR, 'delta-log.jsonl');
-const CHECKPOINT_EVERY = Number(process.env.CHECKPOINT_EVERY || 50);
+const CHECKPOINT_EVERY = Number(process.env.CHECKPOINT_EVERY || 50), KEEP_CHECKPOINTS = 4;   // the log alone can rebuild any revision; the newest few copies only make it quick
 /* @hub @archive — where the full copy for one revision is kept */
 function ckptPath(rev){ return path.join(DATA_DIR, 'checkpoint-' + rev + '.json'); }
-/* @hub @log — add one revision's exact changes to the permanent log */
-function appendLog(rev, delta){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.appendFileSync(LOG, JSON.stringify({ rev, ts: Date.now(), delta }) + '\n'); }catch(e){} }
+/* @hub @log @audit — add one revision's exact changes to the permanent log, with the device they came from and who said yes to any of it */
+function appendLog(rev, delta, from, by){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.appendFileSync(LOG, JSON.stringify({ rev, ts: Date.now(), from: from || undefined, by: by && by.length ? by : undefined, delta }) + '\n'); }catch(e){} }
 /* @hub @archive — save a full copy, so a rebuild need not replay from the first revision */
-function writeCheckpoint(store){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.writeFileSync(ckptPath(store.rev || 0), JSON.stringify(store)); }catch(e){} }
+function writeCheckpoint(store){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.writeFileSync(ckptPath(store.rev || 0), JSON.stringify(store));
+  const all = fs.readdirSync(DATA_DIR).map(f => +(/^checkpoint-(\d+)\.json$/.exec(f) || [])[1]).filter(n => n >= 0).sort((a, b) => b - a); all.slice(KEEP_CHECKPOINTS).forEach(n => fs.unlinkSync(ckptPath(n))); }catch(e){} }
 /* C1 — SHAPE GUARD at the door. An incoming record can arrive missing a required array (a truncated push, an
    old client, a hand-rolled integration): later `r.lines.map(...)` then throws and a screen dies. Fill it HERE,
    once, on the way in — and NEVER inside the merge, where touching a record that didn't really change would
@@ -189,9 +204,10 @@ const SHAPE_REPAIR_CAP = 500;
 function shapeGuard(incoming){
   if (!incoming || typeof incoming !== 'object') return incoming;
   let repaired = 0; const notes = [];
-  (incoming.records || []).forEach(r => {
+  (incoming.records || []).forEach(r => { if (!r || typeof r !== 'object') return;   // not a record at all: the guard names it
     (REQUIRED_ARRAYS.records || []).forEach(f => {
-      if (r && !Array.isArray(r[f])) { r[f] = []; repaired++; if (notes.length < 10) notes.push((r.id!=null?r.id:'?')+'.'+f); }
+      const bad = r && Array.isArray(r[f]) && r[f].some(x => !x || typeof x !== 'object');
+      if (r && (bad || !Array.isArray(r[f]))) { r[f] = bad ? r[f].filter(x => x && typeof x === 'object') : []; repaired++; if (notes.length < 10) notes.push((r.id!=null?r.id:'?')+'.'+f); }
     });
   });
   if (repaired > SHAPE_REPAIR_CAP) throw new Error('shapeGuard: '+repaired+' records missing a required array — refusing a malformed bulk push (cap '+SHAPE_REPAIR_CAP+')');
@@ -265,16 +281,29 @@ function blobGuard(incoming){
   return incoming;
 }
 
+const notices = require('./hub-notices.js').openNotices(DATA_DIR);
+const guard = require('./hub-guard.js').makeGuard({ mergeArr, linesOf, lineKeys, movesOf, heldOf, custKey });
+const ASIDE = path.join(DATA_DIR, 'set-aside.jsonl'), asideSeen = new Map(), ASIDE_MAX = 20e6;
+/* @hub @error @storage — what was not kept goes in a file of its own, once for each different copy, so nothing a device sent is simply gone; the shop is told */
+function setAside(x, shop){ const hash = crypto.createHash('sha256').update(x.key + x.words + JSON.stringify(x.copy === undefined ? null : Object.assign({}, x.copy, { upd: 0 }))).digest('hex'); if (asideSeen.has(hash)) return; asideSeen.set(hash, 1); if (asideSeen.size > 5000) asideSeen.delete(asideSeen.keys().next().value);
+  const device = shop && shop.device || ''; console.error('not kept from ' + (device || 'a device') + ': ' + x.key + ', ' + x.words);
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); let size = 0; try { size = fs.statSync(ASIDE).size; } catch (e) {} if (size < ASIDE_MAX) fs.appendFileSync(ASIDE, JSON.stringify({ ts: Date.now(), device, key: x.key, what: x.what, words: x.words, copy: x.copy }) + '\n'); } catch (e) { console.error('it could not be set aside either: ' + e.message); }
+  notices.add({ key: 'refused:' + x.key, kind: x.damaged ? 'order-damaged' : 'needs-yes', station: device, number: x.number, name: x.name, note: x.words }); }
+
 // @hub @merge — merge + record durably. The server calls this; `merge` stays pure so tests can drive it without side effects.
-function commit(store, incoming){
+function commit(store, incoming, shop, refused){
+  if (incoming && ['records', 'customers'].some(k => incoming[k] != null && !Array.isArray(incoming[k]))) throw new Error('that is not a list of orders and customers');
   incoming = shapeGuard(incoming);          // repair shape at the door, before the merge ever sees it
   incoming = stampSanitize(incoming);       // clamp future stamps / drop future tombstones, also at the door
   incoming = blobGuard(incoming);           // externalize inline images so the synced DB never carries base64
+  const yeses = []; if (shop && shop.ok) { const ok = shop.ok; shop = Object.assign({}, shop, { ok: e => { yeses.push({ key: e.key, by: e.by, what: e.what }); ok(e); } }); }
+  if (incoming && typeof incoming === 'object') { const j = guard(store, incoming, shop); incoming = j.db; j.refused.forEach(x => { setAside(x, shop); if (refused) refused.push({ key: x.key, number: x.number, name: x.name, what: x.what, words: x.words, damaged: x.damaged }); });
+    const open = new Set(notices.show().list.map(x => x.key)); if (open.size) [['r:', j.db.records, r => r.id], ['c:', j.db.customers, custKey]].forEach(([k, l, id]) => (l || []).forEach(x => { if (open.has('refused:' + k + id(x))) notices.done('refused:' + k + id(x)); })); }   // what needs a manager's yes, or is damaged, is not kept
   const before = store.rev || 0;
   store = merge(store, incoming);
   const after = store.rev || 0;
   if (after > before){                                   // something actually moved -> log this rev's delta
-    appendLog(after, deltaSince(store, before));         // deltaSince(before) == exactly what got rev `after`
+    appendLog(after, deltaSince(store, before), shop && shop.device, yeses);         // deltaSince(before) == exactly what got rev `after`
     if (after % CHECKPOINT_EVERY === 0) writeCheckpoint(store);
   }
   return store;
@@ -301,6 +330,21 @@ function verifyFingerprints(store, fps){
 }
 
 let DB = load();
+const BOOT = crypto.randomBytes(6).toString('hex');   // this run of the hub: a register that sees a new one compares what it holds with what is here
+/* @hub @audit @watchdog — at the start: every order and customer beside its last line in the change log. One that differs with the same edit stamp was changed in the file, not by a register */
+(function lookBack(){ let text; try { text = fs.readFileSync(LOG, 'utf8'); } catch (e) { return; } const last = new Map(); let top = 0;
+  text.split('\n').forEach(l => { let j; try { j = l && JSON.parse(l); } catch (e) {} if (!j || !j.delta) return; top = Math.max(top, j.rev || 0); (j.delta.records || []).forEach(r => { if (r) last.set('r' + r.id, r); }); (j.delta.customers || []).forEach(c => { if (c) last.set('c' + custKey(c), c); }); });
+  const by = [], see = (x, k) => { const was = x && last.get(k); if (was && was.upd === x.upd && was._rev === x._rev && JSON.stringify(was) !== JSON.stringify(x)) by.push(x.number != null ? '#' + x.number : x.name || k.slice(1)); };
+  (DB.records || []).forEach(r => see(r, 'r' + (r && r.id))); (DB.customers || []).forEach(c => see(c, 'c' + custKey(c)));
+  if (by.length) notices.add({ key: 'edited-by-hand', kind: 'edited-by-hand', note: by.length + ' in the file differ from what the registers last sent: ' + by.slice(0, 10).join(', ') });
+  if (top > (DB.rev || 0)) notices.add({ key: 'server-went-back', kind: 'server-went-back', note: 'the server started with change ' + (DB.rev || 0) + ' and had been at ' + top }); })();
+/* @hub @backup @watchdog @money @invariant — after a good copy: remembers it, takes an old warning off the list, and looks whether the money on every order and account adds up */
+function nightly(c){ notices.copied(c.records); notices.done('copy-failed'); let p; try { p = require('./check-invariants.js').checkMoney(c.shop).problems; } catch (e) { p = [{ detail: 'the check itself failed: ' + e.message }]; }
+  if (!p.length) return notices.done('money-wrong'); notices.add({ key: 'money-wrong', kind: 'money-wrong', note: p.length + ' to look at: ' + p.slice(0, 6).map(x => x.detail).join('; ') }); }
+/* @hub @watchdog @storage — is this hub able to keep orders: { ok, why }. A save that failed is tried again; less than 200 MB of room is unwell, less than 1 GB is said to the shop */
+function wellbeing(){ if (saveBad) save(DB); let free = Infinity; try { const s = fs.statfsSync(DATA_DIR); free = s.bavail * s.bsize; } catch (e) {}
+  if (free < 1e9) notices.add({ key: 'disk-low', kind: 'disk-low', note: Math.round(free / 1e6) + ' MB' }); else if (notices.show().list.some(x => x.key === 'disk-low')) notices.done('disk-low');
+  return saveBad ? { ok: false, why: 'the orders cannot be saved' } : free < 2e8 ? { ok: false, why: 'the disk is nearly full' } : { ok: true }; }
 
 const NUMBER_BLOCK = 200;   // how many ticket numbers a device is given at a time: enough for a long day offline
 /* How far the numbers have gone is also kept in a small file of its own beside the data, which a copy leaves out on purpose. Put an older copy back and either
@@ -323,7 +367,7 @@ function reserveNumbers(store, known){
 }
 
 /* @hub — let a page served from anywhere talk to this hub */
-function cors(res){ res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS'); }
+function cors(res){ res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-custompos-code'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS'); }
 
 // @hub @error — every request goes through handle(); a throw inside one (a malformed escape, a NUL in a path) is answered 400 by the server below,
 // never a dead hub — hub.js on its own has no login, so one bad GET must not stop every register's sync
@@ -332,11 +376,14 @@ function handle(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
 
+  /* an older register does not mix its orders with a newer one's: what is saved here carries the newest kind that was sent */
+  const older = v => { if (!(v > 0) || v >= (DB.v || 0)) return false; res.statusCode = 403; res.end('{"refused":"it runs an older version of the register. Close it and open it again, or open the newer file"}'); return true; };
   if (url === '/api/db' && req.method === 'GET') {
-    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Type', 'application/json'); let v = 0; try { v = +new URL(req.url, 'http://x').searchParams.get('v'); } catch (e) {} if (older(v)) return;
     let since = null; try { since = new URL(req.url, 'http://x').searchParams.get('since'); } catch (e) {}
     if (since !== null && /^\d+$/.test(since)) {                        // delta pull: only what moved since `since`
-      return res.end(JSON.stringify({ db: deltaSince(DB, +since), rev: DB.rev || 0, delta: true }));
+      const back = +since > (DB.rev || 0); if (back) notices.add({ key: 'server-went-back', kind: 'server-went-back', station: deviceOf(req), note: 'a register had seen change ' + since + ' and the server was at ' + (DB.rev || 0) });
+      return res.end(JSON.stringify({ db: deltaSince(DB, back ? 0 : +since), rev: DB.rev || 0, delta: true, boot: BOOT, app: req.served, back: back || undefined }));
     }
     return res.end(JSON.stringify({ db: DB, rev: DB.rev || 0 }));       // full pull (a fresh device)
   }
@@ -344,10 +391,10 @@ function handle(req, res) {
     let body = '';
     req.on('data', d => { body += d; if (body.length > 60e6) req.destroy(); });
     req.on('end', () => {
-      let kept = true; try { const j = JSON.parse(body || '{}'); DB = commit(DB, j.db); kept = save(DB); } catch (e) {}
-      res.setHeader('Content-Type', 'application/json');
+      let kept = true; const refused = []; res.setHeader('Content-Type', 'application/json');
+      try { const j = JSON.parse(body || '{}'), shop = req.shop && req.shop(j.yes); if (older(+j.v)) return; DB = commit(DB, j.db, shop, refused); if (Number.isInteger(j.v) && j.v < 1e6 && j.v > (DB.v || 0)) DB.v = j.v; kept = save(DB); } catch (e) { console.error('a push was not taken: ' + String(e && e.message || e).slice(0, 300)); res.statusCode = 422; return res.end('{"error":"nothing in that push was kept: it could not be read"}'); }
       if (!kept) { res.statusCode = 503; return res.end('{"error":"the shared data could not be saved"}'); }   // never "got it" for an order that is not on disk: the device sends it again
-      res.end(JSON.stringify({ db: DB, rev: DB.rev || 0 }));
+      res.end(JSON.stringify({ db: DB, rev: DB.rev || 0, refused: refused.length ? refused : undefined }));
     });
     return;
   }
@@ -359,7 +406,18 @@ function handle(req, res) {
       res.end(JSON.stringify(b)); });
     return;
   }
-  if (url === '/api/health') { res.setHeader('Content-Type','application/json'); return res.end(JSON.stringify({ ok:true, rev:DB.rev||0, records:(DB.records||[]).length })); }
+  if (url === '/api/log') {                                      // every register's activity log, kept here for good and never part of the shared orders
+    res.setHeader('Content-Type','application/json');
+    if (req.method === 'GET') { const l = notices.read(new URL(req.url, 'http://x').searchParams.get('day') || ''); if (!l) { res.statusCode = 400; return res.end('{"error":"which day?"}'); } return res.end(JSON.stringify({ lines: l })); }
+    if (req.method === 'POST') return readBody(req, res, 2e6, j => res.end(JSON.stringify(notices.log(j.lines, deviceOf(req)))));
+  }
+  if (url === '/api/attention') {                                // what a person should look at; taking one off the list is an owner's or manager's to do
+    res.setHeader('Content-Type','application/json');
+    if (req.method === 'GET') return res.end(JSON.stringify(notices.show()));
+    if (req.method === 'POST') return readBody(req, res, 1e5, j => { const shop = req.shop && req.shop({ done: j.yes }); if (shop && shop.team && !shop.yes('done')) { res.statusCode = 403; return res.end('{"refused":"that needs an owner\'s or manager\'s PIN"}'); }
+      const ok = notices.done(String(j.done || '')); if (ok) console.log('[attention] dealt with: ' + String(j.done).slice(0, 200)); res.end(JSON.stringify(Object.assign({ ok }, notices.show()))); });
+  }
+  if (url === '/api/health') { res.setHeader('Content-Type','application/json'); return res.end(JSON.stringify(req.shop || knowsCode(req) ? { ok:true, rev:DB.rev||0, records:(DB.records||[]).length } : { ok:true })); }
   if (url === '/api/verify' && req.method === 'POST') {          // D1 — the mirror: name the drifted collections
     let body=''; req.on('data', d=>{ body+=d; if(body.length>1e6) req.destroy(); });
     req.on('end', () => { let out={ disagree:[], rev:DB.rev||0 };
@@ -370,7 +428,8 @@ function handle(req, res) {
   if (url === '/api/crash' && req.method === 'POST') {           // D4 — crash reports land OUTSIDE the synced DB
     let body=''; req.on('data', d=>{ body+=d; if(body.length>256e3) req.destroy(); });
     req.on('end', () => { try { const c=JSON.parse(body||'{}'); fs.mkdirSync(DATA_DIR,{recursive:true});
-        fs.appendFileSync(path.join(DATA_DIR,'crash-log.jsonl'), JSON.stringify({ ...c, seenAt:Date.now() })+'\n'); }catch(e){}
+        fs.appendFileSync(path.join(DATA_DIR,'crash-log.jsonl'), JSON.stringify({ ...c, seenAt:Date.now() })+'\n');
+        const from=deviceOf(req)||(typeof c.station==='string'?c.station:''), m=String(c.message||'').slice(0,160); notices.add({ key:'screen:'+from+':'+m.slice(0,80), kind:'screen-failed', station:from, note:m }); }catch(e){}
       res.setHeader('Content-Type','application/json'); res.end('{"ok":true}'); });
     return;
   }
@@ -393,6 +452,7 @@ function handle(req, res) {
   let f = path.join(ROOT, dec);
   const rel = path.relative(ROOT, f);   // no path traversal — and no SIBLING folder whose name merely starts like this one (startsWith was not enough)
   if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) { res.statusCode = 403; return res.end('forbidden'); }
+  if (f.indexOf(DATA) === 0 || (path.relative(DATA_DIR, ROOT) !== '' && !path.relative(DATA_DIR, f).startsWith('..') && path.relative(DATA_DIR, ROOT).startsWith('..'))) { res.statusCode = 404; return res.end('not found'); }
   if (/(^|[\/\\])(\.|hub-data|pay-data|node_modules)/i.test(rel)) { res.statusCode = 404; return res.end('not found'); }   // the shop's data and hidden files are never pages
   fs.readFile(f, (e, buf) => {
     if (e) { res.statusCode = 404; return res.end('not found'); }
@@ -400,16 +460,38 @@ function handle(req, res) {
     res.end(buf);
   });
 }
+/* THE SHOP CODE — this hub knows no people, so it asks every other computer for one code before it shows or takes an order. The code is made once and kept beside the data. The computer the hub runs on
+   needs none, but a web page opened there from somewhere else does: a browser would let any site ask this address. */
+const CODE_FILE = DATA + '.code'; let CODE = '';
+/* @hub @permission @storage — the shop's code: from its file, or made now from letters and digits that are not mistaken for each other */
+function shopCode(){
+  if (CODE) return CODE; try { const t = fs.readFileSync(CODE_FILE, 'utf8').trim(); if (/^[A-Z2-9]{4}(-[A-Z2-9]{4}){2}$/.test(t)) return (CODE = t); } catch (e) {}
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', c = Array.from({ length: 12 }, () => abc[crypto.randomInt(abc.length)]).join('').replace(/(.{4})(?=.)/g, '$1-'); try { fs.mkdirSync(path.dirname(CODE_FILE), { recursive: true }); fs.writeFileSync(CODE_FILE, c + '\n', { mode: 0o600 }); } catch (e) { console.error('the shop code could not be kept, so it changes when the hub restarts: ' + e.message); }
+  return (CODE = c);
+}
+/* @hub — the name this hub knows the asking device by, or '' on a hub that knows none */
+function deviceOf(req){ return (req.shop && req.shop(null).device) || ''; }
+/* @hub @parse — a request's body as an object, at most this long, then what to do with it; a body that cannot be read is answered 400 */
+function readBody(req, res, most, then){ let n = 0; const parts = []; req.on('data', d => { n += d.length; if (n > most) req.destroy(); else parts.push(d); }); req.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); } catch (e) {} if (!j || typeof j !== 'object') { res.statusCode = 400; return res.end('{"error":"that could not be read"}'); } then(j); }); }
+/* @hub @permission — may this request see the shop's orders? The hub's own computer, asked by its own name and not by a page from elsewhere, or anyone with the code */
+function knowsCode(req){
+  const digest = s => crypto.createHash('sha256').update(String(s || '').toUpperCase().replace(/[^A-Z2-9]/g, '')).digest(); if (crypto.timingSafeEqual(digest(req.headers['x-custompos-code']), digest(shopCode()))) return true;
+  const here = /^(::1|(::ffff:)?127\.\d+\.\d+\.\d+)$/.test(String((req.socket && req.socket.remoteAddress) || '')), host = String(req.headers.host || '').toLowerCase(), from = req.headers.origin;
+  return here && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && (from === undefined || from === 'http://' + host);
+}
 /* @hub @permission — true for a caller on this computer or the shop's own network, and false for one from the internet or passed on by a web proxy */
 function fromHere(req){ if (req.headers['x-forwarded-for'] || req.headers['forwarded']) return false; const a = String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
   return a === '::1' || /^(127|10)\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|^f[cd][0-9a-f]{2}:|^fe80:/i.test(a); }
 const server = http.createServer((req, res) => {
   if (!fromHere(req)) { res.statusCode = 403; return res.end('This hub has no login, so it answers only the shop\'s own network. See docs/SETUP.md.'); }
+  if (/^\/api\//.test(req.url) && !/^\/api\/(health|blob\/)/.test(req.url) && req.method !== 'OPTIONS' && !knowsCode(req)) { cors(res); res.statusCode = 401; res.setHeader('Content-Type', 'application/json'); return res.end('{"refused":"it needs the shop code","code":true}'); }
   try { handle(req, res); }
   catch (e) { if (!res.headersSent) { res.statusCode = 400; res.end('bad request'); } else { try { res.destroy(); } catch (e2) {} } }
 });
 
 if (require.main === module) {
-  server.listen(PORT, () => console.log(`customPOS hub on http://localhost:${PORT}  (data: ${DATA})`));
+  setInterval(wellbeing, 600000).unref();
+  server.listen(PORT, () => { console.log(`customPOS hub on http://localhost:${PORT}  (data: ${DATA})`); const at = Object.values(require('os').networkInterfaces()).flat().filter(x => x && x.family === 'IPv4' && !x.internal)[0], u = 'http://' + (at ? at.address : 'this-computer') + ':' + PORT;
+    console.log('On each other computer of the shop open:  ' + u + '/pos.html?hub=' + u + '#code=' + shopCode()); console.log('The shop code is ' + shopCode() + '. Anyone who has it can see your customers, so keep it in the shop.'); });
 }
-module.exports = { server, handle, fromHere, merge, mergeArr, custKey, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };
+module.exports = { server, handle, fromHere, shopCode, notices, nightly, wellbeing, merge, mergeArr, custKey, commit, shapeGuard, stampSanitize, blobGuard, fingerprint, verifyFingerprints, deltaSince, stampNewer, stampScale, hlcNow, LOG, ckptPath, DATA_DIR, BLOB_DIR };

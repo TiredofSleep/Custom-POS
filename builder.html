@@ -596,7 +596,7 @@ function dropStation(type){ cfg.stations=cfg.stations.filter(s=>s.type!==type); 
 /* @wizard @employee @timeclock — the just-me or team answer: a team turns on time clock, schedule, worker portal and ready texts; solo removes those three stations */
 function guideTeam(has){ guide.team=has;
   if(has){ ensureStation('timeclock','Time Clock'); ensureStation('schedule','Schedule'); ensureStation('worker','My Portal');
-    if(!cfg.staff||!cfg.staff.length) cfg.staff=[{ id:uid(), name:'You', pin:'1111', wage:0 }];
+    if(!cfg.staff||!cfg.staff.length) cfg.staff=[{ id:uid(), name:'You', pin:'1111', wage:0, role:'owner' }];
     if(!cfg.endpoints.notify) cfg.endpoints.notify={template:"Hi {name}, your order #{number} at {biz} is ready."}; }   // scheduling/safety texts ride the notify seam
   else { dropStation('timeclock'); dropStation('schedule'); dropStation('worker'); }
   render();
@@ -678,8 +678,8 @@ function couponList(){ return Array.isArray(cfg.endpoints.discounts)?cfg.endpoin
 function addCoupon(){ const list=couponList(); list.push({code:"SAVE10", pct:10}); cfg.endpoints.discounts=list; render(); }
 /* @settings @money — removes a coupon; removing the last one leaves discounts on with the quick buttons */
 function removeCoupon(i){ const list=couponList(); list.splice(i,1); cfg.endpoints.discounts=list.length?list:true; render(); }
-/* @tax @settings @validate — a tax rate as typed, or null (and the box says why) when it is over 25 percent, which is a slip of the finger */
-function taxPct(box){ const v=Number(box.value)||0, no=v>25; box.setCustomValidity(no?'A sales tax rate over 25 percent is not taken. For 8.25% type 8.25':''); if(no) box.reportValidity(); return no?null:v; }
+/* @tax @settings @validate — a tax rate once it is typed, or null when it is over 25 percent, which is a slip of the finger: said, and the box shows the rate that still stands */
+function taxPct(box, was){ const v=Number(box.value)||0; if(v<=25) return v; alert('A sales tax rate over 25 percent is not taken. For 8.25% type 8.25'); box.value=+((was||0)*100).toFixed(3); return null; }
 /* @tax @settings — sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them */
 function setTax(v){ if(v===null) return; v=Number(v)||0; const prev=cfg.endpoints.tax||{}; if(v>0){ cfg.endpoints.tax={rate:v/100}; if(prev.included) cfg.endpoints.tax.included=true; if(Array.isArray(prev.zones)&&prev.zones.length) cfg.endpoints.tax.zones=prev.zones; if(prev.classes&&Object.keys(prev.classes).length) cfg.endpoints.tax.classes=prev.classes; } else delete cfg.endpoints.tax; }
 /* @tax @settings — names of the shop's tax classes, which decide whether an item's editor offers a class choice */
@@ -691,7 +691,7 @@ function taxClassesEditor(){   // per-category tax rates (grocery 0%, prepared f
   const rebuild=(es)=>{ const o={}; es.forEach(([k,v])=>{ const kk=(k||'').trim(); if(kk) o[kk]=(+v||0); }); if(Object.keys(o).length) cfg.endpoints.tax.classes=o; else delete cfg.endpoints.tax.classes; render(); };
   const rows=entries.map((pair,i)=>h('div',{class:'row2'},[
     h('input',{class:'nm', value:pair[0], placeholder:'class name (e.g. grocery)', onchange:e=>{ entries[i][0]=e.target.value; rebuild(entries); }}),
-    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+((+pair[1]||0)*100).toFixed(2), oninput:e=>{ const v=taxPct(e.target); if(v!==null) entries[i][1]=v/100; }, onchange:()=>rebuild(entries)}),
+    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+((+pair[1]||0)*100).toFixed(2), onchange:e=>{ const v=taxPct(e.target, +pair[1]); if(v!==null) entries[i][1]=v/100; rebuild(entries); }}),
     h('button',{class:'danger', onclick:()=>{ entries.splice(i,1); rebuild(entries); }},['×']) ]));
   return h('div',{class:'fld', style:'flex-direction:column;align-items:stretch'},[
     h('div',{},[ h('span',{class:'flab'},['Tax classes']), h('span',{class:'hint'},['charge different rates for different kinds of item (e.g. grocery 0%, prepared food 8%) — then set each item’s class in its editor; items with no class use the rate above']) ]),
@@ -707,7 +707,7 @@ function taxZonesEditor(){   // destination sales tax for delivery: name + rate 
   const zones=cfg.endpoints.tax.zones||[];
   const rows=zones.map((z,i)=>h('div',{class:'row2'},[
     h('input',{class:'nm', value:z.name, placeholder:'Town / area', oninput:e=>z.name=e.target.value}),
-    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+( (z.rate||0)*100).toFixed(2), oninput:e=>{ const v=taxPct(e.target); if(v!==null) z.rate=v/100; }}),
+    h('span',{class:'muted'},['%']), h('input',{class:'sm',type:'number',step:'0.01', value:+( (z.rate||0)*100).toFixed(2), onchange:e=>{ const v=taxPct(e.target, z.rate); if(v!==null) z.rate=v/100; }}),
     h('button',{class:'danger', onclick:()=>removeTaxZone(i)},['×']) ]));
   return h('div',{class:'fld', style:'flex-direction:column;align-items:stretch'},[
     h('div',{},[ h('span',{class:'flab'},['Delivery tax areas']), h('span',{class:'hint'},['deliveries are taxed at the destination\'s rate — add each town you deliver to (the shop\'s own rate above is the default)']) ]),
@@ -721,8 +721,37 @@ function saleRuleRow(){ const cash=!!(cfg.report&&cfg.report.sales==='cash'); re
 /* @tax @settings — switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set */
 function toggleTaxIncluded(){ if(!cfg.endpoints.tax) return; if(cfg.endpoints.tax.included) delete cfg.endpoints.tax.included; else cfg.endpoints.tax.included=true; render(); }
 /* ---- staff & time clock ---- */
-/* @employee @settings — adds a person with a starter PIN counted from the list length, so after a removal two people can get the same PIN */
-function addStaff(){ cfg.staff=cfg.staff||[]; cfg.staff.push({ id:uid(), name:"New person", pin:String(1000+cfg.staff.length) }); render(); }
+/*<<PN>>*/
+/* @identity @permission — a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page. The same words in the builder and the register, and no browser part that is missing on a plain address */
+function pinScramble(pin, salt){ let h = salt + '|' + pin; for(let i = 0; i < 4000; i++) h = sha256(salt + h); return { s: salt, h }; }
+/* @permission — SHA-256 of plain text, as hex */
+function sha256(text){ const K = sha256.K || (sha256.K = (() => { const out = [], prime = n => { for(let i = 2; i * i <= n; i++) if(n % i === 0) return false; return true; }; for(let n = 2; out.length < 64; n++) if(prime(n)) out.push((Math.cbrt(n) % 1) * 4294967296 >>> 0); return out; })());
+  const b = Array.from(unescape(encodeURIComponent(text)), c => c.charCodeAt(0)), bits = b.length * 8; b.push(128); while(b.length % 64 !== 56) b.push(0); for(let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (bits >>> (i * 8)) & 255);
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19], w = new Array(64), rr = (x, n) => (x >>> n) | (x << (32 - n));
+  for(let o = 0; o < b.length; o += 64){ for(let i = 0; i < 16; i++) w[i] = (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3];
+    for(let i = 16; i < 64; i++){ const x = w[i - 15], y = w[i - 2]; w[i] = (w[i - 16] + (rr(x, 7) ^ rr(x, 18) ^ (x >>> 3)) + w[i - 7] + (rr(y, 17) ^ rr(y, 19) ^ (y >>> 10))) | 0; }
+    let [a, c, d, e, f, g, h, j] = H; for(let i = 0; i < 64; i++){ const t1 = (j + (rr(f, 6) ^ rr(f, 11) ^ rr(f, 25)) + ((f & g) ^ (~f & h)) + K[i] + w[i]) | 0, t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & c) ^ (a & d) ^ (c & d))) | 0; j = h; h = g; g = f; f = (e + t1) | 0; e = d; d = c; c = a; a = (t1 + t2) | 0; }
+    [a, c, d, e, f, g, h, j].forEach((x, i) => { H[i] = (H[i] + x) | 0; }); }
+  return H.map(x => ('0000000' + (x >>> 0).toString(16)).slice(-8)).join(''); }
+/*<</PN>>*/
+/* @employee @settings — adds a person with a starter PIN nobody else has */
+function addStaff(){ cfg.staff=cfg.staff||[]; let n=1000; while(cfg.staff.some(s=>String(s.pin)===String(n))) n++; cfg.staff.push({ id:uid(), name:"New person", pin:String(n) }); render(); }
+/* @employee @validate @identity — the people who share a PIN, in words, or null: a PIN has to say who it is */
+function samePin(){ const by={}, kept=(cfg.staff||[]).filter(s=>s.pin && typeof s.pin==='object'); (cfg.staff||[]).forEach(s=>{ if(!s.pin) return; let k=s.pin; if(typeof k==='object') k='kept:'+k.h; else { const same=kept.find(x=>pinScramble(String(k), x.pin.s).h===x.pin.h); if(same) k='kept:'+same.pin.h; } (by[k]=by[k]||[]).push(s.name||"someone"); }); const two=Object.values(by).find(l=>l.length>1); return two?two.join(" and ")+" have the same PIN. Give each their own.":null; }
+/* @employee @settings @render — one row for each person: name, PIN, wage and role; a clash of PINs is said under the list as it is typed */
+function staffRowsEditor(remove){ const warn=h('div',{class:'hint pinclash', role:'status', style:'color:var(--bad)'},[samePin()||'']), tell=()=>{ warn.textContent=samePin()||''; };
+  return h('div',{},[...(cfg.staff||[]).map((s,i)=>h('div',{class:'row2'},[
+    h('input',{class:'nm', value:s.name, oninput:e=>{ s.name=e.target.value; tell(); }}),
+    h('span',{class:'muted'},['PIN']), h('input',{class:'sm', value:typeof s.pin==='object'?'':s.pin, placeholder:s.pin && typeof s.pin==='object'?'kept':'', oninput:e=>{ const was=s.keptPin||(s.pin && typeof s.pin==='object'?s.pin:null), v=e.target.value.replace(/\D/g,'').slice(0,8); if(was) Object.defineProperty(s,'keptPin',{ value:was, enumerable:false, configurable:true }); s.pin=v||was||''; tell(); }}),
+    h('span',{class:'muted'},['$/hr']), h('input',{class:'sm', value:s.wage||'', placeholder:'0', oninput:e=>{ const v=e.target.value.replace(/[^\d.]/g,''); if(v) s.wage=+v; else delete s.wage; }}),
+    h('span',{class:'muted'},['Role']), h('select',{class:'sm', onchange:e=>{ if(e.target.value==='staff') delete s.role; else s.role=e.target.value; render(); }}, [['staff','staff'],['manager','manager'],['owner','owner']].map(([v,l])=>h('option',{value:v, selected:(s.role||'staff')===v},[l]))),
+    h('button',{class:'danger', onclick:()=>remove(i)},['×']) ])), warn]); }
+/* @permission @settings @render — what needs an owner's or manager's PIN: all of it once there is one, each can be switched off, and how much the counter may give by itself */
+function approvalsEditor(){ const staff=cfg.staff||[]; if(!staff.length) return null; if(!staff.some(s=>s.role==='manager'||s.role==='owner')) return h('div',{class:'fld'},[ h('span',{class:'flab'},['Say yes']), h('span',{class:'hint', style:'color:var(--bad)'},['Nobody here is an owner or manager yet. Pick one, so refunds, discounts and lower prices ask for their PIN.']) ]);
+  if(cfg.storage!=='facts' && !staff.some(s=>(s.role==='manager'||s.role==='owner') && String(s.pin||'').trim())) return h('div',{class:'fld'},[ h('span',{class:'flab'},['Say yes']), h('span',{class:'hint', style:'color:var(--bad)'},['No owner or manager here has a PIN yet. Give one a PIN, or refunds, discounts and lower prices go through without asking.']) ]);
+  const a=()=>cfg.endpoints.approvals&&typeof cfg.endpoints.approvals==='object'?cfg.endpoints.approvals:{}, put=(k,v)=>{ const n=Object.assign({}, a()); if(v===undefined) delete n[k]; else n[k]=v; if(Object.keys(n).length) cfg.endpoints.approvals=n; else delete cfg.endpoints.approvals; };
+  return h('div',{},[ h('div',{class:'fld'},[ h('span',{class:'flab'},['Ask for a PIN']), ...[['refund','refunds'],['discount','discounts'],['price','lower prices'],['zero','orders for $0'],['fix','fixing an order'],['account','new account charges'],['settings','settings'],['data','lists and older copies'],['timeoff','days off']].map(([k,l])=>h('button',{class:a()[k]!==false?'on':'', onclick:()=>{ put(k, a()[k]!==false?false:undefined); render(); }},[l])) ]),
+    h('div',{class:'fld'},[ h('span',{class:'flab'},['Discounts']), h('span',{class:'hint'},['anyone may give up to']), h('input',{class:'sm', type:'number', min:0, max:100, value:a().freePct||0, oninput:e=>put('freePct', Math.min(100, Math.max(0, +e.target.value||0))||undefined)}), h('span',{class:'hint'},['% without asking'])]) ]); }
 /* @employee @settings — removes a person from the build and drops the staff list entirely when it is empty */
 function removeStaff(i){ cfg.staff.splice(i,1); if(!cfg.staff.length) delete cfg.staff; render(); }
 /* @settings @timeclock — sets the note and daily specials staff see at clock-in, one special per line; empty parts are removed from the build */
@@ -928,15 +957,19 @@ yet (the design is \`docs/PAYMENTS-MODULE.md\` in the customPOS repo). Processor
 /* JSON that is safe inside a script tag: a name holding a closing script tag (or an HTML comment opener) can never end the tag early (stage-2 review) */
 /* @builder @validate — JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code */
 function jsonInScript(v){ return JSON.stringify(v).replace(new RegExp("[<" + String.fromCharCode(0x2028, 0x2029) + "]", "g"), function(c){ return String.fromCharCode(92) + "u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }); }
+/* @build @identity @permission — the setup as it goes into a one-computer file: every PIN scrambled, so whoever opens the file cannot read the owner's */
+function scrambled(cfg){ if(!(cfg.staff||[]).some(p=>p.pin)) return cfg; const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>('0'+b.toString(16)).slice(-2)).join(''); return Object.assign({}, cfg, { staff: cfg.staff.map(p=>p.pin && typeof p.pin!=='object'?Object.assign({}, p, { pin:pinScramble(String(p.pin), salt) }):p) }); }
 /* @build @builder @sync — puts settings, imported customers and, for several stations, the v2 engine into pos.html; strips PINs from a multi-station file */
 async function assemble(cfg){
+  if(!cfg.shopId) cfg.shopId=Array.from(crypto.getRandomValues(new Uint8Array(8)), b=>('0'+b.toString(16)).slice(-2)).join('');   // this shop's own id: its orders are kept under it, and it stays when the file is made again
+  const clash=samePin(); if(clash) throw new Error(clash);
   const engine = (typeof window!=="undefined" && window.__ENGINE_SRC__) ? window.__ENGINE_SRC__ : await fetch('pos.html').then(r=>r.text());
   const verM = engine.match(/CUSTOMPOS_VERSION\s*=\s*"([^"]+)"/);
   const build = { version: verM?verM[1]:"?", builtAt: new Date().toLocaleDateString("en-CA"), business: cfg.branding.name };
   const banner = "<!-- customPOS · "+String(build.business||"").replace(/[<>]|--/g," ")+" · engine v"+build.version+" · built "+build.builtAt+" · your software, your data -->\n";
   /* a several-stations download carries NO PINs (stage-2 review): each is typed on a device when the team joins the hub and leaves it only
      as a hash, and every PIN screen checks the hub's hashes — the hub serves this file to anyone on its network */
-  const flow = cfg.storage==='facts' ? Object.assign({}, cfg, { staff: (cfg.staff||[]).map(function(p){ const c=Object.assign({}, p); delete c.pin; return c; }) }) : cfg;
+  const flow = cfg.storage==='facts' ? Object.assign({}, cfg, { staff: (cfg.staff||[]).map(function(p){ const c=Object.assign({}, p); delete c.pin; return c; }) }) : scrambled(cfg);
   let inject = "<script>window.CUSTOMPOS_FLOW = "+jsonInScript(flow)+"; window.CUSTOMPOS_BUILD = "+jsonInScript(build)+";<\/script>\n";
   /* "Bring your data": a migrated customer list is seeded into the DB on first open (catalog/inventory/staff already
      ride in the flow above). The engine's seedFirstRun() reads this once, into a brand-new empty shop only. */
@@ -956,10 +989,13 @@ async function assemble(cfg){
   window.__build = { flow:cfg, html, claudeMd, build };
   return { html, claudeMd };
 }
+/* @builder @import @identity @validate — opens a shop's own file again: its settings come back as they are, with the same id, items and people, to be changed and put into today's register. Answers '' or why not */
+function openShopFile(text){ let f=null; const m=/window\.CUSTOMPOS_FLOW = (.*?); window\.CUSTOMPOS_BUILD = /.exec(String(text||'')); try{ f=JSON.parse(m[1]); }catch(e){} if(!f || !f.branding || !Array.isArray(f.stations) || !Array.isArray(f.catalog) || !f.endpoints) return 'That is not a shop file made here. Pick the .html file your register opens from.';
+  cfg=f; tradeKey=TEMPLATES[f.flowId]?f.flowId:null; importedCustomers=[]; const seed=/<script>window\.CUSTOMPOS_SEED = (.*?);<\/script>/.exec(text); if(seed) try{ importedCustomers=JSON.parse(seed[1]).customers||[]; }catch(e){} selStation=-1; selItem=-1; step=2; render(); return ''; }
 /* @builder @media — makes a temporary download link for the finished files; the links are never released, the page is short-lived */
 function blobUrl(text, type){ return URL.createObjectURL(new Blob([text], {type:type||'text/plain'})); }
-/* @builder @nav — builds the file and moves to the download step; a failed build stops on the editor with no message on screen */
-async function buildAndShow(){ await assemble(cfg); step=3; render(); }
+/* @builder @nav — builds the file and moves to the download step; a failed build stays on the editor and says why */
+async function buildAndShow(){ try{ await assemble(cfg); }catch(e){ alert(e.message); return; } step=3; render(); }
 
 /* ---- render ---- */
 /* @screen @wizard @builder — redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview */
@@ -1015,20 +1051,13 @@ function render(){
         h('button',{class:'trade'+(guide.team===false?' on':''), onclick:()=>guideTeam(false)},[h('b',{},['Just me']), h('small',{},['No time clock or scheduling — keep it simple.'])]),
         h('button',{class:'trade'+(guide.team===true?' on':''), onclick:()=>guideTeam(true)},[h('b',{},['I have a team']), h('small',{},['Time clock, fair scheduling, a worker portal, and a safety line — all on.'])]) ]));
       if(guide.team){
-        const staff=cfg.staff||[];
-        const rows=h('div',{}, staff.map((s,i)=>h('div',{class:'row2'},[
-          h('input',{class:'nm', value:s.name, oninput:e=>s.name=e.target.value}),
-          h('span',{class:'muted'},['PIN']), h('input',{class:'sm', value:s.pin, oninput:e=>s.pin=e.target.value.replace(/\D/g,'').slice(0,8)}),
-          h('span',{class:'muted'},['$/hr']), h('input',{class:'sm', value:s.wage||'', placeholder:'0', oninput:e=>{ const v=e.target.value.replace(/[^\d.]/g,''); if(v) s.wage=+v; else delete s.wage; }}),
-          h('span',{class:'muted'},['Role']), h('select',{class:'sm', onchange:e=>{ if(e.target.value==='staff') delete s.role; else s.role=e.target.value; render(); }}, [['staff','staff'],['manager','manager'],['owner','owner']].map(([v,l])=>h('option',{value:v, selected:(s.role||'staff')===v},[l]))),
-          h('button',{class:'danger', onclick:()=>{ cfg.staff.splice(i,1); render(); }},['×']) ])));
-        const hasApprover = staff.some(s=>s.role==='manager'||s.role==='owner');
+        const rows=staffRowsEditor(i=>{ cfg.staff.splice(i,1); render(); });
         app.appendChild(h('div',{class:'panel'},[
           h('h2',{},['Your team']),
-          h('div',{class:'fld'},[h('span',{class:'flab'},['People']), h('span',{class:'hint'},['name · a PIN they clock in with · hourly wage · role (managers/owners can approve refunds)'])]),
+          h('div',{class:'fld'},[h('span',{class:'flab'},['People']), h('span',{class:'hint'},['name · a PIN they clock in with · hourly wage · role (owners and managers say yes to refunds and discounts)'])]),
           rows, h('button',{onclick:addStaff},['+ Add person']),
           h('div',{class:'fld', style:'margin-top:10px'},[ h('span',{class:'flab'},['Tips']), h('button',{class:pay().tipPool?'on':'', onclick:()=>toggleTipPool()},['pool tips by hours (fair split)']) ]),
-          hasApprover ? h('div',{class:'fld'},[ h('span',{class:'flab'},['Refunds']), h('button',{class:(cfg.endpoints.approvals&&cfg.endpoints.approvals.refund)?'on':'', onclick:()=>{ if(cfg.endpoints.approvals&&cfg.endpoints.approvals.refund) delete cfg.endpoints.approvals; else cfg.endpoints.approvals={refund:true}; render(); }},['require a manager/owner to approve refunds']) ]) : null ]));
+          approvalsEditor() ]));
       }
       if(guide.team!=null) app.appendChild(h('div',{style:'margin-top:8px'},[ back(3), ' ', cont('Continue →',5) ]));
       return;
@@ -1046,7 +1075,7 @@ function render(){
         cfg.endpoints.notify ? h('div',{class:'fld'},[ h('span',{class:'flab'},['Ready message']), h('input',{class:'nm', style:'flex:1', value:cfg.endpoints.notify.template, oninput:e=>cfg.endpoints.notify.template=e.target.value, placeholder:'Hi {name}, your order #{number} at {biz} is ready.'}) ]) : null,
         cfg.endpoints.notify ? h('div',{class:'hint'},[cfg.endpoints.notify.auto ? 'One text goes out two minutes after an order is marked ready. This needs your own small server and a Twilio account (docs/SETUP.md has the steps). Until then it writes the message and you send it from your own phone.' : 'Your POS writes this message, and you send it from your own phone.']) : null,
         cfg.endpoints.notify ? h('div',{class:'hint'},['{name} {number} {biz} get filled in automatically'+((cfg.endpoints.payment&&cfg.endpoints.payment.deposit)?' — and {balance} shows what they still owe at pickup.':'.')]) : null,
-        h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number',step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(taxPct(e.target))}), h('span',{class:'hint'},['leave blank if you don\'t charge sales tax']) ]),
+        h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number',step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', onchange:e=>setTax(taxPct(e.target, (cfg.endpoints.tax||{}).rate))}), h('span',{class:'hint'},['leave blank if you don\'t charge sales tax']) ]),
         saleRuleRow(),
         (cfg.endpoints.tax && ((cfg.stations||[]).some(s=>s.type==='route') || (cfg.endpoints.tax.zones&&cfg.endpoints.tax.zones.length))) ? taxZonesEditor() : null ]));
       app.appendChild(h('div',{},[ back(4), ' ', cont('Continue →',6) ]));
@@ -1107,6 +1136,8 @@ function render(){
     app.appendChild(h('div',{class:'step'},['Step 1 of 3']));
     app.appendChild(h('h2',{},['What kind of business do you run?']));
     app.appendChild(h('div',{style:'margin-bottom:14px'},[ h('button',{class:'primary big', onclick:startGuide},['✨ Guided setup — answer a few questions']), h('span',{class:'hint', style:'margin-left:10px'},['new to this? start here — or pick a template below to jump into the full editor']) ]));
+    const pick=h('input',{type:'file', id:'openShop', accept:'.html,text/html', style:'display:none', onchange:e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ const no=openShopFile(String(r.result||'')); if(no) alert(no); }; r.readAsText(f); }});
+    app.appendChild(h('div',{style:'margin-bottom:14px'},[ h('button',{onclick:()=>pick.click()},['Change a shop I already made']), pick, h('span',{class:'hint', style:'margin-left:10px'},['pick your shop\'s .html file: your items, people and orders stay, and it gets the newest register']) ]));
     const cards=h('div',{class:'cards'}, Object.keys(TEMPLATES).map(k=>{ const t=TEMPLATES[k];
       return h('button',{class:'trade', onclick:()=>chooseTrade(k)},[ h('b',{},[t.label]), h('small',{},[t.blurb]) ]); }));
     app.appendChild(cards);
@@ -1139,7 +1170,7 @@ function render(){
         h('button',{class:cfg.endpoints.scan?'on':'', onclick:()=>toggleScan()},['barcode scan']),
         h('button',{class:cfg.endpoints.quotes?'on':'', onclick:()=>toggleQuotes()},['quotes / estimates']),
         h('button',{class:cfg.endpoints.coursing?'on':'', onclick:()=>toggleCoursing()},['course pacing']) ]),
-      h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number', step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', oninput:e=>setTax(taxPct(e.target))}),
+      h('div',{class:'fld'},[ h('span',{class:'flab'},['Sales tax %']), h('input',{class:'sm',type:'number', step:'0.01', value:(cfg.endpoints.tax&&(cfg.endpoints.tax.rate*100))||'', placeholder:'0', onchange:e=>setTax(taxPct(e.target, (cfg.endpoints.tax||{}).rate))}),
         h('button',{class:(cfg.endpoints.tax&&cfg.endpoints.tax.included)?'on':'', onclick:()=>toggleTaxIncluded()},[(cfg.endpoints.tax&&cfg.endpoints.tax.included)?'✓ tax included in price':'tax added on top']),
         h('span',{class:'flab'},['Deposit %']), h('input',{class:'sm',type:'number', value:(pay().deposit&&pay().deposit.pct)||'', placeholder:'0', oninput:e=>setDeposit(e.target.value)}),
         h('span',{class:'flab'},['Order timer']), h('select',{onchange:e=>setTimer(e.target.value)}, [["off","none"],["aging","prep timer (turns red)"],["due","promise-by / due date"]].map(([v,l])=>h('option',{value:v, selected:(cfg.timer?cfg.timer.mode:'off')===v},[l]))),
@@ -1167,17 +1198,13 @@ function render(){
     }
     // Staff & time clock
     const staff=cfg.staff||[];
-    const staffRows=h('div',{}, staff.map((s,i)=>h('div',{class:'row2'},[
-      h('input',{class:'nm', value:s.name, oninput:e=>s.name=e.target.value}),
-      h('span',{class:'muted'},['PIN']), h('input',{class:'sm', value:s.pin, oninput:e=>s.pin=e.target.value.replace(/\D/g,'').slice(0,8)}),
-      h('span',{class:'muted'},['$/hr']), h('input',{class:'sm', value:s.wage||'', placeholder:'0', oninput:e=>{ const v=e.target.value.replace(/[^\d.]/g,''); if(v) s.wage=+v; else delete s.wage; }}),
-      h('button',{class:'danger', onclick:()=>removeStaff(i)},['×'])
-    ])));
+    const staffRows=staffRowsEditor(removeStaff);
     const wc=cfg.welcome||{};
     const staffPanel=h('div',{class:'panel'},[
       h('h2',{},['Staff & time clock']),
       h('div',{class:'fld'},[ h('span',{class:'flab'},['People']), h('span',{class:'hint'},['each staffer clocks in with their PIN on a Time Clock station'])]),
       staffRows, h('button',{onclick:addStaff},['+ Add person']),
+      approvalsEditor(),
       h('div',{class:'fld', style:'margin-top:10px'},[ h('span',{class:'flab'},['Clock-in message']), h('input',{class:'nm', style:'flex:1', value:wc.message||'', placeholder:'A friendly note staff see when they clock in', oninput:e=>setWelcome('message', e.target.value)}) ]),
       h('div',{class:'fld'},[ h('span',{class:'flab'},["Today's specials"]), h('span',{class:'hint'},['one per line — shown on the welcome screen'])]),
       h('textarea',{class:'nm', style:'width:100%;min-height:52px', placeholder:'Half-price muffins\nFree refills till noon', oninput:e=>setWelcome('specials', e.target.value)}, [ (wc.specials||[]).join('\n') ])

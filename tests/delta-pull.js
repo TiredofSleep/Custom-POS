@@ -7,7 +7,7 @@
 // that could not be true before the fix. Also pins the regression the merge fixes: a wholesale adopt WIPED
 // this device's local-only collections (punches/bookings the hub doesn't sync) — the merge must preserve them.
 const path = require('path'), fs = require('fs'), os = require('os');
-const DATA = path.join(os.tmpdir(), 'custompos-delta-test-' + process.pid + '.json');
+const DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-delta-test-')), 'db.json');
 try { fs.unlinkSync(DATA); } catch (e) {}
 process.env.DATA = DATA;                       // fresh hub store, set BEFORE requiring hub.js
 const hub = require('../hub.js');

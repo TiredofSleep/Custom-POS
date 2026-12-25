@@ -31,7 +31,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
   process.env.DATA = path.join(tmp, 'blob.json');   // the records hub keeps its data here (read when hub.js is required)
   const { startHubServer } = require('../facts/server');
   const S = require('../facts/modules/staff'), TCM = require('../facts/modules/timeclock');
-  const blobH = require('../hub.js').server.listeners('request')[0];
+  const blobH = require('../hub.js').handle;
   const bundle = require('../facts/bundle').build();
   const srv = await startHubServer({ db: path.join(tmp, 'facts.db'), adminKey: ADMIN, modules: [S.STAFF, TCM.TIMECLOCK], grantSecret: 'test-pass-signer-factsclock', notify: function () {}, fallback: function (req, res) { blobH(req, res); } });
   const enroll = async function (station) { const r = await fetch(srv.url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station: station }) }); return (await r.json()).token; };
@@ -55,7 +55,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     p.on('pageerror', e => errors.push(label + ' pageerror: ' + e.message));
     if (o.clock) await p.clock.install({ time: o.clock });
     if (o.bundle) await p.addInitScript({ content: bundle });
-    await p.addInitScript(a => { window.CUSTOMPOS_FLOW = a.f; if (a.hub) window.CUSTOMPOS_HUB = a.hub; }, { f: flow, hub: o.hub || null });
+    await p.addInitScript(a => { window.CUSTOMPOS_FLOW = a.f; if (a.hub) { window.CUSTOMPOS_HUB = a.hub; window.CUSTOMPOS_HUB_CODE = a.code; } }, { f: flow, hub: o.hub || null, code: require('../hub.js').shopCode() });
     await p.goto(URL0);
     await p.getByRole('button', { name: /^Time Clock/ }).first().click();
     return p;
@@ -181,7 +181,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     /* the negative control: blob mode through the plain hub carries a record, but not a clock-in */
     const plain = require('../hub.js').server; await new Promise(r => plain.listen(0, '127.0.0.1', r)); plain.unref(); const plainUrl = 'http://127.0.0.1:' + plain.address().port;   // the hub with no login, for a shop on its own network
     const X = await tablet('X', BLOB, { hub: plainUrl }), Y = await tablet('Y', BLOB, { hub: plainUrl });
-    await X.evaluate(() => { DB = loadDB(); DB.seq = (DB.seq || 0) + 1; DB.records.push({ id: 'Rneg', number: DB.seq, lines: [], tenders: [], createdAt: '09:00', ts: Date.now() }); saveDB(DB); });
+    await X.evaluate(() => { DB = loadDB(); DB.seq = (DB.seq || 0) + 1; DB.records.push({ id: 'Rneg', status: 'INPROGRESS', number: DB.seq, lines: [], tenders: [], createdAt: '09:00', ts: Date.now() }); saveDB(DB); });
     check(await until(async () => (await Y.evaluate(() => loadDB().records)).some(r => r.id === 'Rneg')), 'blob mode: a record made on X reaches Y through the hub (the hub is live)');
     await enterPin(X, PINS.e2); await X.getByRole('button', { name: /Start shift/ }).click();
     await Y.waitForTimeout(4000); await Y.reload(); await Y.getByRole('button', { name: /^Time Clock/ }).first().click({ timeout: 1500 }).catch(() => {});

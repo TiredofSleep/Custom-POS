@@ -4,7 +4,7 @@
 // up — a poison pill. The hub clamps a future stamp to now (the work is real, only the `when` lies) but DROPS
 // a future-dated tombstone (a delete stamped ahead of now would outrank a real record and erase it). Pure Node.
 const os = require('os'), path = require('path');
-process.env.DATA = path.join(os.tmpdir(), 'custompos-stamp-'+process.pid+'.json');
+process.env.DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-stamp-')), 'db.json');
 process.env.CLOCK_SKEW_MS = String(5*60*1000);       // 5 min of honest skew
 const hub = require('../hub.js');
 

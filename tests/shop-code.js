@@ -1,0 +1,29 @@
+/* @proof @hub @permission @sync — THE SHOP'S OWN HUB ASKS FOR A CODE: nobody on the Wi-Fi, and no web page, reads the customers or changes an order without it; the computer the hub runs on needs none */
+'use strict';
+const { chromium } = require('playwright-core'), fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+let bad = 0; const eq = (w, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? '  ✓ ' : '  ✗ ') + w + (ok ? '' : ' — got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want))); if (!ok) bad++; };
+(async () => {
+  console.log('\n— the shop code —');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-code-')); process.env.DATA = path.join(tmp, 'db.json'); const H = require('../hub.js'); await new Promise((r) => H.server.listen(0, '0.0.0.0', r)); const port = H.server.address().port, url = 'http://127.0.0.1:' + port;
+  H.commit; const ask = (p, h, o) => new Promise((ok) => { const q = http.request(Object.assign({ host: '127.0.0.1', port, path: p, method: 'GET', headers: h || {} }, o), (r) => { let t = ''; r.on('data', (c) => t += c); r.on('end', () => ok([r.statusCode, t])); }); q.on('error', () => ok([0, ''])); q.end(o && o.body); });
+  const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] }), errors = [];
+  try {
+    const code = H.shopCode && H.shopCode(); await ask('/api/db', {}, { method: 'POST', body: JSON.stringify({ db: { records: [], customers: [{ id: 'a', name: 'Secret Ann', phone: '1', upd: 5 }], seq: 0 } }) });
+    eq('a code is made once, long enough not to be guessed, and kept', [/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code || ''), code === (H.shopCode && H.shopCode())], [true, true]);
+    eq('the hub\'s own computer needs none', (await ask('/api/db'))[0], 200);
+    const lan = Object.values(os.networkInterfaces()).flat().filter((x) => x.family === 'IPv4' && !x.internal && H.fromHere({ headers: {}, socket: { remoteAddress: x.address } }))[0]; const far = lan ? await ask('/api/db', {}, { host: lan.address }) : [401, '']; eq('another address on the network is refused, and told what is missing' + (lan ? '' : ' (no network here to try it on)'), [far[0], /Ann/.test(far[1])], [401, false]);
+    if (lan) eq('   and let in with the code', (await ask('/api/db', { 'x-custompos-code': code || 'x' }, { host: lan.address }))[0], 200);
+    for (const [w, h] of [['a web page from somewhere else', { origin: 'https://elsewhere.example' }], ['a page opened from a file', { origin: 'null' }], ['a name made to point at this computer', { host: 'evil.example:' + port }]]) for (const p of ['/api/db', '/api/numbers', '/api/verify', '/api/crash']) { const r = await ask(p, h, p === '/api/db' ? {} : { method: 'POST', body: '{}' }); if (p === '/api/db' || r[0] !== 401) eq(w + ' gets nothing from ' + p, [r[0], /Ann/.test(r[1])], [401, false]); }
+    eq('a wrong code is no code', [(await ask('/api/db', { origin: 'null', 'x-custompos-code': 'AAAA-AAAA-AAAA' }))[0], (await ask('/api/db', { origin: 'null', 'x-custompos-code': '' }))[0], (await ask('/api/db', { origin: 'null', 'x-custompos-code': String(code).toLowerCase() }))[0]], [401, 401, 200]);
+    eq('the shop\'s files are never pages', (await Promise.all(['/db.json', '/hub-data/db.json', '/hub-data/db.json.code'].map((p) => ask(p)))).map((r) => r[0]), [404, 404, 404]);
+    const flow = { flowId: 'c', label: 'C', topology: 'linear', branding: { name: 'C', brandColor: '#456' }, endpoints: { customer: { persist: true }, payment: { tenders: ['cash'] } }, staff: [], catalog: [{ id: 'w', name: 'Wash', price: 5, path: [] }], stations: [{ id: 'reg', type: 'central', label: 'Counter', view: { money: true } }] };
+    const tab = async (at) => { const p = await (await b.newContext()).newPage(); p.setDefaultTimeout(6000); p.on('pageerror', (e) => errors.push(e.message)); await p.addInitScript((f) => { window.CUSTOMPOS_FLOW = f; }, flow); await p.goto(at); await p.evaluate(() => { if (!boundStation()) bindStation('reg'); }); return p; }, file = 'file://' + path.resolve(__dirname, '..', 'pos.html') + '?hub=' + url;
+    const A = await tab(file); await A.waitForSelector('#hubCode').catch(() => {}); eq('a register without it asks for it', [await A.locator('#hubCode').count(), await A.evaluate(() => loadDB().customers.length)], [1, 0]); if (await A.locator('#hubCode').count()) { await A.fill('#hubCode', String(code)); await A.getByRole('button', { name: 'Use this code' }).click(); } eq('typed once, it shares orders', await A.waitForFunction(() => loadDB().customers.length === 1, null, { timeout: 8000 }).then(() => true, () => false), true);
+    await A.reload(); eq('and still does after a restart', await A.evaluate(async () => { const r = await fetch(SYNC.url() + '/api/db', { headers: hubHeaders(SYNC.url(), true) }); return r.status; }), 200);
+    const B = await tab(file + '#code=' + code); eq('a link with the code in it needs no typing, and the code leaves the address bar', [await B.waitForFunction(() => loadDB().customers.length === 1, null, { timeout: 8000 }).then(() => true, () => false), /code=/.test(B.url())], [true, false]);
+    eq('the code goes to that hub and no other', await B.evaluate((u) => [!!hubHeaders(u)['x-custompos-code'], !!hubHeaders('http://127.0.0.1:1')['x-custompos-code']], url), [true, false]);
+    eq('no errors', errors, []);
+  } finally { await b.close(); H.server.closeAllConnections(); H.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
+  console.log(bad ? '\n' + bad + ' FAILED' : '\nALL PASS'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error('FATAL', e.stack.slice(0, 600)); process.exit(1); });

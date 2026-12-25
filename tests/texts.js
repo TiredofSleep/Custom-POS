@@ -17,9 +17,9 @@ function standIn() { const S = { got: [], how: 'ok', url: '' };
 /* @proof @sms — every check, against one copy of the sender (the real one, or one with a mistake planted in it); returns the names that failed */
 async function suite(M, loud) {
   const bad = [], say = (ok, w) => { if (loud) console.log((ok ? '  ✓ ' : '  ✗ ') + w); if (!ok) bad.push(w); };
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-texts-')), tw = await standIn(); let clock = NOON, n = 0; const open = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-texts-')), tw = await standIn(); let clock = NOON, n = 0; const open = [], told = [];
   const settings = over => Object.assign({ sid: 'ACtest', token: 'secret-token', from: '+15005550006', publicUrl: 'http://shop.test', tz: 'America/Chicago', on: true, perDay: 300, base: tw.url, timeoutMs: 400, missing: [] }, over);
-  const start = (file, over) => { const t = M.openTexts({ file: file || path.join(dir, 'b' + (++n) + '.json'), settings: settings(over), now: () => clock, allowHttp: true, say: function () {} }); open.push(t); return t; };
+  const start = (file, over) => { const t = M.openTexts({ file: file || path.join(dir, 'b' + (++n) + '.json'), settings: settings(over), now: () => clock, allowHttp: true, say: function () {}, own: { alert: ['(501) 555-0145', '5015550142'], staff: ['501-555-0170'] }, tell: x => told.push(x) }); open.push(t); return t; };
   const ask = (key, to, kind) => ({ key: key, kind: kind || 'ready', to: to == null ? '(501) 555-0142' : to, body: 'Hi Dana, your order #12 is ready.', agreed: { at: NOON - 1000, how: 'asked at the counter', words: 'May we text you?' } });
   const sign = (door, p) => crypto.createHmac('sha1', 'secret-token').update('http://shop.test' + door + Object.keys(p).sort().map(k => k + p[k]).join('')).digest('base64');
   try {
@@ -69,6 +69,12 @@ async function suite(M, loud) {
     clock = DAWN; t = start(fn); await Promise.all([t.morning(), t.morning()]); await t.morning(); say(tw.got.length === 1 && tw.got[0].To === '+15015550142', 'after 8 the right one goes out, once: not the one taken back, not the one who said STOP');
     clock = NIGHT; t = start(); await t.send(ask('ready:R1')); await t.send(Object.assign(ask('ready:R2'), { covers: ['ready:R1', 'ready:R2'], replaces: ['ready:R1'] })); clock = DAWN; tw.got.length = 0; await t.morning(); say(tw.got.length === 1, 'two orders ready the same night are one text in the morning');
     clock = NIGHT; t = start(); await t.send(ask('ready:R1')); clock = NIGHT + 34 * 3600000; tw.got.length = 0; await t.morning(); say(tw.got.length === 0 && t.status(['ready:R1']).texts['ready:R1'].status === 'failed', 'one that waited over a day is dropped'); clock = NOON;
+    // who a device may text, and how much
+    clock = NOON; t = start(); tw.got.length = 0; r = await t.send(ask('alert:a', '5015550199', 'alert')); say(r.status === 'failed' && !tw.got.length && /alert number/.test(r.why), 'an alert goes only to the shop\'s own alert number'); r = await t.send(ask('shifts:a', '5015550199', 'schedule')); say(r.status === 'failed' && !tw.got.length && /team/.test(r.why), 'and a schedule only to the team'); r = await t.send(ask('shifts:b', '5015550170', 'schedule')); say(r.status === 'sent', 'somebody on the team gets theirs');
+    t = start(null, { perHour: 3 }); tw.got.length = 0; told.length = 0; for (const i of [1, 2, 3, 4, 5]) r = await t.send(ask('ready:h' + i, '501555016' + i), 'Counter'); say(r.status === 'failed' && r.needsYes && tw.got.length === 3 && told.length === 1 && told[0].station === 'Counter', 'a burst from one device stops, and the shop is told once');
+    say((await t.send(ask('ready:h9', '5015550169'), 'Van')).status === 'sent', 'another device carries on'); say((await t.send(ask('alert:h', '5015550145', 'alert'), 'Counter')).status === 'sent', 'and an alert still goes'); t.allow('Counter', 'Olive'); say((await t.send(ask('ready:h4', '5015550164'), 'Counter')).status === 'sent', 'with a manager\'s yes it carries on');
+    clock = NOON + 61 * 60000; told.length = 0; for (const i of [1, 2, 3, 4]) r = await t.send(ask('ready:k' + i, '501555016' + i), 'Counter'); say(r.status === 'failed' && told.length === 1, 'for an hour, not for good'); clock = NOON;
+    t = start(null, { perDay: 1 }); await t.send(ask('ready:d1')); say((await t.send(ask('alert:d', '5015550145', 'alert'))).status === 'sent', 'the daily limit does not stop an alert');
     // limits and settings
     t = start(null, { perDay: 2 }); await t.send(ask('a:01')); await t.send(ask('a:02')); tw.got.length = 0; r = await t.send(ask('a:03')); say(r.status === 'failed' && /daily limit/.test(r.why) && !tw.got.length, 'the daily limit holds');
     r = await start().send(ask('win:1', null, 'marketing')); say(r.status === 'failed' && !tw.got.length, 'there is no way to send marketing');
@@ -90,7 +96,9 @@ const PLANTED = [
   ['STOP is ignored in the morning', "if (book.stop[t.to]) { t.status", 'if (false) { t.status'],
   ['signatures are not checked', 'if (!signed(cfg.token, cfg.publicUrl + door, params, signature)) return 403;', ''],
   ['nothing waits for morning', 'return h < 8 || h >= 21;', 'return false;'],
-  ['the daily limit is ignored', 'if (sentToday() >= cfg.perDay)', 'if (false)'],
+  ['the daily limit is ignored', ': sentToday() >= cfg.perDay)', ': false)'],
+  ['an alert goes to anyone', "if (own[kind] && own[kind].indexOf(to) < 0)", 'if (false)'],
+  ['a burst is not stopped', 'if (kind !== \'alert\' && burst(who))', 'if (false)'],
   ['a missing yes is ignored', "if (kind === 'ready' && !(+yes.at > 0 && yes.words))", 'if (false)'],
   ['covered orders are texted again', "(t.covers || []).indexOf(k) >= 0", 'false'],
   ['YES is swallowed', "word === 'YES' || ", ''],

@@ -64,11 +64,32 @@ that file still knows, and when it is missing the hub skips 10,000 ahead, past w
 
 There are two ways to run a hub, and only one belongs on the internet.
 
-- **`node hub.js`** has no login. It answers only the shop's own network (this computer, private addresses, and Tailscale) and gives anyone
-  else, or anything passed on by a web proxy, a 403. It never serves its own data folder.
+- **`node hub.js`** knows no people. It answers only the shop's own network (this computer, private addresses, and Tailscale) and gives anyone
+  else, or anything passed on by a web proxy, a 403. Every other computer needs the **shop code** as well. The hub prints it when it starts, inside
+  a link to open on each computer; a register without it asks for it once. The computer the hub runs on needs none. It never serves its own data folder.
 - **`node facts/server.js --db <file> --with-blob`** is the one for the internet. Everything under `/api/` needs the key of a connected device,
   sent as `x-custompos-token`. Each device has its own key, so a lost tablet is turned off without touching the others. The one exception is
   `GET /api/blob/<hash>`: a picture is asked for by a 64-character hash nobody can guess. Put it behind HTTPS. [SETUP.md](SETUP.md) has the steps.
+
+**The server checks a manager's yes itself.** On `facts/server.js`, an order or customer that gives money back, lowers a price, takes an item off, or
+takes a debt down is kept only with a pass the server gave for an owner's or manager's PIN (`hub-guard.js`). Without one, that order is not kept, the
+others in the same send are, and the register says which one waits and asks for the PIN. A record that is damaged is never kept. Both kinds go to
+`set-aside.jsonl` beside the data, so nothing a register sent is simply gone.
+
+**What the server keeps beside the orders** (none of it travels in `/api/db`):
+
+| File | What it holds |
+|---|---|
+| `attention.json` | What a person should look at. The Office shows it as "Needs attention" |
+| `activity/<day>.jsonl` | Every register's activity log, each line stamped with the device it came from. Never shortened |
+| `set-aside.jsonl` | Orders and customers that were not kept, and why |
+| `delta-log.jsonl` | Every change, the device it came from, and who said yes |
+
+**When an older copy is put back,** each register notices, reads everything again and sends back what the server lost. If the orders file is missing but
+the shop's other files are there, the server does not start: an empty shop would look fine and be copied over the good copies.
+
+**Every send carries a data number** (`DATA_NO` in `pos.html`). A register with a lower number than the server's is refused and told to open the newer
+file. Update all registers together: an old and a new register that settle the same order at the same moment can still give its points twice.
 
 A device sends its key only to the hub it was connected to, never to another address. When the hub refuses a device, the screen says so, and the
 orders rung on it stay on it until it is connected again.

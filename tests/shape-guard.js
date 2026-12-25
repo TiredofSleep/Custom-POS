@@ -5,7 +5,7 @@
 // one: the guard must NOT live inside the merge, where touching a record that didn't change would restamp it
 // and roll other fields back (the Ozark 8/03 mass-restamp). Pure Node.
 const os = require('os'), path = require('path');
-process.env.DATA = path.join(os.tmpdir(), 'custompos-shape-'+process.pid+'.json');
+process.env.DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-shape-')), 'db.json');
 const hub = require('../hub.js');
 
 let ok = true;
@@ -34,7 +34,7 @@ const storeUntouched = JSON.stringify(s.records) === JSON.stringify(before.recor
 
 // (4) a well-formed record with real lines is left exactly as-is (no needless repair/restamp)
 logged = '';
-let s2 = hub.commit({ records:[], customers:[], seq:0 }, { records:[{ id:'G1', status:'READY', upd:400, lines:[{name:'x'}] }] });
+let s2 = hub.commit({ records:[], customers:[], seq:0 }, { records:[{ id:'G1', status:'READY', upd:400, lines:[{name:'x', qty:1, price:2}] }] });
 const g1 = s2.records.find(r=>r.id==='G1');
 const goodLeftAlone = !!g1 && g1.lines.length === 1 && g1.lines[0].name === 'x' && !/repaired/.test(logged);
 

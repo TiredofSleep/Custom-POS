@@ -103,7 +103,7 @@ function eq(name, got, want) { const good = JSON.stringify(got) === JSON.stringi
   eq('the report adds up after a return: sales, tax and tips are what was collected', [/Net sales\s*\$30\.00/, /Sales tax\s*\$3\.00/, /Tips\s*\$5\.00/, /Refunds\s*\u2212\$11\.00/, /Total collected\s*\$38\.00/].map((x) => x.test(t)), [true, true, true, true, true]);
   // while the owner types a PIN, a sync replaces every order with a fresh copy: the refund must land on the live one
   await run(() => { const real = window.pinOwner; window.pinOwner = async (...a) => { const w = await real(...a); DB = JSON.parse(JSON.stringify(DB)); return w; }; });
-  await p.getByRole('button', { name: /^Refund$/ }).first().click();
+  await p.getByRole('button', { name: /^Refund$/ }).first().click(); await p.fill('#yesWhy', 'rung wrong'); await p.fill('#yesPin', '9999'); await p.click('#yesGo');
   await p.waitForFunction(() => R().status === 'REFUNDED', null, { timeout: 4000 }).catch(() => {});
   eq('the Refund button gives back only what was left, on the live order, and says who approved', await run(() => [back(), R().status, R().refundBy, loadDB().records[0].status]), [4900, 'REFUNDED', 'Owner', 'REFUNDED']);
   t = await text(); eq('and the report shows what really went back', /Refunds\s*\u2212\$49\.00/.test(t) && /Total collected\s*\$0\.00/.test(t), true);

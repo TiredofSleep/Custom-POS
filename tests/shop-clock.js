@@ -43,7 +43,7 @@ const utcLines = (src) => src.split('\n').filter((l) => /toISOString|getUTC/.tes
     const till = await text(); eq('an order from before this shows the right time on the screen, the ticket, the receipt and the day\'s file', [till.includes('#77 PAID') && till.includes(hm), await p.evaluate(() => [docTicket(DB.records[0]), receiptPanel(DB.records[0]).textContent, salesCSV(todayStr())].map((x) => (/\d\d:\d\d/.exec(x) || [])[0]))], [true, [hm, hm, hm]]);
     await p.getByText('change station').click(); await p.getByRole('button', { name: /^Office/ }).first().click();
     const office = await text(); eq('and so do old approvals and log lines at the Office', [new RegExp(hm + ' · refund — old one').test(office), new RegExp(hm + ' order old line').test(office), await p.evaluate(() => activityCSV(todayStr()).includes(new Date().toTimeString().slice(0, 5)))], [true, true, true]);
-    await p.getByRole('button', { name: /^Refund$/ }).first().click(); await p.waitForFunction(() => loadDB().records[0].status === 'REFUNDED').catch(() => {});
+    await p.getByRole('button', { name: /^Refund$/ }).first().click(); await p.fill('#yesWhy', 'rung wrong'); await p.fill('#yesPin', '9999'); await p.click('#yesGo'); await p.waitForFunction(() => loadDB().records[0].status === 'REFUNDED').catch(() => {});
     eq('an approval given now is recorded at the shop\'s time', await p.evaluate(() => { const a = loadDB().approvals.pop(); return [a.at, loadDB().records[0].refundedAt]; }), [hm, hm]);
 
     const s = await ctx.newPage(); s.on('pageerror', (e) => errors.push('sheet: ' + e.message)); await s.clock.setFixedTime(new Date(moment)); await s.goto('file://' + SHEET);

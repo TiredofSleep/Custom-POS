@@ -102,13 +102,27 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
    Give the owner each link privately. To turn one off, put `--off` before the name.
 10. Backups. Install `custompos-copy.service` and `custompos-copy.timer`, enable the timer, and run the service once. It makes a checked copy each
     night in `/var/lib/custompos/copies`. Then have the owner's own computer fetch the newest copy each day, so one exists away from the server.
-    Fetch one now and open it. Tell the owner plainly if any part of this is not working.
+    Fetch one now and open it. Tell the owner plainly if any part of this is not working. A copy that holds many fewer orders or customers than the
+    last one is refused and pushes nothing out; when that is right, run `copy-shop.js --anyway`. The Office says when the last good copy is over a
+    day and a half old.
 11. Restart the machine once, and check that the shop comes back by itself.
 
 **To restore a copy:** stop the service, move the current data folder aside (do not delete it), put the copy's files in `/var/lib/custompos` owned by
 `custompos`, and start the service.
 
-**To change the POS or update:** make a copy first, replace the file or the repository, restart the service, and repeat the checks in point 8.
+If the server says the orders are missing, it found a shop's other files without its orders and did not start on purpose. Put the newest copy back.
+The registers send back what was rung after it. Leave them on for a few minutes, then look at "Needs attention" in the Office.
+
+**To change the POS or update:**
+
+1. Make a copy. Keep the old shop file and the old repository folder beside the new ones.
+2. Check the new shop file: `node tools/check-shop.js <file>`. It says when the program cannot run or a setting cannot be right, such as 825% tax.
+   The server refuses such a file too, and then does not start.
+3. Put the new ones in place, restart the service, and repeat the checks in point 8. `/v2/health` names the version it hands out.
+4. If anything is wrong, put the old file and folder back and restart.
+
+Registers load the new version by themselves when nobody has touched them for two minutes. In the middle of an order they only say that one is ready.
+One that still runs the old version after 45 minutes is named in the Office.
 
 ## For Claude Code: trying it beside another site
 

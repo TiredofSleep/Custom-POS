@@ -54,7 +54,7 @@ function serve() {
   const teamPanel = await T();
   const teamOk = /your team/i.test(teamPanel);
   await p.locator('.row2 select').first().selectOption('manager');   // give the first person a manager role
-  await p.getByRole('button',{name:/require a manager\/owner to approve refunds/}).click();
+  await p.getByRole('button',{name:'days off'}).click();   // on by itself once there is a manager; one can be switched off
   await p.getByRole('button',{name:/pool tips by hours/}).click();
   await p.getByRole('button',{name:/Continue/}).click();
 
@@ -78,7 +78,7 @@ function serve() {
     card: (window.__build.flow.endpoints.payment.tenders||[]).includes('card'),
     items: (window.__build.flow.catalog||[]).map(i=>i.name),
     role: (window.__build.flow.staff&&window.__build.flow.staff[0]||{}).role,
-    refundApproval: !!(window.__build.flow.endpoints.approvals&&window.__build.flow.endpoints.approvals.refund),
+    refundApproval: JSON.stringify(window.__build.flow.endpoints.approvals)==='{"timeoff":false}',
     notify: ((window.__build.flow.endpoints.notify||{}).template)||''
   }));
   const nameOk = built.name === "Rosa's Cafe";

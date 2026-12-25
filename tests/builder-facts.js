@@ -81,7 +81,7 @@ function serve() {
     const one = await build('one');
     check(one.flow.storage === undefined && one.flow.factsHub === undefined, 'one computer: no storage setting and no hub');
     check(one.html.indexOf('CustomPOSFacts = {') < 0 && one.html.indexOf('window.CUSTOMPOS_HUB = "') < 0, 'one computer: no engine bundle and no hub address in the file');
-    check((flowIn(one.html) || { staff: [] }).staff.some(p => p.pin === '1234'), 'one computer: its PINs are in the file as always (the PIN pad compares them on the device)');
+    check((flowIn(one.html) || { staff: [] }).staff.every(p => !p.pin || (p.pin.s && /^[0-9a-f]{64}$/.test(p.pin.h))) && one.html.indexOf('"1234"') < 0, 'one computer: its PINs are in the file scrambled, and none can be read there');
     const O = await open('one', one.html);
     check(await O.evaluate(() => typeof FACTS === 'object' && FACTS.on === false), 'one computer: the time clock stays on this device (facts mode off)');
     /* a hub address that is not an http(s) address: refused before anything is built */

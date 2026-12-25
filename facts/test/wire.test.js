@@ -248,7 +248,7 @@ H.testAsync('a page opened from a file or another host may talk to the hub (CORS
 });
 
 H.testAsync('one hub for both: with the repo’s hub.js mounted, /api/db (records as blobs) is answered beside the facts doors; without it, /api/db is not here', async function () {
-  const f = dbFile('w14'), dataFile = path.join(os.tmpdir(), 'custompos-blob-' + process.pid + '-' + Date.now() + '.json');
+  const f = dbFile('w14'), dataFile = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-blob-')), 'db.json');
   const keep = process.env.DATA; process.env.DATA = dataFile;   /* hub.js reads its data file’s place when it is loaded */
   const blob = require('../../hub.js'), h = blob.server.listeners('request')[0];
   if (keep == null) delete process.env.DATA; else process.env.DATA = keep;

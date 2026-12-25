@@ -8,7 +8,7 @@ const FLOW = {
   branding:{ name:"Print Cleaners", brandColor:"#2ea043" },
   endpoints:{ customer:{persist:false}, payment:{tenders:["cash"], closeGate:"balanceLE0"}, print:true },
   stores:[ {id:"ark",name:"Arkadelphia",plant:true}, {id:"hs",name:"Hot Springs"} ],
-  catalog:[ {id:"g1", name:"Shirt", price:5, category:"press", path:["assembly","rack"], serialized:true, tagLabel:"HSL"} ],
+  catalog:[ {id:"g1", name:"Shirt", price:5, category:"press", path:["assembly"], serialized:true, tagLabel:"HSL"} ],
   stations:[
     {id:"counter", type:"central",   label:"Front Counter", view:{money:true}},
     {id:"assembly",type:"production", label:"Assembly",      view:{money:false}, bag:{max:4}}

@@ -10,7 +10,7 @@ let bad = 0; const eq = (w, got, want) => { const ok = JSON.stringify(got) === J
 (async () => {
   console.log('\n— settings for the whole shop —');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-sharedset-')); process.env.DATA = path.join(tmp, 'blob.json');
-  const { startHubServer } = require('../facts/server'), blobH = require('../hub.js').server.listeners('request')[0], bundle = require('../facts/bundle').build();
+  const { startHubServer } = require('../facts/server'), blobH = require('../hub.js').handle, bundle = require('../facts/bundle').build();
   const STAFF = require('../facts/modules/staff').STAFF, CLOCK = require('../facts/modules/timeclock').TIMECLOCK, SETTINGS = require('../facts/modules/settings').SETTINGS;
   const start = (db, modules) => startHubServer({ db: path.join(tmp, db), adminKey: ADMIN, modules, grantSecret: 'test-pass-signer-sharedset', notify() {}, fallback: (q, r) => blobH(q, r) });
   const srv = await start('facts.db', [STAFF, CLOCK, SETTINGS]), old = await start('old.db', [STAFF, CLOCK]);

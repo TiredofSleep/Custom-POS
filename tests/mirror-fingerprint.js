@@ -5,7 +5,7 @@
 // fingerprint block MUST be byte-identical in pos.html and hub.js — a fingerprint that means one thing on the
 // station and another on the hub would invent drift or hide it. Browser + fs + hub.
 const path = require('path'), fs = require('fs'), os = require('os');
-const DATA = path.join(os.tmpdir(), 'custompos-mirror-'+process.pid+'.json');
+const DATA = path.join(require('fs').mkdtempSync(path.join(os.tmpdir(), 'custompos-mirror-')), 'db.json');
 try { fs.unlinkSync(DATA); } catch(e){}
 process.env.DATA = DATA;
 const hub = require('../hub.js');
