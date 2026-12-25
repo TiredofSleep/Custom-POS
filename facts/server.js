@@ -309,7 +309,7 @@ if (require.main === module) {
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
   startHubServer({ build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
     .then(function (s) { if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = s.hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */

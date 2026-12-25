@@ -35,7 +35,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   await p.getByRole('button',{name:/Send order/}).click();
   await changeTo('Rack');
   const dueFreshClass = await chipClass();                     // due in ~2d -> good
-  await p.evaluate(()=>{ const k='custompos_demo_cleaners'; const db=JSON.parse(localStorage.getItem(k)); db.records[0].ts = Date.now()-200000000; localStorage.setItem(k, JSON.stringify(db)); });
+  await p.evaluate(()=>{ const k='custompos_demo_cleaners'; const db=JSON.parse(localStorage.getItem(k)); const r = db.records[0]; if(!r.promised) throw new Error('the order carries no promise'); r.ts -= 200000000; r.promised -= 200000000; localStorage.setItem(k, JSON.stringify(db)); });
   await p.reload();
   const overdueTxt = await T();
   const overdueClass = await chipClass();

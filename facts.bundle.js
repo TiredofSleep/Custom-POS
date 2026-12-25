@@ -3210,6 +3210,7 @@ function foldBreaks(evs) {
      and an end written a moment before its start (a skewed tablet) closes the break at its start instead of leaving it open forever. */
   const byShift = Object.create(null), at = function (e) { return e.hlc ? [e.hlc.t || 0, e.hlc.c || 0] : [e.payload.at, 0]; };
   evs.slice().sort(function (a, b) { const x = at(a), y = at(b); return (x[0] - y[0]) || (x[1] - y[1]) || String(a.id).localeCompare(String(b.id)); }).forEach(function (e) {
+    if (e.type !== 'break.start' && e.type !== 'break.end') return;
     const p = e.payload, list = byShift[p.shiftId] = byShift[p.shiftId] || [];
     if (e.type === 'break.start') { if (!list.some(function (b) { return b.end == null; })) list.push({ start: p.at, end: null }); }
     else if (e.type === 'break.end') { const open = list.filter(function (b) { return b.end == null; })[0]; if (open) open.end = Math.max(p.at, open.start); }
@@ -3244,6 +3245,9 @@ function punches(facts, staff, ids) {
   const brk = foldBreaks(facts.filter(function (e) { return /^break\./.test(e.type); }).map(function (e) {
     const to = shiftOf.get(e.payload.shiftId); return (to && to !== e.payload.shiftId) ? Object.assign({}, e, { payload: Object.assign({}, e.payload, { shiftId: to }) }) : e; }));
   const byId = (staff && staff.byId) || new Map();
+  /* a very long shift: what the person said about when they left goes with their clock-out; a change made for them says who, why and what it was before, and whether they signed it (a change without a reason is from before this, and reads as it always did) */
+  const said = new Map(), edits = new Map(), signed = new Map(); facts.forEach(function (e) { const p = e.payload;
+    if (e.type === 'clock.out' && p.said && p.shiftId) said.set(shiftOf.get(p.shiftId) || p.shiftId, p.said); else if (e.type === 'clock.edit' && typeof p.why === 'string') edits.set(shiftOf.get(p.shiftId) || p.shiftId, e); else if (e.type === 'hours.signed') signed.set(p.edit, p); });
   return (view.shifts || []).filter(function (s) { return s.status !== 'void' && !s.voided; }).map(function (s) {
     /* the wage written at punch time; none written is null (not 0), so pos.html falls back to the person's wage as DB.punches always did — a 0 would cost the shift nothing (10/31: the history fixture caught a manual shift costed at $0) */
     const who = byId.get(String(s.empId)), from = src.get(s.id), wage = from && typeof from.payload.wage === 'number' ? from.payload.wage : null;
@@ -3253,6 +3257,9 @@ function punches(facts, staff, ids) {
     const cap = function (t) { return out != null ? Math.min(t, out) : t; };
     const row = { staffId: s.empId, name: who ? who.name : String(s.empId), in: hm(s.in), inTs: s.in, out: out != null ? hm(out) : null, outTs: out,
       breaks: (brk.byShift[s.id] || []).map(function (b) { const st = cap(b.start), en = b.end != null ? cap(b.end) : (out != null ? out : null); return { start: hm(st), startTs: st, end: en != null ? hm(en) : null, endTs: en }; }), wage: wage };
+    if (said.has(s.id)) row.said = said.get(s.id);
+    const fx = edits.get(s.id); if (fx) { const by = byId.get(String(fx.actor)), sg = signed.get(fx.id), own = s.closes.filter(function (c) { return c.kind !== 'edit'; }).pop();
+      row.fix = { id: fx.id, by: by ? by.name : String(fx.actor), why: String(fx.payload.why || ''), ts: fx.at, in: from ? (from.payload.at != null ? from.payload.at : from.payload.in) : s.in, out: own ? own.at : null }; if (sg) { row.fix.ok = !!sg.ok; if (sg.note) row.fix.note = sg.note; } }
     if (ids) ids.set(row, s.id);
     return row;
   }).sort(function (a, b) { return a.inTs - b.inTs; });
@@ -3260,8 +3267,12 @@ function punches(facts, staff, ids) {
 /* @facts @timeclock — the open shift of a person (its id is the clock.in fact's), or null */
 function openShift(facts, empId) { return TC.openShiftId(TC.fold(facts.filter(function (e) { return /^clock\./.test(e.type); })), empId); }
 
+/* @facts @timeclock @payroll @permission — nobody puts right their own hours: somebody else with the payroll right does. Only an owner, who has nobody above them, may */
+function notOwn(p, who) { return who && String(who.id) === String(p.empId) && who.role !== 'owner' ? who.name + ' cannot change their own hours: somebody else who does payroll has to' : null; }
+/* @facts @timeclock @payroll @validate — the worker's answer to a change of their hours: which change, right or not, and their words */
+function vSigned(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.edit !== 'string' || !p.edit || p.edit.length > 200) return 'edit names the change'; if (typeof p.ok !== 'boolean') return 'ok is yes or no'; return p.note == null || (typeof p.note === 'string' && p.note.length <= 300) ? null : 'the note is up to 300 characters'; }
 const PUNCH = { authority: 'self-or:payroll', self: 'empId' };
-const FIX = { authority: 'needs:payroll', self: 'empId', pin: true };
+const FIX = { authority: 'needs:payroll', self: 'empId', pin: true, rule: notOwn };
 const TIMECLOCK = defineModule({
   name: 'timeclock', version: 1, layer: 'operations', requires: ['staff'],
   aggregate: { name: 'breaks', fold: foldBreaks, doc: 'unpaid breaks inside a shift (Custom POS\'s; the engine\'s clock has none)' },
@@ -3269,6 +3280,7 @@ const TIMECLOCK = defineModule({
     'clock.in': Object.assign({ adopt: true, rule: wageRule }, PUNCH), 'clock.out': Object.assign({ adopt: true }, PUNCH),
     'clock.edit': Object.assign({ adopt: true }, FIX), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
     'clock.autoclose': { adopt: true, authority: 'hub-only' },
+    'hours.signed': { authority: 'self', self: 'empId', validate: vSigned, doc: 'A worker signs a change of their hours, or says it is wrong. payload {empId, edit, ok, note?}' },
     'break.start': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
     'break.end': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'The open break of a shift ends. payload {empId, shiftId, at}' }, PUNCH)
   },
@@ -3305,6 +3317,9 @@ const FIELDS = {
   taxIncluded: function (v) { return typeof v === 'boolean' ? null : 'tax included is yes or no'; },
   tipPresets: function (v) { return Array.isArray(v) && v.length <= 10 && v.every(function (n) { return typeof n === 'number' && n > 0 && n <= 100; }) ? null : 'tips are up to 10 percentages'; },
   targetLaborPct: function (v) { return typeof v === 'number' && v >= 0 && v <= 100 ? null : 'the labor target is a percentage'; },
+  openDays: function (v) { return Array.isArray(v) && v.length >= 1 && v.length <= 7 && v.every(function (n, i) { return Number.isInteger(n) && n >= 0 && n <= 6 && (!i || v[i - 1] < n); }) ? null : 'open days are numbers from 0 (Sunday) to 6, in order'; },
+  closedDates: function (v) { return Array.isArray(v) && v.length <= 200 && v.every(function (d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d); }) ? null : 'closed dates are like 2026-12-25, up to 200'; },
+  askCustomer: function (v) { return typeof v === 'boolean' ? null : 'asking for a customer is yes or no'; },
   saleRule: function (v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).sort().join() === 'from,rule' && (v.rule === 'cash' || v.rule === 'completed') && Number.isSafeInteger(v.from) && v.from > 0 ? null : 'when a sale counts is { rule: cash or completed, from: the start of a day }'; }
 };
 
@@ -3341,11 +3356,88 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 const SETTINGS = defineModule({
   name: 'settings', version: 1, layer: 'core', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the shop\'s settings, field by field, latest wins per field; when a sale counts is a dated list' },
-  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, saleRule?}}.' } },
+  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, openDays?, closedDates?, askCustomer?, saleRule?}}.' } },
   views: { settings: fold }
 });
 
 module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX };
+
+});
+__def("modules/board.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
+/* @facts @module @booking @employee — WHAT THE WHOLE SHOP MUST SEE: safety reports and appointments, as facts every computer reads. This repo's own file. Before it, a call
+   for help stayed on the computer it was made on, and two counters could give the same person the same hour.
+
+     safety.report   what happened, who says so, and whether they need help now. Written once: a second one under the same id changes nothing.
+     safety.seen     somebody has seen it. A report is never taken away.
+     booking.set     an appointment made or changed, FIELD BY FIELD, latest wins per field. One taken off is status REMOVED, kept in history.
+
+   Any device of the shop may write them: nobody is asked for a PIN before they can call for help, and an appointment gives nothing away. */
+'use strict';
+const { defineModule } = require('./define');
+const incfold = require('../core/incfold');
+
+const AGG = 'board', STATUS = ['BOOKED', 'CHECKEDIN', 'REMOVED'];
+/* @facts @validate — text up to max long; empty only where allowed */
+function text(v, max, mayBeEmpty) { return typeof v === 'string' && (mayBeEmpty || v.trim().length > 0) && v.length <= max; }
+/* the fields of an appointment and what each may be: null when it is fine, or what is wrong with it */
+const BOOKING = {
+  name: function (v) { return text(v, 120, true) ? null : 'the name is up to 120 characters'; },
+  service: function (v) { return text(v, 80) ? null : 'service names what is booked'; },
+  date: function (v) { return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v) ? null : 'the date is like 2026-05-31'; },
+  time: function (v) { return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : 'the time is like 09:30'; },
+  staff: function (v) { return text(v, 120, true) ? null : 'staff is a name'; },
+  phone: function (v) { return text(v, 40, true) ? null : 'the phone is up to 40 characters'; },
+  status: function (v) { return STATUS.indexOf(v) >= 0 ? null : 'status is one of ' + STATUS.join(', '); },
+  orderNo: function (v) { return (typeof v === 'number' && Number.isFinite(v)) || text(v, 40) ? null : 'orderNo is the order it became'; }
+};
+/* @facts @validate — an id that can be a key: short, and none of the words an object already has */
+function isId(v) { return text(v, 64) && !/^(__proto__|constructor|prototype)$/.test(v); }
+/* @facts @validate — nothing on a fact that nobody declared */
+function only(p, names) { const x = Object.keys(p).filter(function (k) { return names.indexOf(k) < 0; }); return x.length ? '"' + x[0] + '" does not belong on this fact' : null; }
+/* @facts @employee @validate — a safety report's shape */
+function vReport(p) {
+  if (!isId(p.id)) return 'id names the report';
+  if (!text(p.kind, 80) || !text(p.name, 120) || (p.note != null && !text(p.note, 2000, true)) || typeof p.urgent !== 'boolean') return 'a report says what, who, and whether it is urgent';
+  if (p.staffId != null && !text(p.staffId, 64)) return 'staffId names the person';
+  return Number.isSafeInteger(p.ts) && p.ts > 0 ? only(p, ['id', 'kind', 'name', 'note', 'urgent', 'staffId', 'ts']) : 'ts is a moment in milliseconds';
+}
+/* @facts @employee @validate — seeing a report names it and nothing more */
+function vSeen(p) { return isId(p.id) ? only(p, ['id']) : 'id names the report'; }
+/* @facts @booking @validate — an appointment's change: known fields only, each well formed */
+function vBooking(p) {
+  if (!isId(p.id)) return 'id names the appointment'; const s = p.set;
+  if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length) return 'set lists what changed';
+  for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(BOOKING, k)) return '"' + k + '" is not part of an appointment'; const why = BOOKING[k](s[k]); if (why) return why; }
+  return only(p, ['id', 'set']);
+}
+
+const INC = {
+  init: function () { return { reports: new Map(), seen: new Map(), bookings: new Map() }; },
+  /* @fact @fold @booking @employee — one fact onto the board: the first report under an id stands, seen is kept even when it comes before the report, bookings field by field */
+  step: function (s, e) {
+    const p = e.payload || {};
+    if (e.type === 'safety.report') { if (!s.reports.has(p.id)) s.reports.set(p.id, Object.assign({}, p, { station: e.station })); }
+    else if (e.type === 'safety.seen') { if (!s.seen.has(p.id)) s.seen.set(p.id, { at: e.at, station: e.station }); }
+    else if (e.type === 'booking.set') s.bookings.set(p.id, Object.assign({ id: p.id }, s.bookings.get(p.id), p.set));
+  },
+  /* @facts @fold @booking @employee — reports (each with ack and who saw it where) and bookings, in the order they were first written */
+  view: function (s) { return { reports: Array.from(s.reports.values()).map(function (r) { return Object.assign({}, r, { ack: s.seen.has(r.id), seen: s.seen.get(r.id) || null }); }), bookings: Array.from(s.bookings.values()).map(function (b) { return Object.assign({}, b); }) }; }
+};
+/* @facts @fold @booking @employee — the board over a set of facts */
+function fold(events) { return incfold.foldVia(INC, events, AGG); }
+
+const BOARD = defineModule({
+  name: 'board', version: 1, layer: 'operations',
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'safety reports (written once, then seen) and appointments (field by field, latest wins per field)' },
+  facts: {
+    'safety.report': { authority: 'any', validate: vReport, doc: 'A safety report. payload {id, kind, name, note?, urgent, staffId?, ts}.' },
+    'safety.seen': { authority: 'any', validate: vSeen, doc: 'Somebody has seen a safety report. payload {id}.' },
+    'booking.set': { authority: 'any', validate: vBooking, doc: 'An appointment made or changed, field by field. payload {id, set: {name?, service?, date?, time?, staff?, phone?, status?, orderNo?}}.' }
+  },
+  views: { board: function (facts) { return fold(facts); } }
+});
+
+module.exports = { BOARD: BOARD, fold: fold, AGG: AGG };
 
 });
 __def("modules/lots.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
@@ -3610,5 +3702,5 @@ const MERCHANTS = defineModule({
 module.exports = { MERCHANTS: MERCHANTS, fold: fold, factsOf: factsOf, nameKey: nameKey, FIELDS: FIELDS, STAGES: STAGES, AGG: AGG };
 
 });
-G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js") };
+G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), board: __load("modules/board.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js") };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -20,11 +20,12 @@ const FILES = ['station/crypto-shim.js', 'core/hlc.js', 'core/event.js', 'core/r
   'station/record.js', 'station/views.js',   /* rollout step 5: the shop's one door for a fact and the folds a screen reads, imported */
   'modules/define.js', 'modules/staff.js', 'modules/timeclock.js',   /* Stage 2 (Unit 2.4): the modules a station runs — the contract, the staff, the time clock */
   'modules/settings.js',   /* the shop's settings, the same on every computer */
+  'modules/board.js',   /* safety reports and appointments, the same on every computer */
   'modules/lots.js',   /* the auction lots module: the catalog shared across workstations as facts (packs/auction/catalog.html) */
   'modules/merchants.js'];   /* the office's merchant book, on its own hub (packs/shared/office.js) */
 const EXPOSE = { station: 'core/station.js', sync: 'sync/sync.js', http: 'sync/http.js', browserStore: 'store/browser.js', registry: 'core/registry.js',
   event: 'core/event.js', hlc: 'core/hlc.js', incfold: 'core/incfold.js', log: 'core/log.js', timeclock: 'aggregates/timeclock.js',
-  modules: 'modules/define.js', staff: 'modules/staff.js', clock: 'modules/timeclock.js', settings: 'modules/settings.js', lots: 'modules/lots.js', merchants: 'modules/merchants.js', record: 'station/record.js', views: 'station/views.js' };
+  modules: 'modules/define.js', staff: 'modules/staff.js', clock: 'modules/timeclock.js', settings: 'modules/settings.js', board: 'modules/board.js', lots: 'modules/lots.js', merchants: 'modules/merchants.js', record: 'station/record.js', views: 'station/views.js' };
 
 /* @facts @station — each module's requires, resolved: spec → module key; throws on anything the bundle cannot serve */
 function resolveAll(key, src, have) {

@@ -45,7 +45,8 @@ Every change is verified in a real browser with **zero console errors** before i
 - **Add or update a test** for what you changed. Tests live in `tests/`, each drives the actual app via
   Playwright and fails on any console error.
 - **Show the test failing first.** Write it before the fix, or break the rule in a copy and see it go red. A test that
-  has never failed proves nothing.
+  has never failed proves nothing. `tests/planted-mistakes.js` breaks a rule on purpose and looks for the alarm, and counts the tests
+  that have no such control. That number may only go down.
 - **A change to money, customers, saved data or the server gets a second reader** told to break it. The commit message
   says what they found.
 - **Nothing is published until every test has passed on that commit.** `ci.yml` publishes; nothing else does
@@ -53,8 +54,10 @@ Every change is verified in a real browser with **zero console errors** before i
 - **Run the whole suite** and make sure it's green:
   ```bash
   npm i -D playwright-core
-  CHROMIUM_EXE=/path/to/chromium bash -c 'for t in tests/*.js; do node "$t" || echo "FAIL $t"; done'
+  CHROMIUM_EXE=/path/to/chromium node run-tests.js
   ```
+  It does not take a test's word for it: one that is empty, checked nothing, fell silent half way, checked less than `tests-count.json` says or
+  ran longer than five minutes is not passed. After adding checks, `node run-tests.js <name>.js --write` writes the new number down.
 - **Keep the engine/module split honest.** A capability is *engine* only if every business needs it; otherwise
   it's a module that lights up on config. The test: *can a business skip this and still ring up and record a
   sale?* If yes, it's optional — gate it behind config, don't force it on everyone.

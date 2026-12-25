@@ -193,7 +193,7 @@ var CRASH = (function(){
    ==========================================================================*/
 
 /* ===================================== THE FLOWS ===================================== */
-const CUSTOMPOS_VERSION = "0.76.4";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
+const CUSTOMPOS_VERSION = "0.76.6";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
 let FLOWS = {
   // ===== FLAGSHIP DEMO — a COMPLETE restaurant, not a sample. Real menu, sales tax, food costs, staff on the
   // clock, a kitchen display, and a back office that runs the numbers down to net profit. This is what the
@@ -395,7 +395,39 @@ let FLOW = FLOWS[flowId()];
 /* WHOSE BOOKS — a file made by the builder carries an id of its own (FLOW.shopId), and its orders are kept under that id, so two shops made from the same trade never share. The first time such a file is
    opened where another shop's orders are, it asks whether they are the same shop; the answer is a pointer (custompos_shop_<id>), nothing is copied or removed. A file without an id, and the demos, go by trade. */
 /* @storage @identity — the name everything of this shop is stored under */
-function dataId(){ const s=FLOW && FLOW.shopId; if(!s) return flowId(); return localStorage.getItem("custompos_shop_"+s) || String(s); }
+function dataId(){ return PRACTICE.on ? "practice:"+PRACTICE.of() : PRACTICE.of(); }
+/* PRACTICE — a window that works on a copy of the shop, to try a new version or teach somebody. The copy has a name of its own ("practice:" is in no shop's name), so nothing done there can reach the real
+   orders. It belongs to this one window and calls nobody: no hub, no texts, no cards. The shop's name says PRACTICE on the screen and on every paper. The first time another version opens a shop's orders it keeps
+   them as they were (custompos_before:…), and offers to be tried this way. */
+const PRACTICE={ on:false, was:null, FLAG:"custompos_practice",
+  /* @storage @identity — the real shop's name in this browser, also while practising */
+  of(){ const s=FLOW && FLOW.shopId; if(!s) return flowId(); return localStorage.getItem("custompos_shop_"+s) || String(s); },
+  /* @startup @storage @sync — is this window practising? Then every way out of the page is closed before anything else runs */
+  begin(){ try{ this.on=sessionStorage.getItem(this.FLAG)===this.of() && localStorage.getItem("custompos_demo_practice:"+this.of())!=null; }catch(e){ this.on=false; } if(!this.on) return;
+    window.fetch=()=>Promise.reject(new Error("this is practice: nothing is sent")); XMLHttpRequest.prototype.send=function(){ throw new Error("this is practice: nothing is sent"); }; navigator.sendBeacon=()=>false; this.name(); },
+  /* @settings @receipt — the shop's name, so that no paper and no screen can be taken for a real one */
+  name(){ if(this.on && !/^PRACTICE/.test(FLOW.branding.name||"")) FLOW.branding.name="PRACTICE, not real: "+(FLOW.branding.name||""); },
+  /* @storage — copies the shop as it is now and starts practising in this window. False, with a word, when there is no room */
+  start(){ if(this.on || NEWER || WHOSE) return false; const text=savedText()||JSON.stringify(loadDB()), no=()=>{ flash("There is no room on this computer for a practice copy. Nothing was changed."); return false; }; if(spaceUsed(true)*SPACE.full+text.length>SPACE.full*0.9) return no();
+    try{ localStorage.setItem("custompos_demo_practice:"+this.of(), text); const s=localStorage.getItem(skey()); if(s) localStorage.setItem("custompos_station_practice:"+this.of(), s); sessionStorage.setItem(this.FLAG, this.of()); }catch(e){ this.clear(); return no(); }
+    location.reload(); return true; },
+  /* @storage — takes away everything the practice left */
+  clear(){ try{ const id="practice:"+this.of(); Object.keys(localStorage).forEach(k=>{ if(k.includes(id)) localStorage.removeItem(k); }); sessionStorage.removeItem(this.FLAG); }catch(e){} },
+  /* @screen — ends the practice: its copy is thrown away and the real shop is back */
+  stop(){ this.clear(); draft=null; location.reload(); },
+  /* @screen — the bar on top of every screen while practising */
+  bar(app){ if(!this.on) return; const c=document.createElement("div"), b=document.createElement("button"); c.className="card"; c.id="practiceBar"; c.style.cssText="background:#7a1f1f;color:#fff;font-weight:700;font-size:18px"; c.textContent="PRACTICE. This is a copy: nothing here is real, and nothing is sent. Do not serve customers in this window. "; b.textContent="Stop practising"; b.onclick=()=>this.stop(); c.appendChild(b); app.appendChild(c); },
+  /* @storage @backup @startup — another version than the last one is opening this shop's orders: they are kept as they are now, before anything is written */
+  keep(){ if(this.on || WHOSE) return; try{ const text=localStorage.getItem(dkey()), d=JSON.parse(text||"null"); if(!d || +d.v>DATA_NO || !Array.isArray(d.records) || !(d.records.length+(d.customers||[]).length) || d.by===CUSTOMPOS_VERSION) return; this.was={ from:d.by||"", copy:false };
+      const k="custompos_before:"+this.of(), x=localStorage.getItem(k), room=SPACE.full*0.8-spaceUsed(true)*SPACE.full+(x?x.length:0); if(text.length*1.2<room){ localStorage.setItem(k, JSON.stringify({ from:d.by||"", to:CUSTOMPOS_VERSION, at:Date.now(), text })); this.was.copy=true; } else if(x) localStorage.removeItem(k); d.by=CUSTOMPOS_VERSION; localStorage.setItem(dkey(), JSON.stringify(d)); }catch(e){} },
+  /* @backup @storage — the orders as they were before the last change of version: { from, to, at, text }, or null */
+  before(){ try{ return this.on?null:JSON.parse(localStorage.getItem("custompos_before:"+this.of())||"null"); }catch(e){ return null; } },
+  /* @backup — that copy as a file the Office can put back */
+  saveBefore(){ const x=this.before(); if(x) downloadFile(slug()+"-before-version-"+x.to+"-"+dayOf(x.at)+".json", JSON.stringify({ app:"customPOS", v:DATA_NO, version:x.from, flowId:flowId(), shopId:FLOW.shopId||undefined, shop:FLOW.branding.name||"", exportedAt:new Date(x.at).toISOString(), data:JSON.parse(x.text) }), "application/json"); },
+  /* @screen @startup @build — says once that this is another version than the last one here, and offers to try it on a copy */
+  notice(app){ const w=this.was; if(!w || FACTS.on || window.CUSTOMPOS_SERVED) return; const c=document.createElement("div"); c.className="card noprint"; c.id="newVersion"; const say=document.createElement("div"); say.style.marginBottom="8px"; say.textContent="This is version "+CUSTOMPOS_VERSION+" of the register. This shop was last used with "+(w.from?"version "+w.from:"an earlier version")+". "+(w.copy?"A copy of everything as it was is kept on this computer.":"There was no room to keep a copy of everything as it was, so save a backup from the Office.")+" You can try this version on a practice copy first: nothing you do there touches your orders."; c.appendChild(say);
+    const btn=(l, f)=>{ const b=document.createElement("button"); b.textContent=l; b.style.margin="0 8px 8px 0"; b.onclick=f; c.appendChild(b); }; btn("Try it on a practice copy", ()=>this.start()); if(w.copy) btn("Save the copy to a file", ()=>this.saveBefore()); btn("Carry on", ()=>{ this.was=null; render(); }); app.appendChild(c); } };
+PRACTICE.begin();
 /* @storage — the browser storage key for this business's whole database, one per shop so demos and shops never mix */
 function dkey(){ return "custompos_demo_"+dataId(); }
 /* @storage @identity @startup — other shops' orders on this computer that this file has not been told about: { id, name, orders, customers, last }, or null when there is nothing to ask */
@@ -468,10 +500,10 @@ function loadDB(){
 const SPACE={ held:null, since:0, refused:false, used:0, at:0, full:typeof navigator!=="undefined" && /^((?!chrome|chromium|android|crios|fxios|firefox|edg).)*safari/i.test(navigator.userAgent||"") ? 2.6e6 : 5.2e6 };   // characters; Safari gives half
 /* @storage — the shop as last saved, or as held in this page when there was no room to save it */
 function savedText(){ return SPACE.held && SPACE.held.key===dkey() ? SPACE.held.text : localStorage.getItem(dkey()); }
-/* @storage @mirror — removes the spare copy of each collection: it gives way before an order does, and an out-of-date one must never be healed from */
-function dropMirror(){ const pfx=mirrorPrefix(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0) localStorage.removeItem(k); }); }
+/* @storage @mirror — removes the spare copy of each collection, and the one from before the last version: it gives way before an order does, and an out-of-date one must never be healed from */
+function dropMirror(){ const pfx=mirrorPrefix(), old="custompos_before:"+dataId(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0 || k===old) localStorage.removeItem(k); }); }
 /* @storage @mirror @error — writes the whole shop plus a spare copy of each changed collection, with no time stamping and no hub push. False when there was no room: it is then held in the page, and said */
-function persistDB(db){ if(NEWER || WHOSE) return false; let there=null; try{ there=JSON.parse((/^\{"v":(\d+)/.exec(localStorage.getItem(dkey())||"")||[])[1]||"0"); }catch(e){} if(there>DATA_NO){ NEWER=there; drawSoon(); return false; } db=Object.assign({ v:DATA_NO }, db, { v:DATA_NO, shop:{ id:FLOW.shopId||undefined, name:(FLOW.branding&&FLOW.branding.name)||"" } }); const held=SPACE.held; let disk=null; try{ disk=localStorage.getItem(dkey()); }catch(e){} if(held && held.key===dkey() && disk!==held.disk) joinTab(db, disk, held.disk);
+function persistDB(db){ if(NEWER || WHOSE) return false; let there=null; try{ there=JSON.parse((/^\{"v":(\d+)/.exec(localStorage.getItem(dkey())||"")||[])[1]||"0"); }catch(e){} if(there>DATA_NO){ NEWER=there; drawSoon(); return false; } db=Object.assign({ v:DATA_NO }, db, { v:DATA_NO, by:CUSTOMPOS_VERSION, shop:{ id:FLOW.shopId||undefined, name:(FLOW.branding&&FLOW.branding.name)||"" } }); const held=SPACE.held; let disk=null; try{ disk=localStorage.getItem(dkey()); }catch(e){} if(held && held.key===dkey() && disk!==held.disk) joinTab(db, disk, held.disk);
   const text=JSON.stringify(db), put=()=>{ try{ localStorage.setItem(dkey(), text); return true; }catch(e){ return false; } }, twice=text.length*2.1<SPACE.full;
   if(!twice) try{ dropMirror(); }catch(e){}
   let ok=put(); if(!ok){ try{ dropMirror(); }catch(e){} ok=put(); }
@@ -580,7 +612,7 @@ function hubCode(base, code){ const at=String(base||"").replace(/\/+$/,""), k="c
 /* @hub @permission @sync — headers for a call to a hub: this device's key goes along only to the very hub it was connected to, never to another address */
 function hubHeaders(base, reading){ const h=reading?{}:{"Content-Type":"application/json"}; if(FACTS.st && FACTS.st.accessToken && FACTS.hub && String(base||"").replace(/\/+$/,"")===FACTS.hub) h["x-custompos-token"]=FACTS.st.accessToken; else { const c=hubCode(base); if(c) h["x-custompos-code"]=c; } return h; }
 const SYNC = {
-  url(){ try{ const q=new URL(location.href).searchParams.get("hub"); return q || (factsWanted() && (factsCfg()||{}).hub) || (typeof window!=="undefined"&&window.CUSTOMPOS_HUB) || localStorage.getItem("custompos_hub") || ""; }catch(e){ return ""; } },
+  url(){ if(PRACTICE.on) return ""; try{ const q=new URL(location.href).searchParams.get("hub"); return q || (factsWanted() && (factsCfg()||{}).hub) || (typeof window!=="undefined"&&window.CUSTOMPOS_HUB) || localStorage.getItem("custompos_hub") || ""; }catch(e){ return ""; } },
   get on(){ return !NEWER && !WHOSE && !!this.url(); }, applying:false, rev:0, refused:"", askCode:false, tried:0, down:0, boot:"", looked:0, owed:false,   // refused = why the hub will not share orders with this device; owed = a push that did not arrive
   /* @sync @error @hub — reads a hub answer: a refusal is remembered and shown (never taken for "nothing new"), and a push that failed is tried again after the next good pull */
   async answer(r, push){ const j=await r.json().catch(()=>null); if(r.status===401||r.status===403||(r.ok&&j&&j.db)) this.reached(); if(r.status===401||r.status===403){ const was=this.refused; this.refused=(j&&j.refused)||"the hub refused this device"; this.askCode=!!(j&&j.code); if(push) this.owed=true; if(was!==this.refused && !typingNow()) render(); return null; }
@@ -838,6 +870,7 @@ function seedFirstRun(){
     localStorage.setItem(flag,"1");
   }catch(e){}
 }
+PRACTICE.keep();
 seedFirstRun();
 
 /* ADMIN SETTINGS — a shop can change its own tax, tips, name and labor target from the Office without editing
@@ -851,8 +884,10 @@ function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(s.logo!==undefined) FLOW.branding.logo=s.logo||null;
     if(s.tax){ FLOW.endpoints.tax=Object.assign({}, FLOW.endpoints.tax||{}, s.tax); }
     if(Array.isArray(s.tipPresets) && FLOW.endpoints.payment){ FLOW.endpoints.payment.tip=Object.assign({}, FLOW.endpoints.payment.tip||{}, {presets:s.tipPresets}); }
+    if(s.openDays || s.closedDates) FLOW.hours=Object.assign({}, FLOW.hours||{}, s.openDays?{ openDays:s.openDays }:{}, s.closedDates?{ closedDates:s.closedDates }:{});
+    if(s.askCustomer!=null) FLOW.endpoints.customer=Object.assign({}, FLOW.endpoints.customer||{}, { ask:!!s.askCustomer });
     if(s.targetLaborPct!=null){ FLOW.labor=Object.assign({}, FLOW.labor||{}, {targetLaborPct:+s.targetLaborPct}); }
-  }catch(e){} }
+  }catch(e){} PRACTICE.name(); }
 /* @settings @admin @log — saves an owner's settings change, applies it at once and logs which settings were touched */
 function saveSettings(patch){ freshDB(); keepRates();
   if(!patch.saleRules) delete patch.saleRules; DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
@@ -864,7 +899,7 @@ function keepRates(){ (DB.records||[]).forEach(r=>{ keepSale(r); stampTax(r); })
    stays as it is on each computer. Changing one asks for a PIN the hub checks. With no hub, or an older one, a setting stays on this computer, and the screen says so. */
 /* @settings @sync — the shared settings laid over this computer's own; the earlier rules for when a sale counts that only this computer knows are kept in front */
 function sharedOver(own, view){ const s=view.set, o=Object.assign({}, own);
-  ["bizName","brandColor","logo","tipPresets","targetLaborPct"].forEach(k=>{ if(s[k]!==undefined) o[k]=s[k]; });
+  ["bizName","brandColor","logo","tipPresets","targetLaborPct","openDays","closedDates","askCustomer"].forEach(k=>{ if(s[k]!==undefined) o[k]=s[k]; });
   if(s.taxRate!==undefined || s.taxIncluded!==undefined){ o.tax=Object.assign({}, o.tax||{}); if(s.taxRate!==undefined) o.tax.rate=s.taxRate; if(s.taxIncluded!==undefined) o.tax.included=s.taxIncluded; }
   if(view.rules.length) o.saleRules=(o.saleRules||[]).filter(x=>x.from<view.rules[0].from).concat(view.rules); return o; }
 /* @settings @sync @audit — takes in what the hub says the settings are: saved, applied and logged here only when something is different; never redrawn while someone is typing */
@@ -885,7 +920,7 @@ async function shareSettings(set, empId, pin){
 /* @settings @sync — a settings change made here that the hub has not taken yet (the connection dropped, or the page was closed, before it went) */
 function settingsWaiting(){ return !!FACTS.st && FACTS.st.outbox().events.some(e=>e.type==="settings.set"); }
 /* @settings @sync — a form's settings by the names the shop shares them under, and only those that changed or that nobody has shared yet */
-function settingsToShare(form, before){ const v=FACTS.vw.logFold("settings").set, all={ bizName:form.bizName, brandColor:form.brandColor, logo:form.logo||null, taxRate:form.tax.rate, taxIncluded:form.tax.included, tipPresets:form.tipPresets, targetLaborPct:form.targetLaborPct }, out={};
+function settingsToShare(form, before){ const v=FACTS.vw.logFold("settings").set, all={ bizName:form.bizName, brandColor:form.brandColor, logo:form.logo||null, taxRate:form.tax.rate, taxIncluded:form.tax.included, tipPresets:form.tipPresets, targetLaborPct:form.targetLaborPct, openDays:form.openDays, closedDates:form.closedDates, askCustomer:form.askCustomer }, out={};
   Object.keys(all).forEach(k=>{ if(all[k]!==undefined && (v[k]===undefined || JSON.stringify(all[k])!==JSON.stringify(before[k]))) out[k]=all[k]; });
   if(form.saleRules) out.saleRule=form.saleRules[form.saleRules.length-1]; return out; }
 /* @settings — a picture small enough to send to every computer: one that is too big is drawn smaller, first as it is, then as a photo */
@@ -945,7 +980,7 @@ function recordDiscount(r){ return Math.min(r.discount||0, lineSubtotal(r)); }
 /* THE TAX RATE IS SAVED ON EACH ORDER when it is made. An order is always worked out with its own rate, never the shop's rate today: a rate that changes in July
    must not change what June's customers were charged, nor what June's report says. */
 /* @money @tax @order — writes today's rates on an order and on any line that has none yet; a rate already there stays. `again` is for an order whose tax area was changed */
-function stampTax(r, again){ if(again){ delete r.taxInc; delete r.taxRate; (r.lines||[]).forEach(l=>{ delete l.taxRate; }); }
+function stampTax(r, again){ if(!r.promised && !/^(PAID|CLOSED|REFUNDED)$/.test(r.status||"")){ const p=promiseFor(r.ts); if(p) r.promised=p; } if(again){ delete r.taxInc; delete r.taxRate; (r.lines||[]).forEach(l=>{ delete l.taxRate; }); }
   if(r.taxInc==null) r.taxInc=taxIncluded(); if(r.taxRate==null) r.taxRate=orderTaxRate(r); (r.lines||[]).forEach(l=>{ if(l.taxRate==null) l.taxRate=lineTaxRate(l,r); }); return r; }
 /* @money @tax — says whether prices already contain the tax, which flips how net and total are worked out: as the order was made, else as the shop is set now */
 function taxIncluded(r){ if(r && r.taxInc!=null) return r.taxInc; return !!(FLOW.endpoints.tax && FLOW.endpoints.tax.included); }
@@ -1420,11 +1455,19 @@ function afterChange(r){ if(r.status==="INPROGRESS" && allComplete(r)){ r.status
 /* --- TIMER / SLA service: one primitive, aging or back-scheduled-due, threshold colors --- */
 /* @render @clock — turns seconds into short h/m or m:ss text for timer badges, never negative */
 function fmtDur(s){ s=Math.max(0,Math.round(s)); if(s>=3600){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h+"h "+m+"m"; } const m=Math.floor(s/60); return m+":"+String(s%60).padStart(2,"0"); }
+/* A PROMISE LANDS ON A DAY THE SHOP IS OPEN — the owner says in the Office which days of the week it is open and which dates it is closed. A promise that would fall on another day moves to the next open one, at the
+   same hour, and is written on the order when it is made: a closed day added later does not change what a customer was already told. */
+/* @clock @settings — is the shop closed on the day of this moment */
+function closedOn(ms){ const h=FLOW.hours||{}, open=Array.isArray(h.openDays)?h.openDays:[]; return (open.length>0 && !open.includes(new Date(ms).getDay())) || (h.closedDates||[]).includes(dayOf(ms)); }
+/* @clock @order @settings — when an order made at this moment is promised for, or 0 in a shop that promises nothing */
+function promiseFor(ts){ const t=FLOW.timer; if(!t || t.mode!=="due" || !ts) return 0; const d=new Date(ts+t.promiseSec*1000); for(let i=0;i<370 && closedOn(d.getTime());i++) d.setDate(d.getDate()+1); return d.getTime(); }
+/* @clock @order — what this order's customer was told, or 0 */
+function dueOf(r){ const t=FLOW.timer; return t && t.mode==="due" ? (+r.promised || promiseFor(r.ts)) : 0; }
 /* @render @clock @order — draws an order's green, amber or red timer, counting up its age or down to the promised time as the flow says */
 function clockChip(r){
   const t=FLOW.timer; if(!t||!r.ts) return "";
   let cls, txt;
-  if(t.mode==="due"){ const rem=(r.ts + t.promiseSec*1000 - Date.now())/1000;
+  if(t.mode==="due"){ const rem=(dueOf(r) - Date.now())/1000;
     cls = rem<0 ? "bad" : rem<=t.warnSec ? "warn" : "good"; txt = rem<0 ? "OVERDUE" : "due "+fmtDur(rem); }
   else { const el=(Date.now()-r.ts)/1000; cls = el>=t.badSec ? "bad" : el>=t.warnSec ? "warn" : "good"; txt = fmtDur(el); }
   return " <span class='pill clock "+cls+"'>"+txt+"</span>";
@@ -1526,7 +1569,7 @@ function attentionList(s){ const out=[], add=(words, x)=>out.push(Object.assign(
   if(!SYNC.on && CRASH.distinct()) add("Something failed on this screen since it was opened: "+String((CRASH.queue()[0]||{}).message||"").slice(0,160)+". If it does not work as it should, close it and open it again.");
   return out; }
 /* @clock @order — true for an order still being worked on past the time the shop promised, or past the shop's red mark for how long one may take */
-function isLate(r){ const t=FLOW.timer; if(!t || !r.ts || r.deleted || waitingHere(r) || /^(PAID|CLOSED|REFUNDED|QUOTE|DRAFT)$/.test(r.status||"")) return false; const age=(Date.now()-r.ts)/1000; return t.mode==="due" ? age>t.promiseSec : t.badSec ? age>t.badSec : false; }
+function isLate(r){ const t=FLOW.timer; if(!t || !r.ts || r.deleted || waitingHere(r) || /^(PAID|CLOSED|REFUNDED|QUOTE|DRAFT)$/.test(r.status||"")) return false; const age=(Date.now()-r.ts)/1000; return t.mode==="due" ? Date.now()>dueOf(r) : t.badSec ? age>t.badSec : false; }
 /* @watchdog @screen @permission — the "Needs attention" card at the top of the Office; not there when there is nothing. An owner or manager takes a line off with their PIN */
 function attentionCard(app){ const list=attentionList(SYNC.on?(OFFICE.attention||{ list:[] }):null); if(!list.length) return; const c=document.createElement("div"); c.className="card noprint"; c.id="attention"; c.style.borderColor="var(--bad)"; const h=document.createElement("b"); h.textContent="Needs attention ("+list.length+")"; c.appendChild(h);
   list.slice(0,20).forEach(x=>{ const row=document.createElement("div"); row.className="line"; const t=document.createElement("span"); t.textContent=x.words; row.appendChild(t); if(x.done){ const g=document.createElement("span"); g.className="spacer"; const b=document.createElement("button"); b.textContent="Dealt with"; b.dataset.done=x.key; b.style.marginLeft="8px"; b.onclick=()=>attentionDone(x.key, x.words); row.append(g, b); } c.appendChild(row); });
@@ -1555,7 +1598,7 @@ function csvParse(text){ const rows=[]; let row=[], cell="", quoted=false; const
 function readAmount(v){ let s=String(v==null?"":v).trim(), minus=/^\(.*\)$/.test(s)||/^[^\d]*-/.test(s); s=s.replace(/[^\d.,]/g,""); if(!/\d/.test(s)) return null;
   s=/,\d{1,2}$/.test(s) ? s.replace(/\./g,"").replace(",",".") : s.replace(/,/g,""); const n=Number(s); return isFinite(n) ? (minus?-1:1)*Math.round(n*100)/100 : null; }
 /* @backup @archive — the whole shop's data as one readable file, wrapped with flow and date; restoreBackup reads it back */
-function backupJSON(){ return JSON.stringify({ app:"customPOS", v:NEWER||DATA_NO, version:CUSTOMPOS_VERSION, flowId:flowId(), shopId:FLOW.shopId||undefined, shop:(FLOW.branding&&FLOW.branding.name)||"", exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
+function backupJSON(){ return JSON.stringify({ app:"customPOS", practice:PRACTICE.on||undefined, v:NEWER||DATA_NO, version:CUSTOMPOS_VERSION, flowId:flowId(), shopId:FLOW.shopId||undefined, shop:(FLOW.branding&&FLOW.branding.name)||"", exportedAt:new Date().toISOString(), data:loadDB() }, null, 2); }
 /* @customer @archive — exports customers with points, gift and account balance in the column order importCustomersCSV expects */
 function customersCSV(){ const cs=(loadDB().customers||[]); return csvRows([["name","phone","points","gift","balance"], ...cs.map(c=>[c.name||"",c.phone||"",c.points||0,c.gift||0,c.balance||0])]); }
 /* @archive @money @report @tax — one day's sales for the bookkeeper, the same figures as the report: a row for each order that was sold or paid toward that day, with only what counted that day, and what was paid on it */
@@ -1581,7 +1624,7 @@ function slug(){ return (FLOW.branding.name||"custompos").toLowerCase().replace(
 /* @backup @validate @identity — whose backup a file is, how old, and how much is in it, beside what is here now */
 function backupSays(text){ let o=null; try{ o=JSON.parse(text); }catch(e){} const d=o&&o.data?o.data:o||{}, n=(l, w)=>{ const k=Array.isArray(l)?l.length:0; return k+" "+w+(k===1?"":"s"); }, name=(o&&o.shop)||(d.shop&&d.shop.name)||"a shop it does not name", at=o&&o.exportedAt?new Date(o.exportedAt):null, now=loadDB(); return "This is a backup of "+name+(at&&!isNaN(at)?" from "+dayOf(at.getTime())+" "+hmOf(at.getTime()):", and it does not say when it was made")+". It holds "+n(d.records, "order")+" and "+n(d.customers, "customer")+"; "+now.records.length+" are here now, with "+n(now.customers, "customer")+"."; }
 /* @backup @storage @validate — replaces all data on this device from a backup file, refusing a newer kind of data, another shop's, and anything without a records list; no edit stamps, no hub push */
-function restoreBackup(text, same){ const obj=JSON.parse(text); const db=obj&&obj.data?obj.data:obj; if(!db||!Array.isArray(db.records)) throw new Error("not a customPOS backup");
+function restoreBackup(text, same){ const obj=JSON.parse(text); const db=obj&&obj.data?obj.data:obj; if(!db||!Array.isArray(db.records)) throw new Error("not a customPOS backup"); if(obj.practice && !PRACTICE.on) throw Object.assign(new Error("This file is from practice, not from the real shop. Nothing was changed."), { say:true });
   if(Math.max(+obj.v||0, +db.v||0)>DATA_NO) throw Object.assign(new Error("This backup was made by a newer version of the register. Open the newer file first."), { say:true }); const whose=obj.shopId||(db.shop&&db.shop.id), name=obj.shop||(db.shop&&db.shop.name)||"another shop";
   const known=!whose || !FLOW.shopId || whose===FLOW.shopId || whose===dataId() || localStorage.getItem("custompos_shop_"+whose)===dataId();   // the file may have been made again: this shop's orders keep the name they had
   if(!same && (!known || (obj.flowId && obj.flowId!==flowId() && name!==FLOW.branding.name && !(whose && known)))) throw Object.assign(new Error("This is a backup of "+name+", not of "+(FLOW.branding.name||"this shop")+". Nothing was changed."), { say:true, other:name });
@@ -1629,16 +1672,16 @@ function connectNotice(app, station){
   app.appendChild(c); return false; }
 /* @render @station @nav — reloads the data and redraws the page for this device's station type, or the station picker if none; called after nearly every change */
 function render(){
-  DB = loadDB();
+  DB = loadDB(); if(draft) DRAFT.save();
   setupInstall();
   applyBranding();
   const station = boundStation();
   document.getElementById("stationLabel").textContent = station ? "· "+station.label : "";
   const chg = document.getElementById("changeStation"); chg.style.display = station ? "" : "none"; chg.onclick = unbind;
   const app = document.getElementById("app"); app.innerHTML = "";
-  if(WHOSE){ askWhose(app, WHOSE); return; } if(NEWER){ chg.style.display="none"; newerScreen(app); return; } if(flowNotice(app)) return;
+  if(WHOSE){ askWhose(app, WHOSE); return; } if(NEWER){ chg.style.display="none"; newerScreen(app); return; } PRACTICE.bar(app); if(!station || station.type==="report") PRACTICE.notice(app); if(flowNotice(app)) return;
   if(connectNotice(app, station)) return;
-  hubWaits(app); if(station && station.type!=="board" && station.type!=="tracker") sendBackCard(app); if(station && station.type==="report"){ attentionCard(app); nobodyAsks(app); } const notes=[...app.children];
+  hubWaits(app); helpNow(app, station); if(station && station.type!=="board" && station.type!=="tracker") sendBackCard(app); if(station && station.type==="report"){ attentionCard(app); nobodyAsks(app); } const notes=[...app.children];
   if(!station){ renderPicker(app); return; }
   if(station.type==="intake")           renderIntake(app, station);
   else if(station.type==="production" || station.type==="staging") renderPipeline(app, station);
@@ -1663,7 +1706,7 @@ function render(){
 /* @payroll @settings — tells whether this shop shares tips by hours worked; off unless the flow asks for it */
 function tipPoolOn(){ const pay=FLOW.endpoints&&FLOW.endpoints.payment; return !!(pay && (pay.tipPool || (pay.tip&&pay.tip.pool))); }
 /* @timeclock @payroll — paid time of one punch that fell on one local day, in ms: a shift past midnight is split, breaks come off the day they fell on, a missed clock-out counts nothing */
-function dayMs(p, day){ if(missedOut(p)) return 0;
+function dayMs(p, day){ if(missedOut(p) || toCheck(p)) return 0;
   const [y,m,d]=day.split("-").map(Number), from=new Date(y,m-1,d).getTime(), to=new Date(y,m-1,d+1).getTime(), now=Date.now();
   const span=(a,b)=>Math.max(0, Math.min(b,to)-Math.max(a,from));
   return Math.max(0, span(p.inTs, p.out?p.outTs:now) - (p.breaks||[]).reduce((s,b)=>s+span(b.startTs, b.end?b.endTs:now), 0)); }
@@ -1702,14 +1745,14 @@ function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000, visits=
    switch one off with FLOW.endpoints.approvals = { discount:false }, and let the counter give a little: { freePct:10 }.
    Every yes is kept in DB.approvals with who and why. */
 /* @permission @employee — the owners and managers who can say yes: those with a PIN, from the hub's staff when this device is on one */
-function approvers(){ return (FACTS.on && FACTS.ready ? factsStaff() : (FLOW.staff||[]).filter(s=>s.pin || FACTS.on)).filter(isBoss); }
+function approvers(){ return (FACTS.on && FACTS.ready ? factsStaff() : (FLOW.staff||[]).filter(s=>(s.pin || FACTS.on) && !isOff(s.id))).filter(isBoss); }
 /* @permission @employee — an owner or manager */
 function isBoss(s){ return s.role==="owner" || s.role==="manager"; }
 /* @permission — says whether an action needs a manager PIN: yes, unless the owner switched it off; false when no manager or owner exists, so a small shop is never locked out */
 function needsApproval(action){ const a=FLOW.endpoints.approvals; return a!==false && !(a && a[action]===false) && approvers().length>0; }
 /* who said yes to what is being done right now: the log and the money lines take the name from here */
 let YES=null;
-const YES_WHY={ refund:["Not happy with it","Rung wrong","Came back"], discount:["Regular customer","Make up for a mistake","Damaged"], price:["Damaged","Agreed with the customer","Rung wrong"], zero:["Done again for free","Gift","Rung wrong"], account:["Knows us","Business customer"] };
+const YES_WHY={ refund:["Not happy with it","Rung wrong","Came back"], discount:["Regular customer","Make up for a mistake","Damaged"], price:["Damaged","Agreed with the customer","Rung wrong"], zero:["Done again for free","Gift","Rung wrong"], account:["Knows us","Business customer"], hours:["Forgot to clock out","Forgot to clock in","Wrong time"], staff:["Left","New PIN needed","New job"] };
 /* @permission @identity @audit @screen — runs an action only after a manager or owner said yes when the shop asks for one, and keeps who and why. The box sits over the page, so a sync that redraws the screen cannot take it away. more: {extra(box) adds to the box, not: the person who may not say yes to this} */
 function withApproval(action, label, fn, more){ more=more||{};
   if(!needsApproval(action) && !more.keys){ fn(null); render(); return; }
@@ -1890,11 +1933,15 @@ function renderReport(app, station){
     const incl=document.createElement("input"); incl.type="checkbox"; incl.checked=!!t.included; field("Tax included in prices", incl);
     const tips=document.createElement("input"); tips.type="text"; tips.value=(tip.presets||[]).join(", "); tips.placeholder="15, 18, 20"; tips.style.width="120px"; field("Tip presets (%)", tips);
     const lab=document.createElement("input"); lab.type="number"; lab.value=(FLOW.labor&&FLOW.labor.targetLaborPct)||""; lab.placeholder="28"; lab.style.width="90px"; field("Target labor (% of sales)", lab);
+    const days=document.createElement("span"), hrs=FLOW.hours||{}; days.id="openDays"; ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].forEach((w,i)=>{ const l=document.createElement("label"), c=document.createElement("input"); c.type="checkbox"; c.value=i; c.checked=!(hrs.openDays||[]).length || hrs.openDays.includes(i); l.style.marginRight="8px"; l.append(c, " "+w); days.appendChild(l); }); field("Days you are open", days);
+    const shut=document.createElement("input"); shut.id="closedDates"; shut.type="text"; shut.value=(hrs.closedDates||[]).join(", "); shut.placeholder="2026-12-25, 2027-01-01"; shut.style.width="260px"; field("Closed on these dates", shut);
+    const whoAsk=document.createElement("input"); whoAsk.type="checkbox"; whoAsk.id="askCustomer"; whoAsk.checked=askWho(); field("Ask for a customer on every order", whoAsk);
+    const hours=()=>{ const o=[...days.querySelectorAll("input")].filter(c=>c.checked).map(c=>+c.value), d=[...new Set(shut.value.split(/[\s,;]+/).filter(Boolean))].sort(); return { openDays:o.length===7 && !(hrs.openDays||[]).length?undefined:o, closedDates:d.length || (hrs.closedDates||[]).length?d:undefined, askCustomer:whoAsk.checked || (FLOW.endpoints.customer||{}).ask!=null?whoAsk.checked:undefined }; }, hoursWere=hours();
     const say=(txt,id)=>{ const d=document.createElement("div"); d.className="muted"; if(id) d.id=id; d.style.cssText="font-size:13px;margin:0 0 8px"; d.textContent=txt; grid.appendChild(d); return d; };
     say("A new tax rate is for new orders. Orders already made keep the rate they were made with.");
     const when=document.createElement("select"); when.id="saleRule"; [["completed","when it is picked up or handed over"],["cash","when it is paid (cash basis)"]].forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; when.appendChild(o); }); when.value=saleRule(Date.now()); field("A sale and its tax count", when);
     const warn=say("", "saleRuleNote"), tell=()=>{ warn.textContent=(when.value==="cash" ? "Your state may require its permission before you file sales tax this way. Ask your accountant or the state first." : "Sales charged to a house account count when the order goes out, not when the account is paid.")+(when.value!==saleRule(Date.now())?" The change starts today. Days that are over stay as they are.":"")+(SYNC.on&&!FACTS.on?" Set this on every computer you read the report on.":""); }; when.onchange=tell; tell();
-    const before={ bizName:biz.value, brandColor:color.value, logo:logoData, taxRate:Math.max(0,(+rate.value||0)/100), taxIncluded:!!incl.checked, tipPresets:(tip.presets||[]).slice(), targetLaborPct:lab.value!==""?+lab.value:undefined };
+    const before={ bizName:biz.value, brandColor:color.value, logo:logoData, taxRate:Math.max(0,(+rate.value||0)/100), taxIncluded:!!incl.checked, tipPresets:(tip.presets||[]).slice(), targetLaborPct:lab.value!==""?+lab.value:undefined, ...hoursWere };
     const team=FACTS.on&&FACTS.ready&&FACTS.staff&&FACTS.staff.byId.size>0; let who=null, pin=null;
     if(team){ who=document.createElement("select"); who.id="setBy"; factsStaff().filter(s=>globalThis.CustomPOSFacts.staff.can(s, "settings", FACTS.staff)).forEach(s=>{ const o=document.createElement("option"); o.value=s.id; o.textContent=s.name; who.appendChild(o); }); field("Changed by", who);
       pin=document.createElement("input"); pin.id="setPin"; pin.type="password"; pin.inputMode="numeric"; pin.autocomplete="off"; pin.style.width="120px"; field("Their PIN", pin); say(settingsWaiting()?"A change made here has not reached your other computers yet. Type a PIN and save to send it.":"Settings go to every computer in the shop.", "setNote"); }
@@ -1902,12 +1949,13 @@ function renderReport(app, station){
     const save=document.createElement("button"); save.className="primary"; save.textContent="Save settings"; save.style.marginTop="8px";
     save.onclick=async()=>{ const presets=tips.value.split(",").map(x=>+x.trim()).filter(x=>x>0);
       if(+rate.value>25 && Math.abs(+rate.value/100-before.taxRate)>1e-6){ flash("A sales tax rate over 25 percent is not taken. For 8.25% type 8.25"); return; }
-      const form={ bizName:(biz.value||"").trim()||FLOW.branding.name,
+      const open=hours(); if(open.openDays && !open.openDays.length){ flash("Tick at least one day you are open"); return; } const odd=(open.closedDates||[]).find(d=>!/^\d{4}-\d\d-\d\d$/.test(d) || isNaN(Date.parse(d))); if(odd){ flash("Write a closed date like 2026-12-25, not "+odd); return; }
+      const form={ ...open, bizName:(biz.value||"").trim()||FLOW.branding.name,
                      brandColor:color.value, logo:logoData,
                      tax:{ rate:Math.max(0,(+rate.value||0)/100), included:!!incl.checked },
                      tipPresets:presets.length||before.tipPresets.length?presets:undefined,
                      targetLaborPct: lab.value!==""?+lab.value:undefined, saleRules: when.value!==saleRule(Date.now())?saleRulesWith(when.value):undefined };
-      if(!team){ const words={ bizName:"the name", brandColor:"the color", logo:"the picture", tipPresets:"the tips", targetLaborPct:"the labor goal", saleRules:"when a sale counts" }, diff=Object.keys(words).filter(k=>form[k]!==undefined && JSON.stringify(form[k]||null)!==JSON.stringify(before[k]||null)).map(k=>words[k]); if(Math.abs(form.tax.rate-(before.taxRate||0))>1e-6) diff.push("the sales tax to "+(+(form.tax.rate*100).toFixed(3))+"%"); if(form.tax.included!==!!before.taxIncluded) diff.push("whether prices include tax"); if(!diff.length && lab.value===""+(before.targetLaborPct==null?"":before.targetLaborPct)){ flash("Nothing was changed"); return; }
+      if(!team){ const words={ bizName:"the name", brandColor:"the color", logo:"the picture", tipPresets:"the tips", targetLaborPct:"the labor goal", saleRules:"when a sale counts", openDays:"the days you are open", closedDates:"the closed dates", askCustomer:"asking for a customer" }, diff=Object.keys(words).filter(k=>form[k]!==undefined && JSON.stringify(form[k]||null)!==JSON.stringify(before[k]||null)).map(k=>words[k]); if(Math.abs(form.tax.rate-(before.taxRate||0))>1e-6) diff.push("the sales tax to "+(+(form.tax.rate*100).toFixed(3))+"%"); if(form.tax.included!==!!before.taxIncluded) diff.push("whether prices include tax"); if(!diff.length && lab.value===""+(before.targetLaborPct==null?"":before.targetLaborPct)){ flash("Nothing was changed"); return; }
         withApproval("settings", "Change "+(diff.join(", ")||"the shop's settings"), ()=>{ saveSettings(form); flash(FACTS.on?"Saved on this computer only":"Settings saved"); }); return; }
       if(save.disabled) return; save.disabled=true; save.textContent="Saving…"; let why;
       try{ if(form.logo && form.logo!==before.logo){ form.logo=await smallLogo(form.logo); if(!form.logo){ why="That picture could not be made small enough. Try another one"; return; } }
@@ -1917,6 +1965,7 @@ function renderReport(app, station){
       finally{ pin.value=""; save.disabled=false; save.textContent="Save settings"; if(why) flash(why); else { flash("Settings saved for the whole shop"); render(); } } };
     grid.appendChild(save); det.appendChild(grid); app.appendChild(det);
   }
+  teamCard(app);
   // multi-store: scope the whole report to one store, with an all-stores roll-up when viewing "All"
   if(storesOn()){
     const chips=document.createElement("div"); chips.className="opts"; chips.style.margin="0 0 10px";
@@ -2001,7 +2050,7 @@ function renderReport(app, station){
       if(isToday){ const v=document.createElement("button"); v.textContent="void"; v.className="link"; v.style.marginLeft="8px"; v.onclick=()=>{ voidExpense(e.id); render(); }; row.appendChild(v); }
       det.appendChild(row); });
     ex.appendChild(det);
-  } else { const none=document.createElement("div"); none.className="muted"; none.textContent="No expenses recorded"+(isToday?" yet — add supplies, rent, utilities as you pay them.":" that day."); ex.appendChild(none); }
+  } else { const none=document.createElement("div"); none.className="muted"; none.textContent="No expenses recorded"+(isToday?" yet — add supplies, rent, utilities as you pay them.":" that day."); ex.appendChild(none); } onlyHere(ex);
   app.appendChild(ex);
   // ---- bottom line: the whole money story in one card — revenue all the way down to net profit (an estimate) ----
   if(net>0 || exTotal>0){
@@ -2066,20 +2115,22 @@ function renderReport(app, station){
   if(SYNC.on){ const m=document.createElement("div"); m.className="muted"; m.style.marginTop="4px"; m.textContent="Expected cash covers every register in the shop. Counts are kept on this computer."; dc.appendChild(m); }
   app.appendChild(dc);
   // ---- labor: hours off the time clock (closes the loop with the timeclock station) ----
-  const work=dayWork(day), missed=isToday?(DB.punches||[]).filter(missedOut):[];
+  hoursCard(app);
+  const work=dayWork(day), missed=isToday?(DB.punches||[]).filter(missedOut):[], shifts=(DB.punches||[]).filter(p=>p.out && dayOf(p.inTs)===day && !toCheck(p));
   if(work.length || missed.length){
     const laborCost=work.reduce((s,w)=>s+w.cost,0), on=isToday?(DB.punches||[]).filter(pn=>!pn.out&&!missedOut(pn)):[];   // paid time = clocked minus unpaid breaks
     const lc=document.createElement("div"); lc.className="card"; lc.innerHTML="<div class='row'><b>Labor — paid hours "+(isToday?"today":"that day")+"</b></div>";
     work.forEach(w=>{ lc.innerHTML+=L(factsEsc(w.name), w.hours.toFixed(2)+" h"); });   /* skeptic 11/1: a punch's name is the hub's on a hub — text, never HTML */
     lc.innerHTML+=L("Total hours", work.reduce((s,w)=>s+w.hours,0).toFixed(2)+" h", true) + (on.length?"<div class='muted' style='margin-top:4px'>Some staff are still on the clock"+(on.some(onBreak)?" (some on break)":"")+".</div>":"");
-    missed.forEach(m=>{ lc.innerHTML+="<div class='muted' style='margin-top:4px;color:var(--warn)'>"+factsEsc(m.name)+" never clocked out of the shift that began "+dayOf(m.inTs)+". It counts for no hours or tips until they do.</div>"; });
+    missed.forEach(m=>{ lc.innerHTML+="<div class='muted' style='margin-top:4px;color:var(--warn)'>"+factsEsc(m.name)+" never clocked out of the shift that began "+dayOf(m.inTs)+". It counts for no hours or tips until that is put right.</div>"; });
+    { const rows=document.createElement("div"); shifts.forEach(p=>{ const row=document.createElement("div"), b=document.createElement("button"); row.className="line"; const s=document.createElement("span"); s.className="muted"; s.textContent=p.name+" "+hmOf(p.inTs)+" to "+hmOf(p.outTs)+(p.fix?" (changed by "+(p.fix.by||"?")+(p.fix.ok?", signed":", not signed yet")+")":""); const sp=document.createElement("span"); sp.className="spacer"; b.className="link"; b.textContent="Put right"; b.onclick=()=>hoursBox(p); row.append(s, sp, b); rows.appendChild(row); }); lc.rows=rows; }
     // labor cost + labor as a share of sales — the number that tells an owner if payroll is sustainable
     if(laborCost>0){ lc.innerHTML+=L("Labor cost", money(laborCost), true);
       if(net>0){ const pct=laborCost/net*100; const target=(FLOW.labor&&FLOW.labor.targetLaborPct)||30; const hot=pct>target+10;
         lc.innerHTML+="<div class='line'><span>Labor as % of sales</span><span class='spacer'></span><span"+(hot?" style='color:var(--bad);font-weight:600'":"")+">"+pct.toFixed(0)+"%"+(hot?" ⚠ high":"")+"</span></div>";
         lc.innerHTML+="<div class='muted' style='margin-top:2px'>"+(hot?"Payroll is eating a big share of sales today — a slow day or heavy staffing.":"A common healthy target is around "+target+"%.")+"</div>"; }
     }
-    app.appendChild(lc);
+    if(lc.rows) lc.appendChild(lc.rows); app.appendChild(lc);
   }
   // ---- tip pool: share the day's tips across everyone who worked, by hours (fair + transparent) ----
   if(tipPoolOn() && tips>0){ const share=splitTips(work, tips);
@@ -2110,7 +2161,7 @@ function renderReport(app, station){
       const sel=document.createElement("select"); sel.className="rcvreason"; Object.keys(STOCK_REASONS).forEach(rz=>{ const o=document.createElement("option"); o.value=rz; o.textContent=rz; sel.appendChild(o); });
       const rb=document.createElement("button"); rb.textContent="Apply"; rb.style.padding="4px 10px"; rb.style.marginLeft="6px";
       rb.onclick=()=>adjustStock(item, qty.value, sel.value);
-      row.appendChild(qty); row.appendChild(sel); row.appendChild(rb); ic.appendChild(row); });
+      row.appendChild(qty); row.appendChild(sel); row.appendChild(rb); ic.appendChild(row); }); onlyHere(ic);
     // recent adjustments (audit trail for waste / transfers / recounts)
     const log=(DB.adjustLog||[]).filter(a=>a.day===day && a.reason!=="Receive");
     if(log.length){ const lg=document.createElement("div"); lg.className="muted"; lg.style.marginTop="8px"; lg.innerHTML="<b>Adjustments</b>";
@@ -2250,6 +2301,7 @@ function renderReport(app, station){
   const mkBtn=(label,fn,cls)=>{ const b=document.createElement("button"); if(cls) b.className=cls; b.textContent=label; b.style.margin="0 8px 8px 0"; b.onclick=fn; return b; };
   bk.appendChild(mkBtn("⬇ Backup (JSON)", ()=>{ downloadFile(slug()+"-backup-"+todayStr()+".json", backupJSON(), "application/json"); freshDB(); DB.lastBackup=Date.now(); saveDB(DB); render(); }, "primary"));
   const days=moveDays(); if(days && !MOVE.on) bk.appendChild(mkBtn("⬇ Move old orders to a file ("+oldOrders(days).length+")", ()=>{ downloadFile(slug()+"-backup-"+todayStr()+".json", backupJSON(), "application/json"); MOVE.on=true; render(); }));
+  if(!FACTS.on && !PRACTICE.on) bk.appendChild(mkBtn("Practise on a copy", ()=>PRACTICE.start())); { const old=PRACTICE.before(); if(old) bk.appendChild(mkBtn("⬇ As it was before version "+old.to+" ("+dayOf(old.at)+")", ()=>PRACTICE.saveBefore())); }
   bk.appendChild(mkBtn("⬇ Customers (CSV)", ()=>downloadFile(slug()+"-customers.csv", customersCSV(), "text/csv")));
   bk.appendChild(mkBtn("⬇ Catalog (CSV)", ()=>downloadFile(slug()+"-catalog.csv", catalogCSV(), "text/csv")));
   bk.appendChild(mkBtn("⬇ Sales "+day+" (CSV)", ()=>downloadFile(slug()+"-sales-"+day+".csv", salesCSV(day), "text/csv")));
@@ -2278,6 +2330,57 @@ function laborRules(){ return Object.assign({}, LABOR_DEFAULTS, (FLOW.labor)||{}
 function openPunch(staffId){ return (DB.punches||[]).find(p=>p.staffId===staffId && !p.out); }
 /* @timeclock @payroll — true for a punch still open after 16 hours: a missed clock-out, not a shift (the hub's time clock marks the same length) */
 function missedOut(p){ return !!p && !p.out && Date.now()-p.inTs > 16*3600000; }
+/* HOURS THAT NEED A LOOK — a shift of more than fourteen hours is nearly always a forgotten clock-out. The person is asked when they really left, but nobody writes their own pay: it counts for nothing until somebody
+   who does payroll has put the times right in the Office, with their PIN. The person then sees what was changed, and signs it or says it is wrong. */
+const LONG_SHIFT=14*36e5;
+/* @timeclock @payroll — true for a finished shift too long to be paid as it stands */
+function toCheck(p){ return !!p && !!p.out && !p.fix && p.outTs-p.inTs>LONG_SHIFT; }
+/* @timeclock @payroll — all that somebody has to look at: forgotten clock-outs, very long shifts, and changes the worker says are wrong */
+function hoursOpen(){ return (DB.punches||[]).filter(p=>missedOut(p) || toCheck(p) || (p.fix && p.fix.ok===false)); }
+/* @timeclock @clock — the first moment after the shift began at which the clock showed this time of day, or null when that is not in the past */
+function saidTime(p, words){ const m=/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i.exec(String(words||"")); if(!m) return null; let h=+m[1]; if(m[3]) h=h%12+(/pm/i.test(m[3])?12:0); if(h>23 || +m[2]>59) return null; const d=new Date(p.inTs); d.setHours(h, +m[2], 0, 0); if(d.getTime()<=p.inTs) d.setDate(d.getDate()+1); return d.getTime()<=Date.now()?d.getTime():null; }
+/* @timeclock @payroll — clocking out: after a very long shift it asks when they really left first */
+function leave(staff){ const p=openPunch(staff.id); if(!p) return; let said=null; if(Date.now()-p.inTs>LONG_SHIFT){ const w=prompt("You clocked in at "+hmOf(p.inTs)+" on "+dayOf(p.inTs)+". That is "+Math.round((Date.now()-p.inTs)/36e5)+" hours ago. When did you really leave? Write it like 17:30", ""); if(w==null) return; said=saidTime(p, w); if(!said){ flash("Write the time you left like 17:30"); return; } } clockNow().clockOut(staff, said); }
+/* @timeclock @hub — the shift a punch is on the hub, or null for one kept on this computer */
+function shiftIdOf(p){ if(!FACTS.on || !FACTS.ready || !FACTS.st) return null; const ids=new Map(); globalThis.CustomPOSFacts.clock.punches(FACTS.st.log.all(), FACTS.staff, ids); for(const [q, id] of ids) if(String(q.staffId)===String(p.staffId) && q.inTs===p.inTs) return id; return null; }
+/* @timeclock @clock — a moment as the browser's day-and-time box writes it */
+function dtLocal(ts){ return ts?dayOf(ts)+"T"+hmOf(ts):""; }
+/* @timeclock @clock — a shift's two ends in words */
+function spanSay(a, b){ return dayOf(a)+" "+hmOf(a)+" to "+(b?(dayOf(b)===dayOf(a)?"":dayOf(b)+" ")+hmOf(b):"never clocked out"); }
+/* @timeclock @payroll @storage — changes one shift kept on this computer, and keeps what it was before with who changed it and why */
+function putHours(db, list, p, a, b, who, why){ const q=(db[list]||[]).find(x=>String(x.staffId)===String(p.staffId) && x.inTs===p.inTs); if(!q) return false; const was=q.fix||{ in:q.inTs, out:q.outTs }; Object.assign(q, { inTs:a, in:hmOf(a), outTs:b, out:hmOf(b), fix:{ id:newLineId(), by:who?who.name:"", why:why||"", ts:Date.now(), in:was.in, out:was.out } });
+  (q.breaks||[]).forEach(x=>{ const s=Math.min(b, Math.max(a, x.startTs)), e=Math.min(b, Math.max(a, x.endTs==null?b:x.endTs)); Object.assign(x, { startTs:s, start:hmOf(s), endTs:e, end:hmOf(e) }); }); return true; }
+/* @timeclock @payroll @permission @screen — the box to put a shift right: two times, then the yes of somebody who does payroll, never the person themselves */
+function hoursBox(p){ fixClose(); const wrap=document.createElement("div"), c=document.createElement("div"); wrap.id="fixBox"; wrap.setAttribute("role","dialog"); wrap.setAttribute("aria-modal","true"); wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px"; c.className="card"; c.style.cssText="max-width:420px;width:100%;margin:0"; wrap.appendChild(c);
+  const add=(tag, text, style)=>{ const e=document.createElement(tag); if(text) e.textContent=text; if(style) e.style.cssText=style; c.appendChild(e); return e; }, box=(id, label, ts)=>{ add("label", label, "display:block;margin-top:8px").htmlFor=id; const i=add("input"); i.id=id; i.type="datetime-local"; i.value=dtLocal(ts); return i; };
+  add("b", "Hours of "+p.name, "font-size:18px;display:block"); add("div", "On the clock: "+spanSay(p.inTs, p.outTs)+(p.said?". They say they left at "+hmOf(p.said):"")+(p.fix && p.fix.note?". They say: "+p.fix.note:""), "margin:4px 0"); const a=box("fixIn", "Came", p.inTs), b=box("fixOut", "Left", p.said && !p.fix?p.said:p.outTs);
+  const go=add("button", "Save these hours", "margin-top:12px"), no=add("button", "Cancel", "margin:12px 0 0 8px"); go.id="hoursSave"; go.className="primary"; no.onclick=fixClose; go.onclick=()=>{ const x=new Date(a.value).getTime(), y=new Date(b.value).getTime(); if(!(x>0) || !(y>x) || y>Date.now()){ flash("The times must be in the past, and leaving comes after coming"); return; } if(y-x>16*36e5){ flash("That is more than 16 hours"); return; }
+    const label="Hours of "+p.name+": "+spanSay(x, y), id=shiftIdOf(p); fixClose(); if(!id){ withApproval("hours", label, (who, why)=>{ freshDB(); let ok=putHours(DB, "punches", p, x, y, who, why); if(FACTS.on) ok=putHours(DB, "punchesBeforeFacts", p, x, y, who, why) || ok; if(!ok){ flash("That shift is not here any more"); return false; } saveDB(DB); logActivity("clock", label+", was "+spanSay(p.inTs, p.outTs)+(why?": "+why:"")); }, { not:p.staffId }); return; }
+    let by=null, words=""; withApproval("hours", label, (who, why)=>{ by=who; words=why; }, { not:p.staffId, keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const e=await factsRecord("clock.edit", p.staffId, { empId:p.staffId, shiftId:id, in:x, out:y, why:words }, by.id); await factsSettle(); const now=(loadDB().punches||[]).find(q=>q.inTs===x && String(q.staffId)===String(p.staffId)); if(!e || !now || !now.fix || FACTS.st.refusedOwed) flash("The server did not take that change. It needs somebody with the payroll right"); }finally{ FACTS.passes={}; render(); } } }); };
+  document.body.appendChild(wrap); a.focus(); }
+/* @timeclock @payroll @employee @screen — to the worker: what was changed on their hours, by whom and why; they sign it or say it is wrong */
+function signCard(app, id){ (DB.punches||[]).filter(p=>String(p.staffId)===String(id) && p.fix && p.fix.ok==null).forEach(p=>{ const c=document.createElement("div"); c.className="card"; c.style.borderColor="var(--warn)"; const add=(tag, text)=>{ const e=document.createElement(tag); e.textContent=text; c.appendChild(e); return e; };
+    add("b", (p.fix.by||"Somebody")+" changed your hours"); add("div", "From "+spanSay(p.fix.in, p.fix.out)+" to "+spanSay(p.inTs, p.outTs)+(p.fix.why?". Why: "+p.fix.why:"")+"."); const yes=add("button", "That is right"), no=add("button", "That is not right"); yes.className="primary"; no.style.marginLeft="8px"; yes.onclick=()=>signHours(p, true); no.onclick=()=>{ const w=prompt("What is right? Your manager will read this.", ""); if(w!=null) signHours(p, false, w); }; app.appendChild(c); }); }
+/* @timeclock @payroll @employee @log — writes down the worker's answer, on the hub or on this computer */
+async function signHours(p, ok, note){ note=String(note||"").trim().slice(0,300); logActivity("clock", p.name+(ok?" signed the change of their hours":" says the change of their hours is wrong"+(note?": "+note:""))); if(shiftIdOf(p)){ await factsRecord("hours.signed", p.staffId, { empId:p.staffId, edit:p.fix.id, ok, ...(note?{ note }:{}) }, p.staffId); render(); return; }
+  freshDB(); ["punches","punchesBeforeFacts"].forEach(l=>(DB[l]||[]).forEach(q=>{ if(q.fix && q.fix.id===p.fix.id) Object.assign(q.fix, { ok, note, okTs:Date.now() }); })); saveDB(DB); render(); }
+/* @timeclock @payroll @report @screen — in the Office: shifts somebody has to look at, each with the button to put it right */
+function hoursCard(app){ const l=hoursOpen(); if(!l.length) return; const c=document.createElement("div"); c.className="card"; c.id="hoursCheck"; c.style.borderColor="var(--warn)"; const t=document.createElement("div"); t.innerHTML="<b>Hours to look at</b><div class='muted'>These count for no pay and no tips until somebody has put them right, except a change the worker says is wrong.</div>"; c.appendChild(t);
+  l.forEach(p=>{ const row=document.createElement("div"), s=document.createElement("span"), sp=document.createElement("span"), b=document.createElement("button"); row.className="line"; s.textContent=p.name+": "+spanSay(p.inTs, p.outTs)+(p.fix?". They say this is wrong"+(p.fix.note?": "+p.fix.note:""):p.said?". They say they left at "+hmOf(p.said):""); sp.className="spacer"; b.textContent="Put right"; b.onclick=()=>hoursBox(p); row.append(s, sp, b); c.appendChild(row); }); app.appendChild(c); }
+/* THE TEAM IN THE OFFICE — the day somebody leaves, one button closes every screen they had open and their PIN opens nothing. What they worked and did stays. On a hub it is a fact every computer reads
+   (employee.set), and a new PIN and another role are given here too; on one computer the names and PINs are in the shop's file, and this only says who is switched off. */
+/* @employee @settings — was this person switched off on this computer */
+function isOff(id){ return !!(((DB&&DB.settings)||{}).staffOff||[]).includes(String(id)); }
+/* @employee @permission @screen — the team with its buttons */
+function teamCard(app){ const hub=FACTS.on && FACTS.ready && FACTS.staff, all=hub?Array.from(FACTS.staff.byId.values()):FLOW.staff||[]; if(!all.length || (FACTS.on && !hub)) return; const det=document.createElement("details"); det.className="card"; det.id="team"; const h=document.createElement("summary"); h.innerHTML="<b>Team</b>"; det.appendChild(h); const off=s=>hub?s.active===false:isOff(s.id);
+  const set=(s, label, change, words)=>{ if(change.active===false && s.role==="owner" && all.filter(x=>x.role==="owner" && !off(x)).length<2){ flash("The shop must keep one owner. Make somebody else an owner first."); return; }
+    if(!hub){ withApproval("staff", label, ()=>{ freshDB(); const l=new Set(((DB.settings||{}).staffOff)||[]); if(change.active===false) l.add(String(s.id)); else l.delete(String(s.id)); DB.settings=Object.assign({}, DB.settings||{}, { staffOff:[...l] }); saveDB(DB); if(change.active===false && String(workerId)===String(s.id)) workerId=null; logActivity("admin", s.name+" "+words); }); return; }
+    let by=null; withApproval("staff", label, who=>{ by=who; }, { keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const n=FACTS.st.refusedOwed||0, ok=await factsRecord("employee.set", s.id, { empId:s.id, set:change }, by.id); await factsSettle(); if(!ok || (FACTS.st.refusedOwed||0)>n) flash("The server did not take that. It needs somebody with the right to change the team"); else logActivity("admin", s.name+" "+words); }finally{ FACTS.passes={}; render(); } } }); };
+  all.forEach(s=>{ const row=document.createElement("div"), n=document.createElement("span"), sp=document.createElement("span"); row.className="line"; n.textContent=s.name+" · "+(s.role||"staff")+(off(s)?" · switched off":""); sp.className="spacer"; row.append(n, sp); const btn=(t, f)=>{ const b=document.createElement("button"); b.textContent=t; b.style.cssText="padding:4px 10px;margin-left:6px"; b.onclick=f; row.appendChild(b); };
+    if(off(s)) btn("Let back in", ()=>set(s, "Let "+s.name+" back in", { active:true }, "was let back in")); else { if(hub){ btn("New PIN", async()=>{ const v=(prompt("A new PIN for "+s.name+", 4 to 8 digits", "")||"").trim(); if(!v) return; if(!/^\d{4,8}$/.test(v)){ flash("A PIN is 4 to 8 digits"); return; } const S=globalThis.CustomPOSFacts.staff; if(await S.empByPin(v, factsStaff().filter(x=>x.id!==s.id))){ flash("Somebody else has that PIN. Take another."); return; } set(s, "A new PIN for "+s.name, { pin:await S.pinRecord(v) }, "was given a new PIN"); });
+        if(s.role!=="owner") btn(s.role==="manager"?"Make staff":"Make manager", ()=>set(s, (s.role==="manager"?"Make "+s.name+" staff":"Make "+s.name+" a manager"), s.role==="manager"?{ role:"staff" }:{ role:"manager", perms:{ payroll:true, employees:true } }, "is now "+(s.role==="manager"?"staff":"a manager"))); }
+      btn("Switch off", ()=>set(s, "Switch off "+s.name, { active:false }, "was switched off")); } det.appendChild(row); });
+  const m=document.createElement("div"); m.className="muted"; m.style.marginTop="6px"; m.textContent=hub?"Somebody switched off is signed out everywhere, and their PIN opens nothing. If they used their own phone, take that phone off your server's list too.":"Somebody switched off cannot clock in, sign in or say yes. To take on somebody new or give a new PIN, change your shop's file in the builder."; det.appendChild(m); app.appendChild(det); }
 /* @timeclock — true while the punch has a break with no end; safe to call with no punch */
 function onBreak(p){ return !!(p && (p.breaks||[]).some(b=>!b.end)); }
 /* @timeclock — the punch's unfinished break record, used to show when it began */
@@ -2285,7 +2388,7 @@ function curBreak(p){ return p && (p.breaks||[]).find(b=>!b.end); }
 /* @timeclock @payroll — total unpaid break time on a punch in ms, a break still running counted up to now */
 function breakMs(p){ const now=Date.now(); return (p.breaks||[]).reduce((s,b)=> s + ((b.end?b.endTs:now)-b.startTs), 0); }
 /* @timeclock @payroll — paid time in ms: clocked span minus breaks, an open punch counted to now, never negative; labor cost, tips and pay all rest on it */
-function workedMs(p){ const now=Date.now(); return Math.max(0, ((p.out?p.outTs:now)-p.inTs) - breakMs(p)); }  // paid time = clocked minus unpaid breaks
+function workedMs(p){ if(toCheck(p)) return 0; const now=Date.now(); return Math.max(0, ((p.out?p.outTs:now)-p.inTs) - breakMs(p)); }  // paid time = clocked minus unpaid breaks
 /* @timeclock @payroll — a person's paid hours summed over every punch held; despite the name there is no day filter */
 function hoursToday(staffId){ return (DB.punches||[]).filter(p=>p.staffId===staffId).reduce((s,p)=> s + workedMs(p), 0)/3600000; }
 /* @payroll @employee — hourly wage from the setup's staff list, 0 when unset; a zero hides every earnings figure */
@@ -2311,11 +2414,35 @@ function incidentTypes(){ return (FLOW.safety && FLOW.safety.types) || INCIDENT_
 /* @employee @report — safety incidents nobody has acknowledged; nothing calls it, the office screen filters its own list */
 function openIncidents(){ return (DB.incidents||[]).filter(i=>!i.ack); }
 /* @employee @report — the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept */
-function ackIncident(id){ freshDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i) i.ack=true; saveDB(DB); render(); }
+function ackIncident(id){ freshDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i){ i.ack=true; i.owe="seen"; } saveDB(DB); render(); BOARD.send(); }
+/* @employee @screen — on the Office and the counter: somebody asked for help and nobody has said yet that they saw it */
+function helpNow(app, station){ if(!station || !/^(report|central|intake)$/.test(station.type)) return; const l=(DB.incidents||[]).filter(i=>i.urgent && !i.ack && Date.now()-(i.ts||0)<12*36e5); if(!l.length) return; const c=document.createElement("div"); c.className="card noprint"; c.id="helpNow"; c.style.borderColor="var(--bad)";
+  l.forEach(i=>{ const row=document.createElement("div"), b=document.createElement("button"), s=document.createElement("span"); row.className="line"; s.textContent="🆘 "+i.name+" asked for help at "+hmOf(i.ts)+(station.type==="report" && i.note?": "+i.note:"")+". Go and see."; const sp=document.createElement("span"); sp.className="spacer"; b.textContent="I have seen it"; b.onclick=()=>ackIncident(i.id); row.append(s, sp, b); c.appendChild(row); }); app.appendChild(c); }
+/* WHAT THE WHOLE SHOP MUST SEE — safety reports and appointments are facts on a hub (facts/modules/board.js): what is made at one computer is on the others. Each is saved here first and marked with what the hub is
+   still owed (`owe`), so nothing is lost when the hub is away, or older and without this. */
+const BOARD={ busy:false, mods:null, asked:0,
+  /* @hub @sync — does this shop's hub keep them; asked once, and again every minute while it does not */
+  async ok(){ if(!FACTS.on || !FACTS.ready || !FACTS.st) return false; if((!this.mods || !this.mods.includes("board")) && Date.now()-this.asked>60000){ this.asked=Date.now(); try{ this.mods=(await fetch(FACTS.hub+"/v2/health").then(x=>x.json())).modules||[]; }catch(e){ this.asked=0; } } return !!this.mods && this.mods.includes("board"); },
+  /* @hub @sync — is this computer sharing them, as far as it knows */
+  get shared(){ return !!(FACTS.on && this.mods && this.mods.includes("board")); },
+  /* @hub @sync @booking @employee — writes down as facts what the hub is owed; the mark goes only when the fact is in this device's own log */
+  async send(){ if(this.busy) return; const due=()=>(DB.incidents||[]).some(i=>!i.on || i.owe) || (DB.bookings||[]).some(b=>!b.on || b.owe); if(!FACTS.on || !due()) return; this.busy=true; try{ if(!(await this.ok())) return; freshDB();
+      const put=(type, id, p)=>factsRecordNow(type, id, p), mark=(l, id, f)=>{ freshDB(); const x=(DB[l]||[]).find(y=>y.id===id); if(x){ f(x); saveDB(DB); } };
+      for(const i of (DB.incidents||[]).slice()){ if(!i.on && put("safety.report", i.id, { id:i.id, kind:String(i.type||"Other").slice(0,80), name:String(i.name||"(unknown)").slice(0,120), note:String(i.note||"").slice(0,2000), urgent:!!i.urgent, ts:i.ts||Date.now(), ...(i.staffId!=null?{ staffId:String(i.staffId) }:{}) })) mark("incidents", i.id, x=>{ x.on=1; if(x.ack) x.owe="seen"; }); }
+      for(const i of (DB.incidents||[]).slice()){ if(i.on && i.owe && put("safety.seen", i.id, { id:i.id })) mark("incidents", i.id, x=>{ delete x.owe; }); }
+      for(const b of (DB.bookings||[]).slice()){ if(b.on && !b.owe) continue; const all={}; ["name","service","date","time","staff","phone","status","orderNo"].forEach(k=>{ if(b[k]!=null && b[k]!=="" ) all[k]=b[k]; }); const set=b.on?b.owe:all; if(put("booking.set", b.id, { id:b.id, set })) mark("bookings", b.id, x=>{ x.on=1; if(JSON.stringify(x.owe)===JSON.stringify(b.owe)) delete x.owe; }); }
+      await factsAfter(); }catch(e){ console.error("not shared yet", e); }finally{ this.busy=false; } },
+  /* @hub @sync @booking @employee — what the other computers wrote, laid over this one's own; a change made here and not sent yet stays */
+  take(){ const v=FACTS.vw.logFold("board"), db=loadDB(), was=JSON.stringify([db.incidents, db.bookings]), inc=db.incidents=db.incidents||[], bks=db.bookings=db.bookings||[];
+    v.reports.forEach(r=>{ let i=inc.find(x=>x.id===r.id); if(!i) inc.push(i={ id:r.id, staffId:r.staffId||null, name:r.name, type:r.kind, note:r.note||"", urgent:r.urgent, ts:r.ts, at:hmOf(r.ts), day:dayOf(r.ts), ack:false, on:1, from:r.station }); if(r.ack) i.ack=true; });
+    v.bookings.forEach(n=>{ let x=bks.find(y=>y.id===n.id); if(!x) bks.push(x={ on:1 }); Object.assign(x, n, x.owe||{}); });
+    if(JSON.stringify([inc, bks])!==was){ persistDB(db); if(DB && DB!==db){ DB.incidents=inc; DB.bookings=bks; } drawSoon(); } setTimeout(()=>this.send(), 0); } };
+/* @hub @screen — on a list that does not travel: says so, in a shop with several computers */
+function onlyHere(el){ if(!SYNC.on && !FACTS.on) return; const m=document.createElement("div"); m.className="muted"; m.style.marginTop="4px"; m.textContent="Kept only on this computer. Use one computer for it."; el.appendChild(m); }
 /* @employee @sms @report — saves a safety report or panic alert, then texts the configured manager phone if a sender is connected; the screen is told whether it really went, and a failed text never blocks the record */
 function fileIncident(staff, type, note, urgent){ freshDB(); DB.incidents=DB.incidents||[];
-  const rec={ id:"I"+Date.now(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
-  DB.incidents.push(rec);
+  const rec={ id:"I"+newLineId(), staffId:staff?staff.id:null, name:staff?staff.name:"(unknown)", type, note:note||"", urgent:!!urgent, ts:Date.now(), at:nowHM(), day:todayStr(), ack:false };
+  DB.incidents.push(rec); setTimeout(()=>BOARD.send(), 0);
   const phone=FLOW.safety && FLOW.safety.alertPhone;   // alert a manager if configured — never blocks the record
   let sent=false; const words=(urgent?"🆘 HELP NOW — ":"⚠️ Incident — ")+rec.name+": "+type+(note?" — "+note:"")+" @ "+rec.at;
   if(phone && hubTexts()){ incidentSent=urgent?"sending":"filed"; saveDB(DB); render();
@@ -2341,7 +2468,7 @@ function fileIncident(staff, type, note, urgent){ freshDB(); DB.incidents=DB.inc
    punches were not on the Activity log. */
 const FACTS = { on:false, ready:false, need:null, error:null, st:null, remote:null, hub:"", passes:{}, staff:null, timer:null, busy:false, last:"", vw:null };
 /* @fact @startup — true only when the flow asks for facts storage AND the engine bundle is on the page; decides if this device uses a hub time clock */
-function factsWanted(){ return !!(FLOW && FLOW.storage==="facts" && typeof globalThis.CustomPOSFacts==="object" && globalThis.CustomPOSFacts); }
+function factsWanted(){ return !!(!PRACTICE.on && FLOW && FLOW.storage==="facts" && typeof globalThis.CustomPOSFacts==="object" && globalThis.CustomPOSFacts); }
 /* @fact @storage — the per-flow localStorage key that holds this device's hub address and station name, never its token */
 function factsKey(){ return "custompos_facts_"+dataId(); }
 /* @fact @storage — this device's saved hub address and station name, or null when never connected or unreadable */
@@ -2398,7 +2525,7 @@ function factsDisconnect(){
 /* @facts @fold @render — the folds a screen reads, as the origin shop keeps them (station/views.js): each followed one fact at a time and
    reused until a fact arrives; localStorage custompos-freeze-views = 1 turns on the shop's screen check */
 function factsViews(F){
-  return F.views.make({ V2: { staff: { fold: F.staff.fold, AGG: "staff" }, settings: { fold: F.settings.fold, AGG: "settings" }, incfold: F.incfold, registry: F.registry }, log: function(){ return FACTS.st ? FACTS.st.log : null; },
+  return F.views.make({ V2: { staff: { fold: F.staff.fold, AGG: "staff" }, settings: { fold: F.settings.fold, AGG: "settings" }, board: { fold: F.board.fold, AGG: "board" }, incfold: F.incfold, registry: F.registry }, log: function(){ return FACTS.st ? FACTS.st.log : null; },
     follow: { lazy: true, keep: 2 }, checkOn: function(){ try{ return localStorage.getItem("custompos-freeze-views")==="1"; }catch(e){ return false; } },
     /* @fact @error — sends a warning from the fold screen check to the console and never throws */
     say: function(w){ try{ console.error(w); }catch(e){} }, setTimeout: setTimeout, clearTimeout: clearTimeout });
@@ -2420,7 +2547,7 @@ function factsRefresh(force){
   if(!FACTS.ready) return;
   const F = globalThis.CustomPOSFacts, all = FACTS.st.log.all();
   FACTS.staff = FACTS.vw.logFold("staff");
-  sharedSettings();
+  sharedSettings(); BOARD.take();
   const db = loadDB();
   if(!db.factsSince){ db.punchesBeforeFacts = (db.punches||[]).slice(); db.factsSince = Date.now(); }
   const hubP = F.clock.punches(all, FACTS.staff), shut = factsCloseHistory(db, hubP);
@@ -2433,7 +2560,7 @@ function factsRefresh(force){
   if(DB && DB!==db){ DB.punches = next; DB.factsSince = db.factsSince; DB.punchesBeforeFacts = db.punchesBeforeFacts; }
   shut.forEach(function(h){ try{ logActivity("clock", (h.name||h.staffId)+"'s shift from before the hub was closed at "+h.out+", when their shift on the hub began"); }catch(e){} });
   const app = document.getElementById("app"), typing = typingNow();
-  const s = boundStation(); if(s && s.type==="timeclock" && !typing) render();
+  const s = boundStation(); if(s && ((/^(timeclock|report)$/.test(s.type) && !typing) || (s.type==="worker" && (!typing || (workerId!=null && !factsStaff().some(x=>String(x.id)===String(workerId))))))) render();
 }
 /* @facts @timeclock — a shift from before the hub, still open on this device, ends when that person's shift on the hub begins: the shop
    prefers its own open shift (station/app.js openShifts), and two open shifts would pay the overlap twice. Skeptic 11/1: with both open
@@ -2533,7 +2660,7 @@ function clockKitFor(){
         if(i >= w.breaks.length) facts.push({ type:"break.start", key:e, payload:{ empId:e, shiftId:sid, at:b.startTs } });
         if(b.endTs!=null && (i >= w.breaks.length || w.breaks[i]==null)) facts.push({ type:"break.end", key:e, payload:{ empId:e, shiftId:sid, at:b.endTs } });
       });
-      if(w.out==null && p.outTs!=null) facts.push({ type:"clock.out", key:e, payload:{ empId:e, at:p.outTs, shiftId:sid } });
+      if(w.out==null && p.outTs!=null) facts.push({ type:"clock.out", key:e, payload:{ empId:e, at:p.outTs, shiftId:sid, ...(p.said?{ said:p.said }:{}) } });
       if(facts.length > n0) who = e;
     });
     if(kept.length){ const d = loadDB(); kept.forEach(p=>{ d.punchesBeforeFacts[at.get(p)] = p; }); persistDB(d); if(DB && DB!==d) DB.punchesBeforeFacts = d.punchesBeforeFacts; }
@@ -2589,7 +2716,7 @@ function stationGate(app, station, staff){
 }
 /* @timeclock @employee — who works here, for the clock and every PIN: the hub's staff (with their PIN hashes) when this device is on a
    hub, else the setup's */
-function clockStaff(){ return FACTS.on ? factsStaff() : (FLOW.staff||[]); }
+function clockStaff(){ return FACTS.on ? factsStaff() : (FLOW.staff||[]).filter(s=>!isOff(s.id)); }
 /* @timeclock @permission — whose PIN this is, among clockStaff() narrowed by ok(): a plain compare of the setup's PINs on one computer;
    on a hub, the hub's PIN hashes by the origin shop's empByPin (core/staff.js: what was typed is trimmed, each record at its own cost, the
    first match in list order) — slow() is told first, since that takes a moment */
@@ -2655,7 +2782,7 @@ function clockKit(env){
   const brk = function(p){ return p && (p.breaks||[]).find(b=>!b.end); };
   return {
     clockIn: function(staff){ db.punches = db.punches||[]; db.punches.push({ staffId:staff.id, name:staff.name, in:nowHM(), inTs:Date.now(), out:null, outTs:null, breaks:[], wage:+staff.wage||0 }); if(!save()) return refused(); clockWelcome={ name:staff.name, inbound:true, staffId:staff.id }; clockAction=null; pinBuf=""; logActivity("clock", staff.name+" clocked in"); render(); },
-    clockOut: function(staff){ const p=open(staff.id); if(!p) return; const b=brk(p); if(b){ b.end=nowHM(); b.endTs=Date.now(); } p.out=nowHM(); p.outTs=Date.now(); if(!save()) return refused(); clockWelcome={ name:staff.name, inbound:false, staffId:staff.id }; clockAction=null; pinBuf=""; logActivity("clock", staff.name+" clocked out"); render(); },
+    clockOut: function(staff, said){ const p=open(staff.id); if(!p) return; if(said) p.said=said; const b=brk(p); if(b){ b.end=nowHM(); b.endTs=Date.now(); } p.out=nowHM(); p.outTs=Date.now(); if(!save()) return refused(); clockWelcome={ name:staff.name, inbound:false, staffId:staff.id }; clockAction=null; pinBuf=""; logActivity("clock", staff.name+" clocked out"); render(); },
     startBreak: function(staff){ const p=open(staff.id); if(!p||brk(p)) return; p.breaks = p.breaks||[]; p.breaks.push({ start:nowHM(), startTs:Date.now(), end:null, endTs:null }); if(!save()) return refused(); render(); },
     endBreak: function(staff){ const b=brk(open(staff.id)); if(!b) return; b.end=nowHM(); b.endTs=Date.now(); if(!save()) return refused(); render(); }
   };
@@ -2688,11 +2815,11 @@ function renderTimeclock(app, station){
       if((wc.specials||[]).length){ const s=document.createElement("div"); s.style.marginTop="8px"; s.innerHTML="<b>Today's specials</b>"; (wc.specials||[]).forEach(sp=>{ const d=document.createElement("div"); d.className="muted"; d.textContent="• "+sp; s.appendChild(d); }); wel.appendChild(s); }
       const kus=w.staffId?kudosFor(w.staffId):[]; if(kus.length){ const k=kus[0]; const kd=document.createElement("div"); kd.style.cssText="margin-top:10px;background:#123a1e;color:#b6f0c6;border-radius:8px;padding:8px 10px"; kd.innerHTML="⭐ <b>"+factsEsc(k.from)+"</b> says: "+factsEsc(k.note); wel.appendChild(kd); }
     } else {
-      const wg=staffWage(w.staffId); const paid = wg? " · earned $"+earnedToday(w.staffId).toFixed(2):"";
-      wel.innerHTML="<h2 style='margin:6px 0'>✅ Thanks, "+factsEsc(w.name)+"!</h2><div class='muted' style='margin-bottom:10px'>Clocked out · "+hoursToday(w.staffId).toFixed(2)+" h today"+paid+". See you next time.</div>";
+      const wg=staffWage(w.staffId), last=(DB.punches||[]).filter(p=>String(p.staffId)===String(w.staffId)).pop(); const paid = wg && !toCheck(last)? " · earned $"+earnedToday(w.staffId).toFixed(2):"";
+      wel.innerHTML="<h2 style='margin:6px 0'>✅ Thanks, "+factsEsc(w.name)+"!</h2><div class='muted' style='margin-bottom:10px'>Clocked out · "+hoursToday(w.staffId).toFixed(2)+" h today"+paid+". See you next time.</div>"+(toCheck(last)?"<div>That was a very long shift, so your manager will look at the hours first. You will see what they change.</div>":"");
     }
     const ok=document.createElement("button"); ok.className="primary"; ok.textContent=w.inbound?"Start shift":"Done"; ok.onclick=()=>{ clockWelcome=null; render(); }; wel.appendChild(ok);
-    app.appendChild(wel); return;
+    app.appendChild(wel); signCard(app, w.staffId); return;
   }
   // on-shift action screen — break / clock out / live earnings (shown after a clocked-in worker enters their PIN)
   if(clockAction){
@@ -2705,7 +2832,7 @@ function renderTimeclock(app, station){
     const btns=document.createElement("div"); btns.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
     if(onBreak(p)){ const b=curBreak(p); const eb=document.createElement("button"); eb.className="primary"; eb.textContent="End break (since "+b.start+")"; eb.onclick=()=>endBreak(s); btns.appendChild(eb); }
     else { const sb=document.createElement("button"); sb.textContent="Start break"; sb.onclick=()=>startBreak(s); btns.appendChild(sb); }
-    const co=document.createElement("button"); co.textContent="Clock out"; co.style.background="var(--bad)"; co.style.color="#fff"; co.onclick=()=>clockOut(s); btns.appendChild(co);
+    const co=document.createElement("button"); co.textContent="Clock out"; co.style.background="var(--bad)"; co.style.color="#fff"; co.onclick=()=>leave(s); btns.appendChild(co);
     const back=document.createElement("button"); back.textContent="Back"; back.onclick=()=>{ clockAction=null; render(); }; btns.appendChild(back);
     card.appendChild(btns);
     // worker safety — file an incident, or a panic "get help now" alert (identified worker)
@@ -2726,7 +2853,7 @@ function renderTimeclock(app, station){
       const panic=document.createElement("button"); panic.textContent=canAlert()?"🆘 Get help now":"🆘 Log an emergency"; panic.style.cssText="background:var(--bad);color:#fff;margin-left:8px"; panic.onclick=()=>fileIncident(s, "Help — urgent", note.value, true); safe.appendChild(panic);
       if(!canAlert()){ const w=document.createElement("div"); w.className="muted"; w.style.marginTop="6px"; w.textContent="These buttons keep a record. They do not call or text anyone. In danger, call 911 or your local emergency number."; safe.appendChild(w); }
     }
-    card.appendChild(safe); app.appendChild(card); return;
+    card.appendChild(safe); app.appendChild(card); signCard(app, s.id); return;
   }
   app.innerHTML="<h2>"+factsEsc(station.label)+"</h2><p class='muted'>Enter your PIN to clock in, take a break, or clock out.</p>";
   if(!staff.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No staff configured. Add staff (name + PIN) in the builder."; app.appendChild(e); return; }
@@ -2753,23 +2880,27 @@ function renderTimeclock(app, station){
 
 /* APPOINTMENTS — book a customer + service + time; check-in turns a booking into a real order in the pipeline.
    Bookings live in DB.bookings; services are the catalog items. Staff options come from FLOW.staff/performers. */
-let bookForm = { name:"", service:"", time:"", staff:"" };
+let bookForm = { name:"", service:"", date:"", time:"", staff:"" };
+/* @booking @hub — changes an appointment, or adds one, and notes what the hub is owed; the caller has just read the data */
+function saveBooking(id, set){ DB.bookings=DB.bookings||[]; let b=DB.bookings.find(x=>x.id===id); if(!b) DB.bookings.push(b={ id }); Object.assign(b, set); if(b.on) b.owe=Object.assign({}, b.owe, set); saveDB(DB); setTimeout(()=>BOARD.send(), 0); }
+/* @booking @clock — the other appointments that person has at that hour, or that hour for a shop with nobody to choose; one with "anyone" is not counted against anybody */
+function bookedToo(bk){ const mins=x=>{ const [h,m]=String(x.time||"").split(":").map(Number); return h*60+m; }, len=x=>Math.max(1, +(FLOW.catalog.find(i=>i.id===x.service)||{}).duration||0), a=mins(bk); if(!bk.date || !(a>=0) || (!bk.staff && providerNames().length)) return [];
+  return (DB.bookings||[]).filter(x=>x.id!==bk.id && x.status!=="REMOVED" && x.date===bk.date && (x.staff||"")===(bk.staff||"") && a<mins(x)+len(x) && mins(x)<a+len(bk)); }
 /* @booking @employee — who can be booked: the flow's performers, else every staff name */
 function providerNames(){ return (FLOW.performers) || (FLOW.staff||[]).map(s=>s.name); }
 /* @booking @order @intake — turns a booking into a one-line order at list price on its normal path and marks the booking with its order number */
 function checkInBooking(bk){
-  freshDB(); const number=nextNumber();
-  const item=FLOW.catalog.find(i=>i.id===bk.service);
+  freshDB(); { const now=(DB.bookings||[]).find(x=>x.id===bk.id); if(!now || now.status!=="BOOKED"){ flash("That appointment was already checked in or taken off"); render(); return; } } const number=nextNumber();
+  const item=FLOW.catalog.find(i=>i.id===bk.service); if(!item){ flash("What was booked is no longer on your list"); return; }
   const line={ id:"L"+number, catId:item.id, name:item.name, modLabel:"", flags:[], performer:bk.staff||null, price:item.price, qty:1, category:item.category, path:(item.path||[]).slice(), stage:0 };
   const rec={ id:orderId(number), number, lines:[line], tenders:[], createdAt:nowHM(), ts:Date.now(), fromBooking:bk.id };
   stampTax(rec); if(bk.name){ rec.customer={ name:bk.name, phone:bk.phone||"" }; }
   if(storesOn()) rec.storeId = homeStore() || defaultStoreId();
   rec.status = allComplete(rec) ? "READY" : "INPROGRESS";
   DB.records.push(rec);
-  const b=(DB.bookings||[]).find(x=>x.id===bk.id); if(b){ b.status="CHECKEDIN"; b.orderNo=rec.number; }
-  saveDB(DB); render();
+  saveBooking(bk.id, { status:"CHECKEDIN", orderNo:rec.number }); render();
 }
-/* @booking @screen — new appointment form and the whole booking list sorted by time; bookings hold a time but no date */
+/* @booking @screen — new appointment form, today's appointments and the days to come; asks before one person is booked twice at one hour */
 function renderBooking(app, station){
   app.innerHTML="<h2>"+factsEsc(station.label)+"</h2>";
   const services=FLOW.catalog;
@@ -2779,23 +2910,25 @@ function renderBooking(app, station){
   const name=document.createElement("input"); name.id="bkName"; name.placeholder="Customer"; name.value=bookForm.name; name.oninput=e=>bookForm.name=e.target.value;
   const svc=document.createElement("select"); svc.id="bkService"; svc.innerHTML="<option value=''>— service —</option>"+services.map(i=>"<option value='"+factsEsc(i.id)+"'"+(bookForm.service===i.id?" selected":"")+">"+factsEsc(i.name)+" ("+money(i.price)+")</option>").join(""); svc.onchange=e=>bookForm.service=e.target.value;
   const time=document.createElement("input"); time.id="bkTime"; time.type="time"; time.value=bookForm.time; time.oninput=e=>bookForm.time=e.target.value;
-  f.appendChild(mk("Customer", name)); f.appendChild(mk("Service", svc)); f.appendChild(mk("Time", time));
+  f.appendChild(mk("Customer", name)); f.appendChild(mk("Service", svc)); { const day=document.createElement("input"); day.id="bkDate"; day.type="date"; day.value=bookForm.date||todayStr(); day.oninput=e=>bookForm.date=e.target.value; f.appendChild(mk("Day", day)); } f.appendChild(mk("Time", time));
   const provs=providerNames();
   if(provs.length){ const st=document.createElement("select"); st.id="bkStaff"; st.innerHTML="<option value=''>— anyone —</option>"+provs.map(n=>"<option"+(bookForm.staff===n?" selected":"")+">"+factsEsc(n)+"</option>").join(""); st.onchange=e=>bookForm.staff=e.target.value; f.appendChild(mk("With", st)); }
   const add=document.createElement("button"); add.className="primary"; add.textContent="Book it"; add.style.marginTop="8px";
-  add.onclick=()=>{ if(!bookForm.service||!bookForm.time){ flash("Pick a service and a time"); return; } freshDB(); DB.bookings.push({ id:"B"+Date.now(), name:bookForm.name, service:bookForm.service, time:bookForm.time, staff:bookForm.staff, status:"BOOKED" }); bookForm={ name:"", service:"", time:"", staff:"" }; saveDB(DB); render(); };
+  add.onclick=()=>{ if(!bookForm.service||!bookForm.time){ flash("Pick a service and a time"); return; } freshDB(); const bk={ id:"B"+newLineId(), name:bookForm.name, service:bookForm.service, date:bookForm.date||todayStr(), time:bookForm.time, staff:bookForm.staff, status:"BOOKED" }, too=bookedToo(bk), shut=closedOn(Date.parse(bk.date+"T12:00:00"));
+    if(too.length && !confirm((bk.staff||"Somebody")+" is already booked on "+bk.date+": "+too.map(x=>x.time+" "+(x.name||"Guest")).join(", ")+". Book this one too?")) return; if(shut && !confirm("The shop is closed on "+bk.date+". Book it anyway?")) return;
+    saveBooking(bk.id, bk); bookForm={ name:"", service:"", date:"", time:"", staff:"" }; render(); };
   f.appendChild(add); app.appendChild(f);
   // today's schedule (sorted by time)
-  const list=(DB.bookings||[]).slice().sort((a,b)=>(a.time||"").localeCompare(b.time||""));
+  const today=todayStr(), list=(DB.bookings||[]).filter(b=>b.status!=="REMOVED" && (!b.date || b.date>=today)).sort((a,b)=>((a.date||today)+(a.time||"")).localeCompare((b.date||today)+(b.time||""))); let under=today;
   const sc=document.createElement("div"); sc.className="card"; sc.innerHTML="<div class='row'><b>Today's schedule</b></div>";
   if(!list.length){ const e=document.createElement("div"); e.className="muted"; e.textContent="No appointments yet."; sc.appendChild(e); }
-  list.forEach(bk=>{ const item=FLOW.catalog.find(i=>i.id===bk.service)||{name:"?"}; const row=document.createElement("div"); row.className="line";
+  list.forEach(bk=>{ if((bk.date||today)!==under){ under=bk.date; const d=document.createElement("div"); d.className="muted"; d.style.marginTop="10px"; d.textContent=under; sc.appendChild(d); } const item=FLOW.catalog.find(i=>i.id===bk.service)||{name:"?"}; const row=document.createElement("div"); row.className="line";
     const done=bk.status==="CHECKEDIN";
-    row.innerHTML="<span><b>"+factsEsc(bk.time||"—")+"</b> · "+factsEsc(bk.name||"Guest")+" — "+factsEsc(item.name)+(bk.staff?" <span class='pill'>"+factsEsc(bk.staff)+"</span>":"")+(done?" <span class='pill clock good'>checked in #"+factsEsc(bk.orderNo)+"</span>":"")+"</span><span class='spacer'></span>";
+    row.innerHTML="<span><b>"+factsEsc(bk.time||"—")+"</b> · "+factsEsc(bk.name||"Guest")+" — "+factsEsc(item.name)+(bk.staff?" <span class='pill'>"+factsEsc(bk.staff)+"</span>":"")+(!done && bookedToo(bk).length?" <span class='pill flag'>booked twice</span>":"")+(done?" <span class='pill clock good'>checked in #"+factsEsc(bk.orderNo)+"</span>":"")+"</span><span class='spacer'></span>";
     if(!done){ const ci=document.createElement("button"); ci.className="good"; ci.textContent="Check in"; ci.style.padding="4px 10px"; ci.onclick=()=>checkInBooking(bk); row.appendChild(ci); }
-    else { const cx=document.createElement("button"); cx.textContent="Remove"; cx.style.padding="4px 10px"; cx.onclick=()=>{ freshDB(); DB.bookings=DB.bookings.filter(x=>x.id!==bk.id); saveDB(DB); render(); }; row.appendChild(cx); }
+    { const cx=document.createElement("button"); cx.textContent="Remove"; cx.style.cssText="padding:4px 10px;margin-left:6px"; cx.onclick=()=>{ if(!done && !confirm("Take off "+(bk.name||"Guest")+", "+(bk.date||"")+" "+(bk.time||"")+"?")) return; freshDB(); saveBooking(bk.id, { status:"REMOVED" }); render(); }; row.appendChild(cx); }
     sc.appendChild(row); });
-  app.appendChild(sc);
+  if(!BOARD.shared) onlyHere(sc); app.appendChild(sc);
 }
 
 /* KITCHEN DISPLAY (KDS) — interactive: live tickets with a prep timer that ages green→yellow→red, oldest first,
@@ -2823,7 +2956,7 @@ function renderRoute(app, station){
   app.innerHTML="<h2>"+factsEsc(station.label)+"</h2>";
   const days=(FLOW.route&&FLOW.route.days)||[];
   // schedule a stop
-  const f=document.createElement("div"); f.className="card"; f.innerHTML="<div class='row'><b>Schedule a stop</b></div>";
+  const f=document.createElement("div"); f.className="card"; f.innerHTML="<div class='row'><b>Schedule a stop</b></div>"; onlyHere(f);
   const ph=document.createElement("input"); ph.placeholder="phone"; ph.value=stopForm.phone; ph.oninput=e=>stopForm.phone=e.target.value;
   const nm=document.createElement("input"); nm.placeholder="name"; nm.value=stopForm.name; nm.oninput=e=>stopForm.name=e.target.value;
   const ad=document.createElement("input"); ad.placeholder="address"; ad.value=stopForm.address; ad.oninput=e=>stopForm.address=e.target.value;
@@ -3137,7 +3270,7 @@ function renderSchedule(app, station){
   const total=staff.reduce((h,w)=>h+weeklyHours(w.id),0);
   pub.innerHTML="<div class='line'><span>Scheduled this week</span><span class='spacer'></span><b>"+total.toFixed(1)+" h</b></div>";
   if(DB.schedule && DB.schedule.published){ const pl=document.createElement("div"); pl.className="muted"; pl.style.margin="6px 0"; const said=Object.entries(DB.schedule.texts||{}).map(e=>e[0]+": "+e[1]).join(", "); pl.textContent="✓ Published"+(said?" · "+said:(DB.schedule.notified&&DB.schedule.notified.length)?" · texted "+DB.schedule.notified.join(", "):(textingOn()?"":" · nobody was texted, so let the team know")); pub.appendChild(pl); }
-  const pb=document.createElement("button"); pb.className="primary"; pb.textContent=(DB.schedule&&DB.schedule.published)?"Re-publish":"📣 Publish schedule"; pb.style.marginTop="6px"; pb.onclick=()=>{ publishSchedule(); }; pub.appendChild(pb);
+  const pb=document.createElement("button"); pb.className="primary"; pb.textContent=(DB.schedule&&DB.schedule.published)?"Re-publish":"📣 Publish schedule"; pb.style.marginTop="6px"; pb.onclick=()=>{ publishSchedule(); }; pub.appendChild(pb); onlyHere(pub);
   app.appendChild(pub);
 }
 
@@ -3157,6 +3290,7 @@ function renderWorker(app, station){
   app.innerHTML="<h2>"+factsEsc(station.label)+"</h2>";
   if(stationGate(app, station, clockStaff())) return;   // on a hub: PINs are checked against the hub, so this device connects first
   if(!staff.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No staff configured. Add staff (name + PIN) in the builder."; app.appendChild(e); return; }
+  { const here=clockStaff(), out=id=>id!=null && (!FACTS.on || (FACTS.ready && FACTS.staff && FACTS.staff.byId.size>0)) && !here.some(s=>String(s.id)===String(id)); let saved=null; try{ saved=localStorage.getItem(wkey()); }catch(e){} if(out(workerId)) workerId=null; if(out(saved)) try{ localStorage.removeItem(wkey()); }catch(e){} }   // switched off since
   // stay signed in on a personal device: restore a remembered worker (per device)
   if(!workerId){ try{ const saved=localStorage.getItem(wkey()); if(saved && staff.some(s=>s.id===saved)) workerId=saved; }catch(e){} }
   const me = workerId && staff.find(s=>s.id===workerId);
@@ -3179,6 +3313,7 @@ function renderWorker(app, station){
   // --- my dashboard ---
   const head=document.createElement("div"); head.className="row"; head.innerHTML="<h3 style='margin:0'>Hi "+factsEsc(me.name)+"</h3>"; const sp=document.createElement("span"); sp.className="spacer"; head.appendChild(sp);
   const out=document.createElement("button"); out.textContent="Log out"; out.onclick=()=>{ workerId=null; try{ localStorage.removeItem(wkey()); }catch(e){} render(); }; head.appendChild(out); app.appendChild(head);
+  signCard(app, me.id);
   // today: hours + earnings
   const open=openPunch(me.id); const stat=document.createElement("div"); stat.className="card"; stat.style.cssText="display:flex;gap:20px;flex-wrap:wrap";
   const cell=(lab,val)=>"<div><div style='font-size:20px;font-weight:700'>"+val+"</div><div class='muted' style='font-size:12px'>"+lab+"</div></div>";
@@ -3327,6 +3462,29 @@ function renderPicker(app){
 
 /* ---- intake with the rules evaluator (modifiers + 86) ---- */
 let draft = null;      // the order being built
+/* UNFINISHED WORK COMES BACK — the order on the screen is kept on this computer while it is built. After a reload or a crash it is back, with a word that says so. Each window keeps its own, so an order is never
+   on two screens; one whose window is gone is picked up by the next empty counter on this computer. */
+const DRAFT={ stale:45000, me:"", was:"",
+  /* @draft @storage — where this window's order is kept */
+  key(){ if(!this.me){ let s=""; try{ s=sessionStorage.getItem("custompos_window")||""; if(!s) sessionStorage.setItem("custompos_window", s=newLineId()); }catch(e){ s=newLineId(); } this.me=s; } return "custompos_draft_"+dataId()+"_"+this.me; },
+  /* @draft @validate — is there anything in it worth keeping */
+  full(d){ return !!(d && ((d.lines||[]).length || d.customer || d.custPick || (d.look && (d.look.phone || d.look.name)))); },
+  /* @draft @storage — writes down the order on the screen, or takes the note away when there is none; `left` when the page is going */
+  save(left){ if(!draft || WHOSE) return; try{ const k=this.key(); if(this.full(draft)) localStorage.setItem(k, JSON.stringify({ at:Date.now(), left:!!left, draft })); else localStorage.removeItem(k); }catch(e){} },
+  /* @draft @storage — the order was sent or thrown away */
+  clear(){ try{ localStorage.removeItem(this.key()); }catch(e){} },
+  /* @draft @storage @startup — the order this window had, else one whose window is gone; it is this window's from now on. Null when there is none */
+  take(){ const read=k=>{ try{ const x=JSON.parse(localStorage.getItem(k)||"null"); return x && this.full(x.draft) && Array.isArray(x.draft.lines) && Date.now()-x.at<2*864e5 ? x : null; }catch(e){ return null; } }; let k=this.key(), x=read(k);
+    if(x && !x.left && Date.now()-x.at<this.stale){ this.me=newLineId(); try{ sessionStorage.setItem("custompos_window", this.me); }catch(e){} x=null; }   // that window is still open: this one is a copy of it
+    if(!x){ const p="custompos_draft_"+dataId()+"_"; k=Object.keys(localStorage).find(y=>y.startsWith(p) && y!==this.key() && (z=>z && Date.now()-z.at>=this.stale)(read(y))); x=k?read(k):null; }
+    if(!x) return null; try{ localStorage.removeItem(k); }catch(e){} const n=x.draft.lines.reduce((s,l)=>s+(+l.qty||0),0); draft=x.draft; this.save(); flash("The order you were ringing came back: "+n+" item"+(n===1?"":"s")+(draft.customer?" for "+(draft.customer.name||draft.customer.phone):"")+". Check it before you send it."); return draft; },
+  /* @draft @clock — every few seconds: this window's order is still here; an empty counter looks for one left behind */
+  tick(){ if(draft) this.save(); const s=boundStation(); if(draft && !this.full(draft) && s && /^(intake|central)$/.test(s.type) && !typingNow() && this.take()) render(); } };
+if(typeof window!=="undefined"){ setInterval(()=>DRAFT.tick(), 5000); window.addEventListener("pagehide", ()=>DRAFT.save(true)); }
+/* @settings @customer @order — does this shop want a customer on every order */
+function askWho(){ return !!(FLOW.endpoints.customer && FLOW.endpoints.customer.ask); }
+/* @customer @order @intake — may the order on the screen go out: with nobody on it, a shop that wants a customer asks once more */
+function nobodyOk(){ return !askWho() || !!(draft && draft.customer) || confirm("Nobody is on this order. If it is picked up later, you will not know whose it is. Send it anyway?"); }
 let cashPad = null;    // cash change-making: { recId, received } while entering amount tendered
 let editingId = null;  // detail station: id of the order currently being itemized (null = normal intake-draft mode)
 let routeDay = null;   // delivery route: selected day filter (null = all days)
@@ -3413,7 +3571,7 @@ function renderCustomerBar(app, station){
 /* ===================================== INTAKE ===================================== */
 /* @intake @screen @catalog — builds the draft order: search or scan, item tiles, price edits, table, deposit, capacity hold, quick drop and saved quotes */
 function renderIntake(app, station){
-  if(!draft) draft = { lines:[] };
+  if(!draft) draft = DRAFT.take() || { lines:[] };
   renderCustomerBar(app, station);
   // table selector — when a floor is configured, ring this check to a table (restaurants)
   if(FLOW.floor && (FLOW.floor.tables||[]).length){
@@ -3609,6 +3767,7 @@ function askLow(item, it, go){ const own=+item.price||0; if(!item.customPrice ||
 /* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
+  if(!nobodyOk()) return;
   freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
@@ -3627,7 +3786,7 @@ function sendDraft(){
   DB.records.push(rec); if(!keepNew(rec)){ render(); return; }   // no room: the order stays on the screen, and the bar says why
   logActivity("order", "created — "+rec.lines.length+" item(s), "+money(recordTotal(rec))+(rec.customer?" · "+rec.customer.name:""), rec.number);
   if(paidDown>0) logActivity("money", draft.takeDeposit+" deposit "+money(paidDown), rec.number, paidDown);
-  draft=null; render();
+  draft=null; DRAFT.clear(); render(); if(rec.promised && rec.promised-(rec.ts+FLOW.timer.promiseSec*1000)>18e6) flash("The shop is closed on "+dayOf(rec.ts+FLOW.timer.promiseSec*1000)+". This order is promised for "+dueDateText(rec)+".");
 }
 /* QUICK DROP — take an order now as a piece count, itemize it later at a detail station ("drop now, detail
    later"): a cleaner counts bags at the counter and details at the plant; a repair shop takes the device and
@@ -3635,14 +3794,14 @@ function sendDraft(){
 /* @quick @intake @order — takes an order as a piece count with no lines or prices; it waits at the detail station; exists only when the flow has one */
 function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
-  const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1) return;
+  const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1 || !nobodyOk()) return;
   freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
   if(draft && draft.customer) rec.customer=keepCustomer(draft.customer, storesOn()&&rec.storeId).ref;
   DB.records.push(rec); if(!keepNew(rec)){ render(); return; }
   logActivity("order", "quick-drop — "+n+" piece(s) taken in"+(rec.customer?" · "+rec.customer.name:""), rec.number);
-  draft=null; render();
+  draft=null; DRAFT.clear(); render();
 }
 
 /* --- ASSEMBLY: smart bag splitting + in/out reconciliation — both opt-in via station config (inert otherwise).
@@ -3770,7 +3929,7 @@ function printDoc(kind, text, meta){
   return job;
 }
 /* @order @print — the promised-by time for printed tickets, blank unless the timer is due-date based; the shop's own date and time */
-function dueDateText(r){ const t=FLOW.timer; if(!t||t.mode!=="due"||!r.ts) return ""; const due=r.ts + t.promiseSec*1000; return dayOf(due)+" "+hmOf(due); }
+function dueDateText(r){ const due=r.ts?dueOf(r):0; return due?dayOf(due)+" "+hmOf(due):""; }
 /* @print @garment — one ticket line as plain text: quantity, options, tag and bag number, never a price */
 function docLineText(l){ return "  "+(l.qty||1)+"x "+l.name+(l.modLabel?" ("+l.modLabel+")":"")+(l.serialized&&l.tag?"  ["+(l.tagLabel||"Tag")+" "+l.tag+"]":"")+(l.bag?"  bag "+l.bag:"")+flagsOf(l).map(f=>"\n     !! "+String(f).toUpperCase()).join(""); }
 /* @print @order — the work ticket as plain text: store, customer, pieces and promise time, with no prices */
@@ -3804,7 +3963,7 @@ function receiptPanel(r){
   const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded(r)?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
   const tenders=(r.tenders||[]).map(t=>line(factsEsc(t.type==="card"?cardLabel(t):String(t.type||"?")[0].toUpperCase()+String(t.type||"?").slice(1))+(t.deposit?" deposit":""), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
-  wrap.innerHTML="<div class='center'><b>"+factsEsc(FLOW.branding.name)+"</b><div class='muted'>Order #"+r.number+" · "+factsEsc(timeOf(r))+"</div>"+(r.customer&&r.customer.name?"<div>"+factsEsc(r.customer.name)+"</div>":"")+"</div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
+  wrap.innerHTML="<div class='center'><b>"+factsEsc(FLOW.branding.name)+"</b><div class='muted'>Order #"+r.number+" · "+factsEsc(timeOf(r))+"</div>"+(r.customer&&r.customer.name?"<div>"+factsEsc(r.customer.name)+"</div>":"")+"</div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+(dueDateText(r) && !handedOver(r) && r.status!=="REFUNDED"?"<p class='center'>Promised for <b>"+factsEsc(dueDateText(r))+"</b></p>":"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
   return wrap;
 }

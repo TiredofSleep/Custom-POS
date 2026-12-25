@@ -56,11 +56,12 @@ H.test('the build refuses a require it cannot serve: outside the list, a Node mo
    12/23: the shop's shared files again (its labor-by-store rules in the time clock's aggregate, the longer list of facts its hub PIN-checks,
    a running fold's state): ~287 KB raw, ~89 KB gzipped, and ~295 / 91 with the auction lots module — the bound raised to 300 / 93.
    12/24: the office's merchants module: ~308 KB raw, ~95 KB gzipped — the bound raised to 315 / 98.
+   12/25: safety reports and appointments (the board module): ~321 KB raw, ~99 KB gzipped — the bound raised to 335 / 102.
    The plan raises this as shared files arrive, measured compressed (V2-MODULAR-IMPORT.md Part 3b, decision 5; the shop's own tablets
    load 912 KB compressed every day). The bound below catches growth, not the comments. */
-H.test('the bundle stays within its size budget: under 315 KB raw and 98 KB gzipped (the engine and its modules, comments kept)', function () {
+H.test('the bundle stays within its size budget: under 335 KB raw and 102 KB gzipped (the engine and its modules, comments kept)', function () {
   const code = B.build(), n = Buffer.byteLength(code), gz = require('zlib').gzipSync(code).length;
-  H.ok(n < 315 * 1024, 'the bundle is ' + n + ' bytes raw'); H.ok(gz < 98 * 1024, 'and ' + gz + ' bytes gzipped');
+  H.ok(n < 335 * 1024, 'the bundle is ' + n + ' bytes raw'); H.ok(gz < 102 * 1024, 'and ' + gz + ' bytes gzipped');
 });
 
 H.done();

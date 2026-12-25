@@ -118,8 +118,13 @@ The registers send back what was rung after it. Leave them on for a few minutes,
 1. Make a copy. Keep the old shop file and the old repository folder beside the new ones.
 2. Check the new shop file: `node tools/check-shop.js <file>`. It says when the program cannot run or a setting cannot be right, such as 825% tax.
    The server refuses such a file too, and then does not start.
-3. Put the new ones in place, restart the service, and repeat the checks in point 8. `/v2/health` names the version it hands out.
-4. If anything is wrong, put the old file and folder back and restart.
+3. Try them on last night's copy, from the new folder: `node tools/try-version.js --app <new shop file>`. It starts the new version on a throwaway
+   copy, checks that every order, payment and customer comes through, and clears it away. If it says "Do not update yet", stop there.
+4. Put the new ones in place, restart the service, and repeat the checks in point 8. `/v2/health` names the version it hands out.
+5. If anything is wrong, put the old file and folder back and restart.
+
+On a single computer there is no server to try it on. The new file keeps a copy of everything as it was, says so, and offers a practice window that
+works on a copy and sends nothing.
 
 Registers load the new version by themselves when nobody has touched them for two minutes. In the middle of an order they only say that one is ready.
 One that still runs the old version after 45 minutes is named in the Office.
