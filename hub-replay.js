@@ -24,7 +24,7 @@ const { mergeArr, custKey } = require('./hub.js');
 function readLog(dir){
   const LOG = path.join(dir, 'delta-log.jsonl');
   if (!fs.existsSync(LOG)) return [];
-  return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  return fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map((l, i) => { try { return JSON.parse(l); } catch (e) { console.error('line ' + (i + 1) + ' of the change log was cut short (the power went while it was written) and is passed over'); return null; } }).filter(Boolean);   // a change that is missing altogether is still refused, by its number
 }
 /* @hub @archive — the full copy to start a rebuild from, or an empty shop when there is none */
 function newestCheckpointAtOrBefore(dir, target){

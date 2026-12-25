@@ -67,7 +67,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 82 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 469 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 472 |
 
 ## The facts engine
 
@@ -91,14 +91,14 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/hub/pingrant.js`](facts/hub/pingrant.js) *(imported)* | a person's PIN, checked by the HUB, grants that person on that tablet a short signed pass; the privileged facts they write travel with it, and without one the hub refuses them | `@permission` `@hub` `@employee` `@owner` | 10 |
 | [`facts/hub/projections.js`](facts/hub/projections.js) *(imported)* | one shared answer per aggregate, keyed by that aggregate's own head, followed one fact at a time and handed out frozen | `@hub` `@fold` | 14 |
 | [`facts/hub/sqlite-store.js`](facts/hub/sqlite-store.js) *(imported)* | the hub's facts, enrolments, cursors and alerts in one SQLite file, each save one all-or-nothing transaction | `@hub` `@storage` `@fact` | 27 |
-| [`facts/modules/board.js`](facts/modules/board.js) | WHAT THE WHOLE SHOP MUST SEE: safety reports and appointments, as facts every computer reads | `@fact` `@module` `@booking` `@employee` | 8 |
+| [`facts/modules/board.js`](facts/modules/board.js) | WHAT THE WHOLE SHOP MUST SEE: safety reports and appointments, as facts every computer reads | `@fact` `@module` `@booking` `@employee` | 9 |
 | [`facts/modules/define.js`](facts/modules/define.js) | THE MODULE CONTRACT (docs/V2-MODULAR-IMPORT.md, Part 3): defineModule() checks one module's manifest and registers its fact types; assemble() puts a set of modules together and hands the hub ONE judge of… | `@fact` `@module` | 7 |
 | [`facts/modules/lots.js`](facts/modules/lots.js) | THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts | `@fact` `@module` `@auction` | 10 |
 | [`facts/modules/merchants.js`](facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
 | [`facts/modules/settings.js`](facts/modules/settings.js) | THE SHOP'S SETTINGS: its name, colour and logo, the sales tax, tips, the labor target, and which day a sale counts, as facts every computer in the shop reads | `@fact` `@module` `@settings` `@tax` | 4 |
 | [`facts/modules/staff.js`](facts/modules/staff.js) | THE STAFF MODULE: who works here, what each may do and the PIN that proves it is them — the origin shop's own staff files (imported, unedited) given this repo's module shape, so the hub judges every… | `@fact` `@module` `@permission` | 6 |
-| [`facts/modules/timeclock.js`](facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 10 |
-| [`facts/server.js`](facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 11 |
+| [`facts/modules/timeclock.js`](facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 11 |
+| [`facts/server.js`](facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 12 |
 | [`facts/station/crypto-shim.js`](facts/station/crypto-shim.js) *(imported)* | the two things the engine asks of Node's crypto, for a browser; its SHA-256 must equal Node's byte for byte | `@fact` `@chrome` | 4 |
 | [`facts/station/record.js`](facts/station/record.js) *(imported)* | a fact recorded under the person who authorised it, a refusal said and never thrown; a kit's facts recorded, then sent | `@fact` `@employee` `@station` | 2 |
 | [`facts/station/views.js`](facts/station/views.js) *(imported)* | each aggregate's answer over the whole log, worked out once per new fact through its follower; the screen check; fresh top-level lists | `@fold` `@render` `@station` | 10 |
@@ -115,10 +115,10 @@ The original sync hub (whole records) and the programs around it.
 | [`backup-verify.js`](backup-verify.js) | prove the newest backup restores to a sound shop: decrypt it, count it against the live data, check its rules, and publish the result with its age | `@backup` `@audit` | 4 |
 | [`backup.js`](backup.js) | an encrypted snapshot of a shop's data that proves itself when opened: a wrong passphrase or one changed byte is refused, never restored as garbage | `@backup` `@storage` | 3 |
 | [`check-invariants.js`](check-invariants.js) | read-only rules over a shop's data (numbers used twice, lines with no price); the exit code is the count, so it can gate a deploy | `@invariant` `@audit` | 2 |
-| [`hub-guard.js`](hub-guard.js) | THE GUARD AT THE HUB'S DOOR: judges what a device sends before it is kept, by what would really change on file | `@hub` `@permission` `@money` `@validate` | 12 |
+| [`hub-guard.js`](hub-guard.js) | THE GUARD AT THE HUB'S DOOR: judges what a device sends before it is kept, by what would really change on file | `@hub` `@permission` `@money` `@validate` | 14 |
 | [`hub-notices.js`](hub-notices.js) | WHAT THE HUB TELLS THE SHOP: a short list of things a person should look at, when the last good copy was made, and every register's activity log, one file a day | `@hub` `@watchdog` `@audit` `@storage` | 16 |
 | [`hub-replay.js`](hub-replay.js) | rebuild the hub's data exactly as it stood at any revision, from a full copy plus the change log | `@hub` `@archive` | 3 |
-| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 54 |
+| [`hub.js`](hub.js) | the original hub: serves the app and keeps one shared copy of the orders and customers; it has no login, so it belongs on a private network | `@hub` `@sync` | 55 |
 | [`payments/pay-server.js`](payments/pay-server.js) | the payments service a merchant runs on their own server: charge, refund, void and terminal behind one small API; the processor's keys live only here | `@card` `@money` | 24 |
 
 ## Texts to customers
@@ -199,7 +199,7 @@ Run by a person or by the build, never by a shop.
 | [`build.js`](build.js) | make the one-file builder: the engine and the facts bundle packed inside it, so it works with no server | `@build` `@builder` |  |
 | [`run-tests.js`](run-tests.js) | run every proof in tests/ one after another; the exit code says whether all passed | `@proof` `@audit` | 2 |
 | [`tools/add-device.js`](tools/add-device.js) | add one of the shop's devices: asks the hub for its key and prints the one link that connects it | `@hub` `@station` `@identity` |  |
-| [`tools/check-count.js`](tools/check-count.js) | loaded into each test by run-tests.js: counts what the test says it checked, and whether it came to its own end | `@proof` `@audit` | 1 |
+| [`tools/check-count.js`](tools/check-count.js) | loaded into each test by run-tests.js: counts what the test says it checked, and whether it came to its own end | `@proof` `@audit` | 2 |
 | [`tools/check-shop.js`](tools/check-shop.js) | checks one shop's file before anybody sells with it: does the program in it run, and can the settings be right? | `@validate` `@settings` `@build` | 2 |
 | [`tools/code-index.js`](tools/code-index.js) | send money back on the tender it came in on; refuses more than was taken *\/ > function refund(order, cents) { … } The keywords come from the closed list below: @card beside @cards would split a search in… | `@money` `@refund` | 15 |
 | [`tools/copy-shop.js`](tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 2 |
@@ -211,7 +211,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/stop-list.js`](tools/stop-list.js) | load the people who told an old texting system STOP, so this one never texts them | `@sms` `@import` `@permission` | 1 |
 | [`tools/try-flow.js`](tools/try-flow.js) | try a settings file in the real engine: does it load with no console errors, and can it ring up a sale | `@builder` `@audit` | 1 |
 | [`tools/try-shop.js`](tools/try-shop.js) | try a running server the way a shop would use it, with made-up orders: strangers refused, two devices sharing, their own ticket numbers, a lost tablet shut off | `@hub` `@proof` `@deploy` | 3 |
-| [`tools/try-version.js`](tools/try-version.js) | start this version of the server on a throwaway copy of the shop's newest copy, and check that every order, payment and customer comes through, before it touches the real data | `@deploy` `@backup` `@proof` | 5 |
+| [`tools/try-version.js`](tools/try-version.js) | start this version of the server on a throwaway copy of the shop's newest copy, and check that every order, payment and customer comes through, before it touches the real data | `@deploy` `@backup` `@proof` | 7 |
 | [`tools/validate-cardconnect.js`](tools/validate-cardconnect.js) | run the processor's whole validation list against the TEST system and print every reference number their form asks for | `@card` `@install` | 14 |
 | [`tools/version.js`](tools/version.js) | the register's version number goes up whenever pos.html changes, so two files that differ never say the same number | `@build` `@audit` |  |
 
@@ -219,7 +219,7 @@ Run by a person or by the build, never by a shop.
 
 | Server | Addresses |
 |---|---|
-| [`facts/server.js`](facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
+| [`facts/server.js`](facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/help` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
 | [`hub.js`](hub.js) | `/api/attention` · `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/log` · `/api/numbers` · `/api/verify` |
 | [`payments/pay-server.js`](payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 
@@ -407,6 +407,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **store** | [`multistore.js`](tests/multistore.js) | an order belongs to the device's store and the customer keeps it; drop-store orders say where they are assembled, and the tracker shows no prices |
 | **sync** | [`delta-pull.js`](tests/delta-pull.js) | a fresh device pulls everything, a caught-up one only the record that changed, and a pull never wipes the device's own local punches |
 |  | [`delta-push.js`](tests/delta-push.js) | ringing an order uploads only that order, and a save with nothing changed sends no request at all |
+|  | [`odd-moments.js`](tests/odd-moments.js) | ODD MOMENTS AT THE COUNTER: a slow clock, a card nobody has an answer for after one that was declined, an order rung with no hub and the page closed, an older copy put back, and data no screen should trip over |
 |  | [`sync.js`](tests/sync.js) | an order rung on one device reaches the hub and appears on a second, separate device |
 | **tax** | [`exempt-and-rate.js`](tests/exempt-and-rate.js) | an item marked not taxable is not taxed when it is rung up, a tax rate nobody charges is refused in the Office and the builder, and a refunded service pays no commission |
 |  | [`tax-class.js`](tests/tax-class.js) | each line is taxed by its own class: exempt groceries add nothing, and a mixed basket taxes only the rest, unclassed items at the default |

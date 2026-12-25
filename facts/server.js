@@ -50,6 +50,7 @@ const MAX_BODY = 8 * 1024 * 1024;   /* a whole receive of 1000 facts fits many t
 const PREAUTH_MAX = 64 * 1024;      /* what a sender the hub cannot name may send before it is cut off */
 const PREAUTH_MS = 15000;           /* and how long it has to send it */
 const MAX_CONN = 256;               /* connections at once (a small shop has a handful of tablets) */
+const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
 const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
@@ -129,6 +130,7 @@ function startHubServer(opts) {
   const hub = makeHub({ persist: store, authority: A ? A.judge : null, notify: hubAlert, now: opts.now, build: opts.build ? function () { return opts.build.hash; } : undefined });
   const texts = opts.texts || null, app = opts.app || null, code = appCode(adminKey);
   /* @facts @hub @permission — the enrolled device behind a request's x-custompos-token header, or null */
+  const help = helpDesk(hub);
   const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };
 
@@ -219,6 +221,12 @@ function startHubServer(opts) {
         });
         return;
       }
+      /* a call for help is written by the server under its own clock: a phone whose clock is wrong is still heard. Sent twice it is one (the first under an id stands) */
+      if (req.method === 'POST' && url === '/v2/help') {
+        const dev = deviceIn(req); if (!dev) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
+        readJson(req, res, function (j) { send(res, 200, help(j && j.report, dev.station, j && j.now)); });
+        return;
+      }
       if (req.method !== 'POST' || ['/v2/receive', '/v2/pull', '/v2/pin-grant', '/v2/admin/enroll', '/v2/admin/revoke', '/v2/admin/copy', '/v2/admin/stop'].indexOf(url) < 0) { refuse(req, res, 404, { refused: 'no such route' }); return; }
       if (url.indexOf('/v2/admin/') === 0 && !operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; }
       readJson(req, res, function (j) {
@@ -283,6 +291,22 @@ function startHubServer(opts) {
   });
 }
 
+/* @facts @employee @clock — writes calls for help down as the server's own facts. A device may send so many an hour; its name goes along, and a time that is off by more than ten minutes becomes the server's */
+function helpDesk(hub) {
+  const ev = require('./core/event'), clock = require('./core/hlc').makeClock('hub-services'), sent = new Map(); let token = null;
+  return function (report, from, theirNow) {   /* how long ago it was is told by the device's own clock, right or wrong */
+    if (!registry.typeDef('safety.report')) return { ok: false, refused: 'this server does not keep them' };
+    const now = Date.now(), n = (sent.get(from) || []).filter(function (t) { return t > now - 3600000; }), p = Object.assign({}, report && typeof report === 'object' && !Array.isArray(report) ? report : {});
+    if (hub.facts().some(function (e) { return e.type === 'safety.report' && e.payload.id === p.id; })) return { ok: true };
+    if (n.length >= 60) return { ok: false, refused: 'too many from this device in an hour' };
+    const ago = +theirNow - p.ts; if (ago >= 0 && ago < 30 * 86400000) p.ts = Math.round(now - ago); else if (!(Math.abs(p.ts - now) < 600000)) p.ts = now;
+    const def = registry.typeDef('safety.report'), bad = def.validate(p); if (bad) return { ok: false, refused: bad, never: true };
+    token = token || hub.enroll('hub-services', { by: 'the server' }); if (!token) return { ok: false, refused: 'the server cannot save right now' };
+    const e = ev.makeEvent({ type: 'safety.report', aggregate: def.aggregate, key: p.id, payload: p, hlc: clock.now(), station: 'hub-services', at: now }), r = hub.receive({ token: token, station: 'hub-services', events: [e] }), a = (r.eventAcks || [])[0];
+    if (!a || !a.ok) return { ok: false, refused: String((a && a.reason) || r.refused || 'not saved') };
+    n.push(now); sent.set(from, n); return { ok: true };
+  };
+}
 module.exports = { startHubServer: startHubServer, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
 
 if (require.main === module) {

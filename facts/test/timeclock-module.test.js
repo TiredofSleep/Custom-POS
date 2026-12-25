@@ -76,7 +76,7 @@ H.testAsync('who may punch and who may correct: a clerk only for themselves; a c
       A.passes = {};
       out.managerEditsNoPin = (await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: inn.id, in: t0 - 600000 }, 'mgr')).ok;
       if (judged) await A.pin('mgr', '2222');
-      out.managerEditsWithPin = (await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: inn.id, in: t0 - 600000 }, 'mgr')).ok;
+      out.managerEditsWithPin = (await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: inn.id, in: t0 - 600000, why: 'came earlier' }, 'mgr')).ok;
       A.passes = {};
       out.tabletAutocloses = (await put(A, 'clock.autoclose', 'clk', { empId: 'clk', at: t0 + 2 * HOUR, shiftId: inn.id }, 'own')).ok;
       out.breakSelf = (await put(A, 'break.start', 'clk', { empId: 'clk', shiftId: inn.id, at: t0 + HOUR }, 'clk')).ok;
@@ -207,6 +207,23 @@ H.test('a voided shift is nobody\'s open shift: a clock-in after the void starts
   H.eq(p.length, 1, 'one punch, the voided shift left out'); H.eq(p[0].inTs, t0 + 17 * HOUR); H.eq(p[0].outTs, t0 + 22 * HOUR);
   /* the negative control: with no void, the same second tap IS an extra tap on the shift still open */
   H.eq(TCM.openShift([first, day], 'clk'), first.id, 'without the void, the first shift stays the open one');
+});
+
+H.testAsync('a very long shift waits for somebody else to look at it, whatever is sent: another name on the change, a second clock-out, a made-up time, a signature by the wrong person, a change without a reason', async function () {
+  const f = dbFile('long'); const srv = await startHubServer({ db: f, adminKey: ADMIN, modules: [S.STAFF, TCM.TIMECLOCK], grantSecret: 'g3', notify: function () {} });
+  try {
+    const A = await shop(srv), now = Date.now(), t0 = now - 30 * HOUR, mine = async function (who, at) { const l = A.log.all().filter(function (e) { return e.pos; }); return TCM.punches(l, S.fold(l)).filter(function (p) { return p.staffId === who && p.inTs === at; })[0]; };
+    const work = async function (who, a, z) { const i = await put(A, 'clock.in', who, { empId: who, at: a }, who); if (z) await put(A, 'clock.out', who, { empId: who, at: z, shiftId: i.id }, who); return i.id; };
+    const m = await work('mgr', t0, now - 8 * HOUR), c = await work('clk', t0, now - 8 * HOUR); H.ok((await mine('mgr', t0)).long && (await mine('clk', t0)).long, '22 hours: both wait');
+    await A.pin('mgr', '2222');
+    H.ok(!(await put(A, 'clock.edit', 'mgr', { empId: 'mgr', shiftId: m, out: now - 8 * HOUR, why: 'x' }, 'mgr')).ok, 'control: their own, said honestly, is refused');
+    await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: m, out: now - 8 * HOUR, why: 'x' }, 'mgr'); H.ok((await mine('mgr', t0)).long && !(await mine('mgr', t0)).fix, 'their own shift under another\'s name: still waiting, nobody has put it right');
+    A.passes = {}; await put(A, 'clock.out', 'clk', { empId: 'clk', at: t0 + 13.9 * HOUR, shiftId: c }, 'clk'); H.ok((await mine('clk', t0)).long, 'a second clock-out of 13.9 hours does not take it off the list');
+    const t1 = now - 60 * HOUR, late = await work('clk', t1); await put(A, 'clock.out', 'clk', { empId: 'clk', at: t1 + 8 * HOUR, shiftId: late }, 'clk'); H.ok((await mine('clk', t1)).long, 'a clock-out written more than 14 hours after they came, saying 8: it waits too');
+    await A.pin('mgr', '2222'); H.ok(!(await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: c, out: now - 26 * HOUR }, 'mgr')).ok, 'a change of hours without a reason is refused'); const ed = await put(A, 'clock.edit', 'clk', { empId: 'clk', shiftId: c, out: now - 26 * HOUR, why: 'four hours' }, 'mgr'); H.ok(ed.ok, 'with one it is taken');
+    A.passes = {}; await put(A, 'hours.signed', 'mgr', { empId: 'mgr', edit: ed.id, ok: true }, 'mgr'); H.eq((await mine('clk', t0)).fix.ok, undefined, 'signed by somebody else: not signed'); await put(A, 'hours.signed', 'clk', { empId: 'clk', edit: ed.id, ok: true }, 'clk'); H.eq((await mine('clk', t0)).fix.ok, true, 'signed by whose hours they are');
+    const old = TCM.HOURS_FROM - 40 * HOUR, i = await work('clk', old, old + 20 * HOUR); H.ok(i && !(await mine('clk', old)).long, 'a shift that had ended before this rule reads as it always did'); const edge = TCM.HOURS_FROM - 60000; await work('clk', edge, now); H.ok((await mine('clk', edge)).long, 'one that began before it and ended after waits like any other'); const day = now - 5 * HOUR; await work('clk', day, now); H.ok(!(await mine('clk', day)).long, 'and so does an ordinary one');
+  } finally { await srv.close(); rmDb(f); }
 });
 
 H.done();

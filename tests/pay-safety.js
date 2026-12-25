@@ -33,6 +33,7 @@ const processor = http.createServer((req, res) => {
     if (/authCard$/.test(u)) return decide(P.next, body, body.amount, res, req);
     if (/\/connect$/.test(u)) { res.setHeader('X-CardConnect-SessionKey', 'S1;expires=x'); return res.end('{}'); }
     if (/inquireByOrderid/.test(u)) { P.looks++; const hit = P.held.filter(t => t.orderid === u.split('/')[4]); return res.end(JSON.stringify(hit.length === 1 ? hit[0] : hit.length ? hit : none)); }
+    if (/\/rest\/void$/.test(u) && P.voidHow) { const how = P.voidHow; P.voidHow = ''; if (how === 'lost') return req.socket.destroy(); setTimeout(() => res.end(JSON.stringify({ respstat: 'A', retref: body.retref })), 150); return; }
     if (/\/rest\/void$/.test(u)) { const hit = P.held.find(t => t.retref === body.retref); if (hit) hit.setlstat = 'Voided'; return res.end(JSON.stringify(hit ? { respstat: 'A', retref: body.retref, authcode: 'REVERS' } : none)); }
     if (/voidByOrderId$/.test(u)) { P.cancels++; const hit = P.held.find(t => t.orderid === body.orderid); if (!hit) return res.end(JSON.stringify(none)); hit.setlstat = 'Voided'; return res.end(JSON.stringify({ respstat: 'A' })); }
     if (/\/refund$/.test(u)) { P.refunds.push(body); if (body.retref === P.lose) return req.socket.destroy(); return res.end(JSON.stringify({ respstat: 'A', retref: 'F1', amount: body.amount })); }
@@ -117,6 +118,9 @@ async function prove(src) {
   const strange = await back('f9', 'R999', 100); r['a charge this service never took is not refunded'] = strange.status === 'error' && !strange.sent.length;
   const V = (await pay('ok', 1000)).ref, v = await m.call('/void', { ref: V }), vb = await back('v1', V, 100); r['nor one that was voided'] = v.status === 'voided' && vb.status === 'error' && !vb.sent.length;
   const V2 = (await pay('ok', 1000)).ref; await m.call('/void', { ref: V2 }); const held2 = P.held; P.held = P.held.filter(t => t.retref !== V2); const v2 = await m.call('/void', { ref: V2 }); P.held = held2; const vb2 = await back('v2', V2, 1000); r['also when it was voided twice and the second time the processor said no'] = v2.status !== 'voided' && vb2.status === 'error' && !vb2.sent.length;
+  const V3 = (await pay('ok', 1000)).ref; P.voidHow = 'lost'; const v3 = await m.call('/void', { ref: V3 }), held3 = P.held; P.held = P.held.filter(t => t.retref !== V3); await m.call('/void', { ref: V3 }); P.held = held3; const vb3 = await back('v3', V3, 1000); r['a void nobody could confirm counts as one, also after a later no'] = v3.status === 'unknown' && vb3.status === 'error' && !vb3.sent.length;
+  const V4 = (await pay('ok', 1000)).ref; P.voidHow = 'slow'; const going = m.call('/void', { ref: V4 }); await new Promise(z => setTimeout(z, 40)); const vb4 = await back('v4', V4, 1000); await going; r['while a void is on its way nothing is refunded'] = vb4.status === 'error' && !vb4.sent.length;
+  const V5 = (await pay('ok', 1000)).ref; await back('v5', V5, 100); const v5 = await m.call('/void', { ref: V5 }); r['a charge some money went back on is not voided'] = v5.status === 'error' && P.held.find(t => t.retref === V5).setlstat !== 'Voided';
   P.next = 'ok'; const tp = (await m.call('/terminal/charge', { idemKey: 'tb', amountCents: 900 })).ref, tb = [await back('u1', tp, 901), await back('u2', tp, 900)]; r['the same for a card held at the reader'] = tb[0].status === 'error' && tb[1].status === 'refunded';
   const R3 = (await pay('ok', 1000)).ref; await back('w1', R3, 900); await m.stop(); m = await start(src, data); const w = await back('w2', R3, 101); r['it remembers after a restart'] = w.status === 'error' && !w.sent.length;
   c = P.auths.length; const odd = await Promise.all([-5, 0, 12.5, '1250', null].map((x, i) => m.call('/charge', { idemKey: 'o' + i, amountCents: x, token: 'ok' })));
@@ -130,6 +134,8 @@ async function prove(src) {
 }
 /* planted mistakes: each puts one old fault back, and the named check must notice */
 const PLANTS = [
+  ['while a void is on its way nothing is refunded', 'if (h && !h.voided) note(rec);', ''],
+  ['a charge some money went back on is not voided', 'if (h && h.back) return', 'if (false) return'],
   ['charged, answer lost: it is found and counts as the payment', "if (out.status === 'unclear') {", "if (out.status === 'unclear') out = notCharged('No answer.'); if (false) {"],
   ['a charge that lands after the line dropped is not called "not charged"', 'Math.max(WAIT.lookAgain, landsBy - Date.now())', 'WAIT.lookAgain'],
   ['the same key charges once, also after a restart', 'if (moved) return Object.assign({}, old.result, { repeat:true });', ''],

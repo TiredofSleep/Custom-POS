@@ -193,7 +193,7 @@ var CRASH = (function(){
    ==========================================================================*/
 
 /* ===================================== THE FLOWS ===================================== */
-const CUSTOMPOS_VERSION = "0.76.6";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
+const CUSTOMPOS_VERSION = "0.76.10";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
 let FLOWS = {
   // ===== FLAGSHIP DEMO — a COMPLETE restaurant, not a sample. Real menu, sales tax, food costs, staff on the
   // clock, a kitchen display, and a back office that runs the numbers down to net profit. This is what the
@@ -399,24 +399,28 @@ function dataId(){ return PRACTICE.on ? "practice:"+PRACTICE.of() : PRACTICE.of(
 /* PRACTICE — a window that works on a copy of the shop, to try a new version or teach somebody. The copy has a name of its own ("practice:" is in no shop's name), so nothing done there can reach the real
    orders. It belongs to this one window and calls nobody: no hub, no texts, no cards. The shop's name says PRACTICE on the screen and on every paper. The first time another version opens a shop's orders it keeps
    them as they were (custompos_before:…), and offers to be tried this way. */
-const PRACTICE={ on:false, was:null, FLAG:"custompos_practice",
+const PRACTICE={ on:false, was:null, over:false, FLAG:"custompos_practice",
   /* @storage @identity — the real shop's name in this browser, also while practising */
   of(){ const s=FLOW && FLOW.shopId; if(!s) return flowId(); return localStorage.getItem("custompos_shop_"+s) || String(s); },
+  /* @storage @startup — a practice copy whose window has not been heard from for half an hour is nobody's, and goes */
+  sweep(){ if(this.on){ try{ localStorage.setItem("custompos_alive_practice:"+this.of(), Date.now()); }catch(e){} return; } try{ const id="practice:"+this.of(), at=+localStorage.getItem("custompos_alive_"+id)||0; if(Date.now()-at>18e5) this.drop(); }catch(e){} },
+  /* @storage — takes away a practice copy, whoever's it is: a real order that needs the room comes first */
+  drop(){ const id="practice:"+this.of(); Object.keys(localStorage).forEach(k=>{ if(k.includes(id)) localStorage.removeItem(k); }); },
   /* @startup @storage @sync — is this window practising? Then every way out of the page is closed before anything else runs */
-  begin(){ try{ this.on=sessionStorage.getItem(this.FLAG)===this.of() && localStorage.getItem("custompos_demo_practice:"+this.of())!=null; }catch(e){ this.on=false; } if(!this.on) return;
+  begin(){ try{ const was=sessionStorage.getItem(this.FLAG)===this.of(); this.on=was && localStorage.getItem("custompos_demo_practice:"+this.of())!=null; if(was && !this.on){ sessionStorage.removeItem(this.FLAG); this.over=true; } }catch(e){ this.on=false; } this.sweep(); setInterval(()=>this.sweep(), 20000); if(!this.on) return;
     window.fetch=()=>Promise.reject(new Error("this is practice: nothing is sent")); XMLHttpRequest.prototype.send=function(){ throw new Error("this is practice: nothing is sent"); }; navigator.sendBeacon=()=>false; this.name(); },
   /* @settings @receipt — the shop's name, so that no paper and no screen can be taken for a real one */
   name(){ if(this.on && !/^PRACTICE/.test(FLOW.branding.name||"")) FLOW.branding.name="PRACTICE, not real: "+(FLOW.branding.name||""); },
   /* @storage — copies the shop as it is now and starts practising in this window. False, with a word, when there is no room */
   start(){ if(this.on || NEWER || WHOSE) return false; const text=savedText()||JSON.stringify(loadDB()), no=()=>{ flash("There is no room on this computer for a practice copy. Nothing was changed."); return false; }; if(spaceUsed(true)*SPACE.full+text.length>SPACE.full*0.9) return no();
-    try{ localStorage.setItem("custompos_demo_practice:"+this.of(), text); const s=localStorage.getItem(skey()); if(s) localStorage.setItem("custompos_station_practice:"+this.of(), s); sessionStorage.setItem(this.FLAG, this.of()); }catch(e){ this.clear(); return no(); }
+    try{ localStorage.setItem("custompos_demo_practice:"+this.of(), text); localStorage.setItem("custompos_alive_practice:"+this.of(), Date.now()); const s=localStorage.getItem(skey()); if(s) localStorage.setItem("custompos_station_practice:"+this.of(), s); sessionStorage.setItem(this.FLAG, this.of()); }catch(e){ this.clear(); return no(); }
     location.reload(); return true; },
   /* @storage — takes away everything the practice left */
-  clear(){ try{ const id="practice:"+this.of(); Object.keys(localStorage).forEach(k=>{ if(k.includes(id)) localStorage.removeItem(k); }); sessionStorage.removeItem(this.FLAG); }catch(e){} },
+  clear(){ try{ this.drop(); sessionStorage.removeItem(this.FLAG); }catch(e){} },
   /* @screen — ends the practice: its copy is thrown away and the real shop is back */
   stop(){ this.clear(); draft=null; location.reload(); },
   /* @screen — the bar on top of every screen while practising */
-  bar(app){ if(!this.on) return; const c=document.createElement("div"), b=document.createElement("button"); c.className="card"; c.id="practiceBar"; c.style.cssText="background:#7a1f1f;color:#fff;font-weight:700;font-size:18px"; c.textContent="PRACTICE. This is a copy: nothing here is real, and nothing is sent. Do not serve customers in this window. "; b.textContent="Stop practising"; b.onclick=()=>this.stop(); c.appendChild(b); app.appendChild(c); },
+  bar(app){ if(this.over && !this.on){ const c=document.createElement("div"), b=document.createElement("button"); c.className="card noprint"; c.id="practiceOver"; c.style.borderColor="var(--bad)"; c.textContent="The practice is over: its copy is gone. This is the real shop now. "; b.textContent="I know"; b.onclick=()=>{ this.over=false; render(); }; c.appendChild(b); app.appendChild(c); } if(!this.on) return; const c=document.createElement("div"), b=document.createElement("button"); c.className="card"; c.id="practiceBar"; c.style.cssText="background:#7a1f1f;color:#fff;font-weight:700;font-size:18px"; c.textContent="PRACTICE. This is a copy: nothing here is real, and nothing is sent. Do not serve customers in this window. "; b.textContent="Stop practising"; b.onclick=()=>this.stop(); c.appendChild(b); app.appendChild(c); },
   /* @storage @backup @startup — another version than the last one is opening this shop's orders: they are kept as they are now, before anything is written */
   keep(){ if(this.on || WHOSE) return; try{ const text=localStorage.getItem(dkey()), d=JSON.parse(text||"null"); if(!d || +d.v>DATA_NO || !Array.isArray(d.records) || !(d.records.length+(d.customers||[]).length) || d.by===CUSTOMPOS_VERSION) return; this.was={ from:d.by||"", copy:false };
       const k="custompos_before:"+this.of(), x=localStorage.getItem(k), room=SPACE.full*0.8-spaceUsed(true)*SPACE.full+(x?x.length:0); if(text.length*1.2<room){ localStorage.setItem(k, JSON.stringify({ from:d.by||"", to:CUSTOMPOS_VERSION, at:Date.now(), text })); this.was.copy=true; } else if(x) localStorage.removeItem(k); d.by=CUSTOMPOS_VERSION; localStorage.setItem(dkey(), JSON.stringify(d)); }catch(e){} },
@@ -501,7 +505,7 @@ const SPACE={ held:null, since:0, refused:false, used:0, at:0, full:typeof navig
 /* @storage — the shop as last saved, or as held in this page when there was no room to save it */
 function savedText(){ return SPACE.held && SPACE.held.key===dkey() ? SPACE.held.text : localStorage.getItem(dkey()); }
 /* @storage @mirror — removes the spare copy of each collection, and the one from before the last version: it gives way before an order does, and an out-of-date one must never be healed from */
-function dropMirror(){ const pfx=mirrorPrefix(), old="custompos_before:"+dataId(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0 || k===old) localStorage.removeItem(k); }); }
+function dropMirror(){ const pfx=mirrorPrefix(), old="custompos_before:"+dataId(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0 || k===old) localStorage.removeItem(k); }); if(!PRACTICE.on) PRACTICE.drop(); }
 /* @storage @mirror @error — writes the whole shop plus a spare copy of each changed collection, with no time stamping and no hub push. False when there was no room: it is then held in the page, and said */
 function persistDB(db){ if(NEWER || WHOSE) return false; let there=null; try{ there=JSON.parse((/^\{"v":(\d+)/.exec(localStorage.getItem(dkey())||"")||[])[1]||"0"); }catch(e){} if(there>DATA_NO){ NEWER=there; drawSoon(); return false; } db=Object.assign({ v:DATA_NO }, db, { v:DATA_NO, by:CUSTOMPOS_VERSION, shop:{ id:FLOW.shopId||undefined, name:(FLOW.branding&&FLOW.branding.name)||"" } }); const held=SPACE.held; let disk=null; try{ disk=localStorage.getItem(dkey()); }catch(e){} if(held && held.key===dkey() && disk!==held.disk) joinTab(db, disk, held.disk);
   const text=JSON.stringify(db), put=()=>{ try{ localStorage.setItem(dkey(), text); return true; }catch(e){ return false; } }, twice=text.length*2.1<SPACE.full;
@@ -533,7 +537,7 @@ const UPDATE={ ready:"", quiet:120000, touched:Date.now(),
   /* @sync @startup @build — the version the server hands out; one other than this page's is ready to be loaded */
   heard(app){ const mine=window.CUSTOMPOS_SERVED; if(!mine || !app){ return; } this.ready=app===mine?"":app; this.tick(); },
   /* @startup @build @draft — true while something would be lost or cut short: an order being rung, a box open, a hand on the screen, a save that did not fit */
-  busy(){ return !!((draft && draft.lines && (draft.lines.length || draft.customer)) || SPACE.held || [...document.querySelectorAll("#app input,#app textarea")].some(e=>e.byHand && e.value!=="") || document.getElementById("yesBox") || document.getElementById("fixBox") || typingNow() || SYNC.hold || Date.now()-this.touched<this.quiet); },
+  busy(){ return !!((draft && draft.lines && (draft.lines.length || draft.customer)) || SPACE.held || [...document.querySelectorAll("#app input,#app textarea")].some(e=>e.byHand && e.value!=="") || document.getElementById("yesBox") || document.getElementById("fixBox") || typingNow() || SYNC.hold || Object.keys(CARD.here).length || Date.now()-this.touched<this.quiet); },
   /* @startup @build @screen — loads the new version when it can, once for each version; otherwise shows the bar */
   tick(){ let b=document.getElementById("updatebar"); if(!this.ready){ if(b) b.remove(); return; } let tried=""; try{ tried=sessionStorage.getItem("custompos_tried")||""; }catch(e){}
     if(tried!==this.ready && !this.busy()){ this.go(); return; } if(b || !document.body) return; b=document.createElement("div"); b.id="updatebar"; b.className="noprint"; b.setAttribute("role","status"); b.style.cssText="position:sticky;top:0;z-index:58;padding:8px 14px;font-weight:600;background:#dbeafe;color:#1e3a5f"; b.textContent="A new version is ready. Finish what you are doing, then update. "; const x=document.createElement("button"); x.textContent="Update now"; x.onclick=()=>{ if(draft && draft.lines && draft.lines.length && !confirm("The order on the screen was not sent and would be lost. Update anyway?")) return; this.go(); }; b.appendChild(x); document.body.insertBefore(b, document.body.firstChild); },
@@ -634,7 +638,7 @@ const SYNC = {
   /* @sync @hub @permission — what the hub said about what was sent: the passes of what it took are thrown away, and what it did not take is shown */
   heard(refused, recs, custs, gave){ const bad=new Set(refused.map(x=>x.key)), sent=recs.map(r=>"r:"+r.id).concat(custs.map(c=>"c:"+custKey(c))), y=this.yes(), was=JSON.stringify(this.no); let any=false;
     sent.forEach(k=>{ if(y[k] && gave[k]){ delete y[k]; any=true; } }); if(any) try{ localStorage.setItem(this._key(), JSON.stringify(y)); }catch(e){}
-    this.no=this.no.filter(x=>!sent.includes(x.key) && !bad.has(x.key)).concat(refused); if(JSON.stringify(this.no)!==was) drawSoon(); },
+    refused.forEach(x=>{ if(gave[x.key] && !x.damaged) x.late=true; }); this.no=this.no.filter(x=>!sent.includes(x.key) && !bad.has(x.key)).concat(refused); if(JSON.stringify(this.no)!==was) drawSoon(); },
   /* @sync @hub @permission — what waited for a yes and is now the very same on the hub waits no longer, and a pass left beside it is thrown away: it was given for that change, not for the next one */
   settled(){ const y=this.yes(), ks=Object.keys(y); if(!ks.length && !this.no.length) return; const db=loadDB(), at=new Map((db.records||[]).map(r=>["r:"+r.id, r]).concat((db.customers||[]).map(c=>["c:"+custKey(c), c]))), same=k=>at.has(k) && this._pushed[k]===this._sig(at.get(k));
     const left=this.no.filter(x=>x.damaged || !same(x.key)); if(left.length!==this.no.length){ this.no=left; drawSoon(); } let any=false; ks.forEach(k=>{ if(same(k)){ delete y[k]; any=true; } }); if(any) try{ localStorage.setItem(this._key(), JSON.stringify(y)); }catch(e){} },
@@ -694,7 +698,7 @@ const SYNC = {
     this._pushedSeq=db.seq||0;   // what the hub holds now: a hub restored from an older copy is told the higher number again
     if(typeof rev==="number") this.rev = Math.max(this.rev||0, rev);
     this.applying=true; try{ persistDB(local); }catch(e){} this.applying=false; freshDB();
-    const came=new Set((db.records||[]).map(r=>r.id)), who=new Set((db.customers||[]).map(custKey)); const held=holdersByOrder(); let put=false; (DB.records||[]).forEach(r=>{ const l=held.get(String(r.number))||[]; if((came.has(r.id) || l.some(c=>who.has(custKey(c))) || (r.customer && who.has(custKey(r.customer)))) && (l.length>1 || r.status==="REFUNDED" || (r.tenders||[]).some(t=>t.refund || t.undo))) try{ put=squareUp(r, l) || put; }catch(e){ console.error("order #"+r.number+" could not be squared", e); } }); if(put) saveDB(DB); this.settled();
+    const came=new Set((db.records||[]).map(r=>r.id)), who=new Set((db.customers||[]).map(custKey)); const held=holdersByOrder(); let put=false; (DB.records||[]).forEach(r=>{ const l=held.get(String(r.number))||[]; if((came.has(r.id) || l.some(c=>who.has(custKey(c))) || (r.customer && who.has(custKey(r.customer)))) && (l.length>1 || (l[0] && r.customer && custKey(l[0])!==custKey(r.customer)) || r.status==="REFUNDED" || (r.tenders||[]).some(t=>t.refund || t.undo)) && !this.no.some(x=>x.key==="r:"+r.id)) try{ put=squareUp(r, l) || put; }catch(e){ console.error("order #"+r.number+" could not be squared", e); } }); if(put) saveDB(DB); this.settled();
     drawSoon(); },   // the data is in either way; when somebody is typing, a later answer draws it
   // THE MIRROR (D1): fingerprint the local collections, ask the hub which disagree, and HEAL a named one by
   // forcing a full re-pull (reset rev/_pushed so the next pull is `?since=0` and the merge reconciles both ways).
@@ -822,11 +826,11 @@ function newLineId(){ const a=new Uint8Array(6); crypto.getRandomValues(a); retu
 /* @storage @sync @clock — the normal save: stamps every changed order and customer with a new edit time, writes to the device, then pushes to the hub if one is set */
 function saveDB(db){
   // stamp a modification time on any record whose content changed, so hub merge keeps the newer copy
-  try{ const prev=JSON.parse(savedText()||"{}"); const norm=r=>JSON.stringify({...r, upd:0});
-    const was=new Map((prev.records||[]).map(r=>[r.id, norm(r)]));
-    (db.records||[]).forEach(r=>{ if(was.get(r.id)!==norm(r)) r.upd=hlcNow(); });
-    const had=new Map((prev.customers||[]).map(c=>[custKey(c), norm(c)]));   // without a stamp the hub's older copy of a customer would win
-    (db.customers||[]).forEach(c=>{ if(had.get(custKey(c))!==norm(c)) c.upd=hlcNow(); });
+  try{ const prev=JSON.parse(savedText()||"{}"); const norm=r=>JSON.stringify({...r, upd:0}), next=old=>Math.max(hlcNow(), old?stampScale(old.upd)+1:0);   // always newer than what it changes, also on a computer whose clock is behind
+    const was=new Map((prev.records||[]).map(r=>[r.id, { n:norm(r), upd:r.upd }]));
+    (db.records||[]).forEach(r=>{ const o=was.get(r.id); if(!o || o.n!==norm(r)) r.upd=next(o); });
+    const had=new Map((prev.customers||[]).map(c=>[custKey(c), { n:norm(c), upd:c.upd }]));   // without a stamp the hub's older copy of a customer would win
+    (db.customers||[]).forEach(c=>{ const o=had.get(custKey(c)); if(!o || o.n!==norm(c)) c.upd=next(o); });
   }catch(e){}
   const ok=persistDB(db); if(SYNC.on && !SYNC.applying) SYNC.push(); return ok;
 }
@@ -1158,17 +1162,17 @@ function squareUp(r, near){ if(!r || r.deleted || !Array.isArray(r.lines) || !(r
     addTender(r, { type, amount:less/100, square:true, id:key+":square:"+type+":"+own.length }); any=true; });
   const owner=customerOf(r.customer), paidBy=new Set(r.tenders.map(t=>t.id)), ours=m=>String(m.id).startsWith(key+":") || paidBy.has(m.id), has=(c, id)=>linesOf(c.moves).some(m=>m.id===id);
   const people=(near||DB.customers||[]).filter(c=>!c.deleted && c!==owner && linesOf(c.moves).some(ours)).sort((a,b)=>custKey(a)<custKey(b)?-1:1); if(owner && !owner.deleted) people.unshift(owner); if(!people.length) return any;
-  const holder=id=>people.find(c=>has(c, id))||null, sumOf=l=>l.reduce((s,t)=>s+cents(t.amount),0), of=type=>r.tenders.filter(t=>t.type===type), on=r.status==="PAID"||r.status==="CLOSED", total=recordTotal(r), full=sumOf(r.tenders.filter(t=>!t.refund))>=cents(total);   // the owner first: when two hold the same thing it is theirs
+  const holder=id=>people.find(c=>has(c, id))||null, sumOf=l=>l.reduce((s,t)=>s+cents(t.amount),0), of=type=>r.tenders.filter(t=>t.type===type), on=r.status==="PAID"||r.status==="CLOSED", total=recordTotal(r), full=sumOf(r.tenders.filter(t=>!t.refund && !t.square))>=cents(total);   // the owner first: when two hold the same thing it is theirs
   const all=c=>linesOf(c.moves), mine=(c, k)=>all(c).filter(m=>m.k===k && ours(m)), stands=c=>{ const whole=new Set(all(c).filter(m=>m.whole).map(m=>m.whole)); return m=>m.whole || !whole.has(m.of); }, now=(c, k)=>mine(c, k).filter(stands(c)).reduce((n,m)=>n+(+m.n||0), 0), told=(c, k)=>{ const s=startOf(c, k); return mine(c, k).some(m=>!counted(s, m)); };
   /* @customer @money @merge — adds this much to one customer's one correcting line for the order; `gone` is what could not be taken because it was already spent */
   const fit=(c, k, off, gone)=>{ any=true; const id=key+":fit:"+k, was=all(c).find(m=>m.id===id), more=gone || (was && was.let)?{ let:((was && was.let)||0)+(gone||0) }:undefined; custLine(c, id, k, (was?+was.n||0:0)+off, r, more); };
-  const cards=r.lines.filter(l=>l.category==="giftcard"), cardsTo=cards.length?holder(key+":"+cards[0].id+":card"):null;
+  const cards=r.lines.filter(l=>l.category==="giftcard"), theirs=h=>h && owner && !owner.deleted?owner:h, cardsTo=cards.length?theirs(holder(key+":"+cards[0].id+":card")):null;   // what an order gives is its customer's, also when one counter gave it and another had just moved the order
   /* @customer @money @refund — what each paid from their own, less what they got back. Nobody gets back more than they paid: what is over belongs to the others */
   const shares=type=>{ const m=new Map(people.map(c=>[c, sumOf(of(type).filter(t=>!t.credit && holder(t.id)===c))])); people.forEach(c=>{ people.forEach(d=>{ const x=Math.min(-m.get(c), m.get(d)); if(d!==c && x>0){ m.set(c, m.get(c)+x); m.set(d, m.get(d)-x); } }); }); people.forEach(c=>m.set(c, m.get(c)+sumOf(of(type).filter(t=>t.credit && holder(t.id)===c)))); return m; };
   const debts=shares("account"), gifts=shares("gift");
   if(of("account").every(t=>holder(t.id))) people.forEach(c=>{ if(told(c, "balance")) return; const off=debts.get(c)-now(c, "balance"); if(off) fit(c, "balance", off); });
   if((cards.length || of("gift").length) && of("gift").every(t=>holder(t.id)) && (!full || cards.every(l=>holder(key+":"+l.id+":card")))) people.forEach(c=>{ if(told(c, "gift")) return; const off=(on && c===cardsTo?cards.filter(l=>!l.returned).reduce((s,l)=>s+cents(l.price*l.qty),0):0)-gifts.get(c)-now(c, "gift"); if(off) fit(c, "gift", off); });
-  const earner=holder(key+":earn"), rate=earnRate(earner && all(earner).find(m=>m.id===key+":earn"), total), pts=of("loyalty"), spent=pts.filter(t=>t.amount>0 && !t.square), used=spent.reduce((s,t)=>s+(t.pts||0),0);
+  const gave=holder(key+":earn"), earner=theirs(gave), rate=earnRate(gave && all(gave).find(m=>m.id===key+":earn"), total), pts=of("loyalty"), spent=pts.filter(t=>t.amount>0 && !t.square), used=spent.reduce((s,t)=>s+(t.pts||0),0);
   if(!(rate || used) || !spent.every(t=>!t.pts || holder(t.id)) || (full && Math.floor(total)*rate && !earner)) return any;
   /* whose points paid, and how much of that still stands: what undoes one payment comes off that one, the rest off the latest */
   const paid=new Map(); spent.forEach(t=>{ const c=holder(t.id)||owner, p=paid.get(c)||{ amt:0, pts:0, kept:0 }; p.amt+=cents(t.amount); p.pts+=t.pts||0; p.kept+=cents(t.amount); paid.set(c, p); }); let more=0; pts.filter(t=>!spent.includes(t)).forEach(t=>{ const o=t.undo && spent.find(x=>x.id===t.undo), p=o && paid.get(holder(o.id)||owner); if(p) p.kept+=cents(t.amount); else more-=cents(t.amount); });
@@ -1342,7 +1346,7 @@ function cardOpen(r){ return linesOf(r.cards).find(a=>!a.done && !(r.tenders||[]
 /* @card @order — writes on one card question of an order: what is known now, or that it is answered */
 function cardNote(r, key, x){ r.cards=linesOf(r.cards).map(a=>a.key===key?{ ...a, ...x }:a); }
 /* @card @money @order — starts a card payment on an order */
-function cardStart(r, amt){ const own=payAdapter().machine, ask={ key:r.id+":card:"+cents(amt)+":"+cardTenders(r).length+(own?":"+newLineId():""), amount:amt, at:Date.now(), how:own?"machine":"waiting" }; r.cards=linesOf(r.cards).concat(ask); saveDB(DB); render(); if(!own) cardSend(r.id, ask); }
+function cardStart(r, amt){ const own=payAdapter().machine, ask={ key:r.id+":card:"+cents(amt)+":"+cardTenders(r).length+":"+linesOf(r.cards).length+(own?":"+newLineId():""), amount:amt, at:Date.now(), how:own?"machine":"waiting" }; r.cards=linesOf(r.cards).concat(ask); saveDB(DB); render(); if(!own) cardSend(r.id, ask); }
 /* @card @port — asks the processor, and again under the same key when nobody knows: it charges once for a key */
 async function cardSend(id, ask){ if(CARD.here[ask.key]) return; CARD.here[ask.key]=true; render(); let res; try{ res=await payAdapter().charge(cents(ask.amount), ask.key); }catch(e){ res={ status:"unknown", message:"No answer came." }; } delete CARD.here[ask.key]; cardAnswer(id, ask, res); }
 /* @card @money @order — what the card answered, put on the order: money that came in is always written down, also when somebody has moved on */
@@ -1629,7 +1633,7 @@ function restoreBackup(text, same){ const obj=JSON.parse(text); const db=obj&&ob
   const known=!whose || !FLOW.shopId || whose===FLOW.shopId || whose===dataId() || localStorage.getItem("custompos_shop_"+whose)===dataId();   // the file may have been made again: this shop's orders keep the name they had
   if(!same && (!known || (obj.flowId && obj.flowId!==flowId() && name!==FLOW.branding.name && !(whose && known)))) throw Object.assign(new Error("This is a backup of "+name+", not of "+(FLOW.branding.name||"this shop")+". Nothing was changed."), { say:true, other:name });
   const had=loadDB(), key=a=>[a.ts,a.type||a.action,a.detail||a.label,a.order].join("|"), both=(x,y)=>{ const m=new Map(); (x||[]).concat(y||[]).forEach(a=>m.set(key(a),a)); return [...m.values()].sort((a,b)=>(a.ts||0)-(b.ts||0)); };   // who did what is never undone by an older copy
-  db.activity=both(db.activity, had.activity); db.approvals=both(db.approvals, had.approvals); SPACE.held=null; persistDB(db); DB=loadDB(); logActivity("admin", "an older copy was put back from a file: "+db.records.length+" orders, where "+(had.records||[]).length+" were"); }
+  db.activity=both(db.activity, had.activity); db.approvals=both(db.approvals, had.approvals); db.seq=Math.max(+db.seq||0, +had.seq||0); SPACE.held=null; persistDB(db); DB=loadDB(); logActivity("admin", "an older copy was put back from a file: "+db.records.length+" orders, where "+(had.records||[]).length+" were"); }
 // install-as-app: brand the manifest + theme with the business so "Add to Home Screen" shows the shop's name/color
 let __installReady=false;
 /* @install @startup — gives the page the shop's own app name, colour and letter icon for Add to Home Screen; runs once per load */
@@ -1678,7 +1682,8 @@ function render(){
   const station = boundStation();
   document.getElementById("stationLabel").textContent = station ? "· "+station.label : "";
   const chg = document.getElementById("changeStation"); chg.style.display = station ? "" : "none"; chg.onclick = unbind;
-  const app = document.getElementById("app"); app.innerHTML = "";
+  const app = document.getElementById("app"), open=station && station.id===render.at ? [...app.querySelectorAll("details[open][id]")].map(d=>d.id) : []; render.at=station&&station.id; app.innerHTML = "";
+  if(open.length) queueMicrotask(()=>open.forEach(id=>{ const d=document.getElementById(id); if(d) d.open=true; }));   // what somebody folded out stays so when news from another computer draws the screen again
   if(WHOSE){ askWhose(app, WHOSE); return; } if(NEWER){ chg.style.display="none"; newerScreen(app); return; } PRACTICE.bar(app); if(!station || station.type==="report") PRACTICE.notice(app); if(flowNotice(app)) return;
   if(connectNotice(app, station)) return;
   hubWaits(app); helpNow(app, station); if(station && station.type!=="board" && station.type!=="tracker") sendBackCard(app); if(station && station.type==="report"){ attentionCard(app); nobodyAsks(app); } const notes=[...app.children];
@@ -1785,7 +1790,7 @@ function nobodyAsks(app){ const team=FLOW.staff||[]; if(!team.length || FLOW.end
 function hubWaits(app){ if(TEXTS.wait){ const t=document.createElement("div"); t.className="card noprint"; t.id="textsWait"; t.style.borderColor="var(--bad)"; t.textContent="This device sent many texts in the last hour, so the server stopped it. An owner or manager can let it go on for an hour. The orders not told are listed in the Office. "; const b=document.createElement("button"); b.textContent="Say yes with a PIN"; b.onclick=()=>withApproval("texts", "Let this device send more texts for an hour", ()=>{}, { keys:[], then:async g=>{ const j=await textsAsk("/v2/text", { allow:g }).catch(()=>({})); if(j.ok) TEXTS.wait=false; else flash("The server did not take that PIN. Try again."); render(); } }); t.appendChild(b); app.appendChild(t); }
   if(!SYNC.on || !SYNC.no.length) return; const name=x=>x.key[0]==="r"?"#"+(x.number!=null?x.number:x.key.slice(2)):(x.name||"a customer"), ask=SYNC.no.filter(x=>!x.damaged), bad=SYNC.no.filter(x=>x.damaged);
   const c=document.createElement("div"); c.className="card noprint"; c.id=ask.length?"yesWaits":"notKept"; c.style.borderColor="var(--bad)"; const say=t=>{ const d=document.createElement("div"); d.textContent=t; d.style.margin="4px 0"; c.appendChild(d); };
-  if(ask.length){ say("The server wants an owner's or manager's PIN for this. Until then the other computers do not have it:"); ask.slice(0,8).forEach(x=>say(name(x)+": "+x.words)); if(ask.length>8) say("and "+(ask.length-8)+" more"); const b=document.createElement("button"); b.className="primary"; b.textContent="Say yes with a PIN"; b.style.marginTop="6px";
+  if(ask.length){ say("The server wants an owner's or manager's PIN for this. Until then the other computers do not have it:"); ask.slice(0,8).forEach(x=>say(name(x)+": "+x.words)); if(ask.length>8) say("and "+(ask.length-8)+" more"); if(ask.some(x=>x.late)) say("A PIN was given, but it reached the server too late, so it is asked for once more."); const b=document.createElement("button"); b.className="primary"; b.textContent="Say yes with a PIN"; b.style.marginTop="6px";
     b.onclick=()=>withApproval("hub", "Say yes to "+ask.map(name).slice(0,5).join(", ")+(ask.length>5?" and "+(ask.length-5)+" more":""), ()=>{}, { keys:ask.map(x=>x.key) }); c.appendChild(b); }
   bad.slice(0,8).forEach(x=>say(name(x)+" is damaged on this computer, so the server did not keep it ("+x.words+").")); app.appendChild(c); }
 /* @permission @screen — puts the box away; nothing was done */
@@ -1853,7 +1858,7 @@ function daySales(day, store){
 /* @clock @report — the first moment of a day and of the next one, in the shop's own time */
 function dayEnds(day){ return [new Date(day+"T00:00:00").getTime(), new Date(shiftDay(day,1)+"T00:00:00").getTime()]; }
 /* @ar @money — what house-account payments put toward each order, { order id: [payments] }, for one customer or all; a payment taken back is left out */
-function accountPaid(one){ const by={}; (one===undefined?(DB.customers||[]):one?[one]:[]).forEach(c=>linesOf(c.payments).forEach(p=>{ if(!p.void) (p.of||[]).forEach(x=>{ (by[x.id]=by[x.id]||[]).push({ ts:p.ts, store:p.store, type:p.type, cents:x.cents, part:x.part, f:x.f, was:x.before, account:true }); }); })); return by; }
+function accountPaid(one){ const by={}; (one===undefined?(DB.customers||[]):one?[one]:[]).forEach(c=>linesOf(c.payments).forEach(p=>{ if(!p.void) linesOf(p.of).forEach(x=>{ (by[x.id]=by[x.id]||[]).push({ ts:p.ts, store:p.store, type:p.type, cents:x.cents, part:x.part, f:x.f, was:x.before, account:true }); }); })); return by; }
 /* @ar @money @tax — shares a payment out over what the customer owes, oldest first: { of: [{order id, cents, part, f}], old: cents on a balance no order explains, such as one brought over from another system } */
 function shareOut(c, p){ const paid=accountPaid(c); let left=cents(p.amount);
   const open=(DB.records||[]).filter(r=>(r.tenders||[]).some(t=>t.type==="account") && customerOf(r.customer)===c).map(r=>{ const ch=r.tenders.filter(t=>t.type==="account"); return { r, ts:ch[0].ts||r.ts||0, owed:ch.reduce((s,t)=>s+cents(t.amount),0)-(paid[r.id]||[]).reduce((s,x)=>s+x.cents,0) }; }).filter(x=>x.owed>0).sort((a,b)=>a.ts-b.ts);
@@ -2225,7 +2230,7 @@ function renderReport(app, station){
   refundable.forEach(r=>{ const tl=[...new Set((r.tenders||[]).filter(t=>!t.refund).map(t=>t.type))].join(", ");
     const wrap=document.createElement("div"); wrap.style.cssText="border-top:1px solid var(--line);padding-top:8px;margin-top:8px";
     const row=document.createElement("div"); row.className="line";
-    row.innerHTML="<span>#"+r.number+" · "+money(recordPaid(r))+" left <small class='muted'>"+factsEsc(tl)+"</small></span><span class='spacer'></span>";
+    row.innerHTML="<span>#"+factsEsc(r.number)+" · "+money(recordPaid(r))+" left <small class='muted'>"+factsEsc(tl)+"</small></span><span class='spacer'></span>";
     const rb=document.createElement("button"); rb.className="danger"; rb.textContent="Refund"; rb.style.padding="4px 10px";
     const live=()=>DB.records.find(x=>x.id===r.id);   // a sync may replace every order while a PIN is typed: refund the live one, never the copy this button was drawn from
     rb.onclick=()=>{ if(needsApproval("refund")){ withApproval("refund","Refund #"+r.number+" "+money(recordPaid(r)),(who, why)=>{ const o=live(), held=o&&cents(recordPaid(o)); if(!o) return false; if(!refundRecord(o)) return cents(recordPaid(o))!==held?"only part of it went back":false; if(who){ o.refundBy=who.name; o.refundWhy=why; } saveDB(DB); }); } else { if(!confirm("Refund #"+r.number+" "+money(recordPaid(r))+" to "+tl+"?")) return; refundRecord(live()); saveDB(DB); render(); } };
@@ -2332,17 +2337,19 @@ function openPunch(staffId){ return (DB.punches||[]).find(p=>p.staffId===staffId
 function missedOut(p){ return !!p && !p.out && Date.now()-p.inTs > 16*3600000; }
 /* HOURS THAT NEED A LOOK — a shift of more than fourteen hours is nearly always a forgotten clock-out. The person is asked when they really left, but nobody writes their own pay: it counts for nothing until somebody
    who does payroll has put the times right in the Office, with their PIN. The person then sees what was changed, and signs it or says it is wrong. */
-const LONG_SHIFT=14*36e5;
+const LONG_SHIFT=14*36e5, HOURS_FROM=Date.UTC(2026,11,20);   // the rule starts with the version that brought it: a shift that had ended before keeps its hours. The same two numbers as facts/modules/timeclock.js
 /* @timeclock @payroll — true for a finished shift too long to be paid as it stands */
-function toCheck(p){ return !!p && !!p.out && !p.fix && p.outTs-p.inTs>LONG_SHIFT; }
+function toCheck(p){ return !!p && !!p.out && !p.fix && (!!p.long || (p.outTs>=HOURS_FROM && p.outTs-p.inTs>LONG_SHIFT)); }
 /* @timeclock @payroll — all that somebody has to look at: forgotten clock-outs, very long shifts, and changes the worker says are wrong */
 function hoursOpen(){ return (DB.punches||[]).filter(p=>missedOut(p) || toCheck(p) || (p.fix && p.fix.ok===false)); }
 /* @timeclock @clock — the first moment after the shift began at which the clock showed this time of day, or null when that is not in the past */
 function saidTime(p, words){ const m=/(\d{1,2})[:.](\d{2})\s*(am|pm)?/i.exec(String(words||"")); if(!m) return null; let h=+m[1]; if(m[3]) h=h%12+(/pm/i.test(m[3])?12:0); if(h>23 || +m[2]>59) return null; const d=new Date(p.inTs); d.setHours(h, +m[2], 0, 0); if(d.getTime()<=p.inTs) d.setDate(d.getDate()+1); return d.getTime()<=Date.now()?d.getTime():null; }
 /* @timeclock @payroll — clocking out: after a very long shift it asks when they really left first */
 function leave(staff){ const p=openPunch(staff.id); if(!p) return; let said=null; if(Date.now()-p.inTs>LONG_SHIFT){ const w=prompt("You clocked in at "+hmOf(p.inTs)+" on "+dayOf(p.inTs)+". That is "+Math.round((Date.now()-p.inTs)/36e5)+" hours ago. When did you really leave? Write it like 17:30", ""); if(w==null) return; said=saidTime(p, w); if(!said){ flash("Write the time you left like 17:30"); return; } } clockNow().clockOut(staff, said); }
+/* @timeclock @hub @payroll — the hub's punches as this computer knows them. A change of somebody's hours counts once the hub has taken it, never before: it may still refuse */
+function hubPunches(ids){ return globalThis.CustomPOSFacts.clock.punches(FACTS.st.log.all().filter(e=>e.pos || e.type!=="clock.edit"), FACTS.staff, ids); }
 /* @timeclock @hub — the shift a punch is on the hub, or null for one kept on this computer */
-function shiftIdOf(p){ if(!FACTS.on || !FACTS.ready || !FACTS.st) return null; const ids=new Map(); globalThis.CustomPOSFacts.clock.punches(FACTS.st.log.all(), FACTS.staff, ids); for(const [q, id] of ids) if(String(q.staffId)===String(p.staffId) && q.inTs===p.inTs) return id; return null; }
+function shiftIdOf(p){ if(!FACTS.on || !FACTS.ready || !FACTS.st) return null; const ids=new Map(); hubPunches(ids); for(const [q, id] of ids) if(String(q.staffId)===String(p.staffId) && q.inTs===p.inTs) return id; return null; }
 /* @timeclock @clock — a moment as the browser's day-and-time box writes it */
 function dtLocal(ts){ return ts?dayOf(ts)+"T"+hmOf(ts):""; }
 /* @timeclock @clock — a shift's two ends in words */
@@ -2350,13 +2357,17 @@ function spanSay(a, b){ return dayOf(a)+" "+hmOf(a)+" to "+(b?(dayOf(b)===dayOf(
 /* @timeclock @payroll @storage — changes one shift kept on this computer, and keeps what it was before with who changed it and why */
 function putHours(db, list, p, a, b, who, why){ const q=(db[list]||[]).find(x=>String(x.staffId)===String(p.staffId) && x.inTs===p.inTs); if(!q) return false; const was=q.fix||{ in:q.inTs, out:q.outTs }; Object.assign(q, { inTs:a, in:hmOf(a), outTs:b, out:hmOf(b), fix:{ id:newLineId(), by:who?who.name:"", why:why||"", ts:Date.now(), in:was.in, out:was.out } });
   (q.breaks||[]).forEach(x=>{ const s=Math.min(b, Math.max(a, x.startTs)), e=Math.min(b, Math.max(a, x.endTs==null?b:x.endTs)); Object.assign(x, { startTs:s, start:hmOf(s), endTs:e, end:hmOf(e) }); }); return true; }
+/* @timeclock @clock — the time in one of the two boxes; one nobody changed is the time it was filled with, to the second (an hour that comes twice in autumn is not guessed) */
+function hoursRead(id){ const i=document.getElementById(id); return i.ts && i.value===dtLocal(i.ts) ? i.ts : new Date(i.value).getTime(); }
+/* @hub @fact @permission — did the server take this fact? It waits for the answer; "no" also when the server cannot be reached */
+async function serverTook(e){ await factsSettle(); const has=()=>{ const x=FACTS.st && e && FACTS.st.log.get(e.id); return !!(x && x.pos); }; for(let i=0; i<30 && !has() && FACTS.st && FACTS.st.inFlight; i++) await new Promise(r=>setTimeout(r,100)); factsRefresh(true); return has(); }
 /* @timeclock @payroll @permission @screen — the box to put a shift right: two times, then the yes of somebody who does payroll, never the person themselves */
 function hoursBox(p){ fixClose(); const wrap=document.createElement("div"), c=document.createElement("div"); wrap.id="fixBox"; wrap.setAttribute("role","dialog"); wrap.setAttribute("aria-modal","true"); wrap.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;align-items:center;justify-content:center;padding:16px"; c.className="card"; c.style.cssText="max-width:420px;width:100%;margin:0"; wrap.appendChild(c);
-  const add=(tag, text, style)=>{ const e=document.createElement(tag); if(text) e.textContent=text; if(style) e.style.cssText=style; c.appendChild(e); return e; }, box=(id, label, ts)=>{ add("label", label, "display:block;margin-top:8px").htmlFor=id; const i=add("input"); i.id=id; i.type="datetime-local"; i.value=dtLocal(ts); return i; };
+  const add=(tag, text, style)=>{ const e=document.createElement(tag); if(text) e.textContent=text; if(style) e.style.cssText=style; c.appendChild(e); return e; }, box=(id, label, ts)=>{ add("label", label, "display:block;margin-top:8px").htmlFor=id; const i=add("input"); i.id=id; i.type="datetime-local"; i.value=dtLocal(ts); i.ts=ts||0; return i; };
   add("b", "Hours of "+p.name, "font-size:18px;display:block"); add("div", "On the clock: "+spanSay(p.inTs, p.outTs)+(p.said?". They say they left at "+hmOf(p.said):"")+(p.fix && p.fix.note?". They say: "+p.fix.note:""), "margin:4px 0"); const a=box("fixIn", "Came", p.inTs), b=box("fixOut", "Left", p.said && !p.fix?p.said:p.outTs);
-  const go=add("button", "Save these hours", "margin-top:12px"), no=add("button", "Cancel", "margin:12px 0 0 8px"); go.id="hoursSave"; go.className="primary"; no.onclick=fixClose; go.onclick=()=>{ const x=new Date(a.value).getTime(), y=new Date(b.value).getTime(); if(!(x>0) || !(y>x) || y>Date.now()){ flash("The times must be in the past, and leaving comes after coming"); return; } if(y-x>16*36e5){ flash("That is more than 16 hours"); return; }
+  const go=add("button", "Save these hours", "margin-top:12px"), no=add("button", "Cancel", "margin:12px 0 0 8px"); go.id="hoursSave"; go.className="primary"; no.onclick=fixClose; go.onclick=()=>{ const x=hoursRead("fixIn"), y=hoursRead("fixOut"); if(!(x>0) || !(y>x) || y>Date.now()){ flash("The times must be in the past, and leaving comes after coming"); return; } if(y-x>16*36e5){ flash("That is more than 16 hours"); return; }
     const label="Hours of "+p.name+": "+spanSay(x, y), id=shiftIdOf(p); fixClose(); if(!id){ withApproval("hours", label, (who, why)=>{ freshDB(); let ok=putHours(DB, "punches", p, x, y, who, why); if(FACTS.on) ok=putHours(DB, "punchesBeforeFacts", p, x, y, who, why) || ok; if(!ok){ flash("That shift is not here any more"); return false; } saveDB(DB); logActivity("clock", label+", was "+spanSay(p.inTs, p.outTs)+(why?": "+why:"")); }, { not:p.staffId }); return; }
-    let by=null, words=""; withApproval("hours", label, (who, why)=>{ by=who; words=why; }, { not:p.staffId, keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const e=await factsRecord("clock.edit", p.staffId, { empId:p.staffId, shiftId:id, in:x, out:y, why:words }, by.id); await factsSettle(); const now=(loadDB().punches||[]).find(q=>q.inTs===x && String(q.staffId)===String(p.staffId)); if(!e || !now || !now.fix || FACTS.st.refusedOwed) flash("The server did not take that change. It needs somebody with the payroll right"); }finally{ FACTS.passes={}; render(); } } }); };
+    let by=null, words=""; withApproval("hours", label, (who, why)=>{ by=who; words=why; }, { not:p.staffId, keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const e=factsRecordNow("clock.edit", p.staffId, { empId:p.staffId, shiftId:id, in:x, out:y, why:String(words||"").slice(0,300) }, by.id); if(!(await serverTook(e))) flash(SYNC.down||!FACTS.st.refusedOwed?"The server could not be reached, so nothing is changed yet. Try again when it is back.":"The server did not take that change. It needs somebody with the payroll right"); }finally{ FACTS.passes={}; render(); } } }); };
   document.body.appendChild(wrap); a.focus(); }
 /* @timeclock @payroll @employee @screen — to the worker: what was changed on their hours, by whom and why; they sign it or say it is wrong */
 function signCard(app, id){ (DB.punches||[]).filter(p=>String(p.staffId)===String(id) && p.fix && p.fix.ok==null).forEach(p=>{ const c=document.createElement("div"); c.className="card"; c.style.borderColor="var(--warn)"; const add=(tag, text)=>{ const e=document.createElement(tag); e.textContent=text; c.appendChild(e); return e; };
@@ -2373,14 +2384,16 @@ function hoursCard(app){ const l=hoursOpen(); if(!l.length) return; const c=docu
 function isOff(id){ return !!(((DB&&DB.settings)||{}).staffOff||[]).includes(String(id)); }
 /* @employee @permission @screen — the team with its buttons */
 function teamCard(app){ const hub=FACTS.on && FACTS.ready && FACTS.staff, all=hub?Array.from(FACTS.staff.byId.values()):FLOW.staff||[]; if(!all.length || (FACTS.on && !hub)) return; const det=document.createElement("details"); det.className="card"; det.id="team"; const h=document.createElement("summary"); h.innerHTML="<b>Team</b>"; det.appendChild(h); const off=s=>hub?s.active===false:isOff(s.id);
-  const set=(s, label, change, words)=>{ if(change.active===false && s.role==="owner" && all.filter(x=>x.role==="owner" && !off(x)).length<2){ flash("The shop must keep one owner. Make somebody else an owner first."); return; }
-    if(!hub){ withApproval("staff", label, ()=>{ freshDB(); const l=new Set(((DB.settings||{}).staffOff)||[]); if(change.active===false) l.add(String(s.id)); else l.delete(String(s.id)); DB.settings=Object.assign({}, DB.settings||{}, { staffOff:[...l] }); saveDB(DB); if(change.active===false && String(workerId)===String(s.id)) workerId=null; logActivity("admin", s.name+" "+words); }); return; }
-    let by=null; withApproval("staff", label, who=>{ by=who; }, { keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const n=FACTS.st.refusedOwed||0, ok=await factsRecord("employee.set", s.id, { empId:s.id, set:change }, by.id); await factsSettle(); if(!ok || (FACTS.st.refusedOwed||0)>n) flash("The server did not take that. It needs somebody with the right to change the team"); else logActivity("admin", s.name+" "+words); }finally{ FACTS.passes={}; render(); } } }); };
+  /* @employee @permission — would this leave the shop with nobody who can say yes? Then it is not done, also when another window was quicker */
+  const last=s=>{ const now=hub?factsStaff():(FLOW.staff||[]).filter(x=>!isOff(x.id)), boss=now.filter(x=>isBoss(x) && x.pin), own=now.filter(x=>x.role==="owner"); return (s.role==="owner" && own.length<2 && own.some(x=>x.id===s.id)) || (boss.length<2 && boss.some(x=>x.id===s.id)); };
+  const set=(s, label, change, words)=>{ const no=()=>{ if((change.active!==false && change.role!=="staff") || !last(s)) return false; flash("Somebody has to be left who can say yes. Make somebody else an owner or manager first."); return true; }; if(no()) return;
+    if(!hub){ withApproval("staff", label, ()=>{ freshDB(); if(no()) return false; const l=new Set(((DB.settings||{}).staffOff)||[]); if(change.active===false) l.add(String(s.id)); else l.delete(String(s.id)); DB.settings=Object.assign({}, DB.settings||{}, { staffOff:[...l] }); saveDB(DB); if(change.active===false && String(workerId)===String(s.id)) workerId=null; logActivity("admin", s.name+" "+words); }); return; }
+    let by=null; withApproval("staff", label, who=>{ by=who; }, { keys:[], then:async g=>{ if(!g || !by) return; FACTS.passes={ [by.id]:g }; try{ const e=factsRecordNow("employee.set", s.id, { empId:s.id, set:change }, by.id); if(!(await serverTook(e))) flash(FACTS.st.refusedOwed?"The server did not take that. It needs somebody with the right to change the team":"The server could not be reached, so the other computers do not have this yet. Try again when it is back."); else logActivity("admin", s.name+" "+words); }finally{ FACTS.passes={}; render(); } } }); };
   all.forEach(s=>{ const row=document.createElement("div"), n=document.createElement("span"), sp=document.createElement("span"); row.className="line"; n.textContent=s.name+" · "+(s.role||"staff")+(off(s)?" · switched off":""); sp.className="spacer"; row.append(n, sp); const btn=(t, f)=>{ const b=document.createElement("button"); b.textContent=t; b.style.cssText="padding:4px 10px;margin-left:6px"; b.onclick=f; row.appendChild(b); };
     if(off(s)) btn("Let back in", ()=>set(s, "Let "+s.name+" back in", { active:true }, "was let back in")); else { if(hub){ btn("New PIN", async()=>{ const v=(prompt("A new PIN for "+s.name+", 4 to 8 digits", "")||"").trim(); if(!v) return; if(!/^\d{4,8}$/.test(v)){ flash("A PIN is 4 to 8 digits"); return; } const S=globalThis.CustomPOSFacts.staff; if(await S.empByPin(v, factsStaff().filter(x=>x.id!==s.id))){ flash("Somebody else has that PIN. Take another."); return; } set(s, "A new PIN for "+s.name, { pin:await S.pinRecord(v) }, "was given a new PIN"); });
-        if(s.role!=="owner") btn(s.role==="manager"?"Make staff":"Make manager", ()=>set(s, (s.role==="manager"?"Make "+s.name+" staff":"Make "+s.name+" a manager"), s.role==="manager"?{ role:"staff" }:{ role:"manager", perms:{ payroll:true, employees:true } }, "is now "+(s.role==="manager"?"staff":"a manager"))); }
+        if(s.role!=="owner") btn(s.role==="manager"?"Make staff":"Make manager", ()=>set(s, (s.role==="manager"?"Make "+s.name+" staff":"Make "+s.name+" a manager"), s.role==="manager"?{ role:"staff", perms:{ payroll:false, employees:false } }:{ role:"manager", perms:{ payroll:true, employees:true } }, "is now "+(s.role==="manager"?"staff":"a manager"))); }
       btn("Switch off", ()=>set(s, "Switch off "+s.name, { active:false }, "was switched off")); } det.appendChild(row); });
-  const m=document.createElement("div"); m.className="muted"; m.style.marginTop="6px"; m.textContent=hub?"Somebody switched off is signed out everywhere, and their PIN opens nothing. If they used their own phone, take that phone off your server's list too.":"Somebody switched off cannot clock in, sign in or say yes. To take on somebody new or give a new PIN, change your shop's file in the builder."; det.appendChild(m); app.appendChild(det); }
+  const m=document.createElement("div"); m.className="muted"; m.style.marginTop="6px"; m.textContent=hub?"Somebody switched off is signed out everywhere, and their PIN opens nothing. If they used their own phone, take that phone off your server's list too.":"Somebody switched off cannot clock in, sign in or say yes"+(SYNC.on?" on this computer. Do the same on each other computer":"")+". To take on somebody new or give a new PIN, change your shop's file in the builder."; det.appendChild(m); app.appendChild(det); }
 /* @timeclock — true while the punch has a break with no end; safe to call with no punch */
 function onBreak(p){ return !!(p && (p.breaks||[]).some(b=>!b.end)); }
 /* @timeclock — the punch's unfinished break record, used to show when it began */
@@ -2416,7 +2429,7 @@ function openIncidents(){ return (DB.incidents||[]).filter(i=>!i.ack); }
 /* @employee @report — the office's Acknowledge button: marks a safety report seen and saves; the report itself is kept */
 function ackIncident(id){ freshDB(); const i=(DB.incidents||[]).find(x=>x.id===id); if(i){ i.ack=true; i.owe="seen"; } saveDB(DB); render(); BOARD.send(); }
 /* @employee @screen — on the Office and the counter: somebody asked for help and nobody has said yet that they saw it */
-function helpNow(app, station){ if(!station || !/^(report|central|intake)$/.test(station.type)) return; const l=(DB.incidents||[]).filter(i=>i.urgent && !i.ack && Date.now()-(i.ts||0)<12*36e5); if(!l.length) return; const c=document.createElement("div"); c.className="card noprint"; c.id="helpNow"; c.style.borderColor="var(--bad)";
+function helpNow(app, station){ if(!station || !/^(report|central|intake)$/.test(station.type)) return; const l=(DB.incidents||[]).filter(i=>i.urgent && !i.ack && Math.min(Math.abs(Date.now()-(i.ts||0)), Math.abs(Date.now()-(i.got||0)))<7*864e5); if(!l.length) return; const c=document.createElement("div"); c.className="card noprint"; c.id="helpNow"; c.style.borderColor="var(--bad)";
   l.forEach(i=>{ const row=document.createElement("div"), b=document.createElement("button"), s=document.createElement("span"); row.className="line"; s.textContent="🆘 "+i.name+" asked for help at "+hmOf(i.ts)+(station.type==="report" && i.note?": "+i.note:"")+". Go and see."; const sp=document.createElement("span"); sp.className="spacer"; b.textContent="I have seen it"; b.onclick=()=>ackIncident(i.id); row.append(s, sp, b); c.appendChild(row); }); app.appendChild(c); }
 /* WHAT THE WHOLE SHOP MUST SEE — safety reports and appointments are facts on a hub (facts/modules/board.js): what is made at one computer is on the others. Each is saved here first and marked with what the hub is
    still owed (`owe`), so nothing is lost when the hub is away, or older and without this. */
@@ -2428,14 +2441,18 @@ const BOARD={ busy:false, mods:null, asked:0,
   /* @hub @sync @booking @employee — writes down as facts what the hub is owed; the mark goes only when the fact is in this device's own log */
   async send(){ if(this.busy) return; const due=()=>(DB.incidents||[]).some(i=>!i.on || i.owe) || (DB.bookings||[]).some(b=>!b.on || b.owe); if(!FACTS.on || !due()) return; this.busy=true; try{ if(!(await this.ok())) return; freshDB();
       const put=(type, id, p)=>factsRecordNow(type, id, p), mark=(l, id, f)=>{ freshDB(); const x=(DB[l]||[]).find(y=>y.id===id); if(x){ f(x); saveDB(DB); } };
-      for(const i of (DB.incidents||[]).slice()){ if(!i.on && put("safety.report", i.id, { id:i.id, kind:String(i.type||"Other").slice(0,80), name:String(i.name||"(unknown)").slice(0,120), note:String(i.note||"").slice(0,2000), urgent:!!i.urgent, ts:i.ts||Date.now(), ...(i.staffId!=null?{ staffId:String(i.staffId) }:{}) })) mark("incidents", i.id, x=>{ x.on=1; if(x.ack) x.owe="seen"; }); }
+      /* the server writes a call for help itself, under its own clock (/v2/help) */
+      const call=async report=>{ const j=await fetch(FACTS.hub+"/v2/help",{ method:"POST", headers:hubHeaders(FACTS.hub), body:JSON.stringify({ report, now:Date.now() }), signal:AbortSignal.timeout(8000) }).then(r=>r.json()); return !!(j && (j.ok || j.never)); };
+      for(const i of (DB.incidents||[]).slice()){ if(!i.on && await call({ id:i.id, kind:String(i.type||"Other").slice(0,80), name:String(i.name||"(unknown)").slice(0,120), note:String(i.note||"").slice(0,1000), urgent:!!i.urgent, ts:Math.round(+i.ts)||1, ...(i.staffId!=null?{ staffId:String(i.staffId).slice(0,64)||"?" }:{}) })) mark("incidents", i.id, x=>{ x.on=1; if(x.ack) x.owe="seen"; }); }
       for(const i of (DB.incidents||[]).slice()){ if(i.on && i.owe && put("safety.seen", i.id, { id:i.id })) mark("incidents", i.id, x=>{ delete x.owe; }); }
       for(const b of (DB.bookings||[]).slice()){ if(b.on && !b.owe) continue; const all={}; ["name","service","date","time","staff","phone","status","orderNo"].forEach(k=>{ if(b[k]!=null && b[k]!=="" ) all[k]=b[k]; }); const set=b.on?b.owe:all; if(put("booking.set", b.id, { id:b.id, set })) mark("bookings", b.id, x=>{ x.on=1; if(JSON.stringify(x.owe)===JSON.stringify(b.owe)) delete x.owe; }); }
       await factsAfter(); }catch(e){ console.error("not shared yet", e); }finally{ this.busy=false; } },
   /* @hub @sync @booking @employee — what the other computers wrote, laid over this one's own; a change made here and not sent yet stays */
   take(){ const v=FACTS.vw.logFold("board"), db=loadDB(), was=JSON.stringify([db.incidents, db.bookings]), inc=db.incidents=db.incidents||[], bks=db.bookings=db.bookings||[];
-    v.reports.forEach(r=>{ let i=inc.find(x=>x.id===r.id); if(!i) inc.push(i={ id:r.id, staffId:r.staffId||null, name:r.name, type:r.kind, note:r.note||"", urgent:r.urgent, ts:r.ts, at:hmOf(r.ts), day:dayOf(r.ts), ack:false, on:1, from:r.station }); if(r.ack) i.ack=true; });
+    v.reports.forEach(r=>{ let i=inc.find(x=>x.id===r.id); if(!i) inc.push(i={ id:r.id, staffId:r.staffId||null, name:r.name, type:r.kind, note:r.note||"", urgent:r.urgent, ts:r.ts, at:hmOf(r.ts), day:dayOf(r.ts), ack:false, on:1, from:r.station, got:Date.now() }); if(r.ack) i.ack=true; });
     v.bookings.forEach(n=>{ let x=bks.find(y=>y.id===n.id); if(!x) bks.push(x={ on:1 }); Object.assign(x, n, x.owe||{}); });
+    /* what this computer keeps by itself is bounded: every call nobody has seen, and the newest of the rest. The server keeps them all */
+    const keep=(l, most, open, ts)=>{ if(l.length>most){ const old=l.filter(x=>!open(x)).sort((a,b)=>ts(b)-ts(a)).slice(most); if(old.length){ const s=new Set(old); l.splice(0, l.length, ...l.filter(x=>!s.has(x))); } } }; keep(inc, 300, i=>!i.on || i.owe || (!i.ack && i.urgent), i=>i.ts||0); keep(bks, 2000, b=>!b.on || b.owe, b=>Date.parse(b.date||"")||0);
     if(JSON.stringify([inc, bks])!==was){ persistDB(db); if(DB && DB!==db){ DB.incidents=inc; DB.bookings=bks; } drawSoon(); } setTimeout(()=>this.send(), 0); } };
 /* @hub @screen — on a list that does not travel: says so, in a shop with several computers */
 function onlyHere(el){ if(!SYNC.on && !FACTS.on) return; const m=document.createElement("div"); m.className="muted"; m.style.marginTop="4px"; m.textContent="Kept only on this computer. Use one computer for it."; el.appendChild(m); }
@@ -2550,7 +2567,7 @@ function factsRefresh(force){
   sharedSettings(); BOARD.take();
   const db = loadDB();
   if(!db.factsSince){ db.punchesBeforeFacts = (db.punches||[]).slice(); db.factsSince = Date.now(); }
-  const hubP = F.clock.punches(all, FACTS.staff), shut = factsCloseHistory(db, hubP);
+  const hubP = hubPunches(), shut = factsCloseHistory(db, hubP);
   const next = hubP.concat(db.punchesBeforeFacts||[]).sort((a,b)=>a.inTs-b.inTs);
   const sig = JSON.stringify([next, Array.from(FACTS.staff.byId.values()).map(s=>[s.id, s.name, s.active, s.role]), factsStatusText()]);
   if(!force && sig===FACTS.last) return;
@@ -2579,9 +2596,10 @@ function factsCloseHistory(db, hubPunches){
 }
 /* record now (the fact is in this device's log at once) and show it at once; send, then refresh again. Never a "Welcome" for a punch that
    was not recorded: a refusal becomes the error card */
-/* @fact @log — puts one fact in this device's log at once through the shared record door; a refusal becomes the error card, never a false welcome */
+/* @fact @log — puts one fact in this device's log at once through the shared record door and gives it back; a refusal becomes the error card, never a false welcome */
 function factsRecordNow(type, key, payload, actor){
-  return globalThis.CustomPOSFacts.record.put(FACTS.st, type, key, payload, actor, function(why){ FACTS.error = String(why); render(); });   // the shop's one door (station/record.js)
+  let made=null; const ok=globalThis.CustomPOSFacts.record.put({ record:(...a)=>{ made=FACTS.st.record(...a); return made; } }, type, key, payload, actor, function(why){ FACTS.error = String(why); render(); });   // the shop's one door (station/record.js)
+  return ok && (made || true);
 }
 /* @fact @sync — after recording: refresh now so the screen is right at once, wait for the send to settle, refresh again */
 async function factsAfter(){ factsRefresh(true); await factsSettle(); factsRefresh(true); }
@@ -2644,7 +2662,7 @@ async function factsAddTeam(form){
    recorded, so the kit never shows a "Welcome" for a punch the device refused. */
 function clockKitFor(){
   if(!FACTS.ready || !FACTS.st) return clockKit({ DB: { punches: [] }, saveDB: function(){ FACTS.error = "This device is not connected to its hub yet — nothing was recorded"; render(); return false; } });
-  const F = globalThis.CustomPOSFacts, ids = new Map(), db = loadDB(), hubP = F.clock.punches(FACTS.st.log.all(), FACTS.staff, ids);
+  const F = globalThis.CustomPOSFacts, ids = new Map(), db = loadDB(), hubP = hubPunches(ids);
   if(factsCloseHistory(db, hubP).length){ persistDB(db); if(DB && DB!==db) DB.punchesBeforeFacts = db.punchesBeforeFacts; }   // the hub's open shift first, as factsRefresh
   const hist = (db.punchesBeforeFacts||[]).map(p=>JSON.parse(JSON.stringify(p))), at = new Map(); hist.forEach((p,i)=>at.set(p,i));
   const view = { punches: hubP.concat(hist).sort((a,b)=>a.inTs-b.inTs) };
@@ -3013,7 +3031,7 @@ function renderKDS(app, station){
   if(!live.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="All caught up — no tickets working."; app.appendChild(e); }
   eachOrder(live, app, r=>{ const c=document.createElement("div"); c.className="card";
     const fc=r.firedCourse||1;
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b>"+whoseChip(r)+" "+kdsChip(r)+(coursingOn()?" <span class='pill'>"+factsEsc(courseLabel(fc))+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b>"+whoseChip(r)+" "+kdsChip(r)+(coursingOn()?" <span class='pill'>"+factsEsc(courseLabel(fc))+"</span>":"")+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
     r.lines.filter(l=>courseReleased(r,l)).forEach(l=>{ const row=document.createElement("div"); row.className="line"; const where=lineComplete(l)?"ready":("at "+l.path[l.stage]);
       row.innerHTML="<span>"+l.qty+"× "+factsEsc(l.name)+(l.modLabel?" <small class='mods'>"+factsEsc(l.modLabel)+"</small>":"")+flagChips(l)+"</span><span class='spacer'></span><span class='muted'>"+factsEsc(where)+"</span>"; c.appendChild(row); });
     // held courses waiting to be fired
@@ -3111,7 +3129,7 @@ function renderFloor(app, station){
       // open check(s) rung to this table
       const chks=tableOpenOrders(t.id);
       if(chks.length){ const ck=document.createElement("div"); ck.style.cssText="margin:6px 0"; ck.innerHTML="<div class='muted'>Open check"+(chks.length>1?"s":"")+"</div>";
-        chks.forEach(r=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>#"+r.number+" · "+r.lines.length+" item(s)</span><span class='spacer'></span><span>"+money(recordBalance(r))+" due</span>"; ck.appendChild(row); });
+        chks.forEach(r=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>#"+factsEsc(r.number)+" · "+r.lines.length+" item(s)</span><span class='spacer'></span><span>"+money(recordBalance(r))+" due</span>"; ck.appendChild(row); });
         c.appendChild(ck);
       } else { const e=document.createElement("div"); e.className="muted"; e.style.margin="4px 0"; e.textContent="No open check — ring one at the register and tag this table."; c.appendChild(e); }
       if(nx){ const adv=document.createElement("button"); adv.className="primary"; adv.textContent="→ "+nx.label; adv.style.margin="4px 8px 8px 0"; adv.onclick=()=>{ setTableState(t.id, nx.id); }; c.appendChild(adv); }
@@ -3382,7 +3400,7 @@ function renderBoard(app, station){
     eachOrder(recs, app, r=>{ const c=document.createElement("div"); c.className="card";
       const _paid=recordPaid(r), _bal=recordBalance(r);   // a taken deposit → show what's still owed at pickup (staff-facing, not on the customer tracker)
       const _balPill = ((_paid>0.0001 || r.deliveredAt) && _bal>0.0001) ? " <span class='pill flag'>💵 "+money(_bal)+" due</span>" : "";
-      c.innerHTML="<div class='row'><b>#"+r.number+"</b> <span class='pill'>"+factsEsc(stageOf(r))+"</span>"+_balPill+clockChip(r)+storeChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
+      c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b> <span class='pill'>"+factsEsc(stageOf(r))+"</span>"+_balPill+clockChip(r)+storeChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
       { const _aa=assembledAt(r); if(_aa){ const n=document.createElement("div"); n.className="muted"; n.style.fontSize="12px"; n.textContent=_aa; c.appendChild(n); } }
       r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; const loc=lineComplete(l)?"ready":"at "+l.path[l.stage];
         row.innerHTML="<span>"+l.qty+"× "+factsEsc(l.name)+tagChip(l)+"</span><span class='spacer'></span><span class='muted'>"+factsEsc(loc)+"</span>"; c.appendChild(row); });
@@ -3399,7 +3417,7 @@ function renderTracker(app, station){
   eachOrder(recs, app, r=>{ const c=document.createElement("div"); c.className="card";
     const ready=(r.status==="READY"||r.status==="PAID");
     const _aa=assembledAt(r);
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b><span class='spacer'></span><span class='pill "+(ready?"clock good":"")+"'>"+factsEsc(stageOf(r,true))+"</span></div>"
+    c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b><span class='spacer'></span><span class='pill "+(ready?"clock good":"")+"'>"+factsEsc(stageOf(r,true))+"</span></div>"
       + "<div class='muted' style='margin-top:6px'>"+r.lines.map(l=>l.qty+"× "+factsEsc(l.name)).join(", ")+"</div>"   // items only — no prices
       + (_aa?"<div class='muted' style='margin-top:4px;font-size:12px'>"+_aa+"</div>":"");
     app.appendChild(c); });
@@ -3464,20 +3482,24 @@ function renderPicker(app){
 let draft = null;      // the order being built
 /* UNFINISHED WORK COMES BACK — the order on the screen is kept on this computer while it is built. After a reload or a crash it is back, with a word that says so. Each window keeps its own, so an order is never
    on two screens; one whose window is gone is picked up by the next empty counter on this computer. */
-const DRAFT={ stale:45000, me:"", was:"",
+const DRAFT={ stale:45000, sending:9e5, me:"", was:"",
   /* @draft @storage — where this window's order is kept */
   key(){ if(!this.me){ let s=""; try{ s=sessionStorage.getItem("custompos_window")||""; if(!s) sessionStorage.setItem("custompos_window", s=newLineId()); }catch(e){ s=newLineId(); } this.me=s; } return "custompos_draft_"+dataId()+"_"+this.me; },
   /* @draft @validate — is there anything in it worth keeping */
   full(d){ return !!(d && ((d.lines||[]).length || d.customer || d.custPick || (d.look && (d.look.phone || d.look.name)))); },
   /* @draft @storage — writes down the order on the screen, or takes the note away when there is none; `left` when the page is going */
-  save(left){ if(!draft || WHOSE) return; try{ const k=this.key(); if(this.full(draft)) localStorage.setItem(k, JSON.stringify({ at:Date.now(), left:!!left, draft })); else localStorage.removeItem(k); }catch(e){} },
+  save(left){ if(!draft || WHOSE || !this.mine()) return; try{ const k=this.key(); if(this.full(draft)) localStorage.setItem(k, JSON.stringify({ at:Date.now(), left:!!left, draft })); else localStorage.removeItem(k); }catch(e){} },
+  /* @draft @storage @order — is the order on the screen still this window's? One that hung for a while (a question was open on it) may have lost it to an empty counter: then it is taken off here, and said */
+  mine(){ let x=null; try{ x=JSON.parse(localStorage.getItem(this.key())||"null"); }catch(e){} if(!x || !x.taken) return true; this.clear(); draft=null; pending=null; flash("Another window on this computer took over this order. It is not sent from here."); return false; },
+  /* @draft @order — call before sending, before any question: no other window may take the order while it is being sent. False when one already has */
+  hold(){ if(!this.mine()) return false; try{ if(this.full(draft)) localStorage.setItem(this.key(), JSON.stringify({ at:Date.now(), sending:true, draft })); }catch(e){} return true; },
   /* @draft @storage — the order was sent or thrown away */
   clear(){ try{ localStorage.removeItem(this.key()); }catch(e){} },
   /* @draft @storage @startup — the order this window had, else one whose window is gone; it is this window's from now on. Null when there is none */
   take(){ const read=k=>{ try{ const x=JSON.parse(localStorage.getItem(k)||"null"); return x && this.full(x.draft) && Array.isArray(x.draft.lines) && Date.now()-x.at<2*864e5 ? x : null; }catch(e){ return null; } }; let k=this.key(), x=read(k);
     if(x && !x.left && Date.now()-x.at<this.stale){ this.me=newLineId(); try{ sessionStorage.setItem("custompos_window", this.me); }catch(e){} x=null; }   // that window is still open: this one is a copy of it
-    if(!x){ const p="custompos_draft_"+dataId()+"_"; k=Object.keys(localStorage).find(y=>y.startsWith(p) && y!==this.key() && (z=>z && Date.now()-z.at>=this.stale)(read(y))); x=k?read(k):null; }
-    if(!x) return null; try{ localStorage.removeItem(k); }catch(e){} const n=x.draft.lines.reduce((s,l)=>s+(+l.qty||0),0); draft=x.draft; this.save(); flash("The order you were ringing came back: "+n+" item"+(n===1?"":"s")+(draft.customer?" for "+(draft.customer.name||draft.customer.phone):"")+". Check it before you send it."); return draft; },
+    if(!x){ const p="custompos_draft_"+dataId()+"_"; k=Object.keys(localStorage).find(y=>y.startsWith(p) && y!==this.key() && (z=>z && Date.now()-z.at>=(z.sending?this.sending:this.stale))(read(y))); x=k?read(k):null; }
+    if(!x) return null; try{ if(k===this.key()) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify({ taken:1, at:Date.now() })); }catch(e){} const n=x.draft.lines.reduce((s,l)=>s+(+l.qty||0),0); draft=x.draft; this.save(); flash("The order you were ringing came back: "+n+" item"+(n===1?"":"s")+(draft.customer?" for "+(draft.customer.name||draft.customer.phone):"")+". Check it before you send it."); return draft; },
   /* @draft @clock — every few seconds: this window's order is still here; an empty counter looks for one left behind */
   tick(){ if(draft) this.save(); const s=boundStation(); if(draft && !this.full(draft) && s && /^(intake|central)$/.test(s.type) && !typingNow() && this.take()) render(); } };
 if(typeof window!=="undefined"){ setInterval(()=>DRAFT.tick(), 5000); window.addEventListener("pagehide", ()=>DRAFT.save(true)); }
@@ -3767,7 +3789,7 @@ function askLow(item, it, go){ const own=+item.price||0; if(!item.customPrice ||
 /* @intake @order @money — turns the draft into a numbered order: store, table, deposit, customer and their usual; no-prep orders start ready */
 function sendDraft(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
-  if(!nobodyOk()) return;
+  if(!DRAFT.hold()){ render(); return; } if(!nobodyOk()) return;
   freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:draft.lines.map(l=>({...l, stage:0})), tenders:[], createdAt:nowHM(), ts:Date.now() };
   if(storesOn()) rec.storeId = storeForOrder(draft.customer);   // order belongs to a store (customer's, else this device's, else plant)
@@ -3794,7 +3816,7 @@ function sendDraft(){
 /* @quick @intake @order — takes an order as a piece count with no lines or prices; it waits at the detail station; exists only when the flow has one */
 function quickDrop(){
   if(draft && draft.custPick){ flash("Say who the customer is first, or press Cancel there"); return; }   // never an order quietly saved with no name on it
-  const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1 || !nobodyOk()) return;
+  if(!DRAFT.hold()){ render(); return; } const n=parseInt(prompt("How many pieces are being dropped?","1"),10); if(!n||n<1 || !nobodyOk()) return;
   freshDB(); const number=nextNumber();
   const rec={ id:orderId(number), number, lines:[], tenders:[], createdAt:nowHM(), ts:Date.now(), undetailed:true, dropCount:n, status:"INPROGRESS" };
   if(storesOn()) rec.storeId = storeForOrder(draft&&draft.customer);
@@ -3840,7 +3862,7 @@ function renderPipeline(app, station){
   const recs=DB.records.filter(r=> r.status==="INPROGRESS" && linesAtStation(r, station.id).length);
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="Nothing waiting."; app.appendChild(e); }
   eachOrder(recs, app, r=>{ const mine=linesAtStation(r, station.id); const c=document.createElement("div"); c.className="card";
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b>"+whoseChip(r)+" <span class='pill'>"+statusWord(r)+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b>"+whoseChip(r)+" <span class='pill'>"+statusWord(r)+"</span>"+clockChip(r)+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
     let reconOk=true; const unseen=unseenFlags(r, mine, station.id);
     mine.forEach(l=>{ const row=document.createElement("div"); row.className="line"; const next=(l.path||[])[l.stage+1];
       const perfHtml=l.performer?" <span class='pill'>"+factsEsc(l.performer)+"</span>":"";
@@ -3880,7 +3902,7 @@ function renderDetail(app, station){
     const undetailed=DB.records.filter(r=>r.undetailed && r.status!=="REFUNDED");
     if(!undetailed.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="Nothing waiting to detail."; app.appendChild(e); }
     eachOrder(undetailed, app, r=>{ const c=document.createElement("div"); c.className="card"; const cnt=r.dropCount||r.lines.length;
-      c.innerHTML="<div class='row'><b>#"+r.number+"</b>"+whoseChip(r)+storeChip(r)+clockChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(cnt)+" piece(s) dropped</span></div>";
+      c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b>"+whoseChip(r)+storeChip(r)+clockChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(cnt)+" piece(s) dropped</span></div>";
       const open=document.createElement("button"); open.className="primary"; open.textContent="Detail this order"; open.style.marginTop="8px"; open.onclick=()=>{ editingId=r.id; pending=null; render(); }; c.appendChild(open);
       app.appendChild(c); });
     return;
@@ -3916,9 +3938,9 @@ function renderDetail(app, station){
 /* @print @settings — whether templated ticket, tag and bag label buttons show; off unless the flow turns print on, receipts print regardless */
 function printOn(){ return !!(FLOW.endpoints && FLOW.endpoints.print); }
 /* @print @agent — the local print agent's hook if one is installed on this computer, else null and the browser prints */
-function printHook(){ return (typeof window!=="undefined" && typeof window.CUSTOMPOS_PRINT==="function") ? window.CUSTOMPOS_PRINT : null; }
+function printHook(){ return !PRACTICE.on && (typeof window!=="undefined" && typeof window.CUSTOMPOS_PRINT==="function") ? window.CUSTOMPOS_PRINT : null; }
 /* @print @store @agent — the one door for templated prints: hands the job, with the order's store, to the print agent, else opens a browser print window */
-function printDoc(kind, text, meta){
+function printDoc(kind, text, meta){ if(PRACTICE.on) text="*** PRACTICE, NOT REAL ***\n"+text;
   const job = Object.assign({ kind, text, biz:(FLOW.branding&&FLOW.branding.name)||"", storeName:(meta&&meta.storeId)?storeName(meta.storeId):"" }, meta||{});
   const hook = printHook();
   if(hook){ try{ hook(job); }catch(e){} return job; }                          // a print agent handles routing to the store's printer
@@ -3963,7 +3985,7 @@ function receiptPanel(r){
   const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded(r)?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
   const tenders=(r.tenders||[]).map(t=>line(factsEsc(t.type==="card"?cardLabel(t):String(t.type||"?")[0].toUpperCase()+String(t.type||"?").slice(1))+(t.deposit?" deposit":""), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
-  wrap.innerHTML="<div class='center'><b>"+factsEsc(FLOW.branding.name)+"</b><div class='muted'>Order #"+r.number+" · "+factsEsc(timeOf(r))+"</div>"+(r.customer&&r.customer.name?"<div>"+factsEsc(r.customer.name)+"</div>":"")+"</div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+(dueDateText(r) && !handedOver(r) && r.status!=="REFUNDED"?"<p class='center'>Promised for <b>"+factsEsc(dueDateText(r))+"</b></p>":"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
+  wrap.innerHTML="<div class='center'><b>"+factsEsc(FLOW.branding.name)+"</b><div class='muted'>Order #"+factsEsc(r.number)+" · "+factsEsc(timeOf(r))+"</div>"+(r.customer&&r.customer.name?"<div>"+factsEsc(r.customer.name)+"</div>":"")+"</div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+(dueDateText(r) && !handedOver(r) && r.status!=="REFUNDED"?"<p class='center'>Promised for <b>"+factsEsc(dueDateText(r))+"</b></p>":"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
   return wrap;
 }
@@ -3985,7 +4007,7 @@ function renderCheckout(app, station){
   moneyOffCard(app); const recs=DB.records.filter(r=> r.status==="READY"||r.status==="PAID"||(r.status!=="REFUNDED"&&!r.deleted&&cardOpen(r)));
   if(!recs.length){ const e=document.createElement("div"); e.className="empty card"; e.textContent="No orders ready to check out."; app.appendChild(e); }
   eachOrder(recs, app, r=>{ const c=document.createElement("div"); c.className="card"; const bal=recordBalance(r);
-    c.innerHTML="<div class='row'><b>#"+r.number+"</b>"+whoseChip(r)+" <span class='pill'>"+statusWord(r)+"</span>"+(r.deliveredAt?" <span class='pill route'>delivered</span>":clockChip(r))+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
+    c.innerHTML="<div class='row'><b>#"+factsEsc(r.number)+"</b>"+whoseChip(r)+" <span class='pill'>"+statusWord(r)+"</span>"+(r.deliveredAt?" <span class='pill route'>delivered</span>":clockChip(r))+storeChip(r)+tableChip(r)+"<span class='spacer'></span><span class='muted'>"+factsEsc(timeOf(r))+"</span></div>";
     r.lines.forEach(l=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+l.qty+"× "+factsEsc(l.name)+(l.modLabel?" <small class='mods'>"+factsEsc(l.modLabel)+"</small>":"")+flagChips(l)+"</span><span class='spacer'></span><span>"+money(l.price*l.qty)+"</span>"; c.appendChild(row); });
     if(r.status==="READY"||r.status==="PAID"){ const f=document.createElement("div"), i=document.createElement("input"), id=r.id; f.className="fld"; f.innerHTML="<span class='flab'>Where is it?</span>"; i.className="place"; i.maxLength=40; i.placeholder="shelf, rail, bay"; i.style.width="140px"; i.value=r.place||""; i.onchange=()=>{ freshDB(); const now=(DB.records||[]).find(x=>x.id===id); if(now){ now.place=i.value.trim(); saveDB(DB); } }; f.appendChild(i); c.appendChild(f); }
     // tax area (destination sales tax): for delivery, tax at the delivery address's rate, not the shop's.
@@ -4139,7 +4161,7 @@ function renderCheckout(app, station){
 
 window.addEventListener("storage",(e)=>{ if(e.key===dkey()||e.key===skey()||e.key==="custompos_flow"){ if(e.key===dkey()) freshDB(); drawSoon(); } });
 setInterval(()=>officeSync(), 3000);
-SYNC.pull(); setInterval(()=>SYNC.pull(), 3000);   // poll the hub when one is configured (a device can be connected after the page opens)
+SYNC.owed=true; SYNC.pull(); setInterval(()=>SYNC.pull(), 3000);   // what was rung before the page was closed, with no hub, goes up after the first answer. Then poll the hub when one is configured (a device can be connected after the page opens)
 /* @startup @hub @identity — a device's own connect link (#connect=name~token): it fills in the connect form, and leaves the address bar at once */
 (function(){ const m=/^#connect=([^~]+)~([A-Za-z0-9]{20,})$/.exec(location.hash||""); if(!m) return; try{ FACTS.pre={ name:decodeURIComponent(m[1]), token:m[2] }; FACTS.open=true; }catch(e){} try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();
 setInterval(textsTick, 5000);

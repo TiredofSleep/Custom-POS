@@ -70,7 +70,7 @@ function defineModule(m) {
     prefixes.add(t.split('.')[0]);
     const a = parseAuthority(f.authority, where);
     if (f.pin && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': a hub-checked PIN needs a person to check — not with "' + a.kind + '"');
-    if (f.rule != null && typeof f.rule !== 'function') throw new Error(where + ': rule is a function (p, who, staff, e) → null | reason, or absent');
+    if (f.rule != null && typeof f.rule !== 'function') throw new Error(where + ': rule is a function (p, who, staff, e, held) → null | reason, or absent');
     if (f.tell != null && typeof f.tell !== 'function') throw new Error(where + ': tell is a function (e, staff, bundle) → null | alert, or absent');
     if (f.tell && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': tell reads the person — not with "' + a.kind + '"');
     rules[t] = { kind: a.kind, right: a.right, pin: !!f.pin, self: f.self || 'staffId', rule: f.rule || null, tell: f.tell || null, module: m.name };
@@ -139,7 +139,9 @@ function assemble(mods, opts) {
     if (!r) return 'no module in this hub owns a ' + e.type;
     if (r.kind === 'hub-only') return trusted.indexOf(e.station) >= 0 ? null : 'only the hub writes a ' + e.type;
     if (trusted.indexOf(e.station) >= 0) return null;
-    if (r.kind === 'any') return null;
+    /* a fact any device may write has no person to judge, but its module may still refuse it (so many an hour) */
+    const held = { master: master || [], staged: staged || [] };
+    if (r.kind === 'any') { if (!r.rule) return null; let no = null; try { no = r.rule(e.payload || {}, null, null, e, held); } catch (x) { no = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } return no ? refusal(no, r, e) : null; }
     const staff = staffOf(master || [], staged || []);
     /* a brand-new shop: nobody to judge by yet — but its first fact must be what the staff module says a shop starts with (its owner),
        or nobody could ever be made an owner afterwards (stage-2 review) */
@@ -156,7 +158,7 @@ function assemble(mods, opts) {
     if (why) return why;
     /* the module's own extra rule: it may only refuse more — and a rule that throws refuses THIS fact only (closed, never open; never the
        whole send, which would wedge the tablet resending it) */
-    if (r.rule) { try { why = r.rule(p, who, staff, e); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
+    if (r.rule) { try { why = r.rule(p, who, staff, e, held); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
     /* the PIN the hub checked: the send's grant for this person, judged as the origin shop's hub judges it (hub/authority.js) — signed by
        this hub, for this tablet and this person, for a fact done before it ended, and sent within its grace; and earned with the PIN this
        person has NOW (who: a changed PIN or an inactive person ends every pass made before — the shop's df9fc814) */

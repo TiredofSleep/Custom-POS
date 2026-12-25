@@ -19,9 +19,12 @@ r = run('nothing', "console.log('ALL PASS'); process.exit(0);"); say('one that c
 r = run('half', two + " (async () => { await new Promise(() => {}); console.log('  ✓ three'); process.exit(0); })();"); say('one that stops half way without a word is not a pass', !r.pass && /half way/.test(r.out), r.out);
 r = run('fewer', two + ' process.exit(0);', { 'fewer.js': 5 }); say('one that checked five things before and two now is not a pass', !r.pass && /5/.test(r.out), r.out);
 r = run('swallowed', two + " console.log('  ✗ three'); process.exit(0);"); say('one that says a check failed and then ends well is not a pass', !r.pass, r.out);
+for (const [k, c] of [['says false', "console.log('drawer adds up: false');"], ['counts failures', "console.log('2 FAILED');"], ['a cross inside a line', "console.log('money: ✗ wrong');"], ['a cross on the other output', "console.error('  ✗ three');"]]) { r = run('sly' + k.length, two + ' ' + c + ' process.exit(0);'); say('   also when it ' + k, !r.pass, r.out); }
 r = run('unknown', two + ' process.exit(0);', {}); say('a new test must be written into the list of counts', !r.pass && /--write/.test(r.out), r.out);
 const t0 = Date.now(); r = run('endless', two + ' setInterval(() => {}, 1000);'); say('one that never ends is stopped at the time limit', !r.pass && /time/.test(r.out) && Date.now() - t0 < 15000, r.out);
 r = run('spins', two + ' for (;;) {}'); say('   also when it is busy and hears nothing', !r.pass && /time/.test(r.out), r.out);
+const litter = path.join(path.dirname(RUN), 'hub-data-litter-' + process.pid);
+r = run('litter', two + ' require("fs").mkdirSync(' + JSON.stringify(litter) + '); process.exit(0);'); fs.rmSync(litter, { recursive: true, force: true }); say('one that leaves something in the project folder is told, because the next test would find it', !r.pass && /left/.test(r.out) && r.out.includes(path.basename(litter)), r.out);
 const list = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'tests-count.json'), 'utf8')), real = fs.readdirSync(__dirname).filter((f) => f.endsWith('.js'));
 say('every test in this repo has its count, and it is not zero', real.every((f) => list[f] > 0) && Object.keys(list).every((f) => real.includes(f)), real.filter((f) => !(list[f] > 0)).join(' '));
 fs.rmSync(dir, { recursive: true, force: true });

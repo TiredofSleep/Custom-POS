@@ -27,8 +27,9 @@ let known = {}; try { known = JSON.parse(fs.readFileSync(countsFile, 'utf8')); }
 
 /* @proof — why this test is not a pass, or "" when it is */
 function wrong(f) {
-  fs.rmSync(out, { force: true });
+  fs.rmSync(out, { force: true }); const before = new Set(fs.readdirSync(__dirname));
   const res = spawnSync(process.execPath, ['-r', path.join(__dirname, 'tools', 'check-count.js'), path.join(dir, f)], { stdio: 'inherit', env: Object.assign({}, process.env, { CHECKS_OUT: out }), timeout: limit * 1000, killSignal: 'SIGKILL' });
+  const left = fs.readdirSync(__dirname).filter(x => !before.has(x)); if (left.length) return 'left ' + left.join(', ') + ' in the project folder, where the next test would find it';
   if (res.error && res.error.code === 'ETIMEDOUT') return 'stopped: over the time limit of ' + limit + ' seconds';
   if (res.status !== 0) return 'failed (' + (res.signal || 'exit ' + res.status) + ')';
   let n = null; try { n = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (e) { return 'did not say what it checked'; }

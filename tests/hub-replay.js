@@ -40,6 +40,10 @@ const kept = fs.readFileSync(hub.LOG,'utf8').split('\n').filter(Boolean).filter(
 fs.writeFileSync(path.join(dir2,'delta-log.jsonl'), kept.join('\n')+'\n');
 let holeErr = null; try { replay(dir2, 5); } catch(e){ holeErr = e.message; }
 
+// the power went in the middle of a line: the next change starts a line of its own, and the rebuild passes over the torn one
+fs.writeFileSync(process.env.DATA, JSON.stringify(store)); fs.appendFileSync(hub.LOG, '{"rev":7,"ts":17'); const again = require('child_process').spawnSync(process.execPath, ['-e', 'const h=require(process.argv[1]);let s=JSON.parse(process.argv[2]);s=h.commit(s,{records:[{id:"R9",status:"READY",upd:900}]});s=h.commit(s,{records:[{id:"R8",status:"READY",upd:901}]});console.log(JSON.stringify(s));process.exit(0)', path.resolve(__dirname, '../hub.js'), JSON.stringify(store)], { encoding: 'utf8', env: process.env });
+let torn = null, tornErr = ''; try { torn = replay(dir, 8); } catch(e){ tornErr = e.message; }
+
 // clean up
 try { fs.rmSync(dir, {recursive:true, force:true}); fs.rmSync(dir2, {recursive:true, force:true}); } catch(e){}
 
@@ -48,6 +52,7 @@ assert('a checkpoint is written every CHECKPOINT_EVERY revs (3 and 6)', ckpt3 &&
 assert('replay rebuilds the latest rev byte-identical to the live store', eq(r6, snap[6]));
 assert('replay rebuilds an intermediate rev (checkpoint-3 + log) byte-identical', eq(r4, snap[4]));
 assert('replay rebuilds a pre-checkpoint rev (empty base + log) byte-identical', eq(r2, snap[2]));
+assert('a line cut short by a power cut does not end the rebuilding ' + tornErr, !!torn && eq(torn, JSON.parse(again.stdout || 'null')));
 assert('a delta-log hole is REFUSED, naming the missing rev', !!holeErr && /rev 4/.test(holeErr));
 if (holeErr) console.log('   hole error:', holeErr);
 

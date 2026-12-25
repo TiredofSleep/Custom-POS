@@ -61,8 +61,9 @@ function punches(facts, staff, ids) {
     const to = shiftOf.get(e.payload.shiftId); return (to && to !== e.payload.shiftId) ? Object.assign({}, e, { payload: Object.assign({}, e.payload, { shiftId: to }) }) : e; }));
   const byId = (staff && staff.byId) || new Map();
   /* a very long shift: what the person said about when they left goes with their clock-out; a change made for them says who, why and what it was before, and whether they signed it (a change without a reason is from before this, and reads as it always did) */
-  const said = new Map(), edits = new Map(), signed = new Map(); facts.forEach(function (e) { const p = e.payload;
-    if (e.type === 'clock.out' && p.said && p.shiftId) said.set(shiftOf.get(p.shiftId) || p.shiftId, p.said); else if (e.type === 'clock.edit' && typeof p.why === 'string') edits.set(shiftOf.get(p.shiftId) || p.shiftId, e); else if (e.type === 'hours.signed') signed.set(p.edit, p); });
+  const said = new Map(), edits = new Map(), signed = new Map(), owner = new Map(), outs = new Map(); (view.shifts || []).forEach(function (s) { owner.set(s.id, String(s.empId)); });
+  facts.forEach(function (e) { const p = e.payload, sid = p.shiftId && (shiftOf.get(p.shiftId) || p.shiftId); if (e.type === 'clock.out') outs.set(e.id, e); if (sid && owner.get(sid) !== String(p.empId)) return;   /* a fact that names somebody else than whose shift it is says nothing about it */
+    if (e.type === 'clock.out' && p.said && sid) said.set(sid, p.said); else if (e.type === 'clock.edit' && typeof p.why === 'string') edits.set(sid, e); else if (e.type === 'hours.signed') signed.set(p.edit + '|' + p.empId, p); });
   return (view.shifts || []).filter(function (s) { return s.status !== 'void' && !s.voided; }).map(function (s) {
     /* the wage written at punch time; none written is null (not 0), so pos.html falls back to the person's wage as DB.punches always did — a 0 would cost the shift nothing (10/31: the history fixture caught a manual shift costed at $0) */
     const who = byId.get(String(s.empId)), from = src.get(s.id), wage = from && typeof from.payload.wage === 'number' ? from.payload.wage : null;
@@ -73,12 +74,16 @@ function punches(facts, staff, ids) {
     const row = { staffId: s.empId, name: who ? who.name : String(s.empId), in: hm(s.in), inTs: s.in, out: out != null ? hm(out) : null, outTs: out,
       breaks: (brk.byShift[s.id] || []).map(function (b) { const st = cap(b.start), en = b.end != null ? cap(b.end) : (out != null ? out : null); return { start: hm(st), startTs: st, end: en != null ? hm(en) : null, endTs: en }; }), wage: wage };
     if (said.has(s.id)) row.said = said.get(s.id);
-    const fx = edits.get(s.id); if (fx) { const by = byId.get(String(fx.actor)), sg = signed.get(fx.id), own = s.closes.filter(function (c) { return c.kind !== 'edit'; }).pop();
+    /* any clock-out that says, or was written, more than fourteen hours after they came keeps the shift on the list, whichever one counts now */
+    if (s.closes.some(function (c) { const o = outs.get(c.id), end = o ? Math.max(o.payload.at, o.at || 0) : 0; return o && (s.in >= HOURS_FROM || o.payload.at >= HOURS_FROM) && end - s.in > LONG_SHIFT; })) row.long = true;
+    const fx = edits.get(s.id); if (fx) { const by = byId.get(String(fx.actor)), sg = signed.get(fx.id + '|' + s.empId), own = s.closes.filter(function (c) { return c.kind !== 'edit'; }).pop();
       row.fix = { id: fx.id, by: by ? by.name : String(fx.actor), why: String(fx.payload.why || ''), ts: fx.at, in: from ? (from.payload.at != null ? from.payload.at : from.payload.in) : s.in, out: own ? own.at : null }; if (sg) { row.fix.ok = !!sg.ok; if (sg.note) row.fix.note = sg.note; } }
     if (ids) ids.set(row, s.id);
     return row;
   }).sort(function (a, b) { return a.inTs - b.inTs; });
 }
+/* the rule for very long shifts starts with the version that brought it: a shift that had ended before then keeps its hours and its pay. The page has the same two numbers */
+const LONG_SHIFT = 14 * 3600000, HOURS_FROM = Date.UTC(2026, 11, 20);
 /* @facts @timeclock — the open shift of a person (its id is the clock.in fact's), or null */
 function openShift(facts, empId) { return TC.openShiftId(TC.fold(facts.filter(function (e) { return /^clock\./.test(e.type); })), empId); }
 
@@ -86,6 +91,8 @@ function openShift(facts, empId) { return TC.openShiftId(TC.fold(facts.filter(fu
 function notOwn(p, who) { return who && String(who.id) === String(p.empId) && who.role !== 'owner' ? who.name + ' cannot change their own hours: somebody else who does payroll has to' : null; }
 /* @facts @timeclock @payroll @validate — the worker's answer to a change of their hours: which change, right or not, and their words */
 function vSigned(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.edit !== 'string' || !p.edit || p.edit.length > 200) return 'edit names the change'; if (typeof p.ok !== 'boolean') return 'ok is yes or no'; return p.note == null || (typeof p.note === 'string' && p.note.length <= 300) ? null : 'the note is up to 300 characters'; }
+/* @facts @timeclock @payroll @permission — a change of somebody's hours: never one's own, and it says why, because the worker is shown it */
+function changeRule(p, who) { return notOwn(p, who) || (typeof p.why === 'string' && p.why.trim() && p.why.length <= 300 ? null : 'a change of hours says why, in up to 300 characters'); }
 const PUNCH = { authority: 'self-or:payroll', self: 'empId' };
 const FIX = { authority: 'needs:payroll', self: 'empId', pin: true, rule: notOwn };
 const TIMECLOCK = defineModule({
@@ -93,7 +100,7 @@ const TIMECLOCK = defineModule({
   aggregate: { name: 'breaks', fold: foldBreaks, doc: 'unpaid breaks inside a shift (Custom POS\'s; the engine\'s clock has none)' },
   facts: {
     'clock.in': Object.assign({ adopt: true, rule: wageRule }, PUNCH), 'clock.out': Object.assign({ adopt: true }, PUNCH),
-    'clock.edit': Object.assign({ adopt: true }, FIX), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
+    'clock.edit': Object.assign({ adopt: true }, FIX, { rule: changeRule }), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
     'clock.autoclose': { adopt: true, authority: 'hub-only' },
     'hours.signed': { authority: 'self', self: 'empId', validate: vSigned, doc: 'A worker signs a change of their hours, or says it is wrong. payload {empId, edit, ok, note?}' },
     'break.start': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
@@ -103,4 +110,4 @@ const TIMECLOCK = defineModule({
   needsConfig: { 'labor.mealAfterHrs': 5, 'labor.mealMins': 30, 'labor.restEveryHrs': 4, 'labor.restMins': 10, 'timeclock.autoCloseAfterHrs': 0 }
 });
 
-module.exports = { TIMECLOCK: TIMECLOCK, punches: punches, openShift: openShift, foldBreaks: foldBreaks };
+module.exports = { TIMECLOCK: TIMECLOCK, LONG_SHIFT: LONG_SHIFT, HOURS_FROM: HOURS_FROM, punches: punches, openShift: openShift, foldBreaks: foldBreaks };

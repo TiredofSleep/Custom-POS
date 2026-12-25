@@ -31,7 +31,7 @@ function only(p, names) { const x = Object.keys(p).filter(function (k) { return 
 /* @facts @employee @validate — a safety report's shape */
 function vReport(p) {
   if (!isId(p.id)) return 'id names the report';
-  if (!text(p.kind, 80) || !text(p.name, 120) || (p.note != null && !text(p.note, 2000, true)) || typeof p.urgent !== 'boolean') return 'a report says what, who, and whether it is urgent';
+  if (!text(p.kind, 80) || !text(p.name, 120) || (p.note != null && !text(p.note, 1000, true)) || typeof p.urgent !== 'boolean') return 'a report says what, who, and whether it is urgent';
   if (p.staffId != null && !text(p.staffId, 64)) return 'staffId names the person';
   return Number.isSafeInteger(p.ts) && p.ts > 0 ? only(p, ['id', 'kind', 'name', 'note', 'urgent', 'staffId', 'ts']) : 'ts is a moment in milliseconds';
 }
@@ -60,15 +60,24 @@ const INC = {
 /* @facts @fold @booking @employee — the board over a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 
+/* so many of each from one device in an hour, and no more: anybody may call for help, so a broken or stolen device must not be able to fill every register. More wait on that device */
+const A_HOUR = { 'safety.report': 60, 'safety.seen': 600, 'booking.set': 600 };
+/* @facts @validate @watchdog — refuses what one device sends over its share of the last hour, by the hub's own clock */
+function share(p, who, staff, e, held) {
+  let n = 0; const most = A_HOUR[e.type], from = Date.now() - 3600000, mine = function (x) { if (x.type === e.type && x.station === e.station) n++; };
+  held.staged.forEach(mine); for (let i = held.master.length - 1; i >= 0 && n < most && !(held.master[i].hubAt < from); i--) mine(held.master[i]);
+  return n >= most ? 'more than ' + most + ' of these from one device in an hour' : null;
+}
+
 const BOARD = defineModule({
   name: 'board', version: 1, layer: 'operations',
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'safety reports (written once, then seen) and appointments (field by field, latest wins per field)' },
   facts: {
-    'safety.report': { authority: 'any', validate: vReport, doc: 'A safety report. payload {id, kind, name, note?, urgent, staffId?, ts}.' },
-    'safety.seen': { authority: 'any', validate: vSeen, doc: 'Somebody has seen a safety report. payload {id}.' },
-    'booking.set': { authority: 'any', validate: vBooking, doc: 'An appointment made or changed, field by field. payload {id, set: {name?, service?, date?, time?, staff?, phone?, status?, orderNo?}}.' }
+    'safety.report': { authority: 'any', rule: share, validate: vReport, doc: 'A safety report. payload {id, kind, name, note?, urgent, staffId?, ts}.' },
+    'safety.seen': { authority: 'any', rule: share, validate: vSeen, doc: 'Somebody has seen a safety report. payload {id}.' },
+    'booking.set': { authority: 'any', rule: share, validate: vBooking, doc: 'An appointment made or changed, field by field. payload {id, set: {name?, service?, date?, time?, staff?, phone?, status?, orderNo?}}.' }
   },
   views: { board: function (facts) { return fold(facts); } }
 });
 
-module.exports = { BOARD: BOARD, fold: fold, AGG: AGG };
+module.exports = { BOARD: BOARD, A_HOUR: A_HOUR, fold: fold, AGG: AGG };

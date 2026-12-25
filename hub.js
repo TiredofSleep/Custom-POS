@@ -192,8 +192,11 @@ const LOG = path.join(DATA_DIR, 'delta-log.jsonl');
 const CHECKPOINT_EVERY = Number(process.env.CHECKPOINT_EVERY || 50), KEEP_CHECKPOINTS = 4;   // the log alone can rebuild any revision; the newest few copies only make it quick
 /* @hub @archive — where the full copy for one revision is kept */
 function ckptPath(rev){ return path.join(DATA_DIR, 'checkpoint-' + rev + '.json'); }
+let logWhole = false;   // looked at the end of the log since this program started, or since a line did not fit?
+/* @hub @log @error — the power can go in the middle of a line: then the next one starts on a line of its own. What must come before the first line of this run */
+function newLine(){ if (logWhole) return ''; logWhole = true; try{ const f = fs.openSync(LOG, 'r'), n = fs.fstatSync(f).size, b = Buffer.alloc(1); if (n) fs.readSync(f, b, 0, 1, n - 1); fs.closeSync(f); return n && b[0] !== 10 ? '\n' : ''; }catch(e){ return ''; } }
 /* @hub @log @audit — add one revision's exact changes to the permanent log, with the device they came from and who said yes to any of it */
-function appendLog(rev, delta, from, by){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.appendFileSync(LOG, JSON.stringify({ rev, ts: Date.now(), from: from || undefined, by: by && by.length ? by : undefined, delta }) + '\n'); }catch(e){} }
+function appendLog(rev, delta, from, by){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.appendFileSync(LOG, newLine() + JSON.stringify({ rev, ts: Date.now(), from: from || undefined, by: by && by.length ? by : undefined, delta }) + '\n'); }catch(e){ logWhole = false; } }
 /* @hub @archive — save a full copy, so a rebuild need not replay from the first revision */
 function writeCheckpoint(store){ try{ fs.mkdirSync(DATA_DIR, { recursive:true }); fs.writeFileSync(ckptPath(store.rev || 0), JSON.stringify(store));
   const all = fs.readdirSync(DATA_DIR).map(f => +(/^checkpoint-(\d+)\.json$/.exec(f) || [])[1]).filter(n => n >= 0).sort((a, b) => b - a); all.slice(KEEP_CHECKPOINTS).forEach(n => fs.unlinkSync(ckptPath(n))); }catch(e){} }
@@ -287,7 +290,7 @@ function blobGuard(incoming){
 }
 
 const notices = require('./hub-notices.js').openNotices(DATA_DIR);
-const guard = require('./hub-guard.js').makeGuard({ mergeArr, joinRecord, linesOf, lineKeys, movesOf, heldOf, custKey, startOf, counted, stampScale });
+const guard = require('./hub-guard.js').makeGuard({ mergeArr, keepApart, joinRecord, linesOf, lineKeys, movesOf, heldOf, custKey, startOf, counted, stampScale });
 const ASIDE = path.join(DATA_DIR, 'set-aside.jsonl'), asideSeen = new Map(), ASIDE_MAX = 20e6;
 /* @hub @watchdog — a copy that was not kept is on the shop's list for as long as that is so: also when it comes again after somebody took it off, but not within the hour */
 function waits(x, shop){ const key = 'refused:' + x.key, device = shop && shop.device || '', on = notices.open(key); if (on ? on.station === device && on.note === x.words : notices.rested(key)) return; notices.add({ key, kind: x.damaged ? 'order-damaged' : 'needs-yes', station: device, number: x.number, name: x.name, note: x.words }); WAITING.set(key, x.copy); if (WAITING.size > 2000) WAITING.delete(WAITING.keys().next().value); }
@@ -356,7 +359,7 @@ const BOOT = crypto.randomBytes(6).toString('hex');   // this run of the hub: a 
   if (by.length) { notices.add({ key: 'edited-by-hand', kind: 'edited-by-hand', note: by.length + ' in the file differ from what the registers last sent: ' + by.slice(0, 10).join(', ') }); aside({ rev: top, ts: Date.now(), hand: true, delta: { records: (DB.records || []).filter(r => last.has('r' + (r && r.id)) && JSON.stringify(last.get('r' + r.id)) !== JSON.stringify(r)), customers: (DB.customers || []).filter(c => last.has('c' + custKey(c)) && JSON.stringify(last.get('c' + custKey(c))) !== JSON.stringify(c)), seq: DB.seq || 0 } }); }   // written down, so it is said once
   if (top > (DB.rev || 0)) { notices.add({ key: 'server-went-back', kind: 'server-went-back', note: 'the server started with change ' + (DB.rev || 0) + ' and had been at ' + top }); startOver(); } })();
 /* @hub @log — adds a line of the hub's own to the change log: what was changed by hand, or that an older copy was put back */
-function aside(l){ try { fs.appendFileSync(LOG, JSON.stringify(l) + '\n'); } catch (e) { console.error('the change log could not be written: ' + e.message); } }
+function aside(l){ try { fs.appendFileSync(LOG, newLine() + JSON.stringify(l) + '\n'); } catch (e) { logWhole = false; console.error('the change log could not be written: ' + e.message); } }
 /* @hub @log @backup @archive — an older copy was put back: the change log says so and goes on from the number that copy has, and the full copies of what came after are put aside under another name */
 function startOver(){ const rev = DB.rev || 0; try { fs.readdirSync(DATA_DIR).forEach(f => { const m = /^(checkpoint|restored)-(\d+)\.json$/.exec(f), n = m && +m[2]; if (m && (n >= rev || m[1] === 'restored')) fs.renameSync(path.join(DATA_DIR, f), path.join(DATA_DIR, 'before-restore-' + n + '.json')); }); fs.writeFileSync(path.join(DATA_DIR, 'restored-' + rev + '.json'), JSON.stringify(DB)); } catch (e) {} aside({ rev, ts: Date.now(), restored: true }); }
 /* @hub @backup @watchdog — the folder is a copy that tools/copy-shop.js made and somebody put to use: said once, for the registers may hold newer orders */

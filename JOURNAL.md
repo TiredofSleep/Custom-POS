@@ -2463,3 +2463,106 @@ others do not have it, and the next PIN sends it. The hub also has to be new eno
 would have looked saved and gone nowhere.
 
 Nothing is shared until somebody saves. A shop whose computers already disagree is not settled by whichever connects first.
+
+
+---
+
+### 2026-12-25 — Every payment is a line of its own
+
+A shop owner's list of missing checks led to the largest change to money so far. The rule behind all of it: a payment, a refund or a charge to an account is added
+as its own line, with a name on it. It is never a whole order replaced by a newer copy.
+
+**A pressed payment is saved, once.** A register that cannot save says so across the screen and takes no more money. A second press on the same button, a slow answer
+or a page opened twice does not pay twice. If two counters really do take money for the same order, both payments stay, and the Office shows what came in too much,
+with a button to give it back or keep it as credit.
+
+**No counter erases another's money.** Joining two copies of an order used to keep the newer one. Now the words come from the newer copy, and the money lines of both
+stay. The same goes for what a customer owes, their gift card and their points: each is counted from lines that say which order they came from.
+
+The hard part was two counters putting the same thing right in two ways, such as one voiding an order while the other undoes its payment. Each is correct by itself.
+Together they gave the customer their money twice. Now, when two copies meet, what the customer holds from an order is set beside what the order itself says, and one
+correcting line makes up the difference. Both registers work out the same line under the same name, so it counts once. The written cases for this passed long before
+the thing was right. Thousands of random steps on two registers (`tests/counters-agree.js`) kept finding one more, the last of them in the fix for the one before.
+
+### 2026-12-25 — A wrong order is put right, and somebody says yes
+
+A slip at the counter used to have no way back but the edit of an order. Now an order is voided, a wrong payment is undone, or the order goes to the right customer.
+Nothing is erased: the lines stay, with who said yes and why. A refund, a lower price, a discount over what the shop allows, or a charge to an account nobody approved
+takes a manager's PIN.
+
+The register asking is not enough, because a register is a page on a tablet. The server now judges each order and customer the way it would stand after joining, and
+keeps a change that costs the shop money only with a pass it gave for a manager's PIN. A pass is for one computer and for what it was given for. The guard counts for
+itself what an order can have given a customer, so it does not take the register's word for it. A damaged record is set aside in a file and named, and the good ones
+beside it are kept. `tests/guard-tricks.js` takes every rule out, one at a time, and has to notice each.
+
+That last test first passed without running at all: each trial failed to start, and failing was counted as noticing. It now tells the two apart.
+
+A card refund can no longer be more than was taken on that charge. The payments service looks in its own book, and a refund nobody could confirm counts as given back.
+
+### 2026-12-25 — The shop hears about it before a customer does
+
+What a person should look at now has one place in the Office: a store that had to be recovered, a computer not heard from, a copy that is late, texts that did not go
+out. Each night's copy is opened and checked before it counts as a copy, and a hub that is put back to an older one says so and is filled up by the registers.
+
+Texts have a limit for each computer in an hour and for the shop in a day. The plain hub, the one without logins, now wants a shop code from every other computer.
+
+### 2026-12-25 — Versions that know each other
+
+Every published version has a number (`tools/version.js`), and so does the shape of the data. An older app that meets newer data stops and says so instead of writing
+over it. A file from another shop is named before it is opened. A register shows when a newer version is waiting and takes it when nobody is in the middle of a sale.
+A shop file with a step that leads nowhere is caught when it is made, not when an order gets lost in it.
+
+**When you update, update every register the same evening.** An old and a new one side by side agree on orders and payments, but if both finish the same order at the
+same moment the customer can get its points twice.
+
+Names are words now, everywhere. A customer or item called `<b>Bold</b>` shows up as just that. About 130 places on the screens and on paper took a name as a piece of
+the page. `tests/words-not-code.js` puts such names in every field and walks every screen.
+
+### 2026-12-25 — The day around the sale
+
+The smaller half of the same list: things that go wrong around an order, not in it.
+
+An order being rung survives a reload and a crash. It is kept on the computer while it is built, belongs to one window at a time, and goes when it is sent. A promise
+no longer lands on a day the shop is closed. Appointments have a date, are on every computer, and booking somebody twice asks first. A call for help from the time
+clock is on every screen, not only the one it was pressed on. What does stay on one computer says so beside it.
+
+A shift of more than fourteen hours is nearly always a forgotten clock-out. The clock asks when the person really left, and the shift counts for nothing until
+somebody who does payroll has put it right. Nobody can do that for themselves, and the server refuses it too. The worker sees what was changed, by whom and why, and
+signs it or says it is wrong. The first version changed how shifts from before were read. The proof that folds an old saved log caught it: facts are for good, so a
+new reading may only apply to facts that carry something new.
+
+Somebody who leaves is switched off with one button in the Office. Every screen they had open closes, and their PIN opens nothing. What they worked stays.
+
+### 2026-12-25 — A new version is tried on a copy, and a test has to prove itself
+
+The first time another version opens a shop's orders, it keeps them as they were and offers a practice window: the same shop on a copy, with PRACTICE in the shop's
+name so that it is on every paper, and no way out of the page for orders, texts or cards. On a server, `tools/try-version.js` starts the new version on the newest
+nightly copy and compares every order and customer before anything is replaced.
+
+The test run had its own hole. An empty file passed, and so did a test that fell silent half way. `run-tests.js` now counts what each test says it checked and keeps
+the number in `tests-count.json`; checking less than before is not a pass. `tests/planted-mistakes.js` breaks five rules nothing watched and looks for the alarm. It
+also counts the tests that have no such control: 123. That number may only go down.
+
+A reader told to break this part found fourteen things, each by running it. The rule against changing your own hours held, until somebody put a colleague's name on
+the change and their own shift under it: a fact that names somebody other than whose shift it is now says nothing about that shift. The try-out of a new version
+said "holds all of it" while every payment had become a tenth, because it looked for `amt` where the register writes `amount`, and its own proof had made the same
+slip. It compares everything now, and is tried against versions broken on purpose. A phone whose clock was twenty minutes fast could call for help and nobody would
+hear it. The server now writes such a call down itself, under its own clock. And a register that had lost its server in the middle of a yes showed hours as put right
+that the server never took. A change like that now counts here only once the server has it.
+
+The reader of the money code came back last, with sixteen. The guard judged a customer beside orders that it then refused, so the gift card stayed when the sale
+did not. It judged each copy in one push by itself, so ten copies of one customer were ten customers. It now joins first, and looks again until nobody else falls
+out. A register two minutes slow lost its own work without a word, because its changes looked older than what they changed. A card that was declined and then tried
+again, with no answer, counted as answered. Rather than trust the list of tests, the reader took rules out one at a time: about sixty of them were missed by nobody.
+Most are watched now, each with the rule taken out as its control. A few could not be proven, because another rule says the same thing first.
+
+A last reader went over the repairs themselves, and found five more. The guard counted how much an order gives and never asked to whom, so the points of people who
+had walked in without a name could be put on anybody. An order now gives to its own customer only. A payment that never was could be undone for real money in a shop
+that asks no PIN for mistakes. A small push of orders that lean on each other kept the whole shop waiting for ten seconds. The new rule for forgotten clock-outs
+looked at when a shift began, so one that began before the rule was paid in full. And every change of hours that went through was reported as failed, while 47 checks
+passed, because none of them read what the screen says after a success.
+
+Then the repairs of the repairs, three times over. An order of nothing under the number of a big sale opened that sale. A loss put on somebody made up made room for a
+gain on somebody else. The number a customer was brought in with could be written over. Each was found by asking not "is this allowed" but "what does this rule take
+for granted". The guard now takes less for granted: 187 cases, and 107 rules that are each missed when they are taken out. The same readers also watched the other
+side, with the same dice thrown for the version before and after, because a rule that asks honest people for a PIN soon gets switched off.

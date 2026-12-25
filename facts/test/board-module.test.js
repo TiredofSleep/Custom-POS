@@ -48,9 +48,17 @@ H.testAsync('negative control: a hub without the module takes neither', function
   return shop([S.STAFF], async function (x) { H.ok(!(await x.put(x.a, 'safety.report', REPORT)), 'the report is refused'); H.eq((await x.now(x.b)).reports.length, 0, 'and the office has nothing'); });
 });
 
+H.testAsync('one computer cannot fill the others: so many reports and appointments in an hour and no more, and the next computer is still heard', function () {
+  return shop([S.STAFF, B.BOARD], async function (x) {
+    const send = async function (T, n, type, f) { const es = []; for (let i = 0; i < n; i++) es.push(T.record(type, 'k' + i, f(i), {})); for (let i = 0; i < 1500 && (T.inFlight || es.some(function (e) { return !T.log.get(e.id).pos; }) && i < 400); i++) await new Promise(function (r) { setTimeout(r, 10); }); return es.filter(function (e) { return T.log.get(e.id).pos; }).length; };
+    H.eq(await send(x.a, B.A_HOUR['safety.report'] + 20, 'safety.report', function (i) { return Object.assign({}, REPORT, { id: 'f' + i }); }), B.A_HOUR['safety.report'], 'reports stop at the limit');
+    H.ok(await x.put(x.b, 'safety.report', Object.assign({}, REPORT, { id: 'real' })), 'the other computer\'s call for help gets through'); H.ok((await x.now(x.b)).reports.some(function (r) { return r.id === 'real'; }), 'and is there');
+  });
+});
+
 H.test('the door refuses what is malformed', function () {
   const T = makeStation({ id: 'lone' }), no = function (type, p) { try { T.record(type, 'k', p, {}); return false; } catch (e) { return true; } }, b = function (set, more) { return no('booking.set', Object.assign({ id: 'b', set: set }, more)); };
-  [{ id: '__proto__' }, { kind: '' }, { urgent: 'yes' }, { ts: 'now' }, { note: 'x'.repeat(2001) }, { extra: 1 }].forEach(function (o) { H.ok(no('safety.report', Object.assign({}, REPORT, o)), 'refused: ' + JSON.stringify(o).slice(0, 40)); });
+  [{ id: '__proto__' }, { kind: '' }, { urgent: 'yes' }, { ts: 'now' }, { note: 'x'.repeat(1001) }, { extra: 1 }].forEach(function (o) { H.ok(no('safety.report', Object.assign({}, REPORT, o)), 'refused: ' + JSON.stringify(o).slice(0, 40)); });
   [{}, { date: '31/05/2026' }, { date: '2026-13-01' }, { time: '9:30' }, { time: '24:00' }, { status: 'GONE' }, { price: 5 }, { service: '' }].forEach(function (s) { H.ok(b(s), 'refused: ' + JSON.stringify(s)); });
   H.ok(b({ time: '09:30' }, { x: 1 }) && !b({ time: '09:30' }), 'nothing beside it, and a good one passes');
 });

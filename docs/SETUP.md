@@ -108,7 +108,8 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
 11. Restart the machine once, and check that the shop comes back by itself.
 
 **To restore a copy:** stop the service, move the current data folder aside (do not delete it), put the copy's files in `/var/lib/custompos` owned by
-`custompos`, and start the service.
+`custompos`, and start the service. The server sees that it runs on a copy and says so in the Office, and the registers send back what they still have
+from after it was made.
 
 If the server says the orders are missing, it found a shop's other files without its orders and did not start on purpose. Put the newest copy back.
 The registers send back what was rung after it. Leave them on for a few minutes, then look at "Needs attention" in the Office.

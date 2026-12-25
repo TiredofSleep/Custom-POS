@@ -11,6 +11,8 @@ CODEMAP.md); then run `node tools/code-index.js --write`. A test enforces it.
 > that saved whole records. The shop replaced that system on 2026-09-30. It now saves every change as a permanent fact through one hub.
 > That engine is in [`facts/`](facts/), and the plan is [docs/V2-MODULAR-IMPORT.md](docs/V2-MODULAR-IMPORT.md).
 > - Anything more than one computer shares is a module in `facts/modules/`. Do not add new record types to `/api/db`.
+>   Staff, hours, settings, auction lots, appointments and safety calls are modules. The activity trail is a file the hub keeps (`hub.js`), not a fact.
+> - A payment, refund or charge to an account is added as its own line, never by replacing an order. The server judges it (`hub-guard.js`).
 > - `reference/ozark-pos/` and docs/OZARK-PARITY-ROADMAP.md describe v1. They are history, not the target.
 > - The mission, the business model and the public-repository rules below have not changed.
 

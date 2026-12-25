@@ -2979,7 +2979,7 @@ function defineModule(m) {
     prefixes.add(t.split('.')[0]);
     const a = parseAuthority(f.authority, where);
     if (f.pin && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': a hub-checked PIN needs a person to check — not with "' + a.kind + '"');
-    if (f.rule != null && typeof f.rule !== 'function') throw new Error(where + ': rule is a function (p, who, staff, e) → null | reason, or absent');
+    if (f.rule != null && typeof f.rule !== 'function') throw new Error(where + ': rule is a function (p, who, staff, e, held) → null | reason, or absent');
     if (f.tell != null && typeof f.tell !== 'function') throw new Error(where + ': tell is a function (e, staff, bundle) → null | alert, or absent');
     if (f.tell && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': tell reads the person — not with "' + a.kind + '"');
     rules[t] = { kind: a.kind, right: a.right, pin: !!f.pin, self: f.self || 'staffId', rule: f.rule || null, tell: f.tell || null, module: m.name };
@@ -3048,7 +3048,9 @@ function assemble(mods, opts) {
     if (!r) return 'no module in this hub owns a ' + e.type;
     if (r.kind === 'hub-only') return trusted.indexOf(e.station) >= 0 ? null : 'only the hub writes a ' + e.type;
     if (trusted.indexOf(e.station) >= 0) return null;
-    if (r.kind === 'any') return null;
+    /* a fact any device may write has no person to judge, but its module may still refuse it (so many an hour) */
+    const held = { master: master || [], staged: staged || [] };
+    if (r.kind === 'any') { if (!r.rule) return null; let no = null; try { no = r.rule(e.payload || {}, null, null, e, held); } catch (x) { no = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } return no ? refusal(no, r, e) : null; }
     const staff = staffOf(master || [], staged || []);
     /* a brand-new shop: nobody to judge by yet — but its first fact must be what the staff module says a shop starts with (its owner),
        or nobody could ever be made an owner afterwards (stage-2 review) */
@@ -3065,7 +3067,7 @@ function assemble(mods, opts) {
     if (why) return why;
     /* the module's own extra rule: it may only refuse more — and a rule that throws refuses THIS fact only (closed, never open; never the
        whole send, which would wedge the tablet resending it) */
-    if (r.rule) { try { why = r.rule(p, who, staff, e); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
+    if (r.rule) { try { why = r.rule(p, who, staff, e, held); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
     /* the PIN the hub checked: the send's grant for this person, judged as the origin shop's hub judges it (hub/authority.js) — signed by
        this hub, for this tablet and this person, for a fact done before it ended, and sent within its grace; and earned with the PIN this
        person has NOW (who: a changed PIN or an inactive person ends every pass made before — the shop's df9fc814) */
@@ -3246,8 +3248,9 @@ function punches(facts, staff, ids) {
     const to = shiftOf.get(e.payload.shiftId); return (to && to !== e.payload.shiftId) ? Object.assign({}, e, { payload: Object.assign({}, e.payload, { shiftId: to }) }) : e; }));
   const byId = (staff && staff.byId) || new Map();
   /* a very long shift: what the person said about when they left goes with their clock-out; a change made for them says who, why and what it was before, and whether they signed it (a change without a reason is from before this, and reads as it always did) */
-  const said = new Map(), edits = new Map(), signed = new Map(); facts.forEach(function (e) { const p = e.payload;
-    if (e.type === 'clock.out' && p.said && p.shiftId) said.set(shiftOf.get(p.shiftId) || p.shiftId, p.said); else if (e.type === 'clock.edit' && typeof p.why === 'string') edits.set(shiftOf.get(p.shiftId) || p.shiftId, e); else if (e.type === 'hours.signed') signed.set(p.edit, p); });
+  const said = new Map(), edits = new Map(), signed = new Map(), owner = new Map(), outs = new Map(); (view.shifts || []).forEach(function (s) { owner.set(s.id, String(s.empId)); });
+  facts.forEach(function (e) { const p = e.payload, sid = p.shiftId && (shiftOf.get(p.shiftId) || p.shiftId); if (e.type === 'clock.out') outs.set(e.id, e); if (sid && owner.get(sid) !== String(p.empId)) return;   /* a fact that names somebody else than whose shift it is says nothing about it */
+    if (e.type === 'clock.out' && p.said && sid) said.set(sid, p.said); else if (e.type === 'clock.edit' && typeof p.why === 'string') edits.set(sid, e); else if (e.type === 'hours.signed') signed.set(p.edit + '|' + p.empId, p); });
   return (view.shifts || []).filter(function (s) { return s.status !== 'void' && !s.voided; }).map(function (s) {
     /* the wage written at punch time; none written is null (not 0), so pos.html falls back to the person's wage as DB.punches always did — a 0 would cost the shift nothing (10/31: the history fixture caught a manual shift costed at $0) */
     const who = byId.get(String(s.empId)), from = src.get(s.id), wage = from && typeof from.payload.wage === 'number' ? from.payload.wage : null;
@@ -3258,12 +3261,16 @@ function punches(facts, staff, ids) {
     const row = { staffId: s.empId, name: who ? who.name : String(s.empId), in: hm(s.in), inTs: s.in, out: out != null ? hm(out) : null, outTs: out,
       breaks: (brk.byShift[s.id] || []).map(function (b) { const st = cap(b.start), en = b.end != null ? cap(b.end) : (out != null ? out : null); return { start: hm(st), startTs: st, end: en != null ? hm(en) : null, endTs: en }; }), wage: wage };
     if (said.has(s.id)) row.said = said.get(s.id);
-    const fx = edits.get(s.id); if (fx) { const by = byId.get(String(fx.actor)), sg = signed.get(fx.id), own = s.closes.filter(function (c) { return c.kind !== 'edit'; }).pop();
+    /* any clock-out that says, or was written, more than fourteen hours after they came keeps the shift on the list, whichever one counts now */
+    if (s.closes.some(function (c) { const o = outs.get(c.id), end = o ? Math.max(o.payload.at, o.at || 0) : 0; return o && (s.in >= HOURS_FROM || o.payload.at >= HOURS_FROM) && end - s.in > LONG_SHIFT; })) row.long = true;
+    const fx = edits.get(s.id); if (fx) { const by = byId.get(String(fx.actor)), sg = signed.get(fx.id + '|' + s.empId), own = s.closes.filter(function (c) { return c.kind !== 'edit'; }).pop();
       row.fix = { id: fx.id, by: by ? by.name : String(fx.actor), why: String(fx.payload.why || ''), ts: fx.at, in: from ? (from.payload.at != null ? from.payload.at : from.payload.in) : s.in, out: own ? own.at : null }; if (sg) { row.fix.ok = !!sg.ok; if (sg.note) row.fix.note = sg.note; } }
     if (ids) ids.set(row, s.id);
     return row;
   }).sort(function (a, b) { return a.inTs - b.inTs; });
 }
+/* the rule for very long shifts starts with the version that brought it: a shift that had ended before then keeps its hours and its pay. The page has the same two numbers */
+const LONG_SHIFT = 14 * 3600000, HOURS_FROM = Date.UTC(2026, 11, 20);
 /* @facts @timeclock — the open shift of a person (its id is the clock.in fact's), or null */
 function openShift(facts, empId) { return TC.openShiftId(TC.fold(facts.filter(function (e) { return /^clock\./.test(e.type); })), empId); }
 
@@ -3271,6 +3278,8 @@ function openShift(facts, empId) { return TC.openShiftId(TC.fold(facts.filter(fu
 function notOwn(p, who) { return who && String(who.id) === String(p.empId) && who.role !== 'owner' ? who.name + ' cannot change their own hours: somebody else who does payroll has to' : null; }
 /* @facts @timeclock @payroll @validate — the worker's answer to a change of their hours: which change, right or not, and their words */
 function vSigned(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.edit !== 'string' || !p.edit || p.edit.length > 200) return 'edit names the change'; if (typeof p.ok !== 'boolean') return 'ok is yes or no'; return p.note == null || (typeof p.note === 'string' && p.note.length <= 300) ? null : 'the note is up to 300 characters'; }
+/* @facts @timeclock @payroll @permission — a change of somebody's hours: never one's own, and it says why, because the worker is shown it */
+function changeRule(p, who) { return notOwn(p, who) || (typeof p.why === 'string' && p.why.trim() && p.why.length <= 300 ? null : 'a change of hours says why, in up to 300 characters'); }
 const PUNCH = { authority: 'self-or:payroll', self: 'empId' };
 const FIX = { authority: 'needs:payroll', self: 'empId', pin: true, rule: notOwn };
 const TIMECLOCK = defineModule({
@@ -3278,7 +3287,7 @@ const TIMECLOCK = defineModule({
   aggregate: { name: 'breaks', fold: foldBreaks, doc: 'unpaid breaks inside a shift (Custom POS\'s; the engine\'s clock has none)' },
   facts: {
     'clock.in': Object.assign({ adopt: true, rule: wageRule }, PUNCH), 'clock.out': Object.assign({ adopt: true }, PUNCH),
-    'clock.edit': Object.assign({ adopt: true }, FIX), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
+    'clock.edit': Object.assign({ adopt: true }, FIX, { rule: changeRule }), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
     'clock.autoclose': { adopt: true, authority: 'hub-only' },
     'hours.signed': { authority: 'self', self: 'empId', validate: vSigned, doc: 'A worker signs a change of their hours, or says it is wrong. payload {empId, edit, ok, note?}' },
     'break.start': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
@@ -3288,7 +3297,7 @@ const TIMECLOCK = defineModule({
   needsConfig: { 'labor.mealAfterHrs': 5, 'labor.mealMins': 30, 'labor.restEveryHrs': 4, 'labor.restMins': 10, 'timeclock.autoCloseAfterHrs': 0 }
 });
 
-module.exports = { TIMECLOCK: TIMECLOCK, punches: punches, openShift: openShift, foldBreaks: foldBreaks };
+module.exports = { TIMECLOCK: TIMECLOCK, LONG_SHIFT: LONG_SHIFT, HOURS_FROM: HOURS_FROM, punches: punches, openShift: openShift, foldBreaks: foldBreaks };
 
 });
 __def("modules/settings.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
@@ -3397,7 +3406,7 @@ function only(p, names) { const x = Object.keys(p).filter(function (k) { return 
 /* @facts @employee @validate — a safety report's shape */
 function vReport(p) {
   if (!isId(p.id)) return 'id names the report';
-  if (!text(p.kind, 80) || !text(p.name, 120) || (p.note != null && !text(p.note, 2000, true)) || typeof p.urgent !== 'boolean') return 'a report says what, who, and whether it is urgent';
+  if (!text(p.kind, 80) || !text(p.name, 120) || (p.note != null && !text(p.note, 1000, true)) || typeof p.urgent !== 'boolean') return 'a report says what, who, and whether it is urgent';
   if (p.staffId != null && !text(p.staffId, 64)) return 'staffId names the person';
   return Number.isSafeInteger(p.ts) && p.ts > 0 ? only(p, ['id', 'kind', 'name', 'note', 'urgent', 'staffId', 'ts']) : 'ts is a moment in milliseconds';
 }
@@ -3426,18 +3435,27 @@ const INC = {
 /* @facts @fold @booking @employee — the board over a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 
+/* so many of each from one device in an hour, and no more: anybody may call for help, so a broken or stolen device must not be able to fill every register. More wait on that device */
+const A_HOUR = { 'safety.report': 60, 'safety.seen': 600, 'booking.set': 600 };
+/* @facts @validate @watchdog — refuses what one device sends over its share of the last hour, by the hub's own clock */
+function share(p, who, staff, e, held) {
+  let n = 0; const most = A_HOUR[e.type], from = Date.now() - 3600000, mine = function (x) { if (x.type === e.type && x.station === e.station) n++; };
+  held.staged.forEach(mine); for (let i = held.master.length - 1; i >= 0 && n < most && !(held.master[i].hubAt < from); i--) mine(held.master[i]);
+  return n >= most ? 'more than ' + most + ' of these from one device in an hour' : null;
+}
+
 const BOARD = defineModule({
   name: 'board', version: 1, layer: 'operations',
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'safety reports (written once, then seen) and appointments (field by field, latest wins per field)' },
   facts: {
-    'safety.report': { authority: 'any', validate: vReport, doc: 'A safety report. payload {id, kind, name, note?, urgent, staffId?, ts}.' },
-    'safety.seen': { authority: 'any', validate: vSeen, doc: 'Somebody has seen a safety report. payload {id}.' },
-    'booking.set': { authority: 'any', validate: vBooking, doc: 'An appointment made or changed, field by field. payload {id, set: {name?, service?, date?, time?, staff?, phone?, status?, orderNo?}}.' }
+    'safety.report': { authority: 'any', rule: share, validate: vReport, doc: 'A safety report. payload {id, kind, name, note?, urgent, staffId?, ts}.' },
+    'safety.seen': { authority: 'any', rule: share, validate: vSeen, doc: 'Somebody has seen a safety report. payload {id}.' },
+    'booking.set': { authority: 'any', rule: share, validate: vBooking, doc: 'An appointment made or changed, field by field. payload {id, set: {name?, service?, date?, time?, staff?, phone?, status?, orderNo?}}.' }
   },
   views: { board: function (facts) { return fold(facts); } }
 });
 
-module.exports = { BOARD: BOARD, fold: fold, AGG: AGG };
+module.exports = { BOARD: BOARD, A_HOUR: A_HOUR, fold: fold, AGG: AGG };
 
 });
 __def("modules/lots.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
