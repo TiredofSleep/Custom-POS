@@ -33,7 +33,7 @@ swap_caddy() {
 
 case "${1:-}" in
 look)
-  say "memory free: $(free -m | awk '/^Mem/{print $7}') MB (needs 400)"; say "disk free: $(df -m --output=avail /opt | tail -1 | tr -d ' ') MB (needs 1000)"
+  say "memory free: $(free -m | awk '/^Mem/{print $7}') MB (needs 250)"; say "disk free: $(df -m --output=avail /opt | tail -1 | tr -d ' ') MB (needs 1000)"
   say "Caddy: $(caddy version 2>/dev/null | head -1 || true) · $(systemctl is-active caddy || true)"
   say "Node: $(n=$(node_bin); [ -n "$n" ] && $n --version || echo 'none that is new enough; start fetches its own copy into '$HOME_DIR)"
   say "port $PORT: $(ss -Hltn "sport = :$PORT" | grep -q . && echo TAKEN || echo free)"; say "an earlier try: $([ -e $ENVF ] && echo 'YES, run remove first' || echo none)"
@@ -43,7 +43,7 @@ start)
   [[ $ADDR =~ ^[a-z0-9.-]+\.[a-z]+$ ]] || die "give the web address for the try, without https://"
   [[ $WATCH =~ ^https?:// ]] || die "give the address of a site already on this machine, to watch"
   [ -e $ENVF ] && die "a try is already here: run remove first"
-  [ "$(free -m | awk '/^Mem/{print $7}')" -ge 400 ] || die "not enough free memory"; [ "$(df -m --output=avail /opt | tail -1)" -ge 1000 ] || die "not enough free disk"
+  [ "$(free -m | awk '/^Mem/{print $7}')" -ge 250 ] || die "not enough free memory"; [ "$(df -m --output=avail /opt | tail -1)" -ge 1000 ] || die "not enough free disk"
   if ss -Hltn "sport = :$PORT" | grep -q .; then die "port $PORT is taken"; fi
   systemctl is-active -q caddy || die "Caddy is not running here"
   if grep -qF "$ADDR" $CF; then die "$ADDR is already in the Caddyfile"; fi
@@ -59,8 +59,8 @@ start)
   (umask 077; { echo "CUSTOMPOS_ADMIN_KEY=$(openssl rand -hex 32)"; echo "CUSTOMPOS_PUBLIC_URL=https://$ADDR"; echo "CUSTOMPOS_LOCAL_URL=http://127.0.0.1:$PORT"; echo "CUSTOMPOS_TEXTS=off"; echo "CUSTOMPOS_TRY=yes"; echo "TRY_ADDR=$ADDR"; echo "TRY_WATCH=$WATCH"; } > $ENVF)
   $NODE $APP/tools/sample-shop.js $SHOP "https://$ADDR"; chmod 644 $SHOP
   # the same service files a real shop gets, under the try's own names and with a tight limit on what it may use
-  for f in custompos.service custompos-copy.service; do sed -e "s#/opt/custompos#$APP#; s#/var/lib/custompos#$DATA#; s#/etc/custompos#/etc/$N#g; s#User=custompos#User=$N#; s#StateDirectory=custompos#StateDirectory=$N#; s#After=custompos.service#After=$N.service#; s#--with-blob#--port $PORT --with-blob#; s#/usr/bin/node#$NODE#" $APP/deploy/server/$f > "${UNIT}${f#custompos}"; done
-  mkdir -p $UNIT.service.d; printf '[Service]\nMemoryMax=300M\nCPUQuota=50%%\nNice=10\nTasksMax=64\n' > $UNIT.service.d/limits.conf
+  for f in custompos.service custompos-copy.service; do sed -e "s#/opt/custompos#$APP#; s#/var/lib/custompos#$DATA#; s#/etc/custompos#/etc/$N#g; s#User=custompos#User=$N#; s#StateDirectory=custompos#StateDirectory=$N#; s#After=custompos.service#After=$N.service#; s#--with-blob#--port $PORT --with-blob#; s#^BindReadOnlyPaths=.*#BindReadOnlyPaths=$HOME_DIR#; s#/usr/bin/node#$NODE#" $APP/deploy/server/$f > "${UNIT}${f#custompos}"; done
+  mkdir -p $UNIT.service.d; printf '[Service]\nMemoryMax=150M\nCPUQuota=50%%\nNice=10\nTasksMax=64\n' > $UNIT.service.d/limits.conf
   systemctl daemon-reload; systemctl start $N
   wait_up || { journalctl -u $N -n 20 --no-pager >&2; die "the server did not start. Run remove."; }
   NEW=$(mktemp); { cat $CF; printf '\n# BEGIN %s\n%s {\n\treverse_proxy 127.0.0.1:%s\n}\n# END %s\n' $N "$ADDR" $PORT $N; } > "$NEW"; swap_caddy "$NEW" "$WATCH"; rm -f "$NEW"
@@ -69,24 +69,29 @@ start)
   ;;
 check)
   settings; NODE=$(node_bin); FAIL=0; ok() { if eval "$2"; then say "  ok    $1"; else say "  FAIL  $1"; FAIL=1; fi; }
+  pid() { systemctl show -p MainPID --value $N; }
   count() { $NODE $APP/tools/try-shop.js --count 2>/dev/null; }
   $NODE $APP/tools/try-shop.js || FAIL=1
   ok "the program itself is not reachable from outside" "ss -Hltn 'sport = :$PORT' | awk '{print \$4}' | grep -qx '127.0.0.1:$PORT'"
   ok "its settings can be read by root only" "[ \"\$(stat -c '%a %U' $ENVF)\" = '600 root' ]"
-  B=$(count); systemctl kill -s KILL $N; sleep 1; ok "after a crash it comes back by itself, with all $B orders" "sleep 4; wait_up && [ \"\$(count)\" = '$B' ]"
+  P=$(pid); ok "it cannot see any other program's folders" "[ \"\$(nsenter -t $P -m ls /opt /var/lib | grep -v '^$')\" = \"\$(printf '/opt:\n$N\n/var/lib:\n$N')\" ]"
+  say "  most memory its program has used: $(awk '/^VmHWM/{print int($2/1024)}' /proc/$P/status) MB"
+  B=$(count); [ "$P" -gt 1 ] && kill -KILL "$P"; sleep 4; ok "after a crash it comes back by itself, with all $B orders" "wait_up && [ \"\$(pid)\" != '$P' ] && [ \"\$(count)\" = '$B' ]"
   ok "the nightly copy works" "systemctl start $N-copy && ls -d $DATA/copies/shop-* >/dev/null"
   C=$(ls -d $DATA/copies/shop-* | tail -1); $NODE $APP/tools/try-shop.js >/dev/null || FAIL=1; M=$(count)
-  systemctl stop $N; mkdir $DATA/aside; mv $DATA/facts.db* $DATA/orders.json $DATA/aside/; cp $C/facts.db $C/orders.json $DATA/; chown $N:$N $DATA/facts.db $DATA/orders.json; systemctl start $N
+  systemctl stop $N; rm -rf $DATA/aside; mkdir $DATA/aside; mv $DATA/facts.db* $DATA/orders.json $DATA/aside/; cp $C/facts.db $C/orders.json $DATA/; chown $N:$N $DATA/facts.db $DATA/orders.json; systemctl start $N
   ok "a copy can be put back ($M orders went back to $B)" "wait_up && [ '$M' -gt '$B' ] && [ \"\$(count)\" = '$B' ]"
   ok "the other site still answers" "answers '$TRY_WATCH'"
-  say "memory in use: $(( $(systemctl show -p MemoryCurrent --value $N | grep -E '^[0-9]+$' || echo 0) / 1048576 )) MB"
   [ $FAIL = 0 ] && say "EVERYTHING PASSED" || { say "SOMETHING FAILED"; exit 1; }
   ;;
 device)
   settings; $(node_bin) $APP/tools/add-device.js "${2:?give the device a name}"
   ;;
 remove)
-  [ -e $ENVF ] || die "there is no try here"
+  if [ ! -e $ENVF ]; then   # start never got going: there is only the code
+    if grep -q "^# BEGIN $N\$" $CF || [ -e $UNIT.service ] || [ -e $DATA ]; then die "part of a try is here but its settings file is gone: look at $CF, $UNIT.service and $DATA by hand"; fi
+    cd /; rm -rf /opt/custompos-try; say "removed: only the code was here"; exit 0
+  fi
   settings
   if grep -q "^# BEGIN $N\$" $CF; then NEW=$(mktemp); awk -v b="# BEGIN $N" -v e="# END $N" '$0==b{skip=1; held=0; next} $0==e{skip=0; next} skip{next} {if(held)print ""; held=0; if($0=="")held=1; else print} END{if(held)print ""}' $CF > "$NEW"; swap_caddy "$NEW" "$TRY_WATCH"; rm -f "$NEW"; fi
   systemctl stop $N $N-copy 2>/dev/null || true; rm -rf $UNIT.service $UNIT-copy.service $UNIT.service.d; systemctl daemon-reload; systemctl reset-failed $N 2>/dev/null || true

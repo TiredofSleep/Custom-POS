@@ -57,7 +57,8 @@ no-upd fallback, customer upsert, seq-max) and end-to-end in [`tests/sync.js`](.
 Two devices that count for themselves print the same number on two tickets. So a device asks the hub for numbers (`POST /api/numbers`, body `{ seq }`) and
 gets a block of 200 that nobody else gets, `{ from, to }`. The hub writes the block to disk before answering. A device asks again when it has fewer than
 100 left, so it can work offline for a long day. With none left it uses a code such as `X7KQ2M`. A block starts above every number handed out, used by an
-order, or known to the asking device, so a hub restored from an older copy does not repeat any. Gaps are normal.
+order, or known to the asking device. How far they have gone is also kept in `<data file>.numbers`, which copies leave out: after an older copy is put back,
+that file still knows, and when it is missing the hub skips 10,000 ahead, past what any device should still hold. Gaps are normal.
 
 ## Security & auth
 

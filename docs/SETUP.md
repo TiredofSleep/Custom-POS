@@ -12,7 +12,7 @@ You do not need to know how to code. You need [Claude Code](https://claude.com/c
 **You** are yours alone: accounts, passwords, payment cards and keys. Do not paste a password or a key into the chat.
 
 > **How far this has been tested.** The server, its locks and the texting are tested automatically on every change, with a stand-in for Twilio.
-> The server steps have also been rehearsed on a clean Ubuntu 24.04 machine beside another site. None of it has run in a real shop yet, or with a real Twilio account. Try it for a week beside what you use now.
+> The server steps have also been rehearsed on a clean Ubuntu 24.04 machine beside another site, and most of the try-out below has run on a real rented server. None of it has run in a real shop yet, or with a real Twilio account. Try it for a week beside what you use now.
 
 ---
 
@@ -113,7 +113,7 @@ Files to use are in [`deploy/server/`](../deploy/server). Replace `pos.example.c
 ## For Claude Code: trying it beside another site
 
 To try all this with made-up orders on a server that already runs something else, use [`deploy/server/try.sh`](../deploy/server/try.sh). It has its own user,
-folder, port and memory limit, and leaves the firewall, DNS and installed programs alone. It adds one marked block to the Caddyfile after Caddy has checked it,
+folder, port and memory limit (it wants 250 MB free), cannot see other programs' folders, and leaves the firewall, DNS and installed programs alone. It adds one marked block to the Caddyfile after Caddy has checked it,
 watches the other site, and puts the old file back if that site stops answering. `remove` takes everything away. The steps are at the top of the file. Do not
 follow "the server" above on a shared machine: those steps assume the machine is the shop's own.
 

@@ -2368,3 +2368,17 @@ neighbor, backs out if the neighbor suffers, and cleans up after itself.
 
 It was rehearsed first on a throwaway machine with a pretend neighbor. The rehearsal broke the neighbor on purpose, crashed the server and put a copy back. The
 neighbor answered every request during the normal run, and nothing was left behind.
+
+---
+
+### 2026-12-25 — What the real server found
+
+The try-out ran on a real rented server. The lock, the orders, the private address and the clean removal all worked. Then it stopped at the crash step: there,
+systemd killed the program but reported an error, and the script believed the error. It now ends the program itself and looks for a new one in its place.
+
+Three more fixes came from that run. The program can no longer see other programs' folders, which holds for a real shop's server too. It asks for 250 MB of
+free memory instead of 400, because it was measured at 64 and the checks at 58. And `remove` works when only the code was fetched.
+
+GitHub's tests found something worse. Put an older copy back, let a brand-new device join before the others check in, and it could be handed ticket numbers
+another device still held. The local runs passed because the timing was kinder. The hub now notes how far the numbers have gone in a file no copy includes;
+when that note is missing, it skips 10,000 ahead.

@@ -18,6 +18,12 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+# it sees its own folders and not those of anything else on the machine
+TemporaryFileSystem=/opt:ro /var/lib:ro
+BindReadOnlyPaths=/opt/custompos
+BindPaths=/var/lib/custompos
+InaccessiblePaths=-/srv -/mnt -/media -/var/www -/var/log -/var/backups -/etc/caddy
+ProtectProc=invisible
 
 [Install]
 WantedBy=multi-user.target

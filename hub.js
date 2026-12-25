@@ -257,11 +257,20 @@ function verifyFingerprints(store, fps){
 let DB = load();
 
 const NUMBER_BLOCK = 200;   // how many ticket numbers a device is given at a time: enough for a long day offline
+/* How far the numbers have gone is also kept in a small file of its own beside the data, which a copy leaves out on purpose. Put an older copy back and either
+   that file is still there and says how far they went, or it is gone with the old folder: then nobody knows, and the numbers skip well past any a device may hold. */
+const NUMBERS_FILE = DATA + '.numbers', NUMBERS_SKIP = 10000;
+/* @hub @order @storage — the highest ticket number ever handed out here; for data that came without that note, a safe guess far above what it shows */
+function highestHanded(shown){
+  try { const n = JSON.parse(fs.readFileSync(NUMBERS_FILE, 'utf8')).to; if (Number.isSafeInteger(n) && n > 0 && n < 1e9) return n; } catch (e) {}
+  return shown > 0 ? shown + NUMBERS_SKIP : 0;
+}
 /* @hub @order @identity — hand one device the next block of ticket numbers, for it alone. It starts above every number handed out, used by an order, or known to the
-   asking device (so a hub restored from an older copy does not repeat any), and is on disk before the device hears of it; null when it could not be kept */
+   asking device, and is on disk before the device hears of it; null when it could not be kept */
 function reserveNumbers(store, known){
   const sane = n => (Number.isSafeInteger(n) && n > 0 && n < 1e9 ? n : 0);
-  const from = (store.records || []).reduce((m, r) => Math.max(m, sane(r && r.number)), Math.max(sane(store.seq), sane(known))) + 1, to = from + NUMBER_BLOCK - 1, before = store.seq;
+  const shown = (store.records || []).reduce((m, r) => Math.max(m, sane(r && r.number)), sane(store.seq)), from = Math.max(shown, highestHanded(shown), sane(known)) + 1, to = from + NUMBER_BLOCK - 1, before = store.seq;
+  try { fs.mkdirSync(path.dirname(DATA), { recursive: true }); fs.writeFileSync(NUMBERS_FILE + '.new', JSON.stringify({ to })); fs.renameSync(NUMBERS_FILE + '.new', NUMBERS_FILE); } catch (e) { return null; }
   store.seq = to;
   if (!save(store)) { store.seq = before; return null; }
   return { from, to };
