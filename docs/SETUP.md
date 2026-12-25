@@ -12,7 +12,7 @@ You do not need to know how to code. You need [Claude Code](https://claude.com/c
 **You** are yours alone: accounts, passwords, payment cards and keys. Do not paste a password or a key into the chat.
 
 > **How far this has been tested.** The server, its locks and the texting are tested automatically on every change, with a stand-in for Twilio.
-> The server steps have also been rehearsed on a clean Ubuntu 24.04 machine beside another site, and most of the try-out below has run on a real rented server. None of it has run in a real shop yet, or with a real Twilio account. Try it for a week beside what you use now.
+> The server steps have also been rehearsed on a clean Ubuntu 24.04 machine beside another site, and the try-out's checks below all pass on a real rented server. None of it has run in a real shop yet, or with a real Twilio account. Try it for a week beside what you use now.
 
 ---
 

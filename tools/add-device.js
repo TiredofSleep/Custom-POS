@@ -5,11 +5,13 @@
    print it. Adding the same name again gives a new key and turns the old one off. To turn off a lost device:  node tools/add-device.js --off "Front counter" */
 'use strict';
 const { appCode } = require('../facts/server');
-const args = process.argv.slice(2), off = args[0] === '--off', name = (off ? args[1] : args[0]) || '';
+const args = process.argv.slice(2), off = args[0] === '--off', name = ((off ? args[1] : args[0]) || '').normalize('NFC').replace(/[\u2018\u2019]/g, "'").trim();   // a phone types a curly apostrophe: same name
 const key = process.env.CUSTOMPOS_ADMIN_KEY || '', hub = (process.env.CUSTOMPOS_PUBLIC_URL || '').replace(/\/+$/, '');
-if (!/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$/.test(name) || !key || !hub) { console.error('usage: node tools/add-device.js [--off] "<device name>"   (CUSTOMPOS_ADMIN_KEY and CUSTOMPOS_PUBLIC_URL must be set)'); process.exit(2); }
+if (!name) { console.error('usage: node tools/add-device.js [--off] "<device name>"'); process.exit(2); }
+if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '_.:-]*$/u.test(name) || name.length > 64) { console.error('"' + name + '" will not work as a device name. Use letters, numbers, spaces, apostrophes, dots, colons, dashes and underscores, starting with a letter or number, 64 at most.'); process.exit(2); }
+if (!key || !hub) { console.error('the shop\'s settings are not loaded: CUSTOMPOS_ADMIN_KEY and CUSTOMPOS_PUBLIC_URL must be set'); process.exit(2); }
 fetch(hub + '/v2/admin/' + (off ? 'revoke' : 'enroll'), { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': key }, body: JSON.stringify({ station: name, by: 'add-device' }) })
   .then(async function (r) { const j = await r.json().catch(function () { return {}; }); if (!r.ok || !j.ok) throw new Error(j.refused || 'the hub answered ' + r.status);
     if (off) { console.log(j.revoked ? '"' + name + '" can no longer see the shop.' : 'No device called "' + name + '" was connected.'); return; }
-    console.log('Open this once on "' + name + '", then press Connect:\n' + hub + '/app/' + appCode(key) + '#connect=' + encodeURIComponent(name) + '~' + j.token); })
+    console.log('Open this once on "' + name + '", then press Connect:\n' + hub + '/app/' + appCode(key) + '#connect=' + encodeURIComponent(name).replace(/'/g, '%27') + '~' + j.token); })
   .catch(function (e) { console.error('it did not work: ' + e.message); process.exit(1); });

@@ -35,7 +35,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
   const bundle = require('../facts/bundle').build();
   const srv = await startHubServer({ db: path.join(tmp, 'facts.db'), adminKey: ADMIN, modules: [S.STAFF, TCM.TIMECLOCK], grantSecret: 'test-pass-signer-factsclock', notify: function () {}, fallback: function (req, res) { blobH(req, res); } });
   const enroll = async function (station) { const r = await fetch(srv.url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station: station }) }); return (await r.json()).token; };
-  const tokA = await enroll('clock-a'), tokB = await enroll('clock-b'), tokD = await enroll('clock-d');
+  const tokA = await enroll("José's phone"), tokB = await enroll('clock-b'), tokD = await enroll('clock-d');
   const STAFF = [{ id: 'e1', name: 'Alex', role: 'owner', wage: 20 }, { id: 'e2', name: 'Sam', wage: 15 }];
   const FLOW = { flowId: 'factsclock', label: 'Facts Clock', topology: 'linear', storage: 'facts', factsHub: srv.url,
     branding: { name: 'Facts Clock', brandColor: '#456' }, endpoints: { customer: { persist: false }, payment: { tenders: ['cash'], closeGate: 'balanceLE0', tipPool: true } },
@@ -75,7 +75,7 @@ function check(ok, words) { console.log((ok ? '  ✓ ' : '  ✗ ') + words); if 
     await connect(A, 'clock-x', tokA);
     check(await waitFor(A, /did not accept this device/), 'a token given with the wrong device name is refused at Connect');
     check((await A.evaluate(() => localStorage.getItem(factsKey()))) === null, 'and nothing was saved for it');
-    await connect(A, 'clock-a', tokA);
+    await connect(A, "José's phone", tokA);
     check(await waitFor(A, /Bring your team onto the hub/), 'the right name connects; a brand-new hub: A offers to bring the team on');
     check((await A.evaluate(() => JSON.stringify(localStorage))).indexOf(tokA) < 0, 'the setup token is not in the page\'s storage');
     /* the team, with PINs typed here */

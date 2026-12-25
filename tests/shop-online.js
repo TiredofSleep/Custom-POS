@@ -37,13 +37,14 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     say((await fetch(base + '/v2/twilio/reply', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'From=%2B15015550142&Body=STOP' })).status === 403, 'nor pretend to be Twilio');
     /* the tool the guide uses to add a device prints a link that connects it */
     const add = name => { const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/add-device.js'), name], { env: env, encoding: 'utf8' }); return (/(https?:\/\/\S+#connect=\S+)/.exec(r.stdout) || [])[1]; };
-    const lA = add('Front counter'), lB = add('Back room'); say(!!lA && !!lB && lA.startsWith(link + '#connect='), 'adding a device gives it one link');
+    const lA = add('Front counter'), lB = add('José’s phone'); say(!!lA && !!lB && lA.startsWith(link + '#connect='), 'adding a device gives it one link');
     const tab = async (label, url) => { const p = await (await b.newContext()).newPage(); p.on('console', m => { if (m.type() === 'error' && !(p.off && /Failed to load|ERR_/.test(m.text()))) errors.push(label + ': ' + m.text()); }); p.on('pageerror', e => errors.push(label + ' ' + e.message)); await p.goto(url); return p; };
     const text = p => p.locator('main').innerText(), until = async (p, f, arg) => p.waitForFunction(f, arg, { timeout: 15000 }).then(() => true, () => false);
     /* a device with no key: it can sell, it says it is not connected, and it never asks the hub for orders with nothing in hand */
     const N = await tab('N', link); N.off = true; await N.waitForSelector('#connectNotice'); say(/not connected to your shop/.test(await text(N)), 'a tablet without a key says it is not connected');
     const A = await tab('A', lA), B = await tab('B', lB);
-    say(!/connect=/.test(A.url()) && await A.inputValue('#factsStation') === 'Front counter', 'the link fills in the form and leaves the address bar');
+    say(!/connect=/.test(A.url()) && await A.inputValue('#factsStation') === 'Front counter', 'the link fills in the form and leaves the address bar'); say(await B.inputValue('#factsStation') === "José's phone" && !/'/.test(lB), 'a name may have an apostrophe and an accent');
+    const no = spawnSync(process.execPath, [path.join(ROOT, 'tools/add-device.js'), 'Desk #2'], { env: env, encoding: 'utf8' }); say(no.status === 2 && /"Desk #2" will not work.*Use letters/.test(no.stderr), 'and a name that cannot be used is told why');
     for (const p of [A, B]) { await p.getByRole('button', { name: 'Connect', exact: true }).click(); await until(p, () => FACTS.ready && TEXTS.on && NUMBERS.read().length > 0); }
     say(await A.evaluate(() => FACTS.ready && TEXTS.on), 'one tap connects it, and it learns that texting is on');
     /* both ring ticket 1 at the same moment */
@@ -76,7 +77,7 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     /* the hub goes quiet mid-text: asked again with the same key, never a second text */
     const twice = await A.evaluate(async id => { const r = loadDB().records.find(x => x.id === id), n = r.notified; const a = await textsAsk('/v2/text', { key: n.key, kind: 'ready', to: n.to, body: n.body }); return a.status; }, idA); say(twice === 'sent' && got.length === 1, 'asking again with the same key sends nothing more');
     /* a lost tablet */
-    await fetch(base + '/v2/admin/revoke', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': KEY }, body: JSON.stringify({ station: 'Back room' }) }); B.off = true;
+    await fetch(base + '/v2/admin/revoke', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': KEY }, body: JSON.stringify({ station: "José's phone" }) }); B.off = true;
     say(await until(B, () => /not sharing orders with this device/.test(document.querySelector('main').innerText)), 'a tablet whose key was taken away stops getting orders, and says so');
     say(await A.evaluate(() => { SYNC.pull(); return !SYNC.refused; }), 'the other one carries on');
     /* the key goes only to the shop's own hub */

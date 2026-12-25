@@ -2382,3 +2382,10 @@ free memory instead of 400, because it was measured at 64 and the checks at 58. 
 GitHub's tests found something worse. Put an older copy back, let a brand-new device join before the others check in, and it could be handed ticket numbers
 another device still held. The local runs passed because the timing was kinder. The hub now notes how far the numbers have gone in a file no copy includes;
 when that note is missing, it skips 10,000 ahead.
+
+### 2026-12-25 — The second run, and an apostrophe
+
+The second run on a real server passed every check, the crash and the restored copy included. Then the last step, adding a phone, refused the name it was given
+because of an apostrophe, and did not say why. Loosening the tool was not enough: the app's connect form had the same rule, so the link would have opened
+and gone nowhere. Both now take letters of any language and apostrophes, and a name that cannot be used is told why. The time clock's test now runs
+on a tablet with such a name.

@@ -1866,8 +1866,8 @@ function stationGate(app, station, staff){
     const f=(id,label,val,type)=>{ const l=document.createElement("label"); l.style.cssText="display:block;margin:6px 0"; l.textContent=label; const i=document.createElement("input"); i.id=id; i.value=val||""; if(type) i.type=type; i.autocomplete="off"; i.style.cssText="display:block;width:100%"; l.appendChild(i); c.appendChild(l); return i; };
     const cfg=factsCfg()||{}, pre=FACTS.pre||{}, here=/^https?:$/.test(location.protocol)&&/^\/app\//.test(location.pathname)?location.origin:"", hub=f("factsHub","Hub address", pre.name?here:(cfg.hub||here||FLOW.factsHub||"")), name=f("factsStation","Device name (as the hub knows it)", pre.name||cfg.station||""), tok=f("factsToken","Setup token",pre.token||"","password");
     const go=document.createElement("button"); go.className="primary"; go.textContent="Connect"; go.style.marginTop="8px";
-    go.onclick=()=>{ const h=hub.value.trim(), n=name.value.trim(), t=tok.value.trim();
-      if(!/^https?:\/\/[^\s"'<>]+$/.test(h) || !/^[A-Za-z0-9][A-Za-z0-9 _.:-]{0,63}$/.test(n) || t.length<20){ flash("Enter the hub address (https://…), the device name and its setup token"); return; }
+    go.onclick=()=>{ const h=hub.value.trim(), n=name.value.normalize("NFC").replace(/[\u2018\u2019]/g,"'").trim(), t=tok.value.trim();
+      if(!/^https?:\/\/[^\s"'<>]+$/.test(h) || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '_.:-]*$/u.test(n) || n.length>64 || t.length<20){ flash("Enter the hub address (https://…), the device name and its setup token"); return; }
       FACTS.error=null; factsConnect(h, n, t); };
     c.appendChild(go); app.appendChild(c); return true;
   }
