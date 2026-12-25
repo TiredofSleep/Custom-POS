@@ -24,7 +24,7 @@ const FLOW = { flowId: 'two', label: 'Two', topology: 'linear', branding: { name
   let A, B;
   try {
     A = await tab('reg'); B = await tab('reg');
-    await both('T1', {}, (p) => press(p, 'T1', /^Take payment/), (p) => press(p, 'T1', /^Pay by card/));
+    await both('T1', {}, (p) => press(p, 'T1', /^Take payment/), async (p) => { await press(p, 'T1', /^Pay by card/); await press(p, 'T1', /^Yes, approved/); });
     eq('one ticket paid at two counters at the same moment: both payments are kept, on both and on the hub', [await of(A, 'T1'), await of(B, 'T1'), said((await on()).records.find((r) => r.id === 'T1'))], Array(3).fill('PAID card:110 cash:110'));
     eq('each counter says it was paid twice', [await A.evaluate(() => /T1[^]*Paid twice/i.test(document.getElementById('app').innerText)), await B.evaluate(() => /T1[^]*Paid twice/i.test(document.getElementById('app').innerText))], [true, true]);
     eq('the points of one sale are given once', [await dee(A, 'points'), await dee(B, 'points')], [110, 110]);
@@ -66,6 +66,9 @@ const FLOW = { flowId: 'two', label: 'Two', topology: 'linear', branding: { name
       runs++; const t = JSON.stringify(outs.map((o) => [o.r.tenders, o.r.status, o.u.balance])); if (new Set(outs.map((o) => JSON.stringify([o.r.tenders, o.r.status, o.u.balance, o.u.moves || []]))).size !== 1) wrong++;
       if (outs.some((o) => [...ids].some((id) => !o.r.tenders.some((x) => x.id === id)))) lost++; if (outs.some((o) => Math.round(o.u.balance * 100) !== owe)) moved++; }
     eq(runs + ' random shops, three registers each: no payment lost, every balance adds up, and the order they report in changes nothing', [lost, moved, wrong], [0, 0, 0]);
+    /* one counter has asked its card machine; before anybody says what it answered, the other takes cash */
+    await both('T0', {}, (p) => press(p, 'T0', /^Take payment/), (p) => press(p, 'T0', /^Pay by card/)); await B.evaluate(() => render()); eq('cash on one counter does not wipe out the card question of the other', [await of(B, 'T0'), await B.locator('.card').filter({ hasText: '#T0' }).last().getByRole('button', { name: /^Yes, approved/ }).count()], ['PAID cash:110', 1]);
+    await press(B, 'T0', /^Yes, approved/); await back(A, B); eq('   and what the machine charged is written down, on both', [await of(A, 'T0'), await of(B, 'T0')], Array(2).fill('PAID card:110 cash:110'));
   } finally { await b.close(); hub.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   console.log(bad ? '\n' + bad + ' TWO-COUNTERS CHECK(S) FAILED' : '\nALL TWO-COUNTERS CHECKS PASSED'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('FATAL', e); process.exit(1); });

@@ -17,7 +17,7 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   await B('Salon'); await B('Front Desk');
   await B('Shampoo'); await B('Send order');
   const hasCardButton = await p.getByRole('button',{name:/Pay by card \$22\.00/}).isVisible();
-  await p.getByRole('button',{name:/Pay by card/}).click();
+  await p.getByRole('button',{name:/Pay by card/}).click(); await p.getByRole('button',{name:/Yes, approved/}).click();
   const afterCard = await T();
   // no processor connected -> the sale is RECORDED as a card tender (honest: no fake approval, no invented PAN)
   const cardTenderShown = /💳 Card/.test(afterCard);

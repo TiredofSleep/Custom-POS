@@ -67,6 +67,8 @@ There are two ways to run a hub, and only one belongs on the internet.
 - **`node hub.js`** knows no people. It answers only the shop's own network (this computer, private addresses, and Tailscale) and gives anyone
   else, or anything passed on by a web proxy, a 403. Every other computer needs the **shop code** as well. The hub prints it when it starts, inside
   a link to open on each computer; a register without it asks for it once. The computer the hub runs on needs none. It never serves its own data folder.
+  A web proxy on the hub's own computer must pass on where a request came from (`X-Forwarded-For`, which nginx, Caddy and Apache can all send). One
+  that does not makes every visitor look like this computer, and this computer needs no code.
 - **`node facts/server.js --db <file> --with-blob`** is the one for the internet. Everything under `/api/` needs the key of a connected device,
   sent as `x-custompos-token`. Each device has its own key, so a lost tablet is turned off without touching the others. The one exception is
   `GET /api/blob/<hash>`: a picture is asked for by a 64-character hash nobody can guess. Put it behind HTTPS. [SETUP.md](SETUP.md) has the steps.

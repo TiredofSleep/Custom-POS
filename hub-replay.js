@@ -31,7 +31,7 @@ function newestCheckpointAtOrBefore(dir, target){
   let best = { records:[], customers:[], seq:0, rev:0 };   // the empty base if there is no checkpoint yet
   let bestRev = -1;
   for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []){
-    const m = /^checkpoint-(\d+)\.json$/.exec(f);
+    const m = /^(?:checkpoint|restored)-(\d+)\.json$/.exec(f);
     if (!m) continue;
     const rev = +m[1];
     if (rev <= target && rev > bestRev){ best = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); bestRev = rev; }
@@ -41,7 +41,7 @@ function newestCheckpointAtOrBefore(dir, target){
 
 // @hub @archive @error — Rebuild the store exactly as the hub held it at `target`. Throws on a hole or a short log.
 function replay(dir, target){
-  const log = readLog(dir).sort((a,b) => a.rev - b.rev);
+  const all = readLog(dir), from0 = all.map(e => !!e.restored).lastIndexOf(true), log = all.slice(from0 + 1).filter(e => e.delta).sort((a,b) => a.rev - b.rev);   // after an older copy was put back, only what came since: what was before it is in the full copy made then
   if (target == null) target = log.length ? log[log.length-1].rev : 0;
   const base = newestCheckpointAtOrBefore(dir, target);
   const from = base.rev || 0;
@@ -51,6 +51,7 @@ function replay(dir, target){
   // contiguity: the deltas must be exactly from+1 .. target, no gap
   let expect = from + 1;
   for (const e of steps){
+    if (e.hand && e.rev === expect - 1) continue;   // changed in the file by hand: no change of its own
     if (e.rev !== expect) throw new Error(`delta log hole: expected rev ${expect}, found rev ${e.rev} (refusing to rebuild a revision that never existed)`);
     expect++;
   }
@@ -59,6 +60,7 @@ function replay(dir, target){
   // apply each delta through the SAME mergeArr the hub uses; ctx=null so the logged _rev is preserved, not re-stamped
   const store = { records:[...(base.records||[])], customers:[...(base.customers||[])], seq: base.seq||0, rev: from };
   for (const e of steps){
+    if (e.hand) { const put = (l, news, id) => l.map(x => news.find(y => id(y) === id(x)) || x); store.records = put(store.records, e.delta.records || [], r => r.id); store.customers = put(store.customers, e.delta.customers || [], custKey); continue; }
     store.records   = mergeArr(store.records,   (e.delta.records  ||[]), 'id',    true,  null);
     store.customers = mergeArr(store.customers, (e.delta.customers||[]), custKey, false, null);
     store.seq = Math.max(store.seq, e.delta.seq || 0);

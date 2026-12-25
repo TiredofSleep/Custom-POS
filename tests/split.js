@@ -35,7 +35,7 @@ const FLOW = {
   const oneOk = /Balance\s*\$20\.00/.test(one) && /1 of 3 paid/.test(one);
 
   // take share 2 by card -> balance $10, 2 of 3
-  await p.getByRole('button',{name:/Share by card \$10\.00/}).click();
+  await p.getByRole('button',{name:/Share by card \$10\.00/}).click();  await p.getByRole('button',{name:/Yes, approved/}).click();
   const two = await T();
   const twoOk = /Balance\s*\$10\.00/.test(two) && /2 of 3 paid/.test(two);
 

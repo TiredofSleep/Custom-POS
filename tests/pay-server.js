@@ -41,7 +41,8 @@ const AUTH = { Authorization: 'Bearer testkey' };
   const refund = await call('POST', '/refund', { ref: charge.json.ref, amountCents:500, idemKey:'k3' }, AUTH);
   assert('partial refund returns a refunded ref', refund.status===200 && refund.json.status==='refunded' && /-R$/.test(refund.json.ref));
 
-  const voided = await call('POST', '/void', { ref: charge.json.ref }, AUTH);
+  const both = await call('POST', '/void', { ref: charge.json.ref }, AUTH); assert('a charge with money given back on it is not voided as well', both.json.status==='error');
+  const other = await call('POST', '/charge', { amountCents:1300, token:'tok_efgh', idemKey:'k3b' }, AUTH), voided = await call('POST', '/void', { ref: other.json.ref }, AUTH);
   assert('void returns a voided ref', voided.status===200 && voided.json.status==='voided' && /-V$/.test(voided.json.ref));
 
   const inq = await call('GET', '/inquire/' + encodeURIComponent(charge.json.ref), null, AUTH);

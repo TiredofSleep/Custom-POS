@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), https = require('https'), http = require('http');
 
-const KINDS = { ready: 1, schedule: 1, alert: 1 };
+const KINDS = Object.assign(Object.create(null), { ready: 1, schedule: 1, alert: 1 });
 const DAY = 24 * 3600 * 1000, KEEP = 60 * DAY, MAX_BODY = 640;
 const STOPS = ['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'REVOKE', 'OPTOUT'], STARTS = ['START', 'UNSTOP', 'YES'];
 /* what Twilio's delivery codes mean, in words a counter can act on */
@@ -123,7 +123,10 @@ function openTexts(opts) {
     if (kind === 'ready' && !(+yes.at > 0 && yes.words)) return { status: 'failed', why: 'they have not said yes to texts' };
     if (own[kind] && own[kind].indexOf(to) < 0) { say('a device asked to text a number that is not the shop\'s own as "' + kind + '"'); return { status: 'failed', why: kind === 'alert' ? 'that is not the shop\'s alert number' : 'that number is not on the team' }; }
     if (kind !== 'alert' && burst(who)) { tellOnce('burst:' + who, { kind: 'many-texts', station: who || '', note: 'It asked for ' + (cfg.perHour || 60) + ' texts in an hour. The rest wait for a manager\'s PIN.' }); return { status: 'failed', needsYes: true, why: 'this device sent many texts in an hour, so it needs a manager\'s PIN' }; }
-    if (kind === 'alert' ? Object.keys(book.texts).filter(function (k) { const t = book.texts[k]; return t.kind === 'alert' && t.at > now() - DAY; }).length >= ALERTS_A_DAY : sentToday() >= cfg.perDay) { tellOnce('day', { kind: 'text-limit', station: who || '', note: 'The daily limit of texts is reached. No more go out until tomorrow.' }); say('the daily limit of ' + cfg.perDay + ' texts is reached'); return { status: 'failed', why: 'the shop\'s daily limit of ' + cfg.perDay + ' texts is reached' }; }
+    const alerts = kind === 'alert' ? Object.keys(book.texts).map(function (k) { return book.texts[k]; }).filter(function (t) { return t.kind === 'alert' && t.at > now() - DAY; }) : [];
+    if (alerts.length >= ALERTS_A_DAY * 6) { say('the shop asked for more than ' + ALERTS_A_DAY * 6 + ' alerts in a day'); return { status: 'failed', why: 'the shop already sent ' + ALERTS_A_DAY * 6 + ' alerts today' }; }
+    if ( alerts.filter(function (t) { return (t.from || '') === (who || ''); }).length >= ALERTS_A_DAY) { say('a device asked for more than ' + ALERTS_A_DAY + ' alerts in a day'); return { status: 'failed', why: 'this device already sent ' + ALERTS_A_DAY + ' alerts today' }; }
+    if (kind !== 'alert' && sentToday() >= cfg.perDay) { tellOnce('day', { kind: 'text-limit', station: who || '', note: 'The daily limit of texts is reached. No more go out until tomorrow.' }); say('the daily limit of ' + cfg.perDay + ' texts is reached'); return { status: 'failed', why: 'the shop\'s daily limit of ' + cfg.perDay + ' texts is reached' }; }
     const t = book.texts[key] = { to: to, body: body, kind: kind, at: now(), status: 'held' }; if (who) t.from = who;
     /* a text still waiting for morning gives way to a newer one that names its order too */
     (Array.isArray(ask.replaces) ? ask.replaces : []).slice(0, 30).forEach(function (k) { const o = book.texts[String(k)]; if (o && o !== t && o.status === 'held' && o.to === to) { o.status = 'cancelled'; o.why = 'a newer text covers it'; } });

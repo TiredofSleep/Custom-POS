@@ -30,18 +30,20 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   await changeTo(/Diagnostics/);
   const diag = await T();
   const diagSeesPhoneNotBattery = /Phone screen/.test(diag) && /Data-loss waiver/.test(diag) && !/Battery/.test(diag);
-  const ackGate = await p.getByRole('button',{name:/Acknowledge/}).isVisible();
-  await pickBtn(/Acknowledge/);           // approve/waiver
+  const ackGate = await p.getByRole('button',{name:/I have seen it/}).isVisible();
+  await pickBtn(/I have seen it/);           // approve/waiver
   await pickBtn(/Mark done here/);        // phone -> repair
 
   // Repair Bench: should see BOTH the phone (now here) and the battery (started here)
   await changeTo(/Repair Bench/);
+  await pickBtn(/I have seen it/);           // asked at each station: the bench has not seen it yet
   const bench = await T();
   const benchSeesBoth = /Phone screen/.test(bench) && /Battery/.test(bench);
-  await pickBtn(/Mark done here/);        // already acknowledged at diagnostics (once per ticket) -> no re-gate
+  await pickBtn(/Mark done here/);        
 
   // Ready Shelf: a QC checklist gates completion — tick all steps, then finish -> READY
   await changeTo(/Ready Shelf/);
+  await pickBtn(/I have seen it/);
   await p.getByRole('button',{name:/Powered on/}).click();
   await p.getByRole('button',{name:/Cleaned/}).click();
   await p.getByRole('button',{name:/Case sealed/}).click();

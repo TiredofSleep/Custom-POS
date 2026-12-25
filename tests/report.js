@@ -34,7 +34,7 @@ const FLOW = {
   // ---- ring a second $10 coffee, pay CARD ----
   await p.getByText('Coffee',{exact:false}).first().click();
   await p.getByRole('button',{name:/Send order/}).click();
-  await p.getByRole('button',{name:/Pay by card \$11\.00/}).click();
+  await p.getByRole('button',{name:/Pay by card \$11\.00/}).click(); await p.getByRole('button',{name:/Yes, approved/}).click();
   await p.getByRole('button',{name:/Done — close/}).click();
 
   // ---- seed a completed time-clock punch (2.00 h) so the report's Labor section has real hours ----

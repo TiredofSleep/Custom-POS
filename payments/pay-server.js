@@ -284,7 +284,7 @@ function note(rec){
 }
 /* @card @money — move money at most once for a key. The same key again: joins the request in progress; gets the first answer if money moved;
    asks the processor again if the answer was never known; and starts afresh only when it is certain that nothing moved */
-function once(want, send, settle){
+function once(want, send, settle, may){
   const key = want.idemKey;
   const same = r => r.kind === want.kind && r.amountCents === want.amountCents && r.ref === want.ref;
   const clash = { status:'error', conflict:true, message:'That idemKey was already used for something else. Nothing was charged for this request.' };
@@ -297,7 +297,8 @@ function once(want, send, settle){
     let rec = old, out;
     if (open) out = { status:'unclear', message:'an earlier answer was lost', cancelled:old.cancelled };
     else {
-      rec = Object.assign({ orderid:newOrderId(), at:new Date().toISOString() }, want);
+      const look = may ? may() : {}; if (look.no) return { status:'error', message:look.no };   // looked at and written down in one go, so two at the same moment cannot both pass
+      rec = Object.assign({ orderid:newOrderId(), at:new Date().toISOString() }, want, look.cents == null ? {} : { cents:look.cents });
       try { note(rec); } catch (e) { return notCharged('Could not write to ' + DATA + ' (' + e.code + ').'); }
       try { out = await send(rec.orderid); } catch (e) { out = { status:'unclear', message:e.message }; }
     }
@@ -313,6 +314,28 @@ function once(want, send, settle){
   })().finally(() => running.delete(key));
   running.set(key, { want, answer });
   return answer;
+}
+/* @card @money @refund — what the book says of one charge: `took` in cents, `back` what was given back or may have been, `voided`; null when this service never took it */
+function held(ref){
+  let took = null, back = 0, voided = false;
+  openBook().forEach(r => { const s = r.result && r.result.status;
+    if (r.kind === 'refund' || r.kind === 'void') { if (r.ref !== ref || (r.result && !/^(refunded|voided|unknown)$/.test(s))) return; if (r.kind === 'void') voided = true; else back += r.cents != null ? r.cents : r.amountCents == null ? Infinity : r.amountCents; }
+    else if (r.result && r.result.ref === ref && /^(approved|partial)$/.test(s)) took = (took || 0) + (r.result.amountCents || 0); });
+  return took == null ? null : { took, back, voided };
+}
+/* @card @money @refund @validate — may this much go back on that charge? { cents } to give back, or { no: why not }. No amount means all that is left */
+function mayRefund(ref, cents){
+  const h = held(ref), none = ' Nothing was given back for this request.'; if (!h) return { no:'This service has no record of that charge, so it does not refund it. Use the processor\'s own page.' + none };
+  if (h.voided) return { no:'That charge was voided, or a void was sent that nobody could confirm.' + none };
+  const left = Math.max(0, h.took - h.back); if (!left) return { no:'All of that charge was already given back, or may have been.' + none };
+  return cents != null && cents > left ? { no:'Only $' + dollars(left) + ' is left on that charge.' + none } : { cents:cents == null ? left : cents };
+}
+/* @card @money @refund — cancels a charge whole, and writes it down so it cannot be refunded as well. It may be sent again: a charge is voided only once */
+async function voidOnce(ref){
+  const h = held(ref); if (h && h.back) return { status:'error', ref, message:'Money was already given back on that charge, or may have been. It cannot be voided.' };
+  const rec = { idemKey:'void ' + ref, kind:'void', ref, orderid:'', at:new Date().toISOString() }; if (h && !h.voided) note(rec);   // a key with a space in it: no till can send one
+  const out = await ADAPTER.void(ref), was = openBook().get(rec.idemKey), done = (h && h.voided) || (was && was.result && /^(voided|unknown)$/.test(was.result.status));
+  if (h && !(done && out.status !== 'voided')) note(Object.assign({}, rec, { result:out })); return out;   // once voided, or perhaps voided, a later "no" changes nothing: the card was not charged
 }
 /* @card @money — a refund whose answer was lost. No way to look one up is proven, so it is never sent again by itself */
 async function refundLost(orderid, cancelled, landsBy, why){
@@ -359,10 +382,10 @@ const server = http.createServer(async (req, res) => {
       return answer(await once({ kind:'charge', idemKey:b.idemKey, amountCents:b.amountCents }, id => ADAPTER.charge(b.amountCents, b, id), (id, cancelled, landsBy) => ADAPTER.settle(id, b.amountCents, cancelled, landsBy)));
     }
     if (url === '/refund' && req.method === 'POST'){
-      const b = await readBody(req), bad = badMoney(b, 'ref', true); if (bad) return send(res, 400, { status:'error', message:'refund ' + bad });
-      return answer(await once({ kind:'refund', idemKey:b.idemKey, amountCents:b.amountCents == null ? undefined : b.amountCents, ref:b.ref }, () => ADAPTER.refund(b.ref, b.amountCents), refundLost));
+      const b = await readBody(req), bad = badMoney(b, 'ref', true); if (bad) return send(res, 400, { status:'error', message:'refund ' + bad }); let cents;
+      return answer(await once({ kind:'refund', idemKey:b.idemKey, amountCents:b.amountCents == null ? undefined : b.amountCents, ref:b.ref }, () => ADAPTER.refund(b.ref, cents), refundLost, () => { const m = mayRefund(b.ref, b.amountCents); cents = m.cents; return m; }));
     }
-    if (url === '/void'   && req.method === 'POST'){ const b=await readBody(req); if(!b.ref) return send(res,400,{status:'error',message:'void needs { ref }'}); return send(res,200, await ADAPTER.void(b.ref)); }
+    if (url === '/void'   && req.method === 'POST'){ const b=await readBody(req); if(!b.ref || typeof b.ref!=='string') return send(res,400,{status:'error',message:'void needs { ref }'}); return send(res,200, await voidOnce(b.ref)); }
     if (url.startsWith('/inquire/') && req.method === 'GET'){ return send(res,200, await ADAPTER.inquire(decodeURIComponent(url.slice('/inquire/'.length)))); }
     if (url === '/terminal/connect' && req.method === 'POST'){ return send(res,200, await ADAPTER.termConnect()); }
     if (url === '/terminal/charge'  && req.method === 'POST'){

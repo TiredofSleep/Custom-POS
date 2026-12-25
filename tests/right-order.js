@@ -1,0 +1,36 @@
+/* @proof @order @identity @assemble @screen — THE RIGHT ORDER TO THE RIGHT PERSON, SAFELY MADE: the name is on every work screen, an allergy is seen and answered at each station before work moves on, a kitchen cannot skip a checklist, and an order nobody fetched is not forgotten */
+/* One register in Chrome that is each station in turn. Needs CHROMIUM_EXE. */
+'use strict';
+const { chromium } = require('playwright-core'), path = require('path');
+const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+let bad = 0; const eq = (w, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log((ok ? '  ✓ ' : '  ✗ ') + w + (ok ? '' : ' — got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want))); if (!ok) bad++; };
+const FLOW = { flowId: 'ro', label: 'Right', topology: 'linear', branding: { name: 'Right', brandColor: '#456' }, kitchenDone: false, endpoints: { customer: { persist: true }, payment: { tenders: ['cash'], closeGate: 'balanceLE0' } }, staff: [],
+  catalog: [{ id: 'm', name: 'Muffin', price: 4, category: 'food', path: ['prep', 'pack'], flags: ['Nut allergy', 'Allergy note'] }, { id: 't', name: 'Tea', price: 3, category: 'food', path: ['prep'] }],
+  stations: [{ id: 'reg', type: 'central', label: 'Counter', view: { money: true } }, { id: 'prep', type: 'production', label: 'Prep', view: { money: false } }, { id: 'pack', type: 'production', label: 'Pack', view: { money: false }, checklist: ['Lid on'] }, { id: 'kds', type: 'kds', label: 'Kitchen', view: { money: false } }, { id: 'detail', type: 'detail', label: 'Detail', view: { money: true } }, { id: 'board', type: 'board', label: 'Board', view: { money: false } }, { id: 'office', type: 'report', label: 'Office', view: { money: true } }] };
+(async () => {
+  console.log('\n— the right order, safely made —'); const b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] }), errors = [], p = await (await b.newContext()).newPage(); p.setDefaultTimeout(5000);
+  p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(e.message)); p.on('dialog', (d) => d.accept()); await p.addInitScript((f) => { window.CUSTOMPOS_FLOW = f; addEventListener('DOMContentLoaded', () => { TILL.wait = 0; }); }, FLOW); await p.goto('file://' + path.resolve(__dirname, '..', 'pos.html'));
+  const at = (s) => p.evaluate((s) => bindStation(s), s), text = () => p.locator('main').innerText(), btn = (n) => p.locator('main').getByRole('button', { name: n }), shut = async (n) => btn(n).first().isDisabled(), rec = (f) => p.evaluate(f);
+  const ring = (id, more) => p.evaluate(([id, more]) => { freshDB(); DB.records = []; const l = (k, n, path, flags) => ({ id: k, catId: k, name: n, price: 4, qty: 1, path, stage: 0, flags }), r = Object.assign({ id, number: id, ts: Date.now(), createdAt: nowHM(), status: 'INPROGRESS', tenders: [], customer: { name: 'Bob <b>Ray</b>', phone: '501-555-0142', id: 'bob' }, lines: [l('m', 'Muffin', ['prep', 'pack'], ['Nut allergy']), l('t', 'Tea', ['prep'], [])] }, more); stampTax(r); DB.records.push(r); saveDB(DB); render(); }, [id, more || {}]);
+  try {
+    /* whose is it */
+    await ring('A'); const named = {}; for (const s of ['prep', 'kds']) { await at(s); named[s] = /Bob <b>Ray<\/b>/.test(await text()) && /··0142/.test(await text()); } await ring('A', { undetailed: true }); await at('detail'); named.detail = /Bob <b>Ray<\/b>/.test(await text()); await ring('A', { status: 'READY' }); await at('reg'); named.reg = /Bob <b>Ray<\/b>/.test(await text()) && /··0142/.test(await text());
+    eq('the customer\'s name and the last four of the phone are on every work screen, as words', named, { prep: true, kds: true, detail: true, reg: true });
+    await btn(/^🧾 Receipt/).click(); eq('and on the receipt, without the phone', [/Bob <b>Ray<\/b>/.test(await p.locator('#receipt').innerText()), /0142/.test(await p.locator('#receipt').innerText())], [true, false]);
+    await at('board'); eq('the board that customers see does not show it', /Ray|0142/.test(await text()), false);
+    await at('reg'); await p.fill('.place', 'Rail 14'); await p.locator('.place').blur(); eq('where it hangs is written on the order', await rec(() => loadDB().records[0].place), 'Rail 14'); await at('reg'); eq('   and shown', await p.locator('.place').inputValue(), 'Rail 14');
+    /* a warning is seen and answered */
+    await ring('B'); await at('kds'); eq('the kitchen sees the allergy, and cannot bump it unseen', [/⚠ Nut allergy/.test(await text()), await shut(/^Bump/)], [true, true]);
+    await btn(/^⚠ I have seen it: Nut allergy/).click(); eq('   once seen, one thing is left: the checklist of a station the bump would skip', [await shut(/^Bump/), /Pack: checklist/.test(await text())], [true, true]);
+    await rec(() => { bumpRecord(DB.records[0]); saveDB(DB); }); eq('   also when pressed from an old screen', await rec(() => loadDB().records[0].status), 'INPROGRESS');
+    await at('prep'); eq('another station is asked itself', await btn(/^⚠ I have seen it/).count(), 1); await btn(/^⚠ I have seen it/).click(); eq('   who and when is kept', await rec(() => { const a = loadDB().records[0].acks; return [a.kds.what, a.prep.what, typeof a.prep.at]; }), [['Nut allergy'], ['Nut allergy'], 'number']);
+    await rec(() => { freshDB(); DB.records[0].lines[1].flags = ['No milk']; saveDB(DB); render(); }); eq('a warning added later is asked again', [await btn(/^⚠ I have seen it: No milk/).count(), await btn(/^Mark done here/).count()], [1, 0]); await btn(/^⚠ I have seen it/).click(); await btn(/^Mark done here/).click();
+    await at('pack'); await btn(/^⚠ I have seen it/).click(); await btn(/Lid on/).click(); await at('kds'); await btn(/^⚠ I have seen it/).click(); eq('with the checklist done the kitchen can bump', await shut(/^Bump/), false); await btn(/^Bump/).click(); await at('reg'); eq('the counter that hands it over sees the allergy too', [await rec(() => loadDB().records[0].status), /⚠ Nut allergy/.test(await text())], ['READY', true]);
+    /* the words of an allergy */
+    await rec(() => { freshDB(); DB.records = []; saveDB(DB); render(); }); await btn(/^Muffin/).first().click(); await btn(/Allergy note/).click(); await p.fill('.flagwords', 'peanut, badly'); await btn(/Add to order/).click(); await btn(/Send order/).click(); await at('prep'); eq('an allergy can be written in words', /⚠ Allergy note: peanut, badly/.test(await text()), true);
+    /* nobody came */
+    await rec(() => { freshDB(); const r = DB.records[0]; r.status = 'READY'; r.readyTs = Date.now() - 15 * 864e5; r.ts = Date.now() - 20 * 864e5; saveDB(DB); }); await at('office'); eq('an order ready for more than 14 days is named in the Office', /1 order has been ready for more than 14 days and nobody came: #\d+/.test(await text()), true); await rec(() => { freshDB(); DB.records[0].readyTs = Date.now() - 864e5; saveDB(DB); render(); }); eq('   a fresh one is not', /ready for more than 14 days/.test(await text()), false);
+    eq('no errors', errors, []);
+  } finally { await b.close(); }
+  console.log(bad ? '\n' + bad + ' FAILED' : '\nALL PASS'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error('FATAL', e.stack.slice(0, 600)); process.exit(1); });

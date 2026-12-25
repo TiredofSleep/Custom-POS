@@ -91,7 +91,7 @@ requires `Authorization: Bearer <PAY_KEY>`.
 | `GET /health` | — | `{ ok, provider, mode, terminal }` (public) |
 | `GET /tokenizer` | — | `{ url, mode }` — the hosted-iFrame URL to embed (public) |
 | `POST /charge` | `{ idemKey, amountCents, token, cvv?, expiry?, capture?, ecomind?, cof?, cofscheduled? }` | normalized result |
-| `POST /refund` | `{ idemKey, ref, amountCents? }` (omit amount = full refund) | normalized result |
+| `POST /refund` | `{ idemKey, ref, amountCents? }` (omit amount = all that is left) | normalized result |
 | `POST /void` | `{ ref }` | normalized result |
 | `GET /inquire/:ref` | — | normalized status |
 | `POST /terminal/connect` | — | `{ status }` |
@@ -134,6 +134,13 @@ once the charge can no longer land, and cancels it if it still cannot be found. 
 take a few minutes on a terminal, so do not give up on the request early; if you must, send it again with the same key.
 
 A lost **refund** cannot be looked up this way. It answers `unknown` and is never sent again under that key.
+
+### Never more back than was taken
+
+The service keeps its own list of what each card was charged and what went back. A refund is refused (`error`, with the amount that
+is left) when it is more than what is left on that charge, when the charge was voided, or when this service never took it. A
+refund nobody could confirm counts as given back. So keep the `pay-data` folder when you move the service to another computer: for a
+charge that is not in it, refund on the processor's own page.
 
 ### Example
 

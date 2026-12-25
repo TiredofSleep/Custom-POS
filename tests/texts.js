@@ -74,6 +74,8 @@ async function suite(M, loud) {
     t = start(null, { perHour: 3 }); tw.got.length = 0; told.length = 0; for (const i of [1, 2, 3, 4, 5]) r = await t.send(ask('ready:h' + i, '501555016' + i), 'Counter'); say(r.status === 'failed' && r.needsYes && tw.got.length === 3 && told.length === 1 && told[0].station === 'Counter', 'a burst from one device stops, and the shop is told once');
     say((await t.send(ask('ready:h9', '5015550169'), 'Van')).status === 'sent', 'another device carries on'); say((await t.send(ask('alert:h', '5015550145', 'alert'), 'Counter')).status === 'sent', 'and an alert still goes'); t.allow('Counter', 'Olive'); say((await t.send(ask('ready:h4', '5015550164'), 'Counter')).status === 'sent', 'with a manager\'s yes it carries on');
     clock = NOON + 61 * 60000; told.length = 0; for (const i of [1, 2, 3, 4]) r = await t.send(ask('ready:k' + i, '501555016' + i), 'Counter'); say(r.status === 'failed' && told.length === 1, 'for an hour, not for good'); clock = NOON;
+    clock = NOON; t = start(); for (let i = 0; i < 50; i++) await t.send(ask('alert:n' + i, '5015550145', 'alert'), 'Noisy'); r = await t.send(ask('alert:n50', '5015550145', 'alert'), 'Noisy'); say(r.status === 'failed' && /this device/.test(r.why), 'one device may send 50 alerts a day'); say((await t.send(ask('alert:real', '5015550145', 'alert'), 'Counter')).status === 'sent', 'which does not stop another device\'s alert'); for (let d = 0; d < 6; d++) for (let i = 0; i < 50; i++) await t.send(ask('alert:m' + d + '-' + i, '5015550145', 'alert'), 'Dev' + d); r = await t.send(ask('alert:last', '5015550145', 'alert'), 'Fresh'); say(r.status === 'failed' && /the shop already sent 300/.test(r.why), 'all together 300, and then it says it was the shop, not this device');
+    r = await t.send(ask('odd:1', null, 'constructor')).catch(() => 'threw'); say(r.status === 'failed', 'a kind that is no kind is answered, not thrown');
     t = start(null, { perDay: 1 }); await t.send(ask('ready:d1')); say((await t.send(ask('alert:d', '5015550145', 'alert'))).status === 'sent', 'the daily limit does not stop an alert');
     // limits and settings
     t = start(null, { perDay: 2 }); await t.send(ask('a:01')); await t.send(ask('a:02')); tw.got.length = 0; r = await t.send(ask('a:03')); say(r.status === 'failed' && /daily limit/.test(r.why) && !tw.got.length, 'the daily limit holds');
@@ -96,7 +98,8 @@ const PLANTED = [
   ['STOP is ignored in the morning', "if (book.stop[t.to]) { t.status", 'if (false) { t.status'],
   ['signatures are not checked', 'if (!signed(cfg.token, cfg.publicUrl + door, params, signature)) return 403;', ''],
   ['nothing waits for morning', 'return h < 8 || h >= 21;', 'return false;'],
-  ['the daily limit is ignored', ': sentToday() >= cfg.perDay)', ': false)'],
+  ['the daily limit is ignored', "if (kind !== 'alert' && sentToday() >= cfg.perDay)", 'if (false)'],
+  ['one device can use up the alerts of all', "return (t.from || '') === (who || ''); }).length >= ALERTS_A_DAY", 'return true; }).length >= ALERTS_A_DAY'],
   ['an alert goes to anyone', "if (own[kind] && own[kind].indexOf(to) < 0)", 'if (false)'],
   ['a burst is not stopped', 'if (kind !== \'alert\' && burst(who))', 'if (false)'],
   ['a missing yes is ignored', "if (kind === 'ready' && !(+yes.at > 0 && yes.words))", 'if (false)'],

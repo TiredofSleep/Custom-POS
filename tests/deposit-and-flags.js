@@ -24,8 +24,8 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   await changeTo('Kitchen');
   const kit = await T();
   const flagShown = /Nut allergy/.test(kit);
-  const ackGate = await p.getByRole('button',{name:/Acknowledge/}).isVisible();
-  await p.getByRole('button',{name:/Acknowledge/}).click();
+  const ackGate = await p.getByRole('button',{name:/I have seen it/}).isVisible();
+  await p.getByRole('button',{name:/I have seen it/}).click();
   const markAppears = await p.getByRole('button',{name:/Mark done here/}).isVisible();
 
   // ---- DEPOSIT + BALANCE (cleaners: 50% deposit, balance at pickup) ----

@@ -33,8 +33,9 @@ const processor = http.createServer((req, res) => {
     if (/authCard$/.test(u)) return decide(P.next, body, body.amount, res, req);
     if (/\/connect$/.test(u)) { res.setHeader('X-CardConnect-SessionKey', 'S1;expires=x'); return res.end('{}'); }
     if (/inquireByOrderid/.test(u)) { P.looks++; const hit = P.held.filter(t => t.orderid === u.split('/')[4]); return res.end(JSON.stringify(hit.length === 1 ? hit[0] : hit.length ? hit : none)); }
+    if (/\/rest\/void$/.test(u)) { const hit = P.held.find(t => t.retref === body.retref); if (hit) hit.setlstat = 'Voided'; return res.end(JSON.stringify(hit ? { respstat: 'A', retref: body.retref, authcode: 'REVERS' } : none)); }
     if (/voidByOrderId$/.test(u)) { P.cancels++; const hit = P.held.find(t => t.orderid === body.orderid); if (!hit) return res.end(JSON.stringify(none)); hit.setlstat = 'Voided'; return res.end(JSON.stringify({ respstat: 'A' })); }
-    if (/\/refund$/.test(u)) { P.refunds.push(body); if (/lost/.test(body.retref)) return req.socket.destroy(); return res.end(JSON.stringify({ respstat: 'A', retref: 'F1', amount: body.amount })); }
+    if (/\/refund$/.test(u)) { P.refunds.push(body); if (body.retref === P.lose) return req.socket.destroy(); return res.end(JSON.stringify({ respstat: 'A', retref: 'F1', amount: body.amount })); }
     res.statusCode = 404; res.end();
   });
 });
@@ -101,9 +102,23 @@ async function prove(src) {
   a = await tap('lost', 1000); b = await tap('late', 1000); r['terminal: a lost answer is found'] = a.status === 'approved' && b.status === 'approved';
   a = await tap('cancel', 1000); b = await tap('cancel yes', 1000); r['terminal: a cancelled tap takes nothing, even if the bank had said yes'] = [a, b].every(x => x.status === 'error' && /Nothing was charged/.test(x.message) && x.took === 0);
 
-  const back = await m.call('/refund', { idemKey: 'f1', ref: 'R1', amountCents: 300 }), back2 = await m.call('/refund', { idemKey: 'f1', ref: 'R1', amountCents: 300 });
-  const gone = await m.call('/refund', { idemKey: 'f2', ref: 'lost', amountCents: 300 }), gone2 = await m.call('/refund', { idemKey: 'f2', ref: 'lost', amountCents: 300 });
-  r['a refund goes out once, and a lost one is "unknown" and not sent again'] = back.status === 'refunded' && back2.repeat === true && gone.status === 'unknown' && gone2.status === 'unknown' && P.refunds.length === 2;
+  /* @proof — one refund; `sent` is what the processor was really asked to give back for it, in cents */
+  const back = async (key, ref, cents) => { const n0 = P.refunds.length, x = await m.call('/refund', Object.assign({ idemKey: key, ref }, cents == null ? {} : { amountCents: cents })); return Object.assign(x, { sent: P.refunds.slice(n0).map(q => q.amount === undefined ? 'all' : Math.round(Number(q.amount) * 100)) }); };
+  P.letter = 'C'; const R1 = (await pay('ok', 1000)).ref, b1 = await back('f1', R1, 300), b2 = await back('f1', R1, 300);
+  P.lose = (await pay('ok', 1000)).ref; const gone = await back('f2', P.lose, 300), gone2 = await back('f2', P.lose, 300);
+  r['a refund goes out once, and a lost one is "unknown" and not sent again'] = b1.status === 'refunded' && b1.sent[0] === 300 && b2.repeat === true && !b2.sent.length && gone.status === 'unknown' && gone.sent.length === 1 && gone2.status === 'unknown' && !gone2.sent.length;
+  const over = await back('f3', R1, 701), left = await back('f3', R1, 700), none = await back('f4', R1, 1);
+  r['no more goes back than is left on that charge, and the same key may then ask for less'] = over.status === 'error' && !over.sent.length && /\$7\.00/.test(over.message) && left.status === 'refunded' && none.status === 'error' && !none.sent.length;
+  const R2 = (await pay('ok', 1000)).ref, two = await Promise.all([back('g1', R2, 600), back('g2', R2, 600)]);
+  r['two refunds at the same moment cannot give back more than was taken'] = two.map(x => x.status).sort().join() === 'error,refunded';
+  const rest = await back('f5', R2), all = await back('f6', R2); r['"all of it" means what is left'] = rest.status === 'refunded' && rest.sent[0] === 400 && all.status === 'error' && !all.sent.length;
+  const l700 = await back('f7', P.lose, 701), l2 = await back('f8', P.lose, 700); r['a refund nobody is sure of counts as given back'] = l700.status === 'error' && !l700.sent.length && l2.sent.length === 1;
+  const half = (await pay('half', 1000)).ref, h = [await back('h1', half, 501), await back('h2', half, 500)]; r['of a part approval only the part that was taken'] = h[0].status === 'error' && h[1].status === 'refunded';
+  const strange = await back('f9', 'R999', 100); r['a charge this service never took is not refunded'] = strange.status === 'error' && !strange.sent.length;
+  const V = (await pay('ok', 1000)).ref, v = await m.call('/void', { ref: V }), vb = await back('v1', V, 100); r['nor one that was voided'] = v.status === 'voided' && vb.status === 'error' && !vb.sent.length;
+  const V2 = (await pay('ok', 1000)).ref; await m.call('/void', { ref: V2 }); const held2 = P.held; P.held = P.held.filter(t => t.retref !== V2); const v2 = await m.call('/void', { ref: V2 }); P.held = held2; const vb2 = await back('v2', V2, 1000); r['also when it was voided twice and the second time the processor said no'] = v2.status !== 'voided' && vb2.status === 'error' && !vb2.sent.length;
+  P.next = 'ok'; const tp = (await m.call('/terminal/charge', { idemKey: 'tb', amountCents: 900 })).ref, tb = [await back('u1', tp, 901), await back('u2', tp, 900)]; r['the same for a card held at the reader'] = tb[0].status === 'error' && tb[1].status === 'refunded';
+  const R3 = (await pay('ok', 1000)).ref; await back('w1', R3, 900); await m.stop(); m = await start(src, data); const w = await back('w2', R3, 101); r['it remembers after a restart'] = w.status === 'error' && !w.sent.length;
   c = P.auths.length; const odd = await Promise.all([-5, 0, 12.5, '1250', null].map((x, i) => m.call('/charge', { idemKey: 'o' + i, amountCents: x, token: 'ok' })));
   r['an amount that is not whole cents above zero is refused'] = odd.every(x => x.http === 400) && P.auths.length === c;
   const saved = fs.readFileSync(path.join(data, fs.readdirSync(data)[0]), 'utf8'); await m.call('/charge', { idemKey: 'cv', amountCents: 500, token: 'ok-TOKEN', cvv: '987' });
@@ -125,6 +140,12 @@ const PLANTS = [
   ['not charged, answer lost: it says so, whatever letter comes with "not found"', "t && !/not found/i.test(String(t.resptext || ''))", 't'],
   ['a short amount in the reply is checked first, and the processor\'s record wins', "if (out.status !== 'partial') return out;", 'return out;'],
   ['terminal: a cancelled tap takes nothing, even if the bank had said yes', "if (q.is === 'approved' && !cancelled) {", "if (q.is === 'approved') {"],
+  ['no more goes back than is left on that charge, and the same key may then ask for less', 'cents != null && cents > left ?', 'false ?'],
+  ['two refunds at the same moment cannot give back more than was taken', "(r.result && !/^(refunded|voided|unknown)$/.test(s))", "!r.result || !/^(refunded|voided|unknown)$/.test(s)"],
+  ['a refund nobody is sure of counts as given back', "(refunded|voided|unknown)", "(refunded|voided)"],
+  ['a charge this service never took is not refunded', 'if (!h) return', 'if (!h) return { cents }; if (!h) return'],
+  ['nor one that was voided', 'if (h.voided) return', 'if (false) return'],
+  ['also when it was voided twice and the second time the processor said no', 'if (h && !(done && out.status !== \'voided\'))', 'if (h)'],
   ['the wrong key, or a service with no key, moves no money', 'if (!KEY) return false;', 'if (!KEY) return true;'],
 ];
 (async () => {
