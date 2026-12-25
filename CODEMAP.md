@@ -25,6 +25,7 @@ For a person or an AI about to change something. Three ways in:
 | The setup wizard, or what a download contains | [builder.html](builder.html): `startGuide()`, `assemble()`, `genClaudeMd()` | [guided](tests/guided.js), [builder](tests/builder.js) |
 | A starter template | `TEMPLATES` in [builder.html](builder.html); [docs/TEMPLATES.md](docs/TEMPLATES.md) | [templates](tests/templates.js) |
 | Something several computers share | a module in [facts/modules/](facts/modules); start from [lots.js](facts/modules/lots.js) and [facts/README.md](facts/README.md) | [lots-module](facts/test/lots-module.test.js) |
+| The shop's settings, on every computer | [facts/modules/settings.js](facts/modules/settings.js); [pos.html](pos.html): `sharedSettings()`, `shareSettings()` | [settings-module](facts/test/settings-module.test.js), [shared-settings](tests/shared-settings.js) |
 | The hub that carries those facts | [facts/server.js](facts/server.js): `startHubServer()` | [wire](facts/test/wire.test.js), [cli](facts/test/cli.test.js) |
 | The first hub (whole records) | [hub.js](hub.js): `mergeArr()`, `commit()`; [docs/HUB-SYNC.md](docs/HUB-SYNC.md) | [hub-merge](tests/hub-merge.js), [sync-contract](tests/sync-contract.js) |
 | Backups | [backup.js](backup.js), [backup-verify.js](backup-verify.js) | [backup-encrypt](tests/backup-encrypt.js), [backup-verify](tests/backup-verify.js) |
@@ -66,7 +67,7 @@ One file each. `pos.html` is the engine; `builder.html` writes a shop's settings
 |---|---|---|---|
 | [`builder.html`](builder.html) | the shop-setup wizard: pick a trade, edit the settings, then download pos.html with them baked in plus a CLAUDE.md | `@builder` `@wizard` `@template` | 74 |
 | [`migrate.html`](migrate.html) | the moving wizard: paste CSVs from any old system, match columns, download clean customPOS data; nothing is uploaded | `@switch` `@import` | 12 |
-| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 319 |
+| [`pos.html`](pos.html) | the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional | `@build` `@station` | 326 |
 
 ## The facts engine
 
@@ -93,6 +94,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/define.js`](facts/modules/define.js) | THE MODULE CONTRACT (docs/V2-MODULAR-IMPORT.md, Part 3): defineModule() checks one module's manifest and registers its fact types; assemble() puts a set of modules together and hands the hub ONE judge of… | `@fact` `@module` | 7 |
 | [`facts/modules/lots.js`](facts/modules/lots.js) | THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts | `@fact` `@module` `@auction` | 10 |
 | [`facts/modules/merchants.js`](facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
+| [`facts/modules/settings.js`](facts/modules/settings.js) | THE SHOP'S SETTINGS: its name, colour and logo, the sales tax, tips, the labor target, and which day a sale counts, as facts every computer in the shop reads | `@fact` `@module` `@settings` `@tax` | 4 |
 | [`facts/modules/staff.js`](facts/modules/staff.js) | THE STAFF MODULE: who works here, what each may do and the PIN that proves it is them — the origin shop's own staff files (imported, unedited) given this repo's module shape, so the hub judges every… | `@fact` `@module` `@permission` | 6 |
 | [`facts/modules/timeclock.js`](facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 8 |
 | [`facts/server.js`](facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 10 |
@@ -291,6 +293,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts/test/lots-module.test.js`](facts/test/lots-module.test.js) | THE AUCTION LOTS MODULE (facts/modules/lots.js), over real HTTP against facts/server.js: the gap the catalog's old sync had, and the two the shop's side raised before any real lot is written… |
 |  | [`facts/test/merchants-module.test.js`](facts/test/merchants-module.test.js) | THE MERCHANTS MODULE (facts/modules/merchants.js), over real HTTP against facts/server.js: two office computers keep one merchant book |
 |  | [`facts/test/modules.test.js`](facts/test/modules.test.js) | THE MODULE CONTRACT (facts/modules/define.js): a manifest that breaks a law is refused when it is defined; a set of modules that does not close is refused when it is assembled; and the one judge the hub… |
+|  | [`facts/test/settings-module.test.js`](facts/test/settings-module.test.js) | THE SETTINGS MODULE (facts/modules/settings.js), over real HTTP against facts/server.js: a tax rate set on one computer is on the others; two people who change different settings both keep their change;… |
 |  | [`facts/test/staff.test.js`](facts/test/staff.test.js) | THE STAFF MODULE AND THE PIN THE HUB CHECKS (facts/modules/staff.js over the origin shop's aggregates/staff.js, core/staff.js and hub/pingrant.js), over real HTTP against facts/server.js |
 |  | [`facts/test/timeclock-module.test.js`](facts/test/timeclock-module.test.js) | THE TIME CLOCK MODULE (facts/modules/timeclock.js), over real HTTP against facts/server.js with the staff module: a clock-in on one tablet is on every tablet (the gap Custom POS's DB.punches has today: it… |
 |  | [`facts/test/wire.test.js`](facts/test/wire.test.js) | THE WIRE: the facts engine over HTTP, against this repo's own small hub (facts/server.js) |
@@ -361,6 +364,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **screen** | [`render-live.js`](tests/render-live.js) | every station screen is drawn against one rich, realistic shop, and none may throw or leave anything in the crash reporter |
 | **settings** | [`admin-settings.js`](tests/admin-settings.js) | a tax rate or shop name changed in the Office reaches the live flow and the next order's tax, and both survive a reload with no re-download |
 |  | [`branding.js`](tests/branding.js) | a saved brand color and logo restyle the app and survive a reload; light colors get dark ink, and removing the logo brings back the letter badge |
+|  | [`shared-settings.js`](tests/shared-settings.js) | SETTINGS FOR THE WHOLE SHOP, in real browsers on a real hub: a tax rate changed in the Office is charged at the counter within seconds |
 | **sms** | [`notify.js`](tests/notify.js) | a ready order with a customer offers a text, filled with their name, order number and shop name, and is marked sent so it is not offered again |
 |  | [`texts.js`](tests/texts.js) | the hub's texts: one key is one text through crashes and lost answers, STOP and quiet hours hold, and only Twilio's signature is believed |
 | **startup** | [`first-run.js`](tests/first-run.js) | the first-visit branding prompt never blocks the app; skip and apply both dismiss it for good, and apply saves the brand color |

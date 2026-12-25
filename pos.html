@@ -614,9 +614,44 @@ function applySettings(){ try{ const s=(loadDB().settings)||{};
     if(s.targetLaborPct!=null){ FLOW.labor=Object.assign({}, FLOW.labor||{}, {targetLaborPct:+s.targetLaborPct}); }
   }catch(e){} }
 /* @settings @admin @log — saves an owner's settings change, applies it at once and logs which settings were touched */
-function saveSettings(patch){ DB=loadDB(); (DB.records||[]).forEach(r=>{ keepSale(r); stampTax(r); });   // orders from before they kept their own rate get today's before it can change
+function saveSettings(patch){ DB=loadDB(); keepRates();
   if(!patch.saleRules) delete patch.saleRules; DB.settings=Object.assign({}, DB.settings||{}, patch); saveDB(DB); applySettings(); logActivity("admin", "settings updated · "+Object.keys(patch).join(", ")); }
 applySettings();
+/* @settings @tax @report — before a setting changes: orders from before they kept their own tax rate and sale get today's written down, so the change cannot reach back to them; the caller saves */
+function keepRates(){ (DB.records||[]).forEach(r=>{ keepSale(r); stampTax(r); }); }
+/* SETTINGS FOR THE WHOLE SHOP — with a hub, a change made in the Office is a fact (facts/modules/settings.js) that every computer reads and lays over its own copy,
+   DB.settings, so the rest of the page reads FLOW as before and a computer that starts without the internet still has the last ones. A setting nobody has shared yet
+   stays as it is on each computer. Changing one asks for a PIN the hub checks. With no hub, or an older one, a setting stays on this computer, and the screen says so. */
+/* @settings @sync — the shared settings laid over this computer's own; the earlier rules for when a sale counts that only this computer knows are kept in front */
+function sharedOver(own, view){ const s=view.set, o=Object.assign({}, own);
+  ["bizName","brandColor","logo","tipPresets","targetLaborPct"].forEach(k=>{ if(s[k]!==undefined) o[k]=s[k]; });
+  if(s.taxRate!==undefined || s.taxIncluded!==undefined){ o.tax=Object.assign({}, o.tax||{}); if(s.taxRate!==undefined) o.tax.rate=s.taxRate; if(s.taxIncluded!==undefined) o.tax.included=s.taxIncluded; }
+  if(view.rules.length) o.saleRules=(o.saleRules||[]).filter(x=>x.from<view.rules[0].from).concat(view.rules); return o; }
+/* @settings @sync @audit — takes in what the hub says the settings are: saved, applied and logged here only when something is different; never redrawn while someone is typing */
+function sharedSettings(){ const v=FACTS.vw.logFold("settings"); if(!v.n) return;
+  const own=loadDB().settings||{}, next=sharedOver(own, v); if(JSON.stringify(next)===JSON.stringify(own)) return;
+  DB=loadDB(); keepRates(); DB.settings=next; saveDB(DB); applySettings(); const by=FACTS.staff&&FACTS.staff.byId.get(v.last.by);
+  logActivity("admin", "settings from "+v.last.station+(by?", by "+by.name:"")+" · "+Object.keys(next).filter(k=>JSON.stringify(next[k])!==JSON.stringify(own[k])).join(", ")); if(!typingNow()) render(); }
+/* @settings @sync @permission — shares the settings that were changed: the PIN is checked by the hub first, so nothing is written that it would refuse. Answers why not, or null when every computer will have it */
+async function shareSettings(set, empId, pin){
+  const who=factsStaff().find(s=>String(s.id)===String(empId)); if(!who) return "Choose who is changing this"; if(!pin) return "Type "+who.name+"'s PIN";
+  let mods, pass; try{ mods=(await fetch(FACTS.hub+"/v2/health").then(x=>x.json())).modules||[]; if(mods.indexOf("settings")<0) return "Your hub is an older version that cannot share settings. Update it first. Nothing was changed";
+    pass=await fetch(FACTS.hub+"/v2/pin-grant", { method:"POST", headers:{ "content-type":"application/json" }, body:JSON.stringify({ token:FACTS.st.accessToken, empId:who.id, pin }) }).then(x=>x.json()); }
+  catch(e){ return "The hub cannot be reached. Nothing was changed. Try again when this computer is back online"; }
+  if(!pass.grant) return "The hub did not accept "+who.name+"'s PIN. Nothing was changed";
+  FACTS.passes={}; FACTS.passes[who.id]=pass.grant; let ok=true; if(Object.keys(set).length) ok=await factsRecord("settings.set", "shop", { set }, who.id); else await factsPull(); await factsSettle(); const owed=settingsWaiting(); if(!owed) FACTS.passes={};   // the pass is kept while anything still waits for it
+  if(!ok){ const why=FACTS.error||"it was not accepted"; FACTS.error=null; return "Nothing was changed: "+why; }
+  return owed ? "Saved here. It goes to the other computers when the hub answers: keep this page open" : null; }
+/* @settings @sync — a settings change made here that the hub has not taken yet (the connection dropped, or the page was closed, before it went) */
+function settingsWaiting(){ return !!FACTS.st && FACTS.st.outbox().events.some(e=>e.type==="settings.set"); }
+/* @settings @sync — a form's settings by the names the shop shares them under, and only those that changed or that nobody has shared yet */
+function settingsToShare(form, before){ const v=FACTS.vw.logFold("settings").set, all={ bizName:form.bizName, brandColor:form.brandColor, logo:form.logo||null, taxRate:form.tax.rate, taxIncluded:form.tax.included, tipPresets:form.tipPresets, targetLaborPct:form.targetLaborPct }, out={};
+  Object.keys(all).forEach(k=>{ if(all[k]!==undefined && (v[k]===undefined || JSON.stringify(all[k])!==JSON.stringify(before[k]))) out[k]=all[k]; });
+  if(form.saleRules) out.saleRule=form.saleRules[form.saleRules.length-1]; return out; }
+/* @settings — a picture small enough to send to every computer: one that is too big is drawn smaller, first as it is, then as a photo */
+function smallLogo(data){ const max=globalThis.CustomPOSFacts?globalThis.CustomPOSFacts.settings.LOGO_MAX:0; if(!data || !max || data.length<=max) return Promise.resolve(data);
+  return new Promise(done=>{ const im=new Image(); im.onerror=()=>done(null); im.onload=()=>{ for(const [w,type] of [[480,"image/png"],[240,"image/png"],[480,"image/jpeg"],[160,"image/jpeg"]]){ const k=Math.min(1, w/Math.max(im.width||w, im.height||w)), c=document.createElement("canvas"); c.width=Math.max(1,Math.round((im.width||w)*k)); c.height=Math.max(1,Math.round((im.height||w)*k));
+      const g=c.getContext("2d"); if(type==="image/jpeg"){ g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); } g.drawImage(im,0,0,c.width,c.height); const out=c.toDataURL(type,0.85); if(out.length<=max) return done(out); } done(null); }; im.src=data; }); }
 
 /* @demo @settings — switches this device to another business, dropping any half-built order and loading that business's own data */
 function setFlow(id){ localStorage.setItem("custompos_flow", id); FLOW=FLOWS[id]; draft=null; pending=null; DB=loadDB(); applySettings(); render(); }
@@ -844,8 +879,8 @@ function moneyIn(r, paid){ const ev=(r.tenders||[]).filter(t=>t.type!=="account"
 /* @money @order — call after a payment: an order with nothing left to pay is paid, and one already delivered is finished */
 function settleOrder(r){ keepSale(r); if(r.status==="READY" && recordBalance(r)<=0.0001){ r.status="PAID"; onPaid(r); if(r.deliveredAt) r.status="CLOSED"; } noteSale(r); }
 /* WHEN A SALE COUNTS — the owner's choice (Office, Business settings). As it comes: on the day the order is picked up or delivered, paid or not, house accounts too.
-   Cash basis: on the day the money comes in, for shops whose state lets them file that way. Settings stay on the computer they were made on, so an order never
-   depends on them: it keeps both stories, what each payment was for (moneyIn) and when it was handed over (r.sold), and the report picks. */
+   Cash basis: on the day the money comes in, for shops whose state lets them file that way. A computer may be off the internet when the owner changes this, so an order never
+   depends on it: it keeps both stories, what each payment was for (moneyIn) and when it was handed over (r.sold), and the report picks. */
 /* @money @report @pickup @delivery — the customer has the goods: closed, delivered, or paid for with nothing to make, which is handed across the counter there and then */
 function handedOver(r){ return r.status==="CLOSED" || !!r.deliveredAt || (r.status==="PAID" && (r.lines||[]).every(l=>!(l.path||[]).length)); }
 /* @money @report @tax — writes down a sale when it is handed over, and what a return or refund takes off it afterwards; safe to call at any time. The caller saves */
@@ -1361,15 +1396,26 @@ function renderReport(app, station){
     const say=(txt,id)=>{ const d=document.createElement("div"); d.className="muted"; if(id) d.id=id; d.style.cssText="font-size:13px;margin:0 0 8px"; d.textContent=txt; grid.appendChild(d); return d; };
     say("A new tax rate is for new orders. Orders already made keep the rate they were made with.");
     const when=document.createElement("select"); when.id="saleRule"; [["completed","when it is picked up or handed over"],["cash","when it is paid (cash basis)"]].forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; when.appendChild(o); }); when.value=saleRule(Date.now()); field("A sale and its tax count", when);
-    const warn=say("", "saleRuleNote"), tell=()=>{ warn.textContent=(when.value==="cash" ? "Your state may require its permission before you file sales tax this way. Ask your accountant or the state first." : "Sales charged to a house account count when the order goes out, not when the account is paid.")+(when.value!==saleRule(Date.now())?" The change starts today. Days that are over stay as they are.":"")+(SYNC.on?" Set this on every computer you read the report on.":""); }; when.onchange=tell; tell();
+    const warn=say("", "saleRuleNote"), tell=()=>{ warn.textContent=(when.value==="cash" ? "Your state may require its permission before you file sales tax this way. Ask your accountant or the state first." : "Sales charged to a house account count when the order goes out, not when the account is paid.")+(when.value!==saleRule(Date.now())?" The change starts today. Days that are over stay as they are.":"")+(SYNC.on&&!FACTS.on?" Set this on every computer you read the report on.":""); }; when.onchange=tell; tell();
+    const before={ bizName:biz.value, brandColor:color.value, logo:logoData, taxRate:Math.max(0,(+rate.value||0)/100), taxIncluded:!!incl.checked, tipPresets:(tip.presets||[]).slice(), targetLaborPct:lab.value!==""?+lab.value:undefined };
+    const team=FACTS.on&&FACTS.ready&&FACTS.staff&&FACTS.staff.byId.size>0; let who=null, pin=null;
+    if(team){ who=document.createElement("select"); who.id="setBy"; factsStaff().filter(s=>globalThis.CustomPOSFacts.staff.can(s, "settings", FACTS.staff)).forEach(s=>{ const o=document.createElement("option"); o.value=s.id; o.textContent=s.name; who.appendChild(o); }); field("Changed by", who);
+      pin=document.createElement("input"); pin.id="setPin"; pin.type="password"; pin.inputMode="numeric"; pin.autocomplete="off"; pin.style.width="120px"; field("Their PIN", pin); say(settingsWaiting()?"A change made here has not reached your other computers yet. Type a PIN and save to send it.":"Settings go to every computer in the shop.", "setNote"); }
+    else if(FACTS.on){ say(FACTS.ready?"To share settings with your other computers, set a PIN here first. Until then they stay on this computer.":"This computer is not connected to your hub, so a change stays on this computer. Once it is connected, the shop's shared settings take over.", "setNote"); if(FACTS.ready) renderFactsTeam(grid); }
     const save=document.createElement("button"); save.className="primary"; save.textContent="Save settings"; save.style.marginTop="8px";
-    save.onclick=()=>{ const presets=tips.value.split(",").map(x=>+x.trim()).filter(x=>x>0);
-      saveSettings({ bizName:(biz.value||"").trim()||FLOW.branding.name,
+    save.onclick=async()=>{ const presets=tips.value.split(",").map(x=>+x.trim()).filter(x=>x>0);
+      const form={ bizName:(biz.value||"").trim()||FLOW.branding.name,
                      brandColor:color.value, logo:logoData,
                      tax:{ rate:Math.max(0,(+rate.value||0)/100), included:!!incl.checked },
-                     tipPresets:presets.length?presets:undefined,
-                     targetLaborPct: lab.value!==""?+lab.value:undefined, saleRules: when.value!==saleRule(Date.now())?saleRulesWith(when.value):undefined });
-      flash("Settings saved"); render(); };
+                     tipPresets:presets.length||before.tipPresets.length?presets:undefined,
+                     targetLaborPct: lab.value!==""?+lab.value:undefined, saleRules: when.value!==saleRule(Date.now())?saleRulesWith(when.value):undefined };
+      if(!team){ saveSettings(form); flash(FACTS.on?"Saved on this computer only":"Settings saved"); render(); return; }
+      if(save.disabled) return; save.disabled=true; save.textContent="Saving…"; let why;
+      try{ if(form.logo && form.logo!==before.logo){ form.logo=await smallLogo(form.logo); if(!form.logo){ why="That picture could not be made small enough. Try another one"; return; } }
+        if(form.logo && form.logo.length>globalThis.CustomPOSFacts.settings.LOGO_MAX) form.logo=undefined;   // one from the setup file is already on every computer
+        const set=settingsToShare(form, before); if(form.logo===undefined) delete set.logo; if(!Object.keys(set).length && !settingsWaiting()){ why="Nothing was changed"; return; }
+        why=await shareSettings(set, who.value, pin.value.trim()); }
+      finally{ pin.value=""; save.disabled=false; save.textContent="Save settings"; if(why) flash(why); else { flash("Settings saved for the whole shop"); render(); } } };
     grid.appendChild(save); det.appendChild(grid); app.appendChild(det);
   }
   // multi-store: scope the whole report to one store, with an all-stores roll-up when viewing "All"
@@ -1835,7 +1881,7 @@ function factsDisconnect(){
 /* @facts @fold @render — the folds a screen reads, as the origin shop keeps them (station/views.js): each followed one fact at a time and
    reused until a fact arrives; localStorage custompos-freeze-views = 1 turns on the shop's screen check */
 function factsViews(F){
-  return F.views.make({ V2: { staff: { fold: F.staff.fold, AGG: "staff" }, incfold: F.incfold, registry: F.registry }, log: function(){ return FACTS.st ? FACTS.st.log : null; },
+  return F.views.make({ V2: { staff: { fold: F.staff.fold, AGG: "staff" }, settings: { fold: F.settings.fold, AGG: "settings" }, incfold: F.incfold, registry: F.registry }, log: function(){ return FACTS.st ? FACTS.st.log : null; },
     follow: { lazy: true, keep: 2 }, checkOn: function(){ try{ return localStorage.getItem("custompos-freeze-views")==="1"; }catch(e){ return false; } },
     /* @fact @error — sends a warning from the fold screen check to the console and never throws */
     say: function(w){ try{ console.error(w); }catch(e){} }, setTimeout: setTimeout, clearTimeout: clearTimeout });
@@ -1857,6 +1903,7 @@ function factsRefresh(force){
   if(!FACTS.ready) return;
   const F = globalThis.CustomPOSFacts, all = FACTS.st.log.all();
   FACTS.staff = FACTS.vw.logFold("staff");
+  sharedSettings();
   const db = loadDB();
   if(!db.factsSince){ db.punchesBeforeFacts = (db.punches||[]).slice(); db.factsSince = Date.now(); }
   const hubP = F.clock.punches(all, FACTS.staff), shut = factsCloseHistory(db, hubP);
@@ -1906,13 +1953,13 @@ function factsStatusText(){
   const st = FACTS.st; if(!st) return "";
   if(st.readOnly) return "This device is read-only here (" + (st.halted||"another window holds it") + "). It takes over by itself about 30 seconds after the other window is gone.";
   if(st.accessRefused) return "The hub refuses this device: " + st.accessRefused + ". Ask whoever runs the hub, then disconnect and connect again.";
-  const r = st.refusedOwed || 0, n = factsOwedCount();
-  if(r) return "The hub refused " + r + " punch" + (r===1?"":"es") + " from this device (kept here). Check the device name, or ask whoever runs the hub.";
-  return n ? n + " punch" + (n===1?"":"es") + " waiting to send (kept on this device until the hub has them)" : "up to date";
+  const r = st.refusedOwed || 0, n = factsOwedCount(), only = n && st.outbox().events.every(e=>/^(clock|break)\./.test(e.type)), what = k => k + (only ? " punch"+(k===1?"":"es") : " change"+(k===1?"":"s"));
+  if(r) return "The hub refused " + what(r) + " from this device (kept here). Check the device name, or ask whoever runs the hub.";
+  return n ? what(n) + " waiting to send (kept on this device until the hub has " + (n===1&&!only?"it":"them") + ")" : "up to date";
 }
 /* who from setup the hub is missing (everyone, on a brand-new hub) */
-/* @fact @employee — setup staff the hub does not know yet, by id; everyone on a brand-new hub */
-function factsMissing(){ const on = new Set(FACTS.staff ? Array.from(FACTS.staff.byId.keys()) : []); return (FLOW.staff||[]).filter(s=>s && s.id && s.name && !on.has(String(s.id))); }
+/* @fact @employee — setup staff the hub does not know yet, by id; everyone on a brand-new hub, and its owner when the setup names nobody (a PIN is what lets them change the shop's settings) */
+function factsMissing(){ const on = new Set(FACTS.staff ? Array.from(FACTS.staff.byId.keys()) : []); const team=(FLOW.staff||[]).filter(s=>s && s.id && s.name); return team.length||on.size ? team.filter(s=>!on.has(String(s.id))) : [{ id:"owner", name:"Owner", role:"owner" }]; }
 /* the team onto the hub: each PIN is TYPED here and leaves only as a hash. A brand-new hub takes its owner first; everyone after is added
    under an owner's or manager's PIN, checked BY THE HUB for a short pass. It writes only who is missing, so it runs again after a hire or an
    interrupted try (facts/modules/staff.js — a staff change needs the right and that pass; the facts are the origin shop's employee.set) */
@@ -2690,7 +2737,7 @@ function renderPicker(app){
     app.appendChild(fr);
   }
   const multi = Object.keys(FLOWS).length>1;   // the try-it sandbox shows sample businesses; a downloaded POS injects one flow and shows none
-  const fs=document.createElement("div"); fs.innerHTML = multi ? "<h2>Try a sample business</h2>" : "<h2>"+FLOW.branding.name+"</h2>";
+  const fs=document.createElement("div"); fs.innerHTML = multi ? "<h2>Try a sample business</h2>" : "<h2>"+factsEsc(FLOW.branding.name)+"</h2>";
   if(multi){
     const bar=document.createElement("div"); bar.className="flowsel";
     Object.keys(FLOWS).forEach(id=>{ const b=document.createElement("button"); if(id===flowId()) b.className="sel";
@@ -3193,7 +3240,7 @@ function receiptPanel(r){
   const totals=(disc||tax?line("Subtotal",money(sub)):"")+(disc?line("Discount","−"+money(disc)):"")+(tax?line(taxIncluded(r)?"Tax (incl.)":"Tax",money(tax)):"")+(tip?line("Tip",money(tip)):"")+line("Total",money(tot),true);
   const tenders=(r.tenders||[]).map(t=>line((t.type==="card"?cardLabel(t):t.type[0].toUpperCase()+t.type.slice(1))+(t.deposit?" deposit":""), money(t.amount))).join("");
   const wrap=document.createElement("div"); wrap.className="card"; wrap.style.borderColor="var(--brand)"; wrap.id="receipt";
-  wrap.innerHTML="<div class='center'><b>"+FLOW.branding.name+"</b><div class='muted'>Order #"+r.number+" · "+timeOf(r)+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
+  wrap.innerHTML="<div class='center'><b>"+factsEsc(FLOW.branding.name)+"</b><div class='muted'>Order #"+r.number+" · "+timeOf(r)+"</div></div>"+hr+rows+hr+totals+(tenders?hr+tenders:"")+"<p class='center muted' style='margin-top:8px'>Thank you!</p>";
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
   return wrap;
 }

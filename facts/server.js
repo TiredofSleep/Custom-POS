@@ -282,11 +282,11 @@ if (require.main === module) {
   let app = null, texts = null;
   if (a.indexOf('--app') >= 0) { if (!fallback) usage('--app goes with --with-blob'); try { app = readApp(String(opt('--app', ''))); } catch (e) { stop(e.message); } }
   if (!office) { try { const st = settingsFrom(process.env); texts = openTexts({ file: path.join(path.dirname(path.resolve(db)), 'texts.json'), settings: st }); console.log('texts: ' + (st.on ? 'on' : 'off')); } catch (e) { stop(e.message); } }
-  /* the modules this hub runs — the staff (with the PIN the hub checks), the time clock, and the auction lots (the one hub judges all
+  /* the modules this hub runs — the staff (with the PIN the hub checks), the time clock, the shop's settings, and the auction lots (the one hub judges all
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/lots').LOTS];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS];
   startHubServer({ db: db, port: +port, host: host, fallback: fallback, office: office, modules: modules, app: app, texts: texts })
     .then(function (s) { console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });

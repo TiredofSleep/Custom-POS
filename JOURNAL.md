@@ -2446,3 +2446,20 @@ rounded down, because a computer holds 0.355 as slightly less; it goes up now.
 
 Random months, with the rate and the rule changing in the middle, found what the written cases missed: an order refunded before anyone picked it up was booked as a
 sale on one day and a refund on another. It was never a sale.
+
+---
+
+### 2026-12-25 — Settings reach every computer
+
+A tax rate typed in the Office stayed in the Office. The counter went on charging the old one until somebody changed it there too. Settings are now facts like the
+time clock's (`facts/modules/settings.js`): each one travels on its own, the latest wins, and every computer lays them over its own copy. An order already made keeps
+its rate, and a day that is over keeps its report.
+
+One computer can now change what every customer is charged, so it takes a PIN the hub checks. An owner may do it; a manager may when the owner has given them that
+right. With no internet the change is refused, not saved for later: a new rate on one computer only is the very problem this fixes.
+
+The awkward case is the moment in between, when the PIN was good and the connection died before the change went. The change is kept, the settings screen says the
+others do not have it, and the next PIN sends it. The hub also has to be new enough to know what a setting is. An older one is asked first and named, or the change
+would have looked saved and gone nowhere.
+
+Nothing is shared until somebody saves. A shop whose computers already disagree is not settled by whichever connects first.

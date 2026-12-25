@@ -53,7 +53,9 @@ With either choice:
 - The tax on the report is the tax each customer was charged, added up in whole cents.
 - A day that is over never changes. If you change the setting, it starts that day, and an order that was already counted
   is not counted again.
-- Settings stay on the computer you make them on. Set this on every computer where you read the report.
+- In a shop with several computers on a hub, the tax rate and this choice reach every connected computer within seconds.
+  Changing them takes the owner's PIN. A computer that is off the internet gets them when it is back, and charges the old
+  rate until then. Without a hub, set them on each computer.
 
 ## 2. Tax **included** in the price (VAT / GST markets)
 
