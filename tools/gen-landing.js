@@ -75,13 +75,13 @@ const TRADES = [
     more:{ h2:'Coming from SPOT or another cleaner system?', ps:[
       'The builder can bring in your <b>price list, customers and staff</b> from a spreadsheet file (CSV). If your current system can export one, it matches the columns for you and lets you check them before anything is saved. Past orders and garment history do not come across, so finish open orders on the old system.',
       'Try it beside what you use now before you switch. Run a few real tickets through both, see what you miss, and only then decide.',
-      'Run a plant with a drop store and a route? Start from the <a href="builder.html?trade=ozark">full-plant version</a>. It gives each garment its own tag, splits orders into bags, prints tickets, and adds two stores and a delivery route.'] },
+      'Run a plant with a drop store and a route? Look at the <a href="dry-cleaning-software.html">free dry cleaning software for several computers</a> first. To design your own instead, start the builder from the <a href="builder.html?trade=ozark">full-plant version</a>, with garment tags, bags, printed tickets, two stores and a route.'] },
     /* the origin app itself, runnable: a cleaner can skip the builder and run the real one on one PC */
     extra:{ h2:'Or run the real one, on one computer',
       p:'The point of sale that ran a two-store wet cleaner from June to September 2026 is now a free, single file: the <b>Single-PC Edition</b>. Download it, double-click it, and run a one-counter shop — drop-off to pickup, house accounts, cash drawers, payroll. No server, no account, no internet. Texting, a connected card reader and sharing across computers need a server, so that edition hides them and says so.',
       href:'single-pc.html', cta:'See the Single-PC Edition' },
     faq:[
-      ['Is it a real replacement for SPOT?','For a small shop with one counter, it can be. For a busy plant that leans on connected card readers or online order lookup, not yet. Automatic texts are new here, and need your own server and a Twilio account. The list above says what is missing. customPOS is independent and has no connection to SPOT or Xplor.'],
+      ['Is it a real replacement for SPOT?','For a small shop with one counter, it can be. For a busy plant, several stores or a route, use dry-cleaner-pos instead, the free version of the system our own cleaner runs on today. The list above says what this one is missing. customPOS is independent and has no connection to SPOT or Xplor.'],
       ['Can I bring my customers and prices with me?','Yes, if your current system can export them to a spreadsheet file (CSV). The builder brings in your price list, customers and staff. Past orders do not come across.'],
       ['Does it work for wet cleaning and wash and fold?','Yes. The steps are the same, and you name the services and set the prices. For a shop that is mostly wash and fold by the pound, the laundromat version is a closer start.'],
       ['What do I need to run it?','A computer or tablet with Chrome. Everything is one file that opens in the browser. A receipt printer is optional.'],
@@ -106,7 +106,7 @@ const TRADES = [
     more:{ h2:'What it leaves to you', ps:[
       'It is a counter system. It does not start washers, read coin boxes or connect to laundry cards, so ring up self-serve loads only if people pay at the counter.',
       'It does not read a scale. You weigh the bag and type the number.',
-      'Doing shirts, pressing or alterations too? The <a href="dry-cleaner.html">dry cleaner version</a> adds tagging, assembly and a rack.'] },
+      'Doing shirts, pressing or alterations too? The <a href="dry-cleaner.html">dry cleaner version</a> adds tagging, assembly and a rack. With several counters or a route, see the free <a href="dry-cleaning-software.html">dry cleaning software</a>.'] },
     faq:[
       ['Can I change the price per pound?','Yes. The starting prices are only examples. Set your own prices, services and ready-by time in the builder before you download.'],
       ['Does it work if the internet goes out?','Yes. It runs from your own computer, so you can keep taking in laundry and cash. You would need the internet only for things outside it, like your card machine.'],
@@ -312,7 +312,7 @@ ${moreSection(t)}${extraSection(t)}${faqSection(t)}
 
 <footer><div class="wrap">
   <p>customPOS — a free, open-source POS builder for any business. MIT-licensed.</p>
-  <p style="margin-top:6px"><a href="/">Home</a> · <a href="builder.html?guided">Guided setup</a> · <a href="single-pc.html">Single-PC POS (one file)</a> · <a href="built-with-claude.html">Built with Claude</a> · <a href="contact.html">Contact</a> · <a href="https://github.com/TiredofSleep/Custom-POS">Source on GitHub</a></p>
+  <p style="margin-top:6px"><a href="/">Home</a> · <a href="builder.html?guided">Guided setup</a> · <a href="single-pc.html">Single-PC POS (one file)</a> · <a href="dry-cleaning-software.html">Dry cleaning software</a> · <a href="built-with-claude.html">Built with Claude</a> · <a href="contact.html">Contact</a> · <a href="https://github.com/TiredofSleep/Custom-POS">Source on GitHub</a></p>
 </div></footer>
 </body>
 </html>

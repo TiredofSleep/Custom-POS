@@ -2566,3 +2566,14 @@ Then the repairs of the repairs, three times over. An order of nothing under the
 gain on somebody else. The number a customer was brought in with could be written over. Each was found by asking not "is this allowed" but "what does this rule take
 for granted". The guard now takes less for granted: 187 cases, and 107 rules that are each missed when they are taken out. The same readers also watched the other
 side, with the same dice thrown for the version before and after, because a rule that asks honest people for a PIN soon gets switched off.
+
+## 2026-12-26: the shop's own system, free, and a way to find it
+
+The cleaner customPOS grew out of put a general version of its current system on GitHub:
+[dry-cleaner-pos](https://github.com/TiredofSleep/dry-cleaner-pos), for several counters, a plant and a route. It was started here the way a
+stranger would, on one computer with a made-up shop, before anything linked to it.
+
+It has a page of its own now, `dry-cleaning-software.html`. The older pages had said that a version for several computers was still to come;
+they point to it instead, and a test keeps that old wording from coming back. Three free things for one trade can confuse people, so the page
+has a small table: which one fits which shop. It also says what the system cannot do, first among them that no button brings in customers from
+another system.

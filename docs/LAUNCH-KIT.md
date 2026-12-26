@@ -17,7 +17,7 @@
 - 👉 **Next: the directory listings (§3).** People searching for a free cleaner POS land on directory pages, and customPOS is on none of
   them. The text there can be pasted.
 - 👉 **Then one post (§2), in your own words.** One place at a time, and stay to answer.
-- 👉 **Search Console → URL Inspection → Request indexing** for `dry-cleaner.html`, `laundromat.html`, `contact.html`.
+- 👉 **Search Console → URL Inspection → Request indexing** for `dry-cleaning-software.html` (new), `dry-cleaner.html`, `laundromat.html`, `contact.html`.
 
 ---
 
@@ -87,6 +87,24 @@ Single-PC Edition, the system a two-store wet cleaner ran on from June to Septem
 
 Cards are run on your own card machine and recorded in the POS. It does not send texts by itself, and customers cannot look up orders
 online. Sharing between several computers needs a small server that you run.
+```
+
+**A second listing, for dry-cleaner-pos.** The same three sites, and the stronger one of the two for cleaners. Website:
+`https://custompos.org/dry-cleaning-software.html`. Add it as an alternative to SPOT, CleanCloud and Geelus. Picture: `press/14-dry-cleaner-pos.png`.
+
+Short:
+```
+Free, open-source dry cleaning software for several counters, a plant and a delivery route. You own the code and the records.
+```
+Long:
+```
+dry-cleaner-pos is free, open-source software for dry cleaners and laundries. It is the general version of the system a two-store cleaner
+runs on every day. It covers drop-off, piece-by-piece detail, heat-seal barcodes, assembly by scan, rack spots, pickup, house accounts,
+monthly statements, cash drawers, sales tax by store, a delivery route, a time clock and payroll hours. Tablets keep working when the
+internet is down, and much of it is in Spanish too.
+
+There is no monthly software fee. You need a small server of your own (about $6 a month) and an AI coding helper or someone who can code;
+there is no support line. It starts with your own card machine. Texts and e-mail need your own accounts.
 ```
 
 **awesome-selfhosted (later, and in your own words).** The first release was cut on 2026-10-14, and their rules ask for more than four

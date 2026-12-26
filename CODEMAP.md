@@ -182,6 +182,7 @@ The home page and one page per trade.
 | [`built-with-claude.html`](built-with-claude.html) | public article on how a real shop changes its live point of sale by asking Claude, with the safety rails and limits | `@website` `@seo` | 2 |
 | [`contact.html`](contact.html) | the public contact page: a form that writes the visitor's own email, and what happens to a card-processing question | `@website` `@seo` | 7 |
 | [`dry-cleaner.html`](dry-cleaner.html) | the public page for one trade (Dry Cleaner), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
+| [`dry-cleaning-software.html`](dry-cleaning-software.html) | the public page for dry-cleaner-pos: the free system for several computers, a plant and a route; what it costs, what it cannot do, and which free version fits which shop | `@website` `@seo` |  |
 | [`index.html`](index.html) | the public home page: what the project is, the trades it covers, and links into the builder and demo | `@website` `@seo` | 2 |
 | [`jewelry.html`](jewelry.html) | the public page for one trade (Jewelry Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`laundromat.html`](laundromat.html) | the public page for one trade (Laundromat), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
@@ -425,6 +426,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **watchdog** | [`needs-attention.js`](tests/needs-attention.js) | ONE LIST THE OWNER SEES: what the server, the copies and every register noticed is on one card in the Office, every register's log is there with a name on each line, and a server that cannot be reached is… |
 |  | [`notices-again.js`](tests/notices-again.js) | WHAT A SECOND READER FOUND IN THE NOTICES AND COPIES: a warning stays until it is true no more, one device cannot fill the list or the log, an older copy put back is said once, a copy without the orders is… |
 | **website** | [`claude-spotlight.js`](tests/claude-spotlight.js) | the showcase page's links, FAQ data and figures hold true, it stays readable on a phone, and planted private data trips its privacy guard |
+|  | [`cleaning-software.js`](tests/cleaning-software.js) | the page for dry-cleaner-pos can be found and reached, says what it costs and what it cannot do, and fits a phone; no page still says the multi-computer version is to come |
 |  | [`contact.js`](tests/contact.js) | the contact page writes the visitor's own email correctly, promises no rate and names no processor, and every public page leads to it |
 |  | [`landing.js`](tests/landing.js) | the home page states the pitch, the cost and the trust answers, its buttons lead to the builder and the demo, and it fits a phone |
 |  | [`trade-pages.js`](tests/trade-pages.js) | every trade page can be found, opens the right starter, fits a phone, and promises nothing the download cannot do |

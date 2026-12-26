@@ -54,6 +54,12 @@ traffic sources measure three different windows; don't quote them side by side a
   starter existed, but nobody could find it. Titles fit in a search result (60 characters, 160 for descriptions).
 - **The same day: false promises came off.** The trade pages said customPOS texts customers by itself, does account statements and layaway,
   and lets customers check an order from home. It does none of these. `tests/trade-pages.js` fails if they come back.
+- **2026-12-26: a page for the whole system — [`dry-cleaning-software.html`](../dry-cleaning-software.html).** The origin shop's current
+  system is public now as [dry-cleaner-pos](https://github.com/TiredofSleep/dry-cleaner-pos): several counters, a plant, a route. The page
+  answers *"dry cleaning software"* and *"open source dry cleaning software"*; [`dry-cleaner.html`](../dry-cleaner.html) keeps *"dry cleaner
+  POS"* and *"SPOT alternative"*, so the two do not compete. It has a table that says which free version fits which shop. Searched the same
+  day: no other free, open-source system for a dry cleaner comes up near the top. **After it is live:** Search Console → URL Inspection →
+  `https://custompos.org/dry-cleaning-software.html` → Request indexing.
 - **Search Console, Bing and the GitHub "About" box** are set up. Nothing to do there.
 
 ### What people find today (searched 2026-12-24)
