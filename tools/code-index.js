@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* @docs @audit — the code index: find anything by keyword, and keep the map honest. It reads the labels that sit beside the code and
-   writes the generated half of CODEMAP.md (where everything lives) and all of docs/CODE-INDEX.md (every function, by file and by keyword).
+   writes docs/CODE-FILES.md (every file and what it is for) and docs/CODE-INDEX.md (every function, by file and by keyword). CODEMAP.md is
+   written by hand, and short on purpose: it is what a helper reads first. Its links and names are checked here.
 
      node tools/code-index.js                    how much is labelled, and what is wrong
      node tools/code-index.js --find money refund   every function carrying BOTH keywords, with its line right now
@@ -41,7 +42,9 @@ const KNOWN = new Set(Object.values(VOCAB).flat().concat(Object.keys(ALIAS)));
 
 /* What the map covers, in reading order: [heading, one line about it, which files]. The first match wins. */
 const AREAS = [
-  ['The app a shop runs', 'One file each. `pos.html` is the engine; `builder.html` writes a shop\'s settings into it and hands over the finished file.', /^(pos|builder|migrate)\.html$/],
+  ['The register, in pieces', 'Joined in this order they are `pos.html`. Change a piece, never `pos.html` itself, then `npm run ready`.', /^src\/pos\//],
+  ['The builder, in pieces', 'Joined in this order they are `builder.html`, which writes a shop\'s settings into the register and hands over the finished file.', /^src\/builder\//],
+  ['Moving in from another system', 'One page that works on its own.', /^migrate\.html$/],
   ['The facts engine', 'Everything more than one computer shares. Files marked *imported* come from the origin shop and are never edited here.', /^facts\/(?!test\/)/],
   ['The first hub, its backups and payments', 'The original sync hub (whole records) and the programs around it.', /^(hub|hub-replay|backup|backup-verify|check-invariants|hub-guard|hub-notices)\.js$|^payments\//],
   ['Texts to customers', 'The shop\'s texts, sent by its server through its own Twilio account.', /^texts\//],
@@ -51,7 +54,7 @@ const AREAS = [
   ['The public site', 'The home page and one page per trade.', /^[a-z-]+\.html$/],
   ['Tools', 'Run by a person or by the build, never by a shop.', /^(tools\/|build\.js|run-tests\.js)/]
 ];
-const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$/;
+const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$|^(pos|builder)\.html$|^src\/[a-z]+\/\d\d-end\.html$/;   // built from what is listed
 const IS_PROOF = /^tests\/|^facts\/test\//;
 /* What an imported file is for when it does not say so itself (nobody here may edit it to add a label). */
 const NOTES = {
@@ -65,7 +68,7 @@ const NOTES = {
   'facts/test/proofs/995-staff-shared.test.js': '@proof @employee — the staff rules, with the abilities coming from a list the business writes',
   'facts/test/proofs/996-pin-grants.test.js': '@proof @permission — a PIN the hub checked earns one person on one tablet a short signed pass'
 };
-const TOP = '<!-- GENERATED BELOW THIS LINE by node tools/code-index.js --write. Edit the labels in the code, not this. -->';
+const TOP = '# Every file, and what it is for\n\n**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. To change something, start at\n[CODEMAP.md](../CODEMAP.md); this list is for looking things up.';
 
 /* A named function that starts a line: declared; a top-level const; or hung on an object (HUB.x = function, or x: function when it is
    longer than one line: a one-line entry is a test hook or a table cell, and its object's comment covers it). */
@@ -158,21 +161,21 @@ const cell = (s) => String(s || '').replace(/\|/g, '\\|').replace(/</g, '&lt;');
 /* @docs @render — keywords as they are written in the code */
 const at = (tags) => tags.map((t) => '`@' + t + '`').join(' ');
 
-/* @docs @render — the generated half of CODEMAP.md: every file by area, every address the servers answer, every proof by subject */
+/* @docs @render — docs/CODE-FILES.md: every file by area, every address the servers answer, every proof by subject */
 function mapText(map) {
   const out = [TOP, ''], files = Object.keys(map), left = new Set(files.filter((f) => !map[f].proof));
   AREAS.forEach((a) => {
     const mine = Array.from(left).filter((f) => a[2].test(f)); if (!mine.length) return; mine.forEach((f) => left.delete(f));
     out.push('## ' + a[0], '', a[1], '', '| File | What it is for | Keywords | Functions |', '|---|---|---|---|');
-    mine.forEach((f) => { const e = map[f]; out.push('| [`' + f + '`](' + f + ')' + (e.imported ? ' *(imported)*' : '') + ' | ' + cell(e.label && e.label.purpose) + ' | ' + at(keywords(e.label)) + ' | ' + (e.functions.length || '') + ' |'); });
+    mine.forEach((f) => { const e = map[f]; out.push('| [`' + f + '`](../' + f + ')' + (e.imported ? ' *(imported)*' : '') + ' | ' + cell(e.label && e.label.purpose) + ' | ' + at(keywords(e.label)) + ' | ' + (e.functions.length || '') + ' |'); });
     out.push('');
   });
   out.push('## The addresses each server answers', '', '| Server | Addresses |', '|---|---|');
-  ['facts/server.js', 'hub.js', 'payments/pay-server.js'].forEach((f) => { if (map[f]) out.push('| [`' + f + '`](' + f + ') | ' + doorsIn(map[f].text).map((d) => '`' + d + '`').join(' · ') + ' |'); });
+  ['facts/server.js', 'hub.js', 'payments/pay-server.js'].forEach((f) => { if (map[f]) out.push('| [`' + f + '`](../' + f + ') | ' + doorsIn(map[f].text).map((d) => '`' + d + '`').join(' · ') + ' |'); });
   const proofs = files.filter((f) => map[f].proof), groups = {};
   proofs.forEach((f) => { const k = keywords(map[f].label).filter((t) => t !== 'proof')[0] || 'other'; (groups[k] = groups[k] || []).push(f); });
   out.push('', '## The proofs, by subject', '', 'Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everything in `tests/`.', '', '| Subject | Proof | What it proves |', '|---|---|---|');
-  Object.keys(groups).sort().forEach((k) => groups[k].forEach((f, i) => out.push('| ' + (i ? '' : '**' + k + '**') + ' | [`' + f.replace(/^tests\//, '') + '`](' + f + ') | ' + cell(map[f].label && map[f].label.purpose) + ' |')));
+  Object.keys(groups).sort().forEach((k) => groups[k].forEach((f, i) => out.push('| ' + (i ? '' : '**' + k + '**') + ' | [`' + f.replace(/^tests\//, '') + '`](../' + f + ') | ' + cell(map[f].label && map[f].label.purpose) + ' |')));
   return out.join('\n') + '\n';
 }
 
@@ -199,17 +202,18 @@ function indexText(map) {
   return out.join('\n').trimEnd() + '\n';
 }
 
-/* @docs @validate — what is wrong with the two written files: missing, behind the code, or a link or a `name()` in the
-   hand-written half that leads nowhere */
+/* @docs @validate — what is wrong with the written files: missing, behind the code, or a link or a `name()` in CODEMAP.md that leads nowhere, or stands
+   in another file than the one its row links to */
 function staleness(map, read) {
   const get = read || ((p) => { try { return fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return ''; } });
-  const code = get('CODEMAP.md'), cut = code.indexOf(TOP), out = [], again = '; run node tools/code-index.js --write and commit the result';
-  if (cut < 0) return ['CODEMAP.md is missing, or lost its "generated below" line'];
-  if (code.slice(cut) !== mapText(map)) out.push('CODEMAP.md is behind the code' + again);
+  const code = get('CODEMAP.md'), out = [], again = '; run node tools/code-index.js --write and commit the result';
+  if (!code) return ['CODEMAP.md is missing'];
+  if (get('docs/CODE-FILES.md') !== mapText(map)) out.push('docs/CODE-FILES.md is behind the code' + again);
   if (get('docs/CODE-INDEX.md') !== indexText(map)) out.push('docs/CODE-INDEX.md is behind the code' + again);
-  (code.slice(0, cut).match(/\]\((?!https?:|#)[^)]+\)/g) || []).forEach((l) => { const p = l.slice(2, -1).split('#')[0]; if (!fs.existsSync(path.join(ROOT, p))) out.push('CODEMAP.md points at ' + p + ', which does not exist'); });
+  (code.match(/\]\((?!https?:|#)[^)]+\)/g) || []).forEach((l) => { const p = l.slice(2, -1).split('#')[0]; if (!fs.existsSync(path.join(ROOT, p))) out.push('CODEMAP.md points at ' + p + ', which does not exist'); });
   const names = new Set(Object.values(map).flatMap((e) => e.functions.map((x) => x.name)));
-  (code.slice(0, cut).match(/`[A-Za-z_$][\w$]*\(\)`/g) || []).forEach((n) => { if (!names.has(n.slice(1, -3))) out.push('CODEMAP.md names ' + n + ', which is not a function any more'); });
+  (code.match(/`[A-Za-z_$][\w$]*\(\)`/g) || []).forEach((n) => { if (!names.has(n.slice(1, -3))) out.push('CODEMAP.md names ' + n + ', which is not a function any more'); });
+  code.split('\n').forEach((row) => row.split(' | ').forEach((c) => { let f = null; (c.match(/\]\([^)]+\)|`[A-Za-z_$][\w$]*\(\)`/g) || []).forEach((x) => { if (x[0] === ']') { f = x.slice(2, -1); return; } const n = x.slice(1, -3), e = map[f]; if (e && names.has(n) && !e.functions.some((y) => y.name === n)) out.push('CODEMAP.md looks for ' + n + '() in ' + f + ', and it is not there'); }); }));
   return out;
 }
 
@@ -235,9 +239,7 @@ if (require.main === module) {
     const n = {}; Object.values(map).forEach((e) => e.functions.concat([e]).forEach((x) => keywords(x.label).forEach((t) => { n[t] = (n[t] || 0) + 1; })));
     Object.keys(VOCAB).forEach((g) => console.log(g + '\n   ' + VOCAB[g].map((t) => '@' + t + ' ' + (n[t] || 0)).join('  ')));
   } else if (args[0] === '--write') {
-    const p = path.join(ROOT, 'CODEMAP.md'), now = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n') : '# CODEMAP\n\n' + TOP, cut = now.indexOf(TOP);
-    if (cut < 0) { console.error('CODEMAP.md lost its "generated below" line; put it back where the generated half starts:\n' + TOP); process.exit(1); }
-    fs.writeFileSync(p, now.slice(0, cut) + mapText(map)); fs.writeFileSync(path.join(ROOT, 'docs', 'CODE-INDEX.md'), indexText(map)); console.log('wrote CODEMAP.md and docs/CODE-INDEX.md');
+    fs.writeFileSync(path.join(ROOT, 'docs', 'CODE-FILES.md'), mapText(map)); fs.writeFileSync(path.join(ROOT, 'docs', 'CODE-INDEX.md'), indexText(map)); console.log('wrote docs/CODE-FILES.md and docs/CODE-INDEX.md');
   } else {
     const own = Object.values(map).filter((e) => !e.imported && !e.proof).reduce((a, e) => a.concat(e.functions), []), all = bad.concat(staleness(map));
     console.log(own.filter((x) => x.label).length + ' of ' + own.length + ' functions labelled, ' + Object.keys(map).length + ' files'); all.slice(0, 40).forEach((b) => console.log('  ' + b));

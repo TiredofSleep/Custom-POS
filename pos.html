@@ -131,6 +131,7 @@
 })();
 </script>
 <script>
+/* @error @startup — what the page does with a fault: it keeps the last ones, shows a bar and can send them to the hub (src/pos/01-crash-reporter.js) */
 /* ===== CRASH REPORTER (Stage D4) — installed FIRST so a fault during startup (the one you most need to see)
    is captured, not lost. A dead station is silent otherwise: a shell whose page threw on load shows a blank
    screen and the driver just says "it's broken." We capture window.onerror + unhandledrejection, DEDUPE by
@@ -192,8 +193,9 @@ var CRASH = (function(){
    PICKER / BOOT ........ device setup screen; storage-event resync; first render
    ==========================================================================*/
 
+/* @template @settings @demo — the made-up shops that pos.html opens with when no shop is written into it, and the table that says which screen each station type opens (src/pos/02-demo-shops.js) */
 /* ===================================== THE FLOWS ===================================== */
-const CUSTOMPOS_VERSION = "0.76.10";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
+const CUSTOMPOS_VERSION = "0.76.11";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
 let FLOWS = {
   // ===== FLAGSHIP DEMO — a COMPLETE restaurant, not a sample. Real menu, sales tax, food costs, staff on the
   // clock, a kitchen display, and a back office that runs the numbers down to net profit. This is what the
@@ -385,6 +387,7 @@ function stageOf(r, pub){
   return (L.byStation && L.byStation[stId]) || (station && (station.stageLabel || station.label)) || "In progress";
 }
 
+/* @storage @identity @startup — which shop this file is and where its orders are kept; a file older than its data shows and changes nothing (src/pos/03-opening.js) */
 /* ============================================================================ ENGINE */
 // A downloaded/built POS injects its single flow before this script runs — then there is no demo picker.
 if(typeof window!=="undefined" && window.CUSTOMPOS_FLOW){ const f=window.CUSTOMPOS_FLOW; FLOWS = {}; FLOWS[f.flowId||"business"] = f; }
@@ -506,6 +509,7 @@ const SPACE={ held:null, since:0, refused:false, used:0, at:0, full:typeof navig
 function savedText(){ return SPACE.held && SPACE.held.key===dkey() ? SPACE.held.text : localStorage.getItem(dkey()); }
 /* @storage @mirror — removes the spare copy of each collection, and the one from before the last version: it gives way before an order does, and an out-of-date one must never be healed from */
 function dropMirror(){ const pfx=mirrorPrefix(), old="custompos_before:"+dataId(); Object.keys(localStorage).forEach(k=>{ if(k.indexOf(pfx)===0 || k===old) localStorage.removeItem(k); }); if(!PRACTICE.on) PRACTICE.drop(); }
+/* @storage @merge — saving the shop on this computer, two open windows, a full disk, and moving old orders into a file (src/pos/04-saving.js) */
 /* @storage @mirror @error — writes the whole shop plus a spare copy of each changed collection, with no time stamping and no hub push. False when there was no room: it is then held in the page, and said */
 function persistDB(db){ if(NEWER || WHOSE) return false; let there=null; try{ there=JSON.parse((/^\{"v":(\d+)/.exec(localStorage.getItem(dkey())||"")||[])[1]||"0"); }catch(e){} if(there>DATA_NO){ NEWER=there; drawSoon(); return false; } db=Object.assign({ v:DATA_NO }, db, { v:DATA_NO, by:CUSTOMPOS_VERSION, shop:{ id:FLOW.shopId||undefined, name:(FLOW.branding&&FLOW.branding.name)||"" } }); const held=SPACE.held; let disk=null; try{ disk=localStorage.getItem(dkey()); }catch(e){} if(held && held.key===dkey() && disk!==held.disk) joinTab(db, disk, held.disk);
   const text=JSON.stringify(db), put=()=>{ try{ localStorage.setItem(dkey(), text); return true; }catch(e){ return false; } }, twice=text.length*2.1<SPACE.full;
@@ -615,6 +619,7 @@ function hubCode(base, code){ const at=String(base||"").replace(/\/+$/,""), k="c
     if(typeof window!=="undefined" && window.CUSTOMPOS_HUB_CODE && at===String(SYNC.url()).replace(/\/+$/,"")) return window.CUSTOMPOS_HUB_CODE; const s=JSON.parse(localStorage.getItem(k)||"null"); return s && s.at===at ? s.code : ""; }catch(e){ return ""; } }
 /* @hub @permission @sync — headers for a call to a hub: this device's key goes along only to the very hub it was connected to, never to another address */
 function hubHeaders(base, reading){ const h=reading?{}:{"Content-Type":"application/json"}; if(FACTS.st && FACTS.st.accessToken && FACTS.hub && String(base||"").replace(/\/+$/,"")===FACTS.hub) h["x-custompos-token"]=FACTS.st.accessToken; else { const c=hubCode(base); if(c) h["x-custompos-code"]=c; } return h; }
+/* @sync @hub — sending what changed to the plain hub and fetching what others did (src/pos/05-talking-to-the-hub.js) */
 const SYNC = {
   url(){ if(PRACTICE.on) return ""; try{ const q=new URL(location.href).searchParams.get("hub"); return q || (factsWanted() && (factsCfg()||{}).hub) || (typeof window!=="undefined"&&window.CUSTOMPOS_HUB) || localStorage.getItem("custompos_hub") || ""; }catch(e){ return ""; } },
   get on(){ return !NEWER && !WHOSE && !!this.url(); }, applying:false, rev:0, refused:"", askCode:false, tried:0, down:0, boot:"", looked:0, owed:false,   // refused = why the hub will not share orders with this device; owed = a push that did not arrive
@@ -708,6 +713,7 @@ const SYNC = {
       if(j && j.disagree && j.disagree.length){ this.afresh(); this.pull(); }   // heal
       return j; }).catch(()=>null); }catch(e){ return Promise.resolve(null); } }
 };
+/* @merge @sync @money — how two copies of an order or a customer become one without losing a payment. The same text stands in hub.js: change both (src/pos/06-joining-copies.js) */
 /* SYNC CLOCK — the same monotonic hybrid clock + comparison the hub uses (hub.js). ⚠️ Keep these three
    IDENTICAL in both places; tests/engine-clock.js fails if they drift. A station's wall clock can be wrong
    (a dead CMOS battery is a real shop scenario): hlcNow() never goes backward, so an edit made on a slow
@@ -793,6 +799,7 @@ function syncMergeArr(base, incoming, key, advanceOnly){
     by.set(idOf(r), win); });
   return [...by.values()];
 }
+/* @mirror @order @startup — the fingerprint that proves two copies equal, order numbers, saving with a time, and a new shop's first data (src/pos/07-numbers-and-first-run.js) */
 // D1 — THE MIRROR. This fingerprint block MUST be byte-identical to the one in hub.js (a fingerprint that means
 // something different on each side would invent drift or hide it); tests/mirror-fingerprint.js gates the bytes.
 /*<<FP>>*/
@@ -898,6 +905,7 @@ function saveSettings(patch){ freshDB(); keepRates();
 applySettings();
 /* @settings @tax @report — before a setting changes: orders from before they kept their own tax rate and sale get today's written down, so the change cannot reach back to them; the caller saves */
 function keepRates(){ (DB.records||[]).forEach(r=>{ keepSale(r); stampTax(r); }); }
+/* @settings @store — settings shared by every computer, and more than one store (src/pos/08-settings-and-stores.js) */
 /* SETTINGS FOR THE WHOLE SHOP — with a hub, a change made in the Office is a fact (facts/modules/settings.js) that every computer reads and lays over its own copy,
    DB.settings, so the rest of the page reads FLOW as before and a computer that starts without the internet still has the last ones. A setting nobody has shared yet
    stays as it is on each computer. Changing one asks for a PIN the hub checks. With no hub, or an older one, a setting stays on this computer, and the screen says so. */
@@ -976,6 +984,7 @@ function tableChip(r){ return r.tableId ? " <span class='pill' title='Table'>�
 /* @store @garment — the assembled at plant note for a drop-store order, used on cards and tickets; blank if the order belongs to the plant */
 function assembledAt(r){ if(!storesOn() || !r.storeId) return ""; const p=plantStore(); return (p && r.storeId!==p.id) ? "assembled at "+p.name : ""; }   // a drop-store order is done at the plant
 
+/* @money @tax @price — what an order costs: discount, tax, tip and total, what is paid and what is still owed (src/pos/09-money.js) */
 /* ===================================== MONEY MATH ===================================== */
 /* @money — adds up price times quantity before discount and tax, and still counts returned lines */
 function lineSubtotal(r){ return r.lines.reduce((s,l)=> s + l.price*l.qty, 0); }
@@ -1052,6 +1061,7 @@ function refundCard(ref, amt, whose){ const pay=payAdapter(); if(!pay.refund) re
   try{ const res=pay.refund(ref, amt); ok=!!res && (res.status==="refunded" || res.status==="approved"); }catch(e){ return false; } if(ok && pay.machine) DB.sendBack=(DB.sendBack||[]).concat({ id:newLineId(), cents:amt, whose, ts:Date.now() }); return ok; }
 /* @card @refund @screen — on every screen of this computer until somebody has done it: money the register gave back on a card that no machine knows of yet */
 function sendBackCard(app){ (DB.sendBack||[]).forEach(x=>{ const c=document.createElement("div"); c.className="card noprint"; c.style.borderColor="var(--bad)"; const t=document.createElement("b"); t.textContent="Send "+money(x.cents/100)+" back on your card machine now, for "+x.whose+" "; const b=document.createElement("button"); b.textContent="Done, it went back"; b.onclick=()=>{ freshDB(); DB.sendBack=(DB.sendBack||[]).filter(y=>y.id!==x.id); saveDB(DB); logActivity("money", "card machine: "+money(x.cents/100)+" sent back for "+x.whose, null, x.cents/100); render(); }; c.append(t, b); app.appendChild(c); }); }
+/* @refund @money — giving money back: the whole order or a line, on the payments it came in on (src/pos/10-refunds.js) */
 /* @money @refund — the payments money goes back to: the last one when it covers the amount, else each its share */
 function backGroups(r, amount, last){ const all=tendersLeft(r), one=last?all.filter(g=>g.left>=amount && g.type===last.type && (g.ref||"")===(last.ref||"")):[]; return one.length?one:all; }
 /* @money @refund — how it goes back, in the clerk's words */
@@ -1137,6 +1147,7 @@ const PAYMENTS = {
     refund(ref, amountCents){ return { status:"refunded", recorded:true, ref:"" }; }  // records the reversal
   }
 };
+/* @customer @money @ar @credit — what an order gives or takes from a customer: account, gift card and points, each as a line of its own (src/pos/11-customer-lines.js) */
 /* @card @port — picks the card processor named in the flow, falling back to one that only records the sale and charges nothing */
 function payAdapter(){ const pr=(FLOW.endpoints.payment&&FLOW.endpoints.payment.provider)||"record"; return PAYMENTS[pr]||PAYMENTS.record; }
 /* @card @money — the card payments on an order, leaving out refunds; their count is part of the double-charge key */
@@ -1256,6 +1267,7 @@ function moneyOff(r){ if(!r || r.deleted || !Array.isArray(r.lines) || !r.lines.
   return o && r.moneySeen!==o.cents ? o : null; }
 /* @money @refund @permission — what a button about money going back does: a manager's PIN where the shop asks for one, else a yes, and never on a second tap */
 function askBack(label, number, go){ return ()=>{ if(tillTapped()) return; if(needsApproval("refund")) withApproval("refund", label+" on #"+number, who=>go(who)); else if(confirm(label+" on #"+number+"?")){ go(null); render(); } }; }
+/* @order @money @permission — more paid than it costs, a payment undone, an order voided or moved to the right customer (src/pos/12-putting-right.js) */
 /* @money @refund @credit @screen — the two ways to settle what came in beyond an order: hand it back, or keep it for the customer as gift card money when there is a customer. Returns true when there was something to settle */
 function overButtons(d, r){ const o=moneyOff(r); if(!o || !o.over) return false; const m=money(o.cents/100), add=(txt, cls, go)=>{ const g=document.createElement("button"); if(cls) g.className=cls; g.textContent=txt; g.style.margin="6px 8px 0 0"; g.onclick=askBack(txt, r.number, go); d.appendChild(g); };
   add("Give back "+m+" "+backWords(backGroups(r, o.cents, (r.tenders||[]).filter(t=>!t.refund && t.amount>0).slice(-1)[0])), "primary", ()=>settleOver(r.id, o.cents)); if(r.status!=="REFUNDED" && FLOW.endpoints.customer.persist && customerOf(r.customer)) add("Keep "+m+" as credit", "", ()=>settleOver(r.id, o.cents, true)); return true; }
@@ -1324,6 +1336,7 @@ function fixBox(id){ fixClose(); freshDB(); const r=(DB.records||[]).find(x=>x.i
   if(!any && !r.voided) say("Its payments are from another day, or already given back. To give money back, use Refund in the Office."); btn("Close", fixClose); document.body.appendChild(wrap); }
 /* @order @screen — the button on an order's card */
 function fixButton(c, r){ const b=document.createElement("button"); b.className="link"; b.textContent="Fix this order"; b.style.cssText="display:block;margin-top:10px"; b.onclick=()=>fixBox(r.id); c.appendChild(b); }
+/* @card @money — charging a card once: starting, waiting, an answer that never came, and the box on the screen (src/pos/13-card-charges.js) */
 /* @order @delivery — a finished order still in the shop, waiting for its customer; one delivered but not paid for is not */
 function waitingHere(r){ return r.status==="READY" && !r.deliveredAt; }
 /* @card @validate — for a card taken outside an order's own screen: asks what the shop's card machine said. Nothing to ask when a processor is connected */
@@ -1366,6 +1379,7 @@ function cardBox(c, r){ const ask=cardOpen(r), box=document.createElement("div")
 /* @card @receipt — the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card */
 function cardLabel(t){ return t && t.brand ? ("💳 "+t.brand+" ••"+t.last4) : "💳 Card"; }   // real processor gives brand/last4; record-only just says "Card"
 
+/* @sms @customer — the texts to customers: what may be sent, what became of it, and what still needs a person (src/pos/14-texts.js) */
 /* NOTIFY — the same processor-agnostic shape as payments. With no sender connected the "record" adapter only
    writes the message down and says so: nothing on screen may claim a text went out unless the sender answered "sent".
    The shop's own hub does the real send, through the shop's own Twilio account (TEXTS below, texts/texts.js on the hub). The
@@ -1432,6 +1446,7 @@ function composeNotify(r, all){
   const say=(all||[]).length>1 ? t.replace(/\b(order|repair)(?= #?\{number\})/gi,"$1s").replace(/ is (?=(all )?(ready|done)\b)/g," are ") : t;   // "orders #2 and #3 are ready"
   return say.replace(/\{name\}/g, (r.customer&&r.customer.name)||"there").replace(/(#?)\{number\}/g, (m,h)=>{ const n=(all||[r]).map(x=>h+x.number); return n.length>1?n.slice(0,-1).join(", ")+" and "+n[n.length-1]:n[0]; }).replace(/\{biz\}/g, FLOW.branding.name).replace(/\{status\}/g, STATUS_LABEL[r.status]||r.status).replace(/\{balance\}/g, money((all||[r]).reduce((s,x)=>s+Math.max(0,recordBalance(x)),0)));
 }
+/* @order @station @clock @inventory — how an order moves from station to station, its promise time, and what is left in stock (src/pos/15-order-steps.js) */
 /* @order @station — true once a line has passed every station on its path */
 function lineComplete(l){ return (l.stage||0) >= (l.path||[]).length; }
 /* @order @station — true when every line is finished; what allows an order to become READY */
@@ -1530,6 +1545,7 @@ function todayStr(){ return new Date().toLocaleDateString("en-CA"); }
 function shiftDay(dstr, delta){ const d=new Date(dstr+"T12:00:00"); d.setDate(d.getDate()+delta); return d.toLocaleDateString("en-CA"); }
 /* @render @error — shows the bottom message bar, announced to screen readers; it goes away after 8 seconds, so it never sits on top of a button */
 function flash(msg){ let t=document.getElementById("toast"); if(!t){ t=document.createElement("div"); t.id="toast"; t.setAttribute("role","status"); t.setAttribute("aria-live","polite"); t.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bad);color:#fff;padding:10px 16px;border-radius:8px;z-index:99;font-weight:600"; document.body.appendChild(t); } t.textContent=msg; t.style.display="block"; clearTimeout(flash.t); flash.t=setTimeout(()=>{ t.style.display="none"; }, 8000); }
+/* @log @audit @watchdog — the activity log, and the list of things that need a person (src/pos/16-log-and-attention.js) */
 /* ===================================== ACTIVITY LOG (audit trail) =====================================
    One durable stream of every meaningful action the POS takes — orders, money, overrides, voids, refunds,
    discounts, ID checks, stock changes, staff clock events, station access. NOT literal keystrokes (noise +
@@ -1586,6 +1602,7 @@ function activityCSV(day){ const rows=[["time","type","detail","amount","order",
   (day?(DB=loadDB(), logLines(day)):(loadDB().activity||[])).forEach(a=>rows.push([timeOf(a), a.type, a.detail, a.amt==null?"":a.amt, a.order==null?"":("#"+a.order), a.station, a.staff, a.device||""]));
   return csvRows(rows); }
 // data ownership: your data is yours to take out. Everything below builds plain files from the local DB.
+/* @backup @archive — files out of and into the shop: backup, restore, spreadsheets (src/pos/17-backup-and-files.js) */
 /* ===================================== DATA & BACKUP ===================================== */
 /* @archive — hands the user a file made in the browser, with no server involved */
 function downloadFile(name, text, type){ const blob=new Blob([text],{type:type||"text/plain"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); }
@@ -1649,6 +1666,7 @@ function setupInstall(){
   const link=document.createElement("link"); link.rel="manifest"; link.href=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/manifest+json"})); document.head.appendChild(link);
   const ai=document.createElement("link"); ai.rel="apple-touch-icon"; ai.href=icon; document.head.appendChild(ai);
 }
+/* @render @screen — the shop's colours, the notices at the top and the drawing of the page; also sharing tips and customers who stopped coming (src/pos/18-drawing-the-page.js) */
 // brand color → the whole accent; a light brand gets dark ink for contrast (WCAG-ish luminance test)
 /* @render @parse — reads a short or long hex colour into red, green and blue, or null if it is not one */
 function hexToRgb(h){ h=(h||"").replace('#',''); if(h.length===3) h=h.split('').map(c=>c+c).join(''); const n=parseInt(h,16); return isNaN(n)?null:[(n>>16)&255,(n>>8)&255,n&255]; }
@@ -1743,6 +1761,7 @@ function lastVisits(){ const last=new Map(), seen=new Map((DB.customers||[]).map
 function lapsedCustomers(){ const cut=Date.now()-winbackDays()*86400000, visits=lastVisits(); return (DB.customers||[]).filter(c=>c.phone).map(c=>({c, last:visits.get(custKey(c))||0})).filter(x=>x.last>0 && x.last<cut).sort((a,b)=>a.last-b.last); }
 
 /* COMMISSION & TIPS report — money-math primitive: per-performer service sales, commission %, tips */
+/* @permission @identity — what needs a manager: who may say yes, the PIN box, and the pass from the hub (src/pos/19-managers-yes.js) */
 /* ===================================== ROLES + MONEY-GATE (optional) =====================================
    What gives money away (a refund, a discount, a lower price, an order for nothing, a charge to an account) or changes the shop's
    numbers (settings, a customer list, an older copy put back) needs an owner's or manager's yes: their PIN and a reason. On by itself as
@@ -1805,6 +1824,7 @@ function bigOk(n){ const max=+(FLOW.endpoints.approvals||{}).maxPrice||0; if(max
 function acctStop(c, amt){ const a=c&&c.acct; if(!a || a.off) return "has no approved account"; const owes=cents(c.balance)+cents(amt); if(a.limit!=null && owes>cents(a.limit)) return "would owe "+money(owes/100)+", over their limit of "+money(a.limit);
   const days=+(FLOW.endpoints.approvals||{}).holdDays||60; let paid=-cents(c.balance), old=null; const up=linesOf(c.moves).filter(m=>m.k==="balance" && (m.start || +m.n>0)).sort((x,y)=>(x.ts||0)-(y.ts||0)); paid+=up.reduce((s,m)=>s+ +m.n,0); up.some(m=>{ paid-=+m.n; if(paid<0) old=m; return !!old; });
   return cents(c.balance)>0 && old && Date.now()-(old.ts||0)>days*864e5 ? "has owed since "+dayOf(old.ts) : null; }
+/* @report @drawer @ar — the numbers behind the day: expenses, what came in, house account payments, the drawer and labor (src/pos/20-day-money.js) */
 /* EXPENSES — the other half of the money story. Sales, cost-of-goods and labor were already captured; this
    adds the overhead an owner actually pays (supplies, rent, utilities…) so the report goes all the way to NET
    profit instead of stopping at gross margin. Append-only + void (never a hard delete, per the house rule),
@@ -1902,6 +1922,7 @@ function overShort(off){ return off===0?"balanced ✓":off>0?"over +"+money(off/
 /* @payroll @timeclock @money — hours worked that day × wage; the wage saved on the punch beats the one in setup */
 function dayLaborCost(day){ return dayWork(day).reduce((s,w)=>s+w.cost,0); }
 
+/* @report @settings @screen — the Office screen, part 1 of 5: choosing the day, and the business settings (src/pos/21-office-1.js) */
 /* @report @screen @money — the office: day sales, margin, expenses, net profit, drawer count, labor, stock, house accounts, refunds, audit log and backup */
 function renderReport(app, station){
   const day = reportDay || todayStr(); const isToday = day===todayStr();
@@ -1971,6 +1992,7 @@ function renderReport(app, station){
     grid.appendChild(save); det.appendChild(grid); app.appendChild(det);
   }
   teamCard(app);
+/* @report @money @screen — the Office screen, part 2 of 5: sales, how today went, margin, expenses, top items and busy hours (src/pos/22-office-2.js) */
   // multi-store: scope the whole report to one store, with an all-stores roll-up when viewing "All"
   if(storesOn()){
     const chips=document.createElement("div"); chips.className="opts"; chips.style.margin="0 0 10px";
@@ -2095,6 +2117,7 @@ function renderReport(app, station){
     bh.innerHTML+="<div class='muted' style='margin-top:4px'>Busiest around "+fmtHr(busiest)+" — staff to the rush, trim the lulls.</div>";
     app.appendChild(bh);
   }
+/* @report @drawer @employee @inventory — the Office screen, part 3 of 5: the drawer, labor, tips, safety reports and stock (src/pos/23-office-3.js) */
   // ---- cash drawer count ----
   const dc=document.createElement("div"); dc.className="card";
   const drawerStore=(storesOn()&&reportStore)||"", taken=byTender.cash||0, counts=drawerCounts(day, drawerStore), before=(DB.drawerCounts||[]).filter(d=>(d.store||"")===drawerStore).slice(-1)[0];
@@ -2173,6 +2196,7 @@ function renderReport(app, station){
       log.slice(-8).forEach(a=>{ const d=document.createElement("div"); d.textContent=a.at+" · "+a.name+" · "+a.reason+" "+(a.delta>0?"+":"")+a.delta; lg.appendChild(d); }); ic.appendChild(lg); }
     app.appendChild(ic);
   }
+/* @report @ar @refund @screen — the Office screen, part 4 of 5: house accounts, regulars to win back, texts, and refunds (src/pos/24-office-4.js) */
   // ---- house accounts (A/R): who owes, with a record-payment to settle ----
   if((FLOW.endpoints.payment.tenders||[]).includes("account")){
     const owing=(DB.customers||[]).filter(c=>(c.balance||0)>0.0001);
@@ -2248,6 +2272,7 @@ function renderReport(app, station){
     const ret=r.lines.filter(l=>l.returned); if(ret.length){ const rr=document.createElement("div"); rr.className="muted"; rr.style.marginTop="4px"; rr.textContent="Returned: "+ret.map(l=>l.name).join(", "); wrap.appendChild(rr); }
     rc.appendChild(wrap); });
   app.appendChild(rc);
+/* @report @audit @backup — the Office screen, part 5 of 5: approvals, ID checks, commission, what to watch, the activity log, and backups (src/pos/25-office-5.js) */
   if((DB.approvals||[]).length){ const ac=document.createElement("div"); ac.className="card"; ac.innerHTML="<div class='row'><b>Approvals (audit)</b></div>";
     DB.approvals.slice(-8).reverse().forEach(a=>{ const row=document.createElement("div"); row.className="line"; row.innerHTML="<span>"+factsEsc(timeOf(a))+" · "+factsEsc(a.action)+" — "+factsEsc(a.label||"")+(a.why?" <small class='muted'>"+factsEsc(a.why)+"</small>":"")+"</span><span class='spacer'></span><span class='muted'>by "+factsEsc(a.by)+"</span>";   /* skeptic 11/1: a name from the hub is text, here too */ ac.appendChild(row); }); app.appendChild(ac); }
   // ---- ID checks (audit): defensible record of every age-restricted sale that was verified ----
@@ -2320,6 +2345,7 @@ function renderReport(app, station){
   app.appendChild(bk);
 }
 
+/* @timeclock @payroll — hours worked: open and forgotten shifts, and putting hours right with a name on it (src/pos/26-hours.js) */
 /* TIME CLOCK — staff punch in/out by PIN, then a welcome screen (daily message + specials + encouragement).
    v0.44 adds worker-rights Phase 2: unpaid BREAKS (start/end), REAL-TIME EARNINGS while on shift, and a
    worker-protective BREAK-RULES engine (meal/rest reminders surfaced by default; operators tune, they don't
@@ -2382,6 +2408,7 @@ function hoursCard(app){ const l=hoursOpen(); if(!l.length) return; const c=docu
    (employee.set), and a new PIN and another role are given here too; on one computer the names and PINs are in the shop's file, and this only says who is switched off. */
 /* @employee @settings — was this person switched off on this computer */
 function isOff(id){ return !!(((DB&&DB.settings)||{}).staffOff||[]).includes(String(id)); }
+/* @employee @timeclock — the team in the Office, breaks and earnings, and asking for help (src/pos/27-team-and-safety.js) */
 /* @employee @permission @screen — the team with its buttons */
 function teamCard(app){ const hub=FACTS.on && FACTS.ready && FACTS.staff, all=hub?Array.from(FACTS.staff.byId.values()):FLOW.staff||[]; if(!all.length || (FACTS.on && !hub)) return; const det=document.createElement("details"); det.className="card"; det.id="team"; const h=document.createElement("summary"); h.innerHTML="<b>Team</b>"; det.appendChild(h); const off=s=>hub?s.active===false:isOff(s.id);
   /* @employee @permission — would this leave the shop with nobody who can say yes? Then it is not done, also when another window was quicker */
@@ -2468,6 +2495,7 @@ function fileIncident(staff, type, note, urgent){ freshDB(); DB.incidents=DB.inc
   if(phone && FLOW.endpoints && FLOW.endpoints.notify){ try{ const res=notifyAdapter().send(phone, words); sent=!!(res && res.status==="sent"); }catch(e){} }
   incidentSent = urgent?(sent?"help":"alone"):"filed"; saveDB(DB); render();
 }
+/* @fact @hub @station — this computer on the facts hub: connecting, sending and drawing what is shared (src/pos/28-facts-connection.js) */
 /* ===================================================== THE STATION HOST, FACTS MODE (Stage 2 — docs/V2-MODULAR-IMPORT.md): this device on a hub.
    Rollout step 5 (11/1): the punches are the time clock KIT's (clockKit, below the host), which never asks which mode it runs in. This
    host connects the device, pulls, keeps the folds (the shop's station/views.js), records through the shop's one door
@@ -2686,6 +2714,7 @@ function clockKitFor(){
     return F.record.saver(factsRecordNow, factsAfter, function(){ return who; }, { stop: true, ok: true })(facts);
   } });
 }
+/* @fact @employee @identity — the team on the facts hub: who is on it, and adding them (src/pos/29-facts-team.js) */
 /* the team card: everyone on a brand-new hub, or who the hub is missing — a PIN typed for each, and (when the hub has people) who adds them */
 /* @timeclock @sync @render — on a hub: the line that says how this device stands with it, and Disconnect (nothing on one computer) */
 function stationStatus(app){
@@ -2748,6 +2777,7 @@ async function pinOwner(pin, ok, slow){
 }
 /* @identity @permission — whether this is the person's PIN: scrambled in a shop's own file, plain in the demo */
 function pinIs(s, pin){ const p=s.pin; if(p==null || p==="" || !pin) return false; if(typeof p!=="object") return String(p)===pin; const k=p.s+pin; if(PINS.k!==k){ PINS.k=k; PINS.h=pinScramble(pin, p.s).h; } return PINS.h===p.h; }
+/* @identity @permission @timeclock — PINs: how they are kept, checked and slowed down, and punching in and out (src/pos/30-pins.js) */
 /*<<PN>>*/
 /* @identity @permission — a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page. The same words in the builder and the register, and no browser part that is missing on a plain address */
 function pinScramble(pin, salt){ let h = salt + '|' + pin; for(let i = 0; i < 4000; i++) h = sha256(salt + h); return { s: salt, h }; }
@@ -2815,6 +2845,7 @@ function clockOut(staff){ clockNow().clockOut(staff); }
 function startBreak(staff){ clockNow().startBreak(staff); }
 /* @timeclock — page-level door to the kit for the on-shift screen's end-break button, hub or not */
 function endBreak(staff){ clockNow().endBreak(staff); }
+/* @timeclock @screen — the time clock station (src/pos/31-time-clock-screen.js) */
 /* @timeclock @screen @employee — PIN pad, welcome or goodbye, on-shift actions with live pay and safety report, and who is on; hub connection problems come first */
 function renderTimeclock(app, station){
   const staff=clockStaff();   // the hub's staff (PIN hashes) on a hub; the setup's on one computer
@@ -2896,6 +2927,7 @@ function renderTimeclock(app, station){
   stationTeam(app);   // on a hub: a hire in setup, or a team add that was interrupted — add who the hub is missing
 }
 
+/* @booking @screen — appointments, and turning one into an order (src/pos/32-bookings.js) */
 /* APPOINTMENTS — book a customer + service + time; check-in turns a booking into a real order in the pipeline.
    Bookings live in DB.bookings; services are the catalog items. Staff options come from FLOW.staff/performers. */
 let bookForm = { name:"", service:"", date:"", time:"", staff:"" };
@@ -2962,6 +2994,7 @@ function kdsChip(r){
 function bumpStops(r){ const out=[]; (FLOW.stations||[]).forEach(st=>{ const here=r.lines.filter(l=>courseReleased(r,l) && (l.path||[]).slice(l.stage).includes(st.id)); if(!here.length) return; const done=(r.checks||{})[st.id]||{}; if((st.checklist||[]).some((x,i)=>!done[i])) out.push(st.label+": checklist"); if(st.reconcile && here.some(l=>!reconChecked(r,st,l))) out.push(st.label+": count the pieces"); }); return out; }
 /* @order @assemble — finishes every released line at all its stations at once, held courses untouched, then may mark the order ready */
 function bumpRecord(r){ if(bumpStops(r).length){ flash("Not finished at "+bumpStops(r).join(", ")); return; } r.lines.forEach(l=>{ if(courseReleased(r,l)) l.stage=(l.path||[]).length; }); r.bumpedAt=nowHM(); afterChange(r); render(); }
+/* @route @delivery @screen — the delivery route, and the kitchen screen (src/pos/33-route-and-kitchen.js) */
 /* ===================================== DELIVERY ROUTE (optional) =====================================
    A `route` station is a driver's manifest. Schedule stops (a customer, a day, pickup and/or delivery), then
    work them: "Picked up" opens an undetailed drop order for that customer (reusing quick-drop — detailed later
@@ -3043,6 +3076,7 @@ function renderKDS(app, station){
     app.appendChild(c); });
 }
 
+/* @floor @screen — tables: their states, turns and the floor screen (src/pos/34-floor.js) */
 /* ===================================== FLOOR / TABLE STATE MACHINE =====================================
    A spatial primitive: tables (or salon chairs, auto bays, spa rooms) that move through states over time.
    Config: FLOW.floor { label, sections?, warnSec?, states?[{id,label,color,next}], tables:[{id,label,seats,section}] }.
@@ -3140,6 +3174,7 @@ function renderFloor(app, station){
   }
 }
 
+/* @schedule @employee — the week's schedule, days off and swapping shifts (src/pos/35-schedule.js) */
 /* ===================================== STAFF SCHEDULING =====================================
    Worker-rights foundation (see docs/WORKER-RIGHTS.md, Phase 1): a weekly grid of staff × days.
    Set a shift per cell, see weekly hours with an overtime warning, publish → notify each worker.
@@ -3292,6 +3327,7 @@ function renderSchedule(app, station){
   app.appendChild(pub);
 }
 
+/* @employee @screen — shout-outs, and a worker's own page (src/pos/36-worker-page.js) */
 /* SHOUT-OUTS (kudos) — recognition is free and it matters most when money's tight. Anyone can hand a teammate a
    kudos; it shows on their portal and greets them at clock-in. Lives in DB.kudos. */
 /* @employee — shout-outs received by a person, newest first; the portal and the clock-in welcome show them */
@@ -3388,6 +3424,7 @@ function renderWorker(app, station){
   app.appendChild(ko);
 }
 
+/* @screen @station — the status board, the order screen for customers, and choosing which station a computer is (src/pos/37-boards-and-stations.js) */
 /* STATUS BOARD — internal broadcast: every live record by status, read-only, with location + clock */
 /* @order @screen — read-only staff board of every order by status, showing where each piece is and any balance left after a deposit */
 function renderBoard(app, station){
@@ -3505,6 +3542,7 @@ const DRAFT={ stale:45000, sending:9e5, me:"", was:"",
 if(typeof window!=="undefined"){ setInterval(()=>DRAFT.tick(), 5000); window.addEventListener("pagehide", ()=>DRAFT.save(true)); }
 /* @settings @customer @order — does this shop want a customer on every order */
 function askWho(){ return !!(FLOW.endpoints.customer && FLOW.endpoints.customer.ask); }
+/* @customer @intake — finding or adding the customer of an order (src/pos/38-who-is-it-for.js) */
 /* @customer @order @intake — may the order on the screen go out: with nobody on it, a shop that wants a customer asks once more */
 function nobodyOk(){ return !askWho() || !!(draft && draft.customer) || confirm("Nobody is on this order. If it is picked up later, you will not know whose it is. Send it anyway?"); }
 let cashPad = null;    // cash change-making: { recId, received } while entering amount tendered
@@ -3590,6 +3628,7 @@ function renderCustomerBar(app, station){
   }
   app.appendChild(c);
 }
+/* @intake @order @catalog — the order screen: items, options, add-ons and the draft (src/pos/39-taking-an-order.js) */
 /* ===================================== INTAKE ===================================== */
 /* @intake @screen @catalog — builds the draft order: search or scan, item tiles, price edits, table, deposit, capacity hold, quick drop and saved quotes */
 function renderIntake(app, station){
@@ -3735,6 +3774,7 @@ function configPanel(station){
   return c;
 }
 
+/* @intake @order @garment — pieces with their own number, adding a line, prices under the price list, sending the order, a quick drop, and bags (src/pos/40-sending-an-order.js) */
 /* --- UNIQUE / SERIALIZED INVENTORY: an item marked `serialized` becomes an individually-tracked UNIT with a
    durable tag (HSL for a cleaner, serial for jewelry, IMEI for a repair). Each unit is its own line and flows
    through the item's stops before it's fulfilled. Generalizes per-piece garment tracking — it's just unique
@@ -3890,6 +3930,7 @@ function renderPipeline(app, station){
     fixButton(c, r); app.appendChild(c); });
 }
 
+/* @detail @print @receipt — the detail station, and tickets, tags and receipts (src/pos/41-detail-and-print.js) */
 /* DETAIL STATION — itemize a "quick drop" order: reuses the intake catalog + config panel (via addLine's
    activeCart hook) to add/price/tag real pieces onto the dropped order, then "Done detailing" releases it
    onto its normal path. Generalizes a cleaner's quick→detail two-step to any drop-now/itemize-later trade. */
@@ -3989,6 +4030,7 @@ function receiptPanel(r){
   const pr=document.createElement("button"); pr.className="primary"; pr.textContent="Print"; pr.onclick=()=>window.print(); wrap.appendChild(pr);
   return wrap;
 }
+/* @pickup @money @screen — the checkout, part 1 of 2: a press at the till, the order's card, tips, discount, ID check (src/pos/42-checkout-1.js) */
 /* ===================================== CHECKOUT ===================================== */
 /* A PRESS AT THE TILL — the screen may be older than the order: the other register can take the money while this one is typing. So a press looks the order up again, and does nothing but say so when
    it is no longer what the screen shows. And for a moment after money is taken, no button takes any: a second tap must not pay a second share, or close the order. */
@@ -4098,6 +4140,7 @@ function renderCheckout(app, station){
         gate.appendChild(ok);
         c.appendChild(gate); fixButton(c, r); app.appendChild(c); return;   // no tenders until verified
       }
+/* @pickup @money @card — the checkout, part 2 of 2: splitting, cash, card, account, handing over, and the receipt (src/pos/43-checkout-2.js) */
       // split the check evenly N ways (opt-in) — each tap takes one equal share until the balance clears
       if(FLOW.endpoints.payment.split){
         const wrap=document.createElement("div"); wrap.className="mgroup"; wrap.innerHTML="<div class='lbl'>Split evenly</div>";
@@ -4159,6 +4202,7 @@ function renderCheckout(app, station){
   if(closed){ const f=document.createElement("p"); f.className="muted center"; f.textContent=closed+" order(s) completed today."; app.appendChild(f); }
 }
 
+/* @startup — what runs once everything above is there (src/pos/44-start.js) */
 window.addEventListener("storage",(e)=>{ if(e.key===dkey()||e.key===skey()||e.key==="custompos_flow"){ if(e.key===dkey()) freshDB(); drawSoon(); } });
 setInterval(()=>officeSync(), 3000);
 SYNC.owed=true; SYNC.pull(); setInterval(()=>SYNC.pull(), 3000);   // what was rung before the page was closed, with no hub, goes up after the first answer. Then poll the hub when one is configured (a device can be connected after the page opens)

@@ -10,3 +10,5 @@ dist/
 .DS_Store
 # local test word lists that name private details (never commit; tests/claude-spotlight.js reads it when present)
 tests/*.local.txt
+# what node tools/parts.js --pieces wrote over
+*.html.before

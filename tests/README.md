@@ -5,10 +5,10 @@ Chromium via Playwright and asserts behavior end-to-end (and fails on any consol
 *verify in a browser with zero console errors before calling anything done.*
 
 ## What each covers
-**[CODEMAP.md](../CODEMAP.md#the-proofs-by-subject)** lists every test by subject with what it proves. It is generated from the label on each
+**[docs/CODE-FILES.md](../docs/CODE-FILES.md#the-proofs-by-subject)** lists every test by subject with what it proves. It is generated from the label on each
 test's first line, so it cannot fall behind the way the hand-kept table that used to be here did (it had missed half of them).
 
-A new test starts with that label: `/* @proof @tax — what it proves, in one sentence */`. Then run `node tools/code-index.js --write`.
+A new test starts with that label: `/* @proof @tax — what it proves, in one sentence */`. Then run `npm run ready`.
 
 ## Running
 Needs `playwright-core` and a Chromium binary. Each script reads `CHROMIUM_EXE` (falling back to a default path);

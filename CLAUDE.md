@@ -1,11 +1,22 @@
 # CLAUDE.md — customPOS (orientation for any Claude session)
 
-**Read this first.** Then read **[docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md)** (2026-12-23): what the generalized version should
-include, and what is already here.
+**Read this and [CODEMAP.md](CODEMAP.md). Nothing else until the task needs it.** This project is kept in small pieces so that a change costs little
+to read, also on a small Claude plan.
 
-**To find code, use [CODEMAP.md](CODEMAP.md)**: a table of "I want to change X, start at Y", then every file, server address and test. From a
-terminal, `node tools/code-index.js --find refund` lists every function with that keyword. **New functions and files need a label** (the rule is in
-CODEMAP.md); then run `node tools/code-index.js --write`. A test enforces it.
+## Working without reading everything
+1. **Find the place** in the CODEMAP table, or with `node tools/code-index.js --find refund`. Open that one piece (none is over 24 KB).
+2. **Never open whole:** `pos.html`, `builder.html`, `facts.bundle.js`, `docs/CODE-INDEX.md`, `docs/CODE-FILES.md`, `JOURNAL.md`,
+   `single-pc/`, `reference/`. Search in them.
+3. **Change the piece**, in `src/pos/` or `src/builder/`, never `pos.html` or `builder.html`. New functions and files need a label (the rule is in CODEMAP.md).
+4. **`npm run ready`** joins the pieces, numbers the version and refreshes the lists.
+5. **Prove it.** Add an assertion to the proof the table names; a new file in `tests/` only for something new. Then
+   `node run-tests.js report.js --write` runs it and records its count. A proof also needs a control: a planted mistake that it catches.
+6. **Run the proofs the table names**, with `small-pieces.js` and `code-index.js`, not all of them:
+   `node run-tests.js refunds.js small-pieces.js code-index.js`. GitHub runs every test before
+   anything is published. Print only the end of a long output.
+7. **One change in one conversation.** Commit it, then start a new conversation for the next: an old one is read again with every message.
+
+What the project should become is in [docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md). Read it before a new feature, not before a fix.
 
 > ⚠️ **The target is the origin shop's v2, not v1.** Most of this file was written on day 1 (2026-07-06), when the origin app was one file
 > that saved whole records. The shop replaced that system on 2026-09-30. It now saves every change as a permanent fact through one hub.
@@ -38,8 +49,8 @@ Revenue is **decoupled from the software**. It comes from an optional **card-pay
 only earn when the business processes payments. **No subscriptions, no feature gates, ever.**
 
 ## Architecture direction (the three-layer split)
-Preserve the origin app's DNA: **single file, zero build, runs offline, easy for Claude Code to edit.** Do NOT
-rewrite into a framework. Generalize by splitting every part into one of three layers:
+Preserve the origin app's DNA: **a shop gets a single file that runs offline and is easy for Claude Code to edit.** The pieces in `src/` are
+only joined, never translated or packed. Do NOT rewrite into a framework. Generalize by splitting every part into one of three layers:
 - **ENGINE** — the universal spine (data layer, order lifecycle, payments interface, customers, search, drawer,
   admin core, boot). Stays in the template.
 - **MODULE** — optional, pluggable capabilities toggled per business (inventory, delivery route, payroll,
@@ -67,18 +78,10 @@ attributes, (3) a configurable order lifecycle, (4) a module registry that build
 When porting engine code from the origin app, **scrub all business-specific data into a neutral config in the
 same change** — before it is ever committed. Treat every commit as world-readable, because it is.
 
-## Status on day 1 (2026-07-06, history; for today see docs/WHAT-TO-BUILD.md)
-- **Done:** repo created (MIT), README (public pitch), this orientation file.
-- **Research:** a verified landscape pass concluded there is **no better OSS POS to fork** — no existing project
-  is simultaneously permissive-licensed + single-file + zero-build + local-first, so we generalize our own.
-- **Next (Phase 1):** port the engine from the origin app with `seed()`/settings extracted into an external,
-  neutral `CONFIG` object (no real business data). Then add the five abstractions (Phase 2), a second template —
-  simple retail (Phase 3), the builder site (Phase 4), and the payment module (Phase 5).
-
 ## Keep the journal current (standing instruction)
 [JOURNAL.md](JOURNAL.md) is a living, narrative build log — the story of how customPOS was made. **After every
 meaningful milestone, decision, pivot, or experiment, add an honest entry** (newest at the bottom of the day;
-new day = new heading). Write it as story, not a changelog — the *why* behind decisions, the dead ends, the
+new day = new heading). It is long: read only its end (`tail -40 JOURNAL.md`). Write it as story, not a changelog — the *why* behind decisions, the dead ends, the
 reasons. Keep it PII-free like the rest of this repo. This is a deliberate part of the project: giving the
 knowledge away means showing the work.
 

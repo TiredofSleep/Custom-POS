@@ -78,6 +78,7 @@
 <!-- the shared import/migration core (HubImport) powers the "Bring your data" step; build.js inlines it for the standalone file -->
 <script src="packs/shared/import.js"></script>
 <script>
+/* @render @builder — making elements, new ids, and picking a file (src/builder/01-small-helpers.js) */
 /* tiny DOM helper */
 /* @render @builder — tiny element maker the whole page is built with; the html attribute is set raw, so callers must escape it, string children are safe text */
 function h(tag, attrs, kids){ const e=document.createElement(tag); if(attrs) for(const k in attrs){ if(k==='class') e.className=attrs[k]; else if(k==='html') e.innerHTML=attrs[k]; else if(k.slice(0,2)==='on') e[k.toLowerCase()]=attrs[k]; else if(k==='style') e.style.cssText=attrs[k]; else if(e[k]!==undefined && k!=='list') e[k]=attrs[k]; else e.setAttribute(k,attrs[k]); } (kids||[]).forEach(c=>{ if(c==null) return; e.appendChild(typeof c==='string'?document.createTextNode(c):c); }); return e; }
@@ -91,6 +92,7 @@ function fileToText(label, id, cb){
   return h('span',{}, [btn, inp]);
 }
 
+/* @template @catalog — the starters, part 1 of 3: shops, counters, trucks, bars, bakeries, florists (src/builder/02-templates-1.js) */
 /* ---- starter trade templates (each a valid engine FLOW) ---- */
 const TEMPLATES = {
   retail: { flowId:"retail", label:"Shop / Retail", topology:"linear", blurb:"Ring up items from stock",
@@ -246,6 +248,7 @@ const TEMPLATES = {
       {id:"book",name:"Book",price:3,category:"media",path:[]}
     ],
     stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+/* @template @catalog — the starters, part 2 of 3: laundromat, tattoo, cafe, dry cleaner, repair, salon (src/builder/03-templates-2.js) */
   laundromat: { flowId:"laundromat", label:"Laundromat / Wash & Fold", topology:"linear", blurb:"Self-serve loads plus drop-off wash-and-fold priced by the pound",
     branding:{ name:"Sudsy", brandColor:"#2b8fd0" },
     endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0" }, notify:{template:"Hi {name}, your wash & fold #{number} at {biz} is ready!"} },
@@ -354,6 +357,7 @@ const TEMPLATES = {
     stations:[ {id:"desk",type:"central",label:"Front Desk",view:{money:true}}, {id:"chair",type:"production",label:"Chair",view:{money:false}}, {id:"book",type:"booking",label:"Appointments",view:{}}, {id:"clock",type:"timeclock",label:"Time Clock",view:{}}, {id:"sched",type:"schedule",label:"Schedule",view:{}}, {id:"office",type:"report",label:"Back Office",view:{money:true}} ] },
   // A REAL restaurant template — the Hamburger Barn menu (Arkadelphia, AR). Public menu; prices are
   // sensible estimates the owner edits. One order fans out to the grill, the fry station, and the shake bar.
+/* @template @catalog — the starters, part 3 of 3: burgers, the restaurant, and the empty one; then the station types (src/builder/04-templates-3.js) */
   burgerbarn: { flowId:"burgerbarn", label:"Hamburger Barn (burger joint)", topology:"hub-and-spoke", blurb:"A real burger-joint menu — grill · fry · shakes",
     branding:{ name:"Hamburger Barn", brandColor:"#a3312a" },
     endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[15,18,20]}, split:true} },
@@ -442,6 +446,7 @@ const STATION_TYPES = [
 ];
 const PATH_TYPES = ["production","staging"];   // the station types an item can flow THROUGH
 
+/* @import @wizard — what the wizard remembers, and bringing in items, customers and staff from a file (src/builder/05-your-data.js) */
 /* ---- wizard state ---- */
 let step=1, tradeKey=null, cfg=null, selStation=-1, selItem=-1, showImport=false, selFloorTable=null;
 let gstep=1, guide={};   // guided-interview sub-wizard (Shape → Config → People → Pay → Deployment)
@@ -579,6 +584,7 @@ function applyImportedData(){
   flashB(changed.length?('Brought in '+changed.join(' · ')):'Nothing imported — paste a CSV into at least one section');
 }
 
+/* @wizard @builder — the guided questions, the picture of the flow, and what is selected (src/builder/06-guided.js) */
 /* ---- guided interview: a plain-language path for non-technical owners (Shape → Config → People → Pay → Run) ---- */
 const DEPLOY_NOTE = {
   one:     "**One computer.** Everything lives in this browser on that device — no server, no monthly fee. Use **Data & backup → Backup (JSON)** now and then (or let Claude Code automate it) so a copy lives somewhere safe.",
@@ -637,6 +643,7 @@ function selectStation(i){ selStation=i; selItem=-1; render(); }
 /* @catalog @nav — opens one item's editor and closes any open station editor */
 function selectItem(i){ selItem=i; selStation=-1; render(); }
 
+/* @settings @tax @builder — tips, discounts, coupons, taxes and when a sale counts (src/builder/07-money-settings.js) */
 /* ---- business + payments controls ---- */
 /* @settings @money — shortcut to the build's payment settings, the object the tender, tip, split and deposit switches all change */
 function pay(){ return cfg.endpoints.payment; }
@@ -720,6 +727,7 @@ function saleRuleRow(){ const cash=!!(cfg.report&&cfg.report.sales==='cash'); re
   h('span',{class:'hint'},[cash?'Your state may require its permission before you file sales tax this way. Ask your accountant or the state first.':'Press to change it to when it is paid (cash basis).']) ]); }
 /* @tax @settings — switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set */
 function toggleTaxIncluded(){ if(!cfg.endpoints.tax) return; if(cfg.endpoints.tax.included) delete cfg.endpoints.tax.included; else cfg.endpoints.tax.included=true; render(); }
+/* @employee @station @floor — staff and PINs, the stations, and the floor plan (src/builder/08-staff-and-stations.js) */
 /* ---- staff & time clock ---- */
 /*<<PN>>*/
 /* @identity @permission — a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page. The same words in the builder and the register, and no browser part that is missing on a plain address */
@@ -826,6 +834,7 @@ function stationEditor(i){
   ]);
 }
 
+/* @catalog @docs — the item editor, and the CLAUDE.md a shop gets (src/builder/09-items-and-guide.js) */
 /* ---- items ---- */
 /* @catalog @builder — adds a blank zero-price item with no work stations and opens its editor */
 function addItem(){ cfg.catalog.push({ id:uid(), name:"New item", price:0, category:"item", path:[] }); selItem=cfg.catalog.length-1; selStation=-1; render(); }
@@ -927,6 +936,13 @@ The \`window.CUSTOMPOS_FLOW = { ... }\` at the top of the HTML is your whole set
 - **stations** — your ${cfg.stations.length} screens/devices. Each device opens the file, signs in, and picks which
   station it is; a station may carry a QC \`checklist\` that gates it.
 
+## Finding things without reading the whole file
+The HTML is about half a megabyte. **Do not read it whole**: that uses up a small Claude plan for nothing. Search, then read around the line:
+- \`grep -n "(src/pos/" *.html\` lists its parts, one line each, with what is in them.
+- \`grep -n "@refund" *.html\` finds every function about refunds. Other words: @money @tax @order @customer @print @drawer @timeclock @settings.
+- Most wishes are only a change in \`CUSTOMPOS_FLOW\` near the top. Try that first.
+- One change in one conversation, then start a new one. Keep a copy of the file before each change.
+
 ## Your setup
 **Business:** ${cfg.branding.name}  ·  **Layout:** ${cfg.topology}${cfg.staff&&cfg.staff.length?`  ·  **Staff:** ${cfg.staff.length} (clock in by PIN on a Time Clock station)`:''}
 
@@ -953,6 +969,7 @@ yet (the design is \`docs/PAYMENTS-MODULE.md\` in the customPOS repo). Processor
 *Built with customPOS — software is free, knowledge is free, and this code is yours.*`;
 }
 
+/* @build @builder — putting a shop's settings into pos.html, and handing over the file (src/builder/10-download.js) */
 /* ---- assemble + download ---- */
 /* JSON that is safe inside a script tag: a name holding a closing script tag (or an HTML comment opener) can never end the tag early (stage-2 review) */
 /* @builder @validate — JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code */
@@ -997,6 +1014,7 @@ function blobUrl(text, type){ return URL.createObjectURL(new Blob([text], {type:
 /* @builder @nav — builds the file and moves to the download step; a failed build stays on the editor and says why */
 async function buildAndShow(){ try{ await assemble(cfg); }catch(e){ alert(e.message); return; } step=3; render(); }
 
+/* @wizard @screen — drawing the wizard, part 1 of 3: the guided questions and your data (src/builder/11-screens-1.js) */
 /* ---- render ---- */
 /* @screen @wizard @builder — redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview */
 function render(){
@@ -1132,6 +1150,7 @@ function render(){
     DATA_ORDER.forEach(function(e){ dataRecompute(e,false); });   // restore maps/report/preview from any stored text
     return;
   }
+/* @wizard @screen — drawing the wizard, part 2 of 3: choosing a trade, and the editor (src/builder/12-screens-2.js) */
   if(step===1){
     app.appendChild(h('div',{class:'step'},['Step 1 of 3']));
     app.appendChild(h('h2',{},['What kind of business do you run?']));
@@ -1245,6 +1264,7 @@ function render(){
     ]));
     return;
   }
+/* @wizard @screen — drawing the wizard, part 3 of 3: the download (src/builder/13-screens-3.js) */
   if(step===3){
     app.appendChild(h('div',{class:'step'},['Step 3 of 3']));
     app.appendChild(h('h2',{},['Your POS is ready']));

@@ -1,0 +1,133 @@
+<!-- @build @station — the whole POS engine in one file: runs any shop from the FLOW settings the builder writes into it, saves on the device, hub sync optional -->
+<!--
+  customPOS — engine skeleton (v0.4)
+  ==================================
+  Spine (v0.1) · fan-out (v0.2) · per-item paths + central station, two trades on one engine (v0.3).
+  v0.4 adds the RULES EVALUATOR — the one mechanism behind several primitives:
+    • REQUIRED modifiers  — a choice that must be made before the line can send (steak temp, drink size, starch)
+    • SUGGESTED add-ons   — an upsell prompted at order time (oat milk, Scotchgard)
+    • 86 / PAR-COUNT      — a remaining-count that decrements and, at zero, disables the item everywhere
+  All of it is DATA on the catalog item — no code per trade. Pick the demo business up top.
+
+  One self-contained file, no build, no deps, localStorage. Neutral demo config only.
+  Docs: FLOW-SCHEMA.md · MODULE-LIBRARY.md · THE-MODEL.md
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>customPOS — Live Demo (free POS builder for any business)</title>
+<meta name="description" content="Try the customPOS engine live — a working point-of-sale you can click through. Then build your own for any business and download the code, free and open-source.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://custompos.org/pos.html">
+<meta name="theme-color" content="#1f6feb">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="customPOS">
+<meta property="og:url" content="https://custompos.org/pos.html">
+<meta property="og:title" content="customPOS — live demo point-of-sale">
+<meta property="og:description" content="Click through a working POS demo, then build your own for any business and own the code. Free, open-source.">
+<meta property="og:image" content="https://custompos.org/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="customPOS — live demo point-of-sale">
+<meta name="twitter:description" content="Click through a working POS demo, then build your own. Free, open-source.">
+<meta name="twitter:image" content="https://custompos.org/og.png">
+<!-- install-as-app: standalone display + home-screen icon (no service worker; the app is already offline via localStorage) -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1f6feb" id="themeColor">
+<style>
+  /* ===== Design tokens — one professional system, theme-aware. A shop's brand color drives --brand at runtime
+     (render() sets it from branding.brandColor), so the whole accent — buttons, links, selected states — matches
+     their brand. Light palette follows the OS unless overridden. ===== */
+  :root {
+    --brand:#1f6feb; --brand-ink:#ffffff; --brand-tint:rgba(31,111,235,.12);
+    --bg:#0e0f13; --surface:#16181f; --surface-2:#1e212b; --line:#2a2e39;
+    --ink:#eceef3; --dim:#98a1b0; --good:#2ea043; --warn:#e3893c; --bad:#e5484d;
+    --shadow:0 1px 2px rgba(0,0,0,.35), 0 6px 20px rgba(0,0,0,.20); --radius:12px;
+  }
+  @media print { .noprint { display:none !important; } }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f4f6fa; --surface:#ffffff; --surface-2:#f1f3f8; --line:#e4e8ef; --ink:#1a2230; --dim:#5c6675;
+      --shadow:0 1px 2px rgba(16,24,40,.05), 0 6px 20px rgba(16,24,40,.07); }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:11px; padding:11px 18px; background:color-mix(in srgb, var(--surface) 85%, transparent); backdrop-filter:saturate(1.5) blur(10px); -webkit-backdrop-filter:saturate(1.5) blur(10px); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:20; }
+  header .dot { width:24px; height:24px; border-radius:7px; background:var(--brand); color:var(--brand-ink); display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; flex:none; }
+  header .logo { height:28px; width:auto; max-width:132px; border-radius:6px; display:none; flex:none; object-fit:contain; }
+  header b { font-size:16px; font-weight:700; letter-spacing:-.01em; } header .station { color:var(--dim); } header .spacer { flex:1; }
+  a.link { color:var(--brand); cursor:pointer; text-decoration:none; font-weight:600; }
+  header a.link { font-size:13px; }
+  main { max-width:860px; margin:0 auto; padding:20px 16px 72px; }
+  h2 { font-size:12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:26px 0 10px; font-weight:700; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:12px 0; box-shadow:var(--shadow); }
+  .row { display:flex; align-items:center; gap:10px; } .row .spacer { flex:1; }
+  button { font:inherit; font-weight:500; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 14px; cursor:pointer; transition:transform .05s ease, border-color .12s ease, filter .12s ease, box-shadow .12s ease; }
+  button:hover { border-color:var(--brand); } button:active { transform:translateY(1px); } button:disabled { opacity:.4; cursor:default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, label:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }   /* keyboard nav */
+  .floorgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; }
+  .tabletile { border:2px solid transparent; border-radius:12px; padding:12px 10px; color:#fff; text-align:left; cursor:pointer; min-height:76px; box-shadow:var(--shadow); }
+  .tabletile small { display:block; opacity:.85; font-size:11px; margin-top:3px; }
+  .tabletile.warn { animation:tablepulse 1.1s ease-in-out infinite; }
+  @keyframes tablepulse { 0%,100%{ box-shadow:0 0 0 0 rgba(229,72,77,.0); border-color:transparent; } 50%{ box-shadow:0 0 0 3px rgba(229,72,77,.55); border-color:var(--bad); } }
+  button.primary { background:var(--brand); border-color:var(--brand); color:var(--brand-ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.16); }
+  button.primary:hover { filter:brightness(1.07); }
+  button.good { background:var(--good); border-color:var(--good); color:#fff; }
+  button.danger { border-color:var(--bad); color:var(--bad); }
+  button.sel { border-color:var(--brand); color:var(--brand); background:var(--brand-tint); font-weight:600; }
+  .tile { display:block; width:100%; text-align:left; margin:0; padding:14px; border-radius:12px; background:var(--surface); border:1px solid var(--line); font-weight:600; line-height:1.3; }
+  .tile:hover { border-color:var(--brand); box-shadow:var(--shadow); transform:translateY(-1px); }
+  .tile small { display:block; color:var(--dim); font-weight:400; margin-top:5px; }
+  .tile.eightysix { opacity:.45; }
+  .muted { color:var(--dim); } .center { text-align:center; }
+  .pill { font-size:12px; padding:2px 9px; border-radius:20px; background:var(--surface-2); color:var(--dim); border:1px solid var(--line); }
+  .pill.route { border-color:var(--brand); color:var(--brand); }
+  .pill.x86 { border-color:var(--bad); color:var(--bad); }
+  .whose { font-weight:600; margin-left:6px; }
+  .pill.flag { border-color:var(--bad); color:var(--bad); font-weight:600; }
+  .pill.clock.good { border-color:var(--good); color:var(--good); }
+  .pill.clock.warn { border-color:var(--warn); color:var(--warn); }
+  .pill.clock.bad  { border-color:var(--bad);  color:var(--bad); }
+  .line { display:flex; gap:8px; padding:8px 0; border-bottom:1px solid var(--line); align-items:center; }
+  .line:last-child { border-bottom:0; } .line small.mods { color:var(--dim); display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(172px,1fr)); gap:10px; }
+  .empty { color:var(--dim); padding:22px; text-align:center; }
+  .fld { display:flex; align-items:center; gap:8px; margin:6px 0; } .flab { color:var(--dim); }
+  .picker button { display:block; width:100%; text-align:left; margin:8px 0; padding:15px; border-radius:12px; }
+  .picker button b { font-size:16px; } .picker button small { color:var(--dim); }
+  .flowsel { display:flex; gap:8px; margin:6px 0 18px; flex-wrap:wrap; }
+  .mgroup { margin:10px 0; } .mgroup .lbl { color:var(--dim); font-size:13px; margin-bottom:5px; }
+  .mgroup .opts, .opts { display:flex; gap:6px; flex-wrap:wrap; }
+  input, select { font:inherit; color:var(--ink); background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:9px 11px; margin:0 6px 6px 0; }
+  input[type=color] { padding:2px; width:44px; height:38px; }
+  #scaffoldBar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 18px; background:var(--brand-tint); border-bottom:1px solid var(--line); font-size:13.5px; color:var(--ink); }
+  #scaffoldBar .spacer { flex:1; } #scaffoldBar button { padding:6px 12px; font-size:13px; }
+</style>
+
+<header>
+  <img class="logo" id="brandLogo" alt="">
+  <span class="dot" id="brandDot"></span>
+  <b id="bizName">customPOS</b>
+  <span class="station" id="stationLabel"></span>
+  <span class="spacer"></span>
+  <a class="link" id="changeStation" style="display:none">change station</a>
+</header>
+<div id="scaffoldBar" hidden>
+  <span>🧱 <b>This is a scaffold, not a finished product.</b> A working foundation you — or an AI/human engineer (like Claude Code) — shape into your exact system.</span>
+  <span class="spacer"></span>
+  <a class="link" href="https://custompos.org" target="_blank" rel="noopener">how it works</a>
+  <button id="scaffoldOk" class="primary">Got it</button>
+</div>
+<main id="app"></main>
+
+<script>
+/* @error @startup @screen — before anything else on the page: when this file cannot start, or a screen fails, a red bar says so in plain words. In a script of its own, because a mistake in the big one stops all of it */
+(function(){
+  /* @error @screen — the red bar, once, with the words that fit: not started, or failed on the way */
+  function bar(ok){ if(document.getElementById('brokenbar')) return; var b=document.createElement('div'), x=document.createElement('button'); b.id='brokenbar'; b.className='noprint'; b.setAttribute('role','alert'); b.style.cssText='position:sticky;top:0;z-index:70;padding:10px 14px;font-weight:600;background:#b42318;color:#fff';
+    b.textContent=ok?'Something on this screen failed. What was saved is safe. Close this page and open it again. If it happens again, call whoever looks after your computers. ':'This file is broken, so it cannot start. Your orders are safe: they are not in this file. Open the file you used before, or call whoever looks after your computers.';
+    if(ok){ x.textContent='Hide'; x.onclick=function(){ b.remove(); }; b.appendChild(x); } (document.body||document.documentElement).insertBefore(b, document.body?document.body.firstChild:null); }
+  window.addEventListener('error', function(e){ if(/ResizeObserver/.test(e.message||'') || (!e.error && !e.lineno)) return; bar(window.CUSTOMPOS_DRAWN===true); });
+  setTimeout(function(){ if(window.CUSTOMPOS_DRAWN!==true) bar(false); }, 3000);
+})();
+</script>
+<script>

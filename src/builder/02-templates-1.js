@@ -1,0 +1,156 @@
+/* @template @catalog — the starters, part 1 of 3: shops, counters, trucks, bars, bakeries, florists (src/builder/02-templates-1.js) */
+/* ---- starter trade templates (each a valid engine FLOW) ---- */
+const TEMPLATES = {
+  retail: { flowId:"retail", label:"Shop / Retail", topology:"linear", blurb:"Ring up items from stock",
+    branding:{ name:"My Shop", brandColor:"#1f6feb" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", split:true }, loyalty:{earnPerDollar:1,redeemPoints:100,redeemValue:5}, tax:{rate:0.07}, discounts:true, scan:true },
+    catalog:[ {id:"p1",name:"Item A",price:12,category:"retail",barcode:"1001",stock:20,reorderAt:5,path:[]}, {id:"p2",name:"Item B",price:24,category:"retail",barcode:"1002",stock:12,reorderAt:4,path:[]}, {id:"g",name:"Gift card $25",price:25,category:"giftcard",path:[]} ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}}, {id:"board",type:"board",label:"Sales Board",view:{money:false}} ] },
+  convenience: { flowId:"convenience", label:"Convenience / Gas station", topology:"linear", blurb:"High-volume counter — scan, ID-check, lottery, inventory",
+    branding:{ name:"Quick Stop", brandColor:"#0a7d33" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0" }, tax:{rate:0.08}, scan:true },
+    catalog:[
+      {id:"water",name:"Water 20oz",price:1.79,category:"drink",barcode:"2001",cost:0.55,stock:60,reorderAt:12,path:[]},
+      {id:"soda",name:"Soda 20oz",price:2.29,category:"drink",barcode:"2002",cost:0.85,stock:60,reorderAt:12,path:[]},
+      {id:"coffee",name:"Coffee 16oz",price:1.99,category:"drink",cost:0.35,path:[]},
+      {id:"chips",name:"Chips",price:2.49,category:"snack",barcode:"2003",cost:0.90,stock:40,reorderAt:10,path:[]},
+      {id:"candy",name:"Candy bar",price:1.89,category:"snack",barcode:"2004",cost:0.70,stock:50,reorderAt:12,path:[]},
+      {id:"beer",name:"Beer 6-pack",price:9.99,category:"beer",barcode:"2010",ageRestricted:21,cost:6.20,stock:24,reorderAt:6,path:[]},
+      {id:"cigs",name:"Cigarettes",price:8.49,category:"tobacco",barcode:"2011",ageRestricted:21,cost:6.90,stock:30,reorderAt:8,path:[]},
+      {id:"lotto",name:"Lottery ticket",price:2,category:"lottery",ageRestricted:18,path:[]},
+      {id:"fuel10",name:"Fuel prepay $10",price:10,category:"fuel",path:[]},
+      {id:"fuel20",name:"Fuel prepay $20",price:20,category:"fuel",path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  counter: { flowId:"counter", label:"Simple counter", topology:"linear", blurb:"Just a register — one screen, ring it up, take the money",
+    branding:{ name:"My Counter", brandColor:"#1f6feb" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0" } },
+    catalog:[ {id:"a",name:"Item A",price:5,category:"item",path:[]}, {id:"b",name:"Item B",price:10,category:"item",path:[]}, {id:"c",name:"Item C",price:3,category:"item",path:[]} ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}} ] },
+  foodtruck: { flowId:"foodtruck", label:"Food truck", topology:"linear", blurb:"One window — food, drinks, cash & card, no clutter",
+    branding:{ name:"Street Eats", brandColor:"#e0632b" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[10,15,20]} } },
+    catalog:[
+      {id:"t1",name:"Taco al Pastor",price:3.5,category:"taco",cost:1.1,path:[]},
+      {id:"t2",name:"Taco Carne Asada",price:3.75,category:"taco",cost:1.2,path:[]},
+      {id:"t3",name:"Taco Veggie",price:3.25,category:"taco",cost:0.9,path:[]},
+      {id:"b1",name:"Burrito",price:8.5,category:"entree",cost:2.6,path:[]},
+      {id:"q1",name:"Quesadilla",price:7,category:"entree",cost:2.1,path:[]},
+      {id:"c1",name:"Chips & Salsa",price:3,category:"side",cost:0.6,path:[]},
+      {id:"d1",name:"Jarritos",price:2.5,category:"drink",cost:0.8,path:[]},
+      {id:"d2",name:"Bottled Water",price:1.5,category:"drink",cost:0.4,path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Window",view:{money:true}} ] },
+  market: { flowId:"market", label:"Market stall / booth", topology:"linear", blurb:"Flea market, farmers market, craft booth — cash, no tax, dead simple",
+    branding:{ name:"My Stall", brandColor:"#2f8f5b" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0" } },
+    catalog:[
+      {id:"a",name:"Item — $2",price:2,category:"goods",path:[]},
+      {id:"b",name:"Item — $5",price:5,category:"goods",path:[]},
+      {id:"c",name:"Item — $10",price:10,category:"goods",path:[]},
+      {id:"d",name:"Item — $20",price:20,category:"goods",path:[]},
+      {id:"misc",name:"Anything (custom price)",price:0,category:"goods",customPrice:true,path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}} ] },
+  mobile: { flowId:"mobile", label:"Mobile / home services", topology:"linear", blurb:"Groomer, cleaner, handyman on the go — services, tips, text-when-done",
+    branding:{ name:"On-the-Go", brandColor:"#7a4fd0" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[15,18,20]} }, notify:{template:"Hi {name}, {number} is all done — thanks for choosing {biz}!"} },
+    catalog:[
+      {id:"s1",name:"Bath & Brush",price:45,category:"service",path:[]},
+      {id:"s2",name:"Full Groom",price:75,category:"service",path:[]},
+      {id:"s3",name:"Nail Trim",price:15,category:"service",path:[]},
+      {id:"s4",name:"De-shed Add-on",price:20,category:"service",path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Checkout",view:{money:true}}, {id:"book",type:"booking",label:"Appointments",view:{}} ] },
+  bar: { flowId:"bar", label:"Bar / pub", topology:"linear", blurb:"Tabs by seat, 21+ ID check, tips",
+    branding:{ name:"The Tap", brandColor:"#8a5a1f" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[15,20,25]} } },
+    floor:{ label:"Bar", tables:[ {id:"s1",label:"Seat 1",seats:1}, {id:"s2",label:"Seat 2",seats:1}, {id:"s3",label:"Seat 3",seats:1}, {id:"s4",label:"Seat 4",seats:1}, {id:"bo1",label:"Booth 1",seats:4} ] },
+    catalog:[
+      {id:"d1",name:"Draft Beer",price:6,category:"beer",ageRestricted:21,path:[]},
+      {id:"d2",name:"Well Cocktail",price:9,category:"cocktail",ageRestricted:21,path:[]},
+      {id:"d3",name:"Glass of Wine",price:8,category:"wine",ageRestricted:21,path:[]},
+      {id:"d4",name:"Soda",price:3,category:"na",path:[]},
+      {id:"f1",name:"Wings",price:11,category:"food",path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Bar",view:{money:true}}, {id:"floor",type:"floor",label:"Seats & Tabs",view:{}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  dispensary: { flowId:"dispensary", label:"Dispensary (21+)", topology:"linear", blurb:"Age-gated retail — ID check, member accounts, tracked inventory",
+    branding:{ name:"Green Door", brandColor:"#1f8f3a" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","account"], closeGate:"balanceLE0" }, tax:{rate:0.15}, scan:true },
+    catalog:[
+      {id:"f1",name:"Flower 1/8 oz",price:35,category:"flower",ageRestricted:21,cost:18,stock:40,reorderAt:8,path:[]},
+      {id:"p1",name:"Pre-roll",price:9,category:"preroll",ageRestricted:21,cost:4,stock:80,reorderAt:15,path:[]},
+      {id:"e1",name:"Edible 100mg",price:20,category:"edible",ageRestricted:21,cost:9,stock:50,reorderAt:10,path:[]},
+      {id:"v1",name:"Vape Cartridge",price:40,category:"vape",ageRestricted:21,cost:22,stock:30,reorderAt:6,path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  // ── Community-seed starters (from the AI-persona stress test) ─────────────────────────────────────────
+  bakery: { flowId:"bakery", label:"Bakery (pre-order + counter)", topology:"linear", blurb:"Custom cake pre-orders with a deposit, plus pastries over the counter",
+    branding:{ name:"Sweet Crumb", brandColor:"#c2708a" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", deposit:{pct:50} }, notify:{template:"Hi {name}, your order #{number} at {biz} is ready for pickup! Balance due at pickup: {balance}."} },
+    timer:{ mode:"due", promiseSec:86400, warnSec:43200, label:"ready by" },
+    catalog:[
+      {id:"cake",name:"Custom Cake (quote)",price:0,category:"custom",customPrice:true,path:["kitchen"]},
+      {id:"cupcake",name:"Cupcake (each)",price:3.5,category:"pastry",cost:0.8,path:[]},
+      {id:"croissant",name:"Croissant",price:4,category:"pastry",cost:1,path:[]},
+      {id:"loaf",name:"Sourdough Loaf",price:8,category:"bread",cost:2,path:[]},
+      {id:"cookie",name:"Cookie (each)",price:2.5,category:"pastry",cost:0.5,path:[]}
+    ],
+    stations:[ {id:"counter",type:"central",label:"Counter",view:{money:true}}, {id:"kitchen",type:"production",label:"Kitchen",view:{money:false}}, {id:"board",type:"board",label:"Order Board",view:{money:false}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  butcher: { flowId:"butcher", label:"Butcher / Deli (by weight)", topology:"linear", blurb:"Price-by-the-pound meats plus fixed-price deli items — weigh, price, ring",
+    branding:{ name:"Prime Cuts", brandColor:"#a33b3b" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0" }, scan:true },
+    catalog:[
+      {id:"ribeye",name:"Ribeye",price:15.99,category:"beef",byWeight:true,unit:"lb",cost:9,path:[]},
+      {id:"ground",name:"Ground Beef",price:6.49,category:"beef",byWeight:true,unit:"lb",cost:3.5,path:[]},
+      {id:"chicken",name:"Chicken Breast",price:4.99,category:"poultry",byWeight:true,unit:"lb",cost:2.2,path:[]},
+      {id:"bacon",name:"Bacon",price:7.99,category:"pork",byWeight:true,unit:"lb",cost:4,path:[]},
+      {id:"sub",name:"Deli Sandwich",price:8.5,category:"deli",cost:2.5,path:[]},
+      {id:"side",name:"Side Salad",price:4,category:"deli",cost:1,path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Counter",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  pizzeria: { flowId:"pizzeria", label:"Pizzeria (+ delivery)", topology:"linear", blurb:"Walk-in & phone orders, made in back, delivered to the door",
+    branding:{ name:"Slice House", brandColor:"#c9462c" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[10,15,20]} }, notify:{template:"Hi {name}, your order #{number} from {biz} is on the way!"},
+      tax:{ rate:0.08, zones:[ {name:"Downtown", rate:0.09}, {name:"Across the river", rate:0.0825} ] } },   // delivery = tax at the destination's rate; rename these to your real delivery towns
+    timer:{ mode:"aging", warnSec:900, badSec:1800, label:"in kitchen" },
+    catalog:[
+      {id:"cheese",name:"Cheese Pizza",price:12,category:"pizza",cost:3,path:["kitchen"],modifiers:[{group:"Size",required:true,options:[{name:"Sm",price:0},{name:"Md",price:3},{name:"Lg",price:6}]}],addons:[{name:"Pepperoni",price:2},{name:"Mushroom",price:1.5},{name:"Extra cheese",price:2}]},
+      {id:"wings",name:"Wings (10)",price:11,category:"sides",cost:3.5,path:["kitchen"]},
+      {id:"salad",name:"House Salad",price:7,category:"sides",cost:1.5,path:["kitchen"]},
+      {id:"soda",name:"2-Liter Soda",price:3,category:"drink",cost:1,path:[]}
+    ],
+    stations:[ {id:"reg",type:"intake",label:"Register",view:{money:true}}, {id:"kitchen",type:"production",label:"Kitchen",view:{money:false}}, {id:"kds",type:"kds",label:"Kitchen Display",view:{money:false}}, {id:"route",type:"route",label:"Delivery",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  florist: { flowId:"florist", label:"Florist (+ delivery)", topology:"linear", blurb:"Custom arrangements, phone orders, delivered with a gift card",
+    branding:{ name:"Petal & Stem", brandColor:"#d15b93" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", deposit:{pct:50} }, notify:{template:"Hi {name}, your flowers (order #{number}) from {biz} are ready! Balance due at pickup: {balance}."}, quotes:true,
+      tax:{ rate:0.075, zones:[ {name:"Next town over", rate:0.09} ] } },   // deliveries taxed at the destination's rate
+    timer:{ mode:"due", promiseSec:86400, warnSec:43200, label:"needed by" },
+    catalog:[
+      {id:"custom",name:"Custom Arrangement (quote)",price:0,category:"custom",customPrice:true,path:["bench"]},
+      {id:"dozen",name:"Dozen Roses",price:60,category:"arrangement",cost:22,path:["bench"]},
+      {id:"bouquet",name:"Mixed Bouquet",price:40,category:"arrangement",cost:14,path:["bench"]},
+      {id:"vase",name:"Vase Add-on",price:12,category:"addon",cost:4,path:[]},
+      {id:"note",name:"Gift Card Message",price:3,category:"addon",path:[]}
+    ],
+    stations:[ {id:"counter",type:"central",label:"Counter",view:{money:true}}, {id:"bench",type:"production",label:"Design Bench",view:{money:false}}, {id:"route",type:"route",label:"Delivery",view:{money:true}}, {id:"board",type:"board",label:"Order Board",view:{money:false}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },
+  scoop: { flowId:"scoop", label:"Ice cream / Scoop shop", topology:"linear", blurb:"Fast summer counter — pick a size, a cone or cup, done",
+    branding:{ name:"Sweet Scoops", brandColor:"#5bb5d1" },
+    endpoints:{ customer:{persist:false}, payment:{tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[10,15,20]} } },
+    catalog:[
+      {id:"scoopitem",name:"Ice Cream",price:3.5,category:"cream",cost:0.7,path:[],modifiers:[{group:"Size",required:true,options:[{name:"Single",price:0},{name:"Double",price:2},{name:"Triple",price:3.5}]},{group:"Serve",required:true,options:[{name:"Cup",price:0},{name:"Cone",price:0.5},{name:"Waffle cone",price:1.5}]}],addons:[{name:"Sprinkles",price:0.5},{name:"Hot fudge",price:0.75}]},
+      {id:"sundae",name:"Sundae",price:6,category:"cream",cost:1.5,path:[]},
+      {id:"shake",name:"Milkshake",price:5.5,category:"cream",cost:1.3,path:[]},
+      {id:"water",name:"Bottled Water",price:1.5,category:"drink",cost:0.4,path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Window",view:{money:true}} ] },
+  consignment: { flowId:"consignment", label:"Consignment / Thrift", topology:"linear", blurb:"One-of-a-kind items priced individually, with consignor store-credit accounts",
+    branding:{ name:"Second Look", brandColor:"#6a8f3a" },
+    endpoints:{ customer:{persist:true}, payment:{tenders:["cash","card","account"], closeGate:"balanceLE0" }, scan:true },
+    catalog:[
+      {id:"item",name:"Consigned Item (enter price)",price:0,category:"resale",customPrice:true,path:[]},
+      {id:"cloth",name:"Clothing",price:8,category:"apparel",path:[]},
+      {id:"home",name:"Home Goods",price:12,category:"home",path:[]},
+      {id:"book",name:"Book",price:3,category:"media",path:[]}
+    ],
+    stations:[ {id:"reg",type:"central",label:"Register",view:{money:true}}, {id:"office",type:"report",label:"Office",view:{money:true}} ] },

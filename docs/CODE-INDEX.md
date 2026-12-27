@@ -1,6 +1,6 @@
 # Every function, by keyword and by file
 
-**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. 1547 functions.
+**Generated** by `node tools/code-index.js --write` from the labels in the code. Do not edit it: edit the label. 1561 functions.
 
 From a terminal, with today's line numbers: `node tools/code-index.js --find money refund`. For where things live, see [CODEMAP.md](../CODEMAP.md).
 
@@ -8,137 +8,137 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 
 ### Money, and everything that can move it
 
-- **`@money`** — `builder.html`: pay, hasTender, toggleTender, toggleTip, toggleRoundUp, setDeposit, toggleDiscounts, toggleSplit, couponList, addCoupon, removeCoupon · `check-invariants.js`: checkMoney · `hub-guard.js`: cents, makeGuard, keepLines, worth, gives, counts, soldOnce · `hub.js`: linesOf, lineKeys, joinLines, movesOf, counted, startOf, heldOf, joinCustomer, paidFirst, turnOf, joinRecord, settledNow, nightly · `migrate.html`: money · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, termsFor, compute, line, money, render · `packs/auction/board.html`: readSales, currentEstimate, money · `packs/auction/catalog.html`: toCents, centsToDollars · `packs/auction/crm.html`: money, toCents · `packs/auction/discover.html`: money · `packs/auction/feemath.js`: FeeMathError, refuse, show, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, div, roundNum, roundBp, roundMilliPct, sumCents, fmt, fmtExact, pct, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, checkLines, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, taxOf, tax, checkTerms, premFor, checkPayments, checkFees, checkAdjustments, invoice, checkDeductions, extraHoldback, statement · `packs/auction/hibid.js`: parseMoney, fmtMoney · `packs/auction/pipeline.html`: money · `packs/auction/reconcile.html`: money, dollarsToCents · `packs/auction/site.html`: money · `packs/auction/sitegen.js`: money · `packs/shared/import.js`: parseMoney · `packs/shared/reconcile.js`: optCents · `packs/shared/submit.js`: money · `packs/shared/volume.js`: fmt, estimate · `payments/pay-server.js`: dollars, centsOf, partial, simYes, once, held, mayRefund, voidOnce, refundLost · `pos.html`: linesOf, lineKeys, joinLines, movesOf, counted, startOf, heldOf, joinCustomer, paidFirst, turnOf, joinRecord, newLineId, lineSubtotal, recordDiscount, stampTax, taxIncluded, orderTaxRate, lineTaxRate, recordTax, recordTotal, recordPaid, recordBalance, cents, lineMoney, returnedValue, tendersLeft, backGroups, backWords, giveBack, lineBack, refundRecord, returnLines, cardTenders, earnRate, squareUp, addTender, custLine, custStart, saleParts, moneyIn, settleOrder, handedOver, noteSale, soldNow, keepSale, soldBefore, saleRule, saleRulesWith, saleEvents, moneyOff, askBack, overButtons, moneyOffCard, settleOver, undoable, undoPayment, voidOrder, chargeCardOnce, cardCame, cardStart, cardAnswer, cardBox, money, readAmount, salesCSV, splitTips, tipsForDay, tipShareFor, dayExpenses, dayExpenseTotal, addExpense, voidExpense, dayMoney, daySales, accountPaid, shareOut, payAccount, voidAccountPay, drawerCounts, saveDrawerCount, saveDrawerLine, drawerLine, overShort, dayLaborCost, renderReport, earnedToday, tableOpenTotal, renderFloor, onPaid, sendDraft, receiptPanel, tillSeen, tillTapped, tillPress, renderCheckout · `tools/try-version.js`: paid
-- **`@card`** — `hub.js`: joinAsks · `payments/pay-server.js`: gwHost, authHeader, dollars, centsOf, normalize, partial, notCharged, pause, newOrderId, httpsJson, readAnswer, simYes, openBook, note, once, held, mayRefund, voidOnce, refundLost, badMoney, cors, send, authed, readBody · `pos.html`: joinAsks, refundCard, sendBackCard, giveBack, payAdapter, cardTenders, settleOver, undoPayment, machineYes, chargeCardOnce, cardCame, cardOpen, cardNote, cardStart, cardSend, cardAnswer, cardBox, cardLabel, payAccount, voidAccountPay, tillPress, renderCheckout · `tools/validate-cardconnect.js`: gwHost, authHeader, httpJson, tokenize, auth, voidTx, refund, termConnect, termAuth, record, run, report
-- **`@ar`** — `hub-guard.js`: holds, customer · `hub.js`: movesOf, joinCustomer · `packs/auction/feemath.js`: checkAdjustments, invoice · `pos.html`: oldOrders, movesOf, joinCustomer, unsettle, refundRecord, returnLines, holderOf, squareUp, custLine, moneyIn, dayMoney, daySales, accountPaid, shareOut, accountPayKinds, payAccount, voidAccountPay
-- **`@credit`** — `hub-guard.js`: gives, holds, customer · `hub.js`: movesOf, joinCustomer · `pos.html`: movesOf, joinCustomer, unsettle, holderOf, squareUp, custLine, overButtons, settleOver, acctStop, onPaid
-- **`@refund`** — `hub-guard.js`: order · `hub.js`: joinRecord · `packs/auction/feemath.js`: checkPayments · `payments/pay-server.js`: held, mayRefund, voidOnce · `pos.html`: joinRecord, lineMoney, returnedMoney, returnedValue, tendersLeft, refundCard, sendBackCard, backGroups, backWords, giveBack, lineBack, unsettle, refundBlocked, refundRecord, returnLines, holderOf, soldNow, moneyOff, askBack, overButtons, moneyOffCard, settleOver, undoable, undoPayment, voidOrder, fixBox · `tools/validate-cardconnect.js`: refund
-- **`@price`** — `builder.html`: itemEditor · `hub-guard.js`: order · `packs/auction/feemath.js`: roundNum, roundBp, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, premFor · `packs/auction/reconcile.html`: variancePct · `pos.html`: recordDiscount, tooMuchOff, freeRide, bigOk, addLine, priceItem, baseOf, usualPrice, askLow
-- **`@tax`** — `builder.html`: taxPct, setTax, taxClassNames, taxClassesEditor, addTaxZone, removeTaxZone, taxZonesEditor, toggleSaleRule, saleRuleRow, toggleTaxIncluded · `facts/modules/settings.js`: changeNow · `hub-guard.js`: worth · `packs/auction/auction-sheet.html`: pctToMilli, termsFor · `packs/auction/feemath.js`: isoDate, roundMilliPct, pctMilli, checkTaxTerms, certStatus, taxOf, tax · `pos.html`: checkFlow, keepRates, stampTax, taxIncluded, orderTaxRate, lineTaxRate, recordTax, lineMoney, saleParts, noteSale, saleEvents, salesCSV, daySales, shareOut · `tools/check-shop.js`: checkFlow
-- **`@payroll`** — `builder.html`: toggleTipPool · `facts/aggregates/timeclock.js`: shiftStore, storeRules · `facts/modules/timeclock.js`: wageRule, punches, notOwn, vSigned, changeRule · `pos.html`: tipPoolOn, dayMs, dayWork, splitTips, tipsForDay, tipShareFor, dayLaborCost, missedOut, toCheck, hoursOpen, leave, hubPunches, putHours, hoursBox, signCard, signHours, hoursCard, breakMs, workedMs, hoursToday, staffWage, earnedToday, clockKit, weeklyHours
+- **`@money`** — `check-invariants.js`: checkMoney · `hub-guard.js`: cents, makeGuard, keepLines, worth, gives, counts, soldOnce · `hub.js`: linesOf, lineKeys, joinLines, movesOf, counted, startOf, heldOf, joinCustomer, paidFirst, turnOf, joinRecord, settledNow, nightly · `migrate.html`: money · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, termsFor, compute, line, money, render · `packs/auction/board.html`: readSales, currentEstimate, money · `packs/auction/catalog.html`: toCents, centsToDollars · `packs/auction/crm.html`: money, toCents · `packs/auction/discover.html`: money · `packs/auction/feemath.js`: FeeMathError, refuse, show, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, div, roundNum, roundBp, roundMilliPct, sumCents, fmt, fmtExact, pct, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, checkLines, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, taxOf, tax, checkTerms, premFor, checkPayments, checkFees, checkAdjustments, invoice, checkDeductions, extraHoldback, statement · `packs/auction/hibid.js`: parseMoney, fmtMoney · `packs/auction/pipeline.html`: money · `packs/auction/reconcile.html`: money, dollarsToCents · `packs/auction/site.html`: money · `packs/auction/sitegen.js`: money · `packs/shared/import.js`: parseMoney · `packs/shared/reconcile.js`: optCents · `packs/shared/submit.js`: money · `packs/shared/volume.js`: fmt, estimate · `payments/pay-server.js`: dollars, centsOf, partial, simYes, once, held, mayRefund, voidOnce, refundLost · `src/builder/07-money-settings.js`: pay, hasTender, toggleTender, toggleTip, toggleRoundUp, setDeposit, toggleDiscounts, toggleSplit, couponList, addCoupon, removeCoupon · `src/pos/06-joining-copies.js`: linesOf, lineKeys, joinLines, movesOf, counted, startOf, heldOf, joinCustomer, paidFirst, turnOf, joinRecord · `src/pos/07-numbers-and-first-run.js`: newLineId · `src/pos/09-money.js`: lineSubtotal, recordDiscount, stampTax, taxIncluded, orderTaxRate, lineTaxRate, recordTax, recordTotal, recordPaid, recordBalance, cents, lineMoney, returnedValue, tendersLeft · `src/pos/10-refunds.js`: backGroups, backWords, giveBack, lineBack, refundRecord, returnLines · `src/pos/11-customer-lines.js`: cardTenders, earnRate, squareUp, addTender, custLine, custStart, saleParts, moneyIn, settleOrder, handedOver, noteSale, soldNow, keepSale, soldBefore, saleRule, saleRulesWith, saleEvents, moneyOff, askBack · `src/pos/12-putting-right.js`: overButtons, moneyOffCard, settleOver, undoable, undoPayment, voidOrder · `src/pos/13-card-charges.js`: chargeCardOnce, cardCame, cardStart, cardAnswer, cardBox · `src/pos/15-order-steps.js`: money · `src/pos/17-backup-and-files.js`: readAmount, salesCSV · `src/pos/18-drawing-the-page.js`: splitTips, tipsForDay, tipShareFor · `src/pos/20-day-money.js`: dayExpenses, dayExpenseTotal, addExpense, voidExpense, dayMoney, daySales, accountPaid, shareOut, payAccount, voidAccountPay, drawerCounts, saveDrawerCount, saveDrawerLine, drawerLine, overShort, dayLaborCost · `src/pos/21-office-1.js`: renderReport · `src/pos/27-team-and-safety.js`: earnedToday · `src/pos/34-floor.js`: tableOpenTotal, renderFloor · `src/pos/38-who-is-it-for.js`: onPaid · `src/pos/40-sending-an-order.js`: sendDraft · `src/pos/41-detail-and-print.js`: receiptPanel · `src/pos/42-checkout-1.js`: tillSeen, tillTapped, tillPress, renderCheckout · `tools/try-version.js`: paid
+- **`@card`** — `hub.js`: joinAsks · `payments/pay-server.js`: gwHost, authHeader, dollars, centsOf, normalize, partial, notCharged, pause, newOrderId, httpsJson, readAnswer, simYes, openBook, note, once, held, mayRefund, voidOnce, refundLost, badMoney, cors, send, authed, readBody · `src/pos/06-joining-copies.js`: joinAsks · `src/pos/09-money.js`: refundCard, sendBackCard · `src/pos/10-refunds.js`: giveBack · `src/pos/11-customer-lines.js`: payAdapter, cardTenders · `src/pos/12-putting-right.js`: settleOver, undoPayment · `src/pos/13-card-charges.js`: machineYes, chargeCardOnce, cardCame, cardOpen, cardNote, cardStart, cardSend, cardAnswer, cardBox, cardLabel · `src/pos/20-day-money.js`: payAccount, voidAccountPay · `src/pos/42-checkout-1.js`: tillPress, renderCheckout · `tools/validate-cardconnect.js`: gwHost, authHeader, httpJson, tokenize, auth, voidTx, refund, termConnect, termAuth, record, run, report
+- **`@ar`** — `hub-guard.js`: holds, customer · `hub.js`: movesOf, joinCustomer · `packs/auction/feemath.js`: checkAdjustments, invoice · `src/pos/04-saving.js`: oldOrders · `src/pos/06-joining-copies.js`: movesOf, joinCustomer · `src/pos/10-refunds.js`: unsettle, refundRecord, returnLines · `src/pos/11-customer-lines.js`: holderOf, squareUp, custLine, moneyIn · `src/pos/20-day-money.js`: dayMoney, daySales, accountPaid, shareOut, accountPayKinds, payAccount, voidAccountPay
+- **`@credit`** — `hub-guard.js`: gives, holds, customer · `hub.js`: movesOf, joinCustomer · `src/pos/06-joining-copies.js`: movesOf, joinCustomer · `src/pos/10-refunds.js`: unsettle · `src/pos/11-customer-lines.js`: holderOf, squareUp, custLine · `src/pos/12-putting-right.js`: overButtons, settleOver · `src/pos/19-managers-yes.js`: acctStop · `src/pos/38-who-is-it-for.js`: onPaid
+- **`@refund`** — `hub-guard.js`: order · `hub.js`: joinRecord · `packs/auction/feemath.js`: checkPayments · `payments/pay-server.js`: held, mayRefund, voidOnce · `src/pos/06-joining-copies.js`: joinRecord · `src/pos/09-money.js`: lineMoney, returnedMoney, returnedValue, tendersLeft, refundCard, sendBackCard · `src/pos/10-refunds.js`: backGroups, backWords, giveBack, lineBack, unsettle, refundBlocked, refundRecord, returnLines · `src/pos/11-customer-lines.js`: holderOf, soldNow, moneyOff, askBack · `src/pos/12-putting-right.js`: overButtons, moneyOffCard, settleOver, undoable, undoPayment, voidOrder, fixBox · `tools/validate-cardconnect.js`: refund
+- **`@price`** — `hub-guard.js`: order · `packs/auction/feemath.js`: roundNum, roundBp, bracketsText, minCapText, chargeText, checkBrackets, bracketCharge, optCap, settle, checkBuyback, optTitledFee, checkSched, feesOf, lineCommission, commissionOf, commission, checkPrem, premiumOf, premium, premFor · `packs/auction/reconcile.html`: variancePct · `src/builder/09-items-and-guide.js`: itemEditor · `src/pos/09-money.js`: recordDiscount · `src/pos/19-managers-yes.js`: tooMuchOff, freeRide, bigOk · `src/pos/40-sending-an-order.js`: addLine, priceItem, baseOf, usualPrice, askLow
+- **`@tax`** — `facts/modules/settings.js`: changeNow · `hub-guard.js`: worth · `packs/auction/auction-sheet.html`: pctToMilli, termsFor · `packs/auction/feemath.js`: isoDate, roundMilliPct, pctMilli, checkTaxTerms, certStatus, taxOf, tax · `src/builder/07-money-settings.js`: taxPct, setTax, taxClassNames, taxClassesEditor, addTaxZone, removeTaxZone, taxZonesEditor, toggleSaleRule, saleRuleRow, toggleTaxIncluded · `src/pos/03-opening.js`: checkFlow · `src/pos/07-numbers-and-first-run.js`: keepRates · `src/pos/09-money.js`: stampTax, taxIncluded, orderTaxRate, lineTaxRate, recordTax, lineMoney · `src/pos/11-customer-lines.js`: saleParts, noteSale, saleEvents · `src/pos/17-backup-and-files.js`: salesCSV · `src/pos/20-day-money.js`: daySales, shareOut · `tools/check-shop.js`: checkFlow
+- **`@payroll`** — `facts/aggregates/timeclock.js`: shiftStore, storeRules · `facts/modules/timeclock.js`: wageRule, punches, notOwn, vSigned, changeRule · `src/builder/07-money-settings.js`: toggleTipPool · `src/pos/18-drawing-the-page.js`: tipPoolOn, dayMs, dayWork, splitTips, tipsForDay, tipShareFor · `src/pos/20-day-money.js`: dayLaborCost · `src/pos/26-hours.js`: missedOut, toCheck, hoursOpen, leave, hubPunches, putHours, hoursBox, signCard, signHours, hoursCard · `src/pos/27-team-and-safety.js`: breakMs, workedMs, hoursToday, staffWage, earnedToday · `src/pos/30-pins.js`: clockKit · `src/pos/35-schedule.js`: weeklyHours
 
 ### An order, from the counter to the customer
 
-- **`@order`** — `builder.html`: setTimer, setCapacity, toggleCoursing · `facts/core/staff.js`: setsTicketCustomer · `facts/hub/hub.js`: bandOf · `hub-guard.js`: hasItems, isOrder, worth, gives, samePerson, order, holds · `hub.js`: paidFirst, turnOf, rankOf, joinRecord, keepApart, highestHanded, reserveNumbers · `pos.html`: stageOf, keepNew, lastTouch, oldOrders, moveOut, moveDays, movedAway, keepCustomer, paidFirst, turnOf, rankOf, joinRecord, keepApart, nextNumber, orderId, bringUp, freshDB, storeForOrder, stampTax, orderAgeReq, firstPerformer, addTender, saleKey, settleOrder, whoseChip, flagsOf, unseenFlags, seenButton, statusWord, undoable, undoPayment, voidOrder, moveOrder, canMove, fixAsk, fixClose, fixBox, fixButton, waitingHere, cardOpen, cardNote, cardStart, cardAnswer, autoText, notTold, textReady, textSend, textResult, composeNotify, lineComplete, allComplete, coursingOn, courseOf, courseReleased, courseLabel, maxCourse, heldCourses, fireNextCourse, linesAtStation, afterChange, promiseFor, dueOf, clockChip, isLate, eachOrder, checkInBooking, kdsChip, bumpRecord, routePickup, routeDeliver, renderKDS, tableOpenOrders, tableOpenTotal, renderBoard, renderTracker, askWho, nobodyOk, addLine, sendDraft, quickDrop, renderDetail, dueDateText, docTicket, tillSeen, tillPress
-- **`@intake`** — `pos.html`: needsConfig, checkInBooking, nobodyOk, attachCustomer, putCustomer, addCustomerAt, renderCustomerPick, renderCustomerBar, renderIntake, configPanel, addLine, priceItem, sendDraft, quickDrop
-- **`@quick`** — `pos.html`: quickDrop
-- **`@detail`** — `pos.html`: renderDetail
-- **`@assemble`** — `pos.html`: flagsOf, unseenFlags, flagChips, seenButton, bumpStops, bumpRecord, renderKDS, bagLines, bagOrder, reconChecked, reconToggle, pieceCount, renderPipeline
-- **`@rack`** — `pos.html`: renderPipeline
-- **`@pickup`** — `pos.html`: handedOver, routePickup
-- **`@quote`** — `builder.html`: toggleQuotes
-- **`@garment`** — `pos.html`: assembledAt, genUnitTag, unitHistory, tagChip, pieceCount, docLineText, docTag
-- **`@bag`** — `pos.html`: bagLines, bagOrder, bagChip, docBagLabel
-- **`@split`** — `builder.html`: toggleSplit · `pos.html`: bagLines
-- **`@floor`** — `builder.html`: floorTables, addTable, removeTable, floorDesigner · `pos.html`: tableChip, floorStates, floorStateById, tableRec, setTableState, tableSeats, tableLabel, tableOpenOrders, tableOpenTotal, turnsToday, turnStats, renderFloor
-- **`@booking`** — `facts/modules/board.js`: vBooking, step, fold · `pos.html`: saveBooking, bookedToo, providerNames, checkInBooking, renderBooking
+- **`@order`** — `facts/core/staff.js`: setsTicketCustomer · `facts/hub/hub.js`: bandOf · `hub-guard.js`: hasItems, isOrder, worth, gives, samePerson, order, holds · `hub.js`: paidFirst, turnOf, rankOf, joinRecord, keepApart, highestHanded, reserveNumbers · `src/builder/07-money-settings.js`: setTimer, setCapacity, toggleCoursing · `src/pos/02-demo-shops.js`: stageOf · `src/pos/04-saving.js`: keepNew, lastTouch, oldOrders, moveOut, moveDays, movedAway, keepCustomer · `src/pos/06-joining-copies.js`: paidFirst, turnOf, rankOf, joinRecord, keepApart · `src/pos/07-numbers-and-first-run.js`: nextNumber, orderId, bringUp, freshDB · `src/pos/08-settings-and-stores.js`: storeForOrder · `src/pos/09-money.js`: stampTax, orderAgeReq, firstPerformer · `src/pos/11-customer-lines.js`: addTender, saleKey, settleOrder · `src/pos/12-putting-right.js`: whoseChip, flagsOf, unseenFlags, seenButton, statusWord, undoable, undoPayment, voidOrder, moveOrder, canMove, fixAsk, fixClose, fixBox, fixButton · `src/pos/13-card-charges.js`: waitingHere, cardOpen, cardNote, cardStart, cardAnswer · `src/pos/14-texts.js`: autoText, notTold, textReady, textSend, textResult, composeNotify · `src/pos/15-order-steps.js`: lineComplete, allComplete, coursingOn, courseOf, courseReleased, courseLabel, maxCourse, heldCourses, fireNextCourse, linesAtStation, afterChange, promiseFor, dueOf, clockChip · `src/pos/16-log-and-attention.js`: isLate · `src/pos/19-managers-yes.js`: eachOrder · `src/pos/32-bookings.js`: checkInBooking, kdsChip, bumpRecord · `src/pos/33-route-and-kitchen.js`: routePickup, routeDeliver, renderKDS · `src/pos/34-floor.js`: tableOpenOrders, tableOpenTotal · `src/pos/37-boards-and-stations.js`: renderBoard, renderTracker, askWho · `src/pos/38-who-is-it-for.js`: nobodyOk · `src/pos/40-sending-an-order.js`: addLine, sendDraft, quickDrop · `src/pos/41-detail-and-print.js`: renderDetail, dueDateText, docTicket · `src/pos/42-checkout-1.js`: tillSeen, tillPress
+- **`@intake`** — `src/pos/15-order-steps.js`: needsConfig · `src/pos/32-bookings.js`: checkInBooking · `src/pos/38-who-is-it-for.js`: nobodyOk, attachCustomer, putCustomer, addCustomerAt, renderCustomerPick, renderCustomerBar · `src/pos/39-taking-an-order.js`: renderIntake, configPanel · `src/pos/40-sending-an-order.js`: addLine, priceItem, sendDraft, quickDrop
+- **`@quick`** — `src/pos/40-sending-an-order.js`: quickDrop
+- **`@detail`** — `src/pos/41-detail-and-print.js`: renderDetail
+- **`@assemble`** — `src/pos/12-putting-right.js`: flagsOf, unseenFlags, flagChips, seenButton · `src/pos/32-bookings.js`: bumpStops, bumpRecord · `src/pos/33-route-and-kitchen.js`: renderKDS · `src/pos/40-sending-an-order.js`: bagLines, bagOrder, reconChecked, reconToggle, pieceCount, renderPipeline
+- **`@rack`** — `src/pos/40-sending-an-order.js`: renderPipeline
+- **`@pickup`** — `src/pos/11-customer-lines.js`: handedOver · `src/pos/33-route-and-kitchen.js`: routePickup
+- **`@quote`** — `src/builder/07-money-settings.js`: toggleQuotes
+- **`@garment`** — `src/pos/08-settings-and-stores.js`: assembledAt · `src/pos/40-sending-an-order.js`: genUnitTag, unitHistory, tagChip, pieceCount · `src/pos/41-detail-and-print.js`: docLineText, docTag
+- **`@bag`** — `src/pos/40-sending-an-order.js`: bagLines, bagOrder, bagChip · `src/pos/41-detail-and-print.js`: docBagLabel
+- **`@split`** — `src/builder/07-money-settings.js`: toggleSplit · `src/pos/40-sending-an-order.js`: bagLines
+- **`@floor`** — `src/builder/08-staff-and-stations.js`: floorTables, addTable, removeTable, floorDesigner · `src/pos/08-settings-and-stores.js`: tableChip · `src/pos/34-floor.js`: floorStates, floorStateById, tableRec, setTableState, tableSeats, tableLabel, tableOpenOrders, tableOpenTotal, turnsToday, turnStats, renderFloor
+- **`@booking`** — `facts/modules/board.js`: vBooking, step, fold · `src/pos/32-bookings.js`: saveBooking, bookedToo, providerNames, checkInBooking, renderBooking
 
 ### The delivery route
 
-- **`@route`** — `pos.html`: renderRoute, routePickup, routeDeliver
-- **`@driver`** — `pos.html`: renderRoute
-- **`@delivery`** — `builder.html`: addTaxZone, removeTaxZone, taxZonesEditor · `pos.html`: handedOver, waitingHere, routeDeliver
+- **`@route`** — `src/pos/33-route-and-kitchen.js`: renderRoute, routePickup, routeDeliver
+- **`@driver`** — `src/pos/33-route-and-kitchen.js`: renderRoute
+- **`@delivery`** — `src/builder/07-money-settings.js`: addTaxZone, removeTaxZone, taxZonesEditor · `src/pos/11-customer-lines.js`: handedOver · `src/pos/13-card-charges.js`: waitingHere · `src/pos/33-route-and-kitchen.js`: routeDeliver
 
 ### Keeping every device the same
 
-- **`@sync`** — `builder.html`: guideFinish, assemble · `facts/core/event.js`: newId, verify · `facts/core/log.js`: goodAck, goodUnack, goodAdopt, goodMark, ackRow · `facts/core/registry.js`: effectsDigest · `facts/core/station.js`: strip, makeStation, markAt, restoreMark, witnessed, atCursor, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, refusedLast, outbox, setEpoch, applyAcks, failCommit, commit, withTile · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: howFar, newEpoch, makeHub, bytesOf, rescueOver, handInDevice, tooLarge, pullSlice, stranded, countRefused, dayOf, aheadOf, noteClock, takeNewEpoch, restamp, factAt, rewound, rewindCheck, receive, reseed, pull, pullInfo, buildNote, note, changesSince, status, stationCounts, watch · `facts/hub/sqlite-store.js`: hashById · `facts/station/record.js`: saver · `facts/store/browser.js`: makeStore, markRow · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, detach, newPullOut, applyAnswer, pullFailed, atOf, pull, pullAsync, home, homeAsync · `hub.js`: custKey, fpHash, fingerprint, knows · `packs/auction/catalog.html`: status, schedulePush, start, stop, pull, pushField · `packs/auction/crm.html`: shared, renderShare · `packs/auction/pipeline.html`: renderBar, renderSend · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: hub, setHub · `packs/shared/office.js`: sync, beat · `pos.html`: movedAway, custKey, drawSoon, typingNow, hubHeaders, hlcNow, stampScale, stampNewer, syncMergeArr, fpHash, fingerprint, orderId, newLineId, saveDB, sharedOver, sharedSettings, shareSettings, settingsWaiting, settingsToShare, textsTick, officeSync, hubYes, changedSince, factsPull, factsSettle, factsAfter, factsRecord, factsOwedCount, factsStatusText, stationStatus, stationGate, stationWaiting
-- **`@hub`** — `builder.html`: guideFinish · `facts/aggregates/staff.js`: outrankedAlert · `facts/core/staff.js`: settingsRuled, settingsPinChecked, pinChecked · `facts/core/station.js`: setEpoch · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: clone, newEpoch, tokenHash, deepFreeze, goodStationId, makeHub, bytesOf, snapshot, saveOnce, save, retrySave, tell, stageAlert, applyAlerts, unapplyAlerts, raise, activeDevices, enroll, revoke, enrolled, bandOf, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf, accessRefusal, strangerKnocked, tooLarge, pullSlice, countRefused, takeNewEpoch, restamp, factAt, factsBetween, rewound, rewindCheck, receive, checkConflicts, conflictsOf, conflictsLater, flushConflicts, fileByAgg, unfileByAgg, facts, freezeAll, aggHead, reseed, pull, scopeNote, scopeOf, buildNote, note, changesSince, get, eventsOf, stationsKnown, status, stationCounts, watch · `facts/hub/pingrant.js`: grantsFor, key, current, genuine, verify, check, door, renew · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, shopNow, readJson, readForm, close · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, pull, pullAsync, home, homeAsync · `hub-guard.js`: damaged, makeGuard · `hub-notices.js`: openNotices · `hub-replay.js`: readLog, newestCheckpointAtOrBefore, replay · `hub.js`: load, save, merge, deltaSince, ckptPath, newLine, appendLog, writeCheckpoint, shapeGuard, stampSanitize, blobStore, walkBlobs, blobGuard, waits, settledNow, setAside, commit, verifyFingerprints, knows, aside, startOver, nightly, holds, wellbeing, highestHanded, reserveNumbers, cors, handle, shopCode, deviceOf, readBody, knowsCode, fromHere · `packs/auction/catalog.html`: hubHead, wanted, loadBundle · `packs/shared/office.js`: connect · `pos.html`: hubUrl, crashHeaders, record, downBar, hubCode, hubHeaders, hubTexts, textsAsk, textSend, textsTick, logLines, officeSync, attentionDone, connectNotice, hubYes, keyedHub, hubWaits, hubPunches, shiftIdOf, serverTook, onlyHere, factsConnect, factsDisconnect, factsPull, saveBooking · `texts/texts.js`: settingsFrom, openTexts, send, callback · `tools/code-index.js`: doorsIn · `tools/try-shop.js`: ask, device
-- **`@merge`** — `hub-guard.js`: keepLines, soldOnce · `hub.js`: custKey, stampScale, stampNewer, linesOf, lineKeys, joinLines, joinCustomer, paidFirst, turnOf, rankOf, joinAsks, joinRecord, keepApart, mergeArr, merge, commit · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer, newLot · `packs/auction/hibid.js`: mergeLots · `packs/shared/feed.js`: mergeFeeds · `packs/shared/import.js`: samePerson, dedupeKey · `pos.html`: threeWay, joinTab, custKey, stampNewer, linesOf, lineKeys, joinLines, joinCustomer, paidFirst, turnOf, rankOf, joinAsks, joinRecord, keepApart, syncMergeArr, holdersByOrder, squareUp, soldNow
+- **`@sync`** — `facts/core/event.js`: newId, verify · `facts/core/log.js`: goodAck, goodUnack, goodAdopt, goodMark, ackRow · `facts/core/registry.js`: effectsDigest · `facts/core/station.js`: strip, makeStation, markAt, restoreMark, witnessed, atCursor, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, refusedLast, outbox, setEpoch, applyAcks, failCommit, commit, withTile · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: howFar, newEpoch, makeHub, bytesOf, rescueOver, handInDevice, tooLarge, pullSlice, stranded, countRefused, dayOf, aheadOf, noteClock, takeNewEpoch, restamp, factAt, rewound, rewindCheck, receive, reseed, pull, pullInfo, buildNote, note, changesSince, status, stationCounts, watch · `facts/hub/sqlite-store.js`: hashById · `facts/station/record.js`: saver · `facts/store/browser.js`: makeStore, markRow · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, detach, newPullOut, applyAnswer, pullFailed, atOf, pull, pullAsync, home, homeAsync · `hub.js`: custKey, fpHash, fingerprint, knows · `packs/auction/catalog.html`: status, schedulePush, start, stop, pull, pushField · `packs/auction/crm.html`: shared, renderShare · `packs/auction/pipeline.html`: renderBar, renderSend · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: hub, setHub · `packs/shared/office.js`: sync, beat · `src/builder/06-guided.js`: guideFinish · `src/builder/10-download.js`: assemble · `src/pos/04-saving.js`: movedAway, custKey, drawSoon, typingNow, hubHeaders · `src/pos/06-joining-copies.js`: hlcNow, stampScale, stampNewer, syncMergeArr · `src/pos/07-numbers-and-first-run.js`: fpHash, fingerprint, orderId, newLineId, saveDB · `src/pos/08-settings-and-stores.js`: sharedOver, sharedSettings, shareSettings, settingsWaiting, settingsToShare · `src/pos/14-texts.js`: textsTick · `src/pos/16-log-and-attention.js`: officeSync · `src/pos/19-managers-yes.js`: hubYes, changedSince · `src/pos/28-facts-connection.js`: factsPull, factsSettle, factsAfter, factsRecord, factsOwedCount, factsStatusText · `src/pos/29-facts-team.js`: stationStatus, stationGate · `src/pos/30-pins.js`: stationWaiting
+- **`@hub`** — `facts/aggregates/staff.js`: outrankedAlert · `facts/core/staff.js`: settingsRuled, settingsPinChecked, pinChecked · `facts/core/station.js`: setEpoch · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: clone, newEpoch, tokenHash, deepFreeze, goodStationId, makeHub, bytesOf, snapshot, saveOnce, save, retrySave, tell, stageAlert, applyAlerts, unapplyAlerts, raise, activeDevices, enroll, revoke, enrolled, bandOf, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf, accessRefusal, strangerKnocked, tooLarge, pullSlice, countRefused, takeNewEpoch, restamp, factAt, factsBetween, rewound, rewindCheck, receive, checkConflicts, conflictsOf, conflictsLater, flushConflicts, fileByAgg, unfileByAgg, facts, freezeAll, aggHead, reseed, pull, scopeNote, scopeOf, buildNote, note, changesSince, get, eventsOf, stationsKnown, status, stationCounts, watch · `facts/hub/pingrant.js`: grantsFor, key, current, genuine, verify, check, door, renew · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, shopNow, readJson, readForm, close · `facts/sync/http.js`: httpHub, call, paced, attach · `facts/sync/sync.js`: attach, pull, pullAsync, home, homeAsync · `hub-guard.js`: damaged, makeGuard · `hub-notices.js`: openNotices · `hub-replay.js`: readLog, newestCheckpointAtOrBefore, replay · `hub.js`: load, save, merge, deltaSince, ckptPath, newLine, appendLog, writeCheckpoint, shapeGuard, stampSanitize, blobStore, walkBlobs, blobGuard, waits, settledNow, setAside, commit, verifyFingerprints, knows, aside, startOver, nightly, holds, wellbeing, highestHanded, reserveNumbers, cors, handle, shopCode, deviceOf, readBody, knowsCode, fromHere · `packs/auction/catalog.html`: hubHead, wanted, loadBundle · `packs/shared/office.js`: connect · `src/builder/06-guided.js`: guideFinish · `src/pos/01-crash-reporter.js`: hubUrl, crashHeaders, record · `src/pos/04-saving.js`: downBar, hubCode, hubHeaders · `src/pos/14-texts.js`: hubTexts, textsAsk, textSend, textsTick · `src/pos/16-log-and-attention.js`: logLines, officeSync, attentionDone · `src/pos/18-drawing-the-page.js`: connectNotice · `src/pos/19-managers-yes.js`: hubYes, keyedHub, hubWaits · `src/pos/26-hours.js`: hubPunches, shiftIdOf, serverTook · `src/pos/27-team-and-safety.js`: onlyHere · `src/pos/28-facts-connection.js`: factsConnect, factsDisconnect, factsPull · `src/pos/32-bookings.js`: saveBooking · `texts/texts.js`: settingsFrom, openTexts, send, callback · `tools/code-index.js`: doorsIn · `tools/try-shop.js`: ask, device
+- **`@merge`** — `hub-guard.js`: keepLines, soldOnce · `hub.js`: custKey, stampScale, stampNewer, linesOf, lineKeys, joinLines, joinCustomer, paidFirst, turnOf, rankOf, joinAsks, joinRecord, keepApart, mergeArr, merge, commit · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer, newLot · `packs/auction/hibid.js`: mergeLots · `packs/shared/feed.js`: mergeFeeds · `packs/shared/import.js`: samePerson, dedupeKey · `src/pos/04-saving.js`: threeWay, joinTab, custKey · `src/pos/06-joining-copies.js`: stampNewer, linesOf, lineKeys, joinLines, joinCustomer, paidFirst, turnOf, rankOf, joinAsks, joinRecord, keepApart, syncMergeArr · `src/pos/11-customer-lines.js`: holdersByOrder, squareUp, soldNow
 - **`@delta`** — `hub.js`: bare, deltaSince · `packs/auction/catalog.html`: pull · `packs/shared/feed.js`: deltaSince
-- **`@mirror`** — `hub.js`: fpHash, fingerprint, verifyFingerprints · `pos.html`: mirrorPrefix, rebuildFromMirror, loadDB, dropMirror, persistDB, fpHash, fingerprint
-- **`@storage`** — `facts/core/log.js`: makeLog, drain, journalRow, snapshotSave · `facts/core/station.js`: loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, restoreMark, effectRow, loadEffects, effectRows, saveEffects, checkPersist, relistOrphans · `facts/hub/hub.js`: makeHub, snapshot, saveOnce, save, retrySave · `facts/hub/pingrant.js`: key · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, copyTo, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/store/browser.js`: clone, openBrowserStore, makeStore, markRow, lastFlush, load · `hub-notices.js`: torn, openNotices, load, keep, log, known, read · `hub.js`: load, save, setAside, wellbeing, highestHanded, shopCode · `packs/auction/catalog.html`: loadLocal, saveLocal, schedulePush · `packs/shared/book.js`: store, read · `packs/shared/office.js`: open, release · `pos.html`: dataId, dkey, otherShops, askWhose, newerScreen, skey, wkey, dbDefaults, mirrorPrefix, rebuildFromMirror, loadDB, savedText, dropMirror, persistDB, threeWay, joinTab, spaceUsed, keepNew, saveBar, moveOut, saveDB, bringUp, freshDB, stkey, restoreBackup, putHours, factsKey, factsCfg, pinKey, pinGuard, pinKeep · `texts/texts.js`: save, keep · `tools/copy-shop.js`: copyShop · `tools/try-version.js`: factsIn
-- **`@clock`** — `facts/core/event.js`: validStamp · `facts/core/hlc.js`: sane, makeClock, wallOk, compare, compareEvents, newer · `facts/core/station.js`: hostMono, mono, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, seedClock · `facts/hub/hub.js`: howFar, dayOf, aheadOf, noteClock, pullInfo · `facts/server.js`: helpDesk · `hub-notices.js`: localDay, rested · `hub.js`: stampScale, stampNewer, hlcNow, counted, stampSanitize · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer · `packs/auction/sitegen.js`: iso · `packs/shared/crm.js`: nowIso, at · `packs/shared/reconcile.js`: dayNo · `packs/shared/volume.js`: dayNo · `pos.html`: hlcNow, stampScale, stampNewer, counted, saveDB, fmtDur, closedOn, promiseFor, dueOf, clockChip, hmOf, nowHM, timeOf, dayOf, todayStr, shiftDay, attentionList, isLate, dayEnds, saidTime, dtLocal, spanSay, hoursRead, bookedToo, kdsChip · `texts/texts.js`: hourIn, quiet, morning
+- **`@mirror`** — `hub.js`: fpHash, fingerprint, verifyFingerprints · `src/pos/03-opening.js`: mirrorPrefix, rebuildFromMirror, loadDB, dropMirror · `src/pos/04-saving.js`: persistDB · `src/pos/07-numbers-and-first-run.js`: fpHash, fingerprint
+- **`@storage`** — `facts/core/log.js`: makeLog, drain, journalRow, snapshotSave · `facts/core/station.js`: loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, restoreMark, effectRow, loadEffects, effectRows, saveEffects, checkPersist, relistOrphans · `facts/hub/hub.js`: makeHub, snapshot, saveOnce, save, retrySave · `facts/hub/pingrant.js`: key · `facts/hub/sqlite-store.js`: alertVersion, alertsIntoRows, openSqliteStore, bodyOf, load, factOf, alertRows, save, close, quarantined, copyTo, lim, fill, pageAfter, range, rawRange, byId, hashById, idAt, aggAfter, aggCountAfter, aggKeys, bodiesAt, typesAfter, heldIn, loadMeta, markPending · `facts/store/browser.js`: clone, openBrowserStore, makeStore, markRow, lastFlush, load · `hub-notices.js`: torn, openNotices, load, keep, log, known, read · `hub.js`: load, save, setAside, wellbeing, highestHanded, shopCode · `packs/auction/catalog.html`: loadLocal, saveLocal, schedulePush · `packs/shared/book.js`: store, read · `packs/shared/office.js`: open, release · `src/pos/03-opening.js`: dataId, dkey, otherShops, askWhose, newerScreen, skey, wkey, dbDefaults, mirrorPrefix, rebuildFromMirror, loadDB, savedText, dropMirror · `src/pos/04-saving.js`: persistDB, threeWay, joinTab, spaceUsed, keepNew, saveBar, moveOut · `src/pos/07-numbers-and-first-run.js`: saveDB, bringUp, freshDB · `src/pos/08-settings-and-stores.js`: stkey · `src/pos/17-backup-and-files.js`: restoreBackup · `src/pos/26-hours.js`: putHours · `src/pos/28-facts-connection.js`: factsKey, factsCfg · `src/pos/30-pins.js`: pinKey, pinGuard, pinKeep · `texts/texts.js`: save, keep · `tools/copy-shop.js`: copyShop · `tools/parts.js`: text, write, book, note · `tools/try-version.js`: factsIn
+- **`@clock`** — `facts/core/event.js`: validStamp · `facts/core/hlc.js`: sane, makeClock, wallOk, compare, compareEvents, newer · `facts/core/station.js`: hostMono, mono, noteHubClock, clockSkew, clockWrongWords, stampAheadWords, seedClock · `facts/hub/hub.js`: howFar, dayOf, aheadOf, noteClock, pullInfo · `facts/server.js`: helpDesk · `hub-notices.js`: localDay, rested · `hub.js`: stampScale, stampNewer, hlcNow, counted, stampSanitize · `packs/auction/catalog.html`: hlcNow, stampScale, stampNewer · `packs/auction/sitegen.js`: iso · `packs/shared/crm.js`: nowIso, at · `packs/shared/reconcile.js`: dayNo · `packs/shared/volume.js`: dayNo · `src/pos/06-joining-copies.js`: hlcNow, stampScale, stampNewer, counted · `src/pos/07-numbers-and-first-run.js`: saveDB · `src/pos/15-order-steps.js`: fmtDur, closedOn, promiseFor, dueOf, clockChip, hmOf, nowHM, timeOf, dayOf, todayStr, shiftDay · `src/pos/16-log-and-attention.js`: attentionList, isLate · `src/pos/20-day-money.js`: dayEnds · `src/pos/26-hours.js`: saidTime, dtLocal, spanSay, hoursRead · `src/pos/32-bookings.js`: bookedToo, kdsChip · `texts/texts.js`: hourIn, quiet, morning
 
 ### Facts: every change kept (facts/)
 
-- **`@fact`** — `facts/aggregates/staff.js`: isStr, permsErr, pinErr · `facts/aggregates/timeclock.js`: keepFact, factOf · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/event.js`: newId, wire, canonical, canonFast, stable, hashOf, validStamp, shapeError, makeEvent, verify · `facts/core/incfold.js`: acceptsOf, makeInc, feed, follower · `facts/core/log.js`: makeLog, adopt, keepSorted, goodEvent, goodAck, goodUnack, goodAdopt, goodMark, drain, journalRow, snapshotSave, ackRow, mine, lastOf, since · `facts/core/registry.js`: idRefusal, atPath, withIdRule, heldIn, registerType, registerAggregate, knows, typeDef, allTypes, effectsDigest, catalogMarkdown · `facts/core/station.js`: strip, makeStation, mine, markAt, keyOf, witnessed, effectsOf, atCursor, outbox, runEffects, applyAcks, commit, seedClock · `facts/hub/hub.js`: deepFreeze, checkConflicts, conflictsLater, freezeAll, reseed, changesSince, get, eventsOf, status · `facts/hub/sqlite-store.js`: factOf, quarantined, pageAfter, range, byId, typesAfter, heldIn · `facts/modules/board.js`: text, isId, only, vReport, vSeen, vBooking, step, fold, share · `facts/modules/define.js`: parseAuthority, defineModule, refusal, said, alertOf, assemble, judge · `facts/modules/lots.js`: isStr, isCents, vSet, vWithdraw, vRestore, clone, blank, step, view, fold · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote, nameKey, whenOf, step, view, record, fold, factsOf · `facts/modules/settings.js`: vSet, changeNow, step, fold · `facts/modules/staff.js`: employeeRule, firstOk, staffNow, outrankedTell, pinned, can · `facts/modules/timeclock.js`: isMs, vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift, notOwn, vSigned, changeRule · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, shopNow, readJson, readForm, helpDesk · `facts/station/record.js`: put, saver · `facts/sync/sync.js`: applyAnswer · `packs/auction/catalog.html`: factSet, wanted, loadBundle, start, stop, pull, record, pushLot, pushField, withdraw, render · `packs/auction/crm.html`: addMerchant, moveMerchant, noteMerchant · `packs/shared/office.js`: record · `pos.html`: serverTook, factsWanted, factsKey, factsCfg, factsEsc, factsStop, factsBoot, factsConnect, factsDisconnect, factsViews, say, factsPull, factsSettle, factsRefresh, factsCloseHistory, factsRecordNow, factsAfter, factsRecord, factsStaff, factsOwedCount, factsStatusText, factsMissing, factsAddTeam, clockKitFor, renderFactsTeam · `tools/import-facts.js`: isProof, proofsWrong, own, shaLF, walk, ownAnyCase, importFrom, verify · `tools/try-version.js`: factsIn
-- **`@fold`** — `facts/aggregates/staff.js`: step, view, fold, outranked, sameText · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, detectConflicts · `facts/core/hlc.js`: compareEvents · `facts/core/incfold.js`: cloneState, acceptsOf, foldVia, placeOf, makeInc, snap, maybeSnap, append, replayFrom, feed, maintain, view, reset, held, peek, follower · `facts/core/log.js`: keepSorted, since · `facts/core/registry.js`: heldIn, registerAggregate, aggregate, allAggregates · `facts/core/station.js`: rebuildVersions, noteVersion · `facts/hub/hub.js`: conflictsOf, fileByAgg, unfileByAgg, facts · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: aggAfter, aggCountAfter, aggKeys, bodiesAt · `facts/modules/board.js`: step, fold · `facts/modules/lots.js`: blank, step, view, fold · `facts/modules/merchants.js`: whenOf, step, view, record, fold · `facts/modules/settings.js`: step, fold · `facts/modules/staff.js`: staffNow · `facts/modules/timeclock.js`: foldBreaks · `facts/station/views.js`: make, memo, logFold, foldOnce, followMaintSoon, followerOf · `packs/auction/auction-sheet.html`: compute · `packs/auction/catalog.html`: render · `packs/shared/office.js`: keep · `pos.html`: factsViews, factsRefresh
-- **`@module`** — `facts/modules/define.js`: parseAuthority, defineModule, refusal, alertOf, assemble · `pos.html`: enabledModules
-- **`@port`** — `pos.html`: payAdapter, cardSend, textingOn, customSender, notifyAdapter · `texts/texts.js`: twilioCall, hand
-- **`@switch`** — `builder.html`: applyImportedData · `migrate.html`: buildBundle
+- **`@fact`** — `facts/aggregates/staff.js`: isStr, permsErr, pinErr · `facts/aggregates/timeclock.js`: keepFact, factOf · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/event.js`: newId, wire, canonical, canonFast, stable, hashOf, validStamp, shapeError, makeEvent, verify · `facts/core/incfold.js`: acceptsOf, makeInc, feed, follower · `facts/core/log.js`: makeLog, adopt, keepSorted, goodEvent, goodAck, goodUnack, goodAdopt, goodMark, drain, journalRow, snapshotSave, ackRow, mine, lastOf, since · `facts/core/registry.js`: idRefusal, atPath, withIdRule, heldIn, registerType, registerAggregate, knows, typeDef, allTypes, effectsDigest, catalogMarkdown · `facts/core/station.js`: strip, makeStation, mine, markAt, keyOf, witnessed, effectsOf, atCursor, outbox, runEffects, applyAcks, commit, seedClock · `facts/hub/hub.js`: deepFreeze, checkConflicts, conflictsLater, freezeAll, reseed, changesSince, get, eventsOf, status · `facts/hub/sqlite-store.js`: factOf, quarantined, pageAfter, range, byId, typesAfter, heldIn · `facts/modules/board.js`: text, isId, only, vReport, vSeen, vBooking, step, fold, share · `facts/modules/define.js`: parseAuthority, defineModule, refusal, said, alertOf, assemble, judge · `facts/modules/lots.js`: isStr, isCents, vSet, vWithdraw, vRestore, clone, blank, step, view, fold · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote, nameKey, whenOf, step, view, record, fold, factsOf · `facts/modules/settings.js`: vSet, changeNow, step, fold · `facts/modules/staff.js`: employeeRule, firstOk, staffNow, outrankedTell, pinned, can · `facts/modules/timeclock.js`: isMs, vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift, notOwn, vSigned, changeRule · `facts/server.js`: sameKey, send, refuse, serveOffice, appCode, readApp, startHubServer, shopNow, readJson, readForm, helpDesk · `facts/station/record.js`: put, saver · `facts/sync/sync.js`: applyAnswer · `packs/auction/catalog.html`: factSet, wanted, loadBundle, start, stop, pull, record, pushLot, pushField, withdraw, render · `packs/auction/crm.html`: addMerchant, moveMerchant, noteMerchant · `packs/shared/office.js`: record · `src/pos/26-hours.js`: serverTook · `src/pos/28-facts-connection.js`: factsWanted, factsKey, factsCfg, factsEsc, factsStop, factsBoot, factsConnect, factsDisconnect, factsViews, say, factsPull, factsSettle, factsRefresh, factsCloseHistory, factsRecordNow, factsAfter, factsRecord, factsStaff, factsOwedCount, factsStatusText, factsMissing, factsAddTeam, clockKitFor · `src/pos/29-facts-team.js`: renderFactsTeam · `tools/import-facts.js`: isProof, proofsWrong, own, shaLF, walk, ownAnyCase, importFrom, verify · `tools/try-version.js`: factsIn
+- **`@fold`** — `facts/aggregates/staff.js`: step, view, fold, outranked, sameText · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, detectConflicts · `facts/core/hlc.js`: compareEvents · `facts/core/incfold.js`: cloneState, acceptsOf, foldVia, placeOf, makeInc, snap, maybeSnap, append, replayFrom, feed, maintain, view, reset, held, peek, follower · `facts/core/log.js`: keepSorted, since · `facts/core/registry.js`: heldIn, registerAggregate, aggregate, allAggregates · `facts/core/station.js`: rebuildVersions, noteVersion · `facts/hub/hub.js`: conflictsOf, fileByAgg, unfileByAgg, facts · `facts/hub/projections.js`: refuseChange, lockDoors, frozenCopy, projectionsFor, ownFacts, fnsIn, follows, countOf, live, state, view, reset, cutBack, stats · `facts/hub/sqlite-store.js`: aggAfter, aggCountAfter, aggKeys, bodiesAt · `facts/modules/board.js`: step, fold · `facts/modules/lots.js`: blank, step, view, fold · `facts/modules/merchants.js`: whenOf, step, view, record, fold · `facts/modules/settings.js`: step, fold · `facts/modules/staff.js`: staffNow · `facts/modules/timeclock.js`: foldBreaks · `facts/station/views.js`: make, memo, logFold, foldOnce, followMaintSoon, followerOf · `packs/auction/auction-sheet.html`: compute · `packs/auction/catalog.html`: render · `packs/shared/office.js`: keep · `src/pos/28-facts-connection.js`: factsViews, factsRefresh
+- **`@module`** — `facts/modules/define.js`: parseAuthority, defineModule, refusal, alertOf, assemble · `src/pos/02-demo-shops.js`: enabledModules
+- **`@port`** — `src/pos/11-customer-lines.js`: payAdapter · `src/pos/13-card-charges.js`: cardSend · `src/pos/14-texts.js`: textingOn, customSender, notifyAdapter · `texts/texts.js`: twilioCall, hand
+- **`@switch`** — `migrate.html`: buildBundle · `src/builder/05-your-data.js`: applyImportedData
 
 ### Talking to people
 
-- **`@sms`** — `builder.html`: toggleAutoText, toggleNotify · `facts/core/station.js`: effectRowValid, loadEffects, effectRows, saveEffects, effectsOf, holdEffectsOf, relistOrphans, reconcileRegistry, settleEffect, fire, runEffects · `facts/server.js`: readForm · `pos.html`: textingOn, customSender, hubTexts, textsAsk, autoText, textAnswer, textAgreed, notTold, textReady, textSend, textResult, textWords, textsTick, canAlert, notifyAdapter, composeNotify, fileIncident, publishSchedule · `texts/texts.js`: e164, plain, soundsLikeStop, hourIn, signed, twilioCall, settingsFrom, openTexts, save, keep, view, find, quiet, sentToday, burst, tellOnce, allow, hand, send, cancel, morning, status, land, callback, stopNumbers, replies · `tools/stop-list.js`: numbersIn
+- **`@sms`** — `facts/core/station.js`: effectRowValid, loadEffects, effectRows, saveEffects, effectsOf, holdEffectsOf, relistOrphans, reconcileRegistry, settleEffect, fire, runEffects · `facts/server.js`: readForm · `src/builder/07-money-settings.js`: toggleAutoText, toggleNotify · `src/pos/14-texts.js`: textingOn, customSender, hubTexts, textsAsk, autoText, textAnswer, textAgreed, notTold, textReady, textSend, textResult, textWords, textsTick, canAlert, notifyAdapter, composeNotify · `src/pos/27-team-and-safety.js`: fileIncident · `src/pos/35-schedule.js`: publishSchedule · `texts/texts.js`: e164, plain, soundsLikeStop, hourIn, signed, twilioCall, settingsFrom, openTexts, save, keep, view, find, quiet, sentToday, burst, tellOnce, allow, hand, send, cancel, morning, status, land, callback, stopNumbers, replies · `tools/stop-list.js`: numbersIn
 - **`@email`** — `facts/core/staff.js`: setsSavedAddress
-- **`@print`** — `packs/auction/feemath.js`: fmt, fmtExact, pct, pctMilli, bracketsText, minCapText, chargeText · `pos.html`: printOn, printHook, printDoc, dueDateText, docLineText, docTicket, docTag, docBagLabel
-- **`@portal`** — `pos.html`: renderTracker
-- **`@receipt`** — `pos.html`: cardLabel, receiptPanel
+- **`@print`** — `packs/auction/feemath.js`: fmt, fmtExact, pct, pctMilli, bracketsText, minCapText, chargeText · `src/pos/41-detail-and-print.js`: printOn, printHook, printDoc, dueDateText, docLineText, docTicket, docTag, docBagLabel
+- **`@portal`** — `src/pos/37-boards-and-stations.js`: renderTracker
+- **`@receipt`** — `src/pos/13-card-charges.js`: cardLabel · `src/pos/41-detail-and-print.js`: receiptPanel
 
 ### Who is allowed to do what
 
-- **`@employee`** — `builder.html`: guideTeam, addStaff, samePin, staffRowsEditor, removeStaff · `facts/aggregates/staff.js`: isStr, permsErr, pinErr, step, view, fold, emp, outranked, outrankedAlert, sameText · `facts/aggregates/timeclock.js`: mainOf · `facts/core/staff.js`: abilitiesFrom, addAbility, rolePerms, can, pinIter, pinStale, pinText, pinValid, hexBytes, toHex, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, pinChecked · `facts/hub/pingrant.js`: pinPrint, passPrint, check · `facts/modules/board.js`: vReport, vSeen, step, fold · `facts/modules/staff.js`: employeeRule, firstOk, outrankedTell · `facts/server.js`: helpDesk · `facts/station/record.js`: put, saver · `pos.html`: wkey, firstPerformer, canAlert, actingStaff, approvers, isBoss, nobodyAsks, signCard, signHours, isOff, teamCard, staffWage, incidentTypes, openIncidents, ackIncident, helpNow, fileIncident, factsRecord, factsStaff, factsMissing, factsAddTeam, stationTeam, renderFactsTeam, clockStaff, renderTimeclock, providerNames, timeoffReq, pendingTimeoff, requestTimeoff, askTimeoff, setTimeoff, coverShift, kudosFor, giveKudos, renderWorker
-- **`@permission`** — `builder.html`: pinScramble, sha256, approvalsEditor, scrambled · `facts/aggregates/staff.js`: permsErr, pinErr, step, view, fold, outranked, outrankedAlert · `facts/core/registry.js`: idRefusal, withIdRule · `facts/core/staff.js`: addOne, abilitiesFrom, addAbility, rolePerms, can, isOwner, pinIter, pinStale, pinValid, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, setsSavedAddress, settingsRuled, settingsPinChecked, setsTicketCustomer, pinChecked · `facts/hub/hub.js`: tokenHash, enroll, revoke, deviceOf, allowedDevice, handInDevice, accessRefusal, strangerKnocked, receive · `facts/hub/pingrant.js`: pinPrint, passPrint, grantsFor, key, current, genuine, verify, check, door, renew · `facts/modules/define.js`: refusal, assemble, judge · `facts/modules/staff.js`: employeeRule, staffNow, outrankedTell, pinned, can · `facts/modules/timeclock.js`: notOwn, changeRule · `facts/server.js`: appCode, shopNow · `hub-guard.js`: makeGuard, order, customer · `hub.js`: shopCode, knowsCode, fromHere · `packs/auction/catalog.html`: hubHead · `packs/auction/discover.html`: loadAuthority · `packs/shared/feed.js`: authorize · `packs/shared/office.js`: connect · `payments/pay-server.js`: authHeader, authed · `pos.html`: crashHeaders, hubCode, hubHeaders, shareSettings, askBack, fixAsk, textAnswer, textAgreed, attentionCard, attentionDone, approvers, isBoss, needsApproval, withApproval, hubYes, keyedHub, changedSince, nobodyAsks, hubWaits, yesClose, tooMuchOff, freeRide, acctStop, serverTook, hoursBox, teamCard, factsAddTeam, pinOwner, pinIs, pinScramble, sha256, pinKey, pinGuard, pinKeep, pinWrong, clockEnter, askTimeoff, setTimeoff, askLow · `texts/texts.js`: signed, burst, allow, callback, stopNumbers · `tools/validate-cardconnect.js`: authHeader
-- **`@timeclock`** — `builder.html`: guideTeam, setWelcome · `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, openShiftId, sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules, detectConflicts · `facts/modules/timeclock.js`: vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift, notOwn, vSigned, changeRule · `pos.html`: nowHM, dayMs, dayWork, dayLaborCost, laborRules, openPunch, missedOut, toCheck, hoursOpen, saidTime, leave, hubPunches, shiftIdOf, dtLocal, spanSay, putHours, hoursRead, hoursBox, signCard, signHours, hoursCard, onBreak, curBreak, breakMs, workedMs, hoursToday, earnedToday, breakDue, factsRefresh, factsCloseHistory, clockKitFor, stationStatus, stationTeam, stationGate, clockStaff, pinOwner, stationWaiting, clockEnter, clockKit, clockNow, clockIn, clockOut, startBreak, endBreak, renderTimeclock
-- **`@schedule`** — `pos.html`: breakDue, parseHM, shiftHrs, staffShifts, cellShift, weeklyHours, timeoffReq, pendingTimeoff, requestTimeoff, askTimeoff, setTimeoff, offeredShifts, offerShift, cancelOffer, coverShift, setShift, publishSchedule, renderSchedule, renderWorker
+- **`@employee`** — `facts/aggregates/staff.js`: isStr, permsErr, pinErr, step, view, fold, emp, outranked, outrankedAlert, sameText · `facts/aggregates/timeclock.js`: mainOf · `facts/core/staff.js`: abilitiesFrom, addAbility, rolePerms, can, pinIter, pinStale, pinText, pinValid, hexBytes, toHex, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, pinChecked · `facts/hub/pingrant.js`: pinPrint, passPrint, check · `facts/modules/board.js`: vReport, vSeen, step, fold · `facts/modules/staff.js`: employeeRule, firstOk, outrankedTell · `facts/server.js`: helpDesk · `facts/station/record.js`: put, saver · `src/builder/06-guided.js`: guideTeam · `src/builder/08-staff-and-stations.js`: addStaff, samePin, staffRowsEditor, removeStaff · `src/pos/03-opening.js`: wkey · `src/pos/09-money.js`: firstPerformer · `src/pos/14-texts.js`: canAlert · `src/pos/16-log-and-attention.js`: actingStaff · `src/pos/19-managers-yes.js`: approvers, isBoss, nobodyAsks · `src/pos/26-hours.js`: signCard, signHours, isOff · `src/pos/27-team-and-safety.js`: teamCard, staffWage, incidentTypes, openIncidents, ackIncident, helpNow, fileIncident · `src/pos/28-facts-connection.js`: factsRecord, factsStaff, factsMissing, factsAddTeam · `src/pos/29-facts-team.js`: stationTeam, renderFactsTeam, clockStaff · `src/pos/31-time-clock-screen.js`: renderTimeclock · `src/pos/32-bookings.js`: providerNames · `src/pos/35-schedule.js`: timeoffReq, pendingTimeoff, requestTimeoff, askTimeoff, setTimeoff, coverShift · `src/pos/36-worker-page.js`: kudosFor, giveKudos, renderWorker
+- **`@permission`** — `facts/aggregates/staff.js`: permsErr, pinErr, step, view, fold, outranked, outrankedAlert · `facts/core/registry.js`: idRefusal, withIdRule · `facts/core/staff.js`: addOne, abilitiesFrom, addAbility, rolePerms, can, isOwner, pinIter, pinStale, pinValid, pinHashSync, pinHash, newSalt, pinRecord, pinRecordSync, hasPin, pinCandidates, empByPin, empByPinSync, pinTaken, pinLockLeft, pinGuardWrong, employeeSaveCheck, setsSavedAddress, settingsRuled, settingsPinChecked, setsTicketCustomer, pinChecked · `facts/hub/hub.js`: tokenHash, enroll, revoke, deviceOf, allowedDevice, handInDevice, accessRefusal, strangerKnocked, receive · `facts/hub/pingrant.js`: pinPrint, passPrint, grantsFor, key, current, genuine, verify, check, door, renew · `facts/modules/define.js`: refusal, assemble, judge · `facts/modules/staff.js`: employeeRule, staffNow, outrankedTell, pinned, can · `facts/modules/timeclock.js`: notOwn, changeRule · `facts/server.js`: appCode, shopNow · `hub-guard.js`: makeGuard, order, customer · `hub.js`: shopCode, knowsCode, fromHere · `packs/auction/catalog.html`: hubHead · `packs/auction/discover.html`: loadAuthority · `packs/shared/feed.js`: authorize · `packs/shared/office.js`: connect · `payments/pay-server.js`: authHeader, authed · `src/builder/08-staff-and-stations.js`: pinScramble, sha256, approvalsEditor · `src/builder/10-download.js`: scrambled · `src/pos/01-crash-reporter.js`: crashHeaders · `src/pos/04-saving.js`: hubCode, hubHeaders · `src/pos/08-settings-and-stores.js`: shareSettings · `src/pos/11-customer-lines.js`: askBack · `src/pos/12-putting-right.js`: fixAsk · `src/pos/14-texts.js`: textAnswer, textAgreed · `src/pos/16-log-and-attention.js`: attentionCard, attentionDone · `src/pos/19-managers-yes.js`: approvers, isBoss, needsApproval, withApproval, hubYes, keyedHub, changedSince, nobodyAsks, hubWaits, yesClose, tooMuchOff, freeRide, acctStop · `src/pos/26-hours.js`: serverTook, hoursBox · `src/pos/27-team-and-safety.js`: teamCard · `src/pos/28-facts-connection.js`: factsAddTeam · `src/pos/29-facts-team.js`: pinOwner, pinIs · `src/pos/30-pins.js`: pinScramble, sha256, pinKey, pinGuard, pinKeep, pinWrong, clockEnter · `src/pos/35-schedule.js`: askTimeoff, setTimeoff · `src/pos/40-sending-an-order.js`: askLow · `texts/texts.js`: signed, burst, allow, callback, stopNumbers · `tools/validate-cardconnect.js`: authHeader
+- **`@timeclock`** — `facts/aggregates/timeclock.js`: isClose, closeTime, effective, byStart, byKey, keyAt, placeOf, byWhen, runsPast, flag, empState, keepFact, factOf, openOf, voidedSoFar, fileShift, settle, guessedFits, target, applyClose, fitsOpen, attachOrphansTo, closeAhead, processAt, reopens, replayEmp, ovOwn, ovTarget, ovSettle, ovApply, answer, step, view, fold, openShiftId, sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules, detectConflicts · `facts/modules/timeclock.js`: vBreak, foldBreaks, admitBreak, wageRule, hm, punches, openShift, notOwn, vSigned, changeRule · `src/builder/06-guided.js`: guideTeam · `src/builder/08-staff-and-stations.js`: setWelcome · `src/pos/15-order-steps.js`: nowHM · `src/pos/18-drawing-the-page.js`: dayMs, dayWork · `src/pos/20-day-money.js`: dayLaborCost · `src/pos/26-hours.js`: laborRules, openPunch, missedOut, toCheck, hoursOpen, saidTime, leave, hubPunches, shiftIdOf, dtLocal, spanSay, putHours, hoursRead, hoursBox, signCard, signHours, hoursCard · `src/pos/27-team-and-safety.js`: onBreak, curBreak, breakMs, workedMs, hoursToday, earnedToday, breakDue · `src/pos/28-facts-connection.js`: factsRefresh, factsCloseHistory, clockKitFor · `src/pos/29-facts-team.js`: stationStatus, stationTeam, stationGate, clockStaff, pinOwner · `src/pos/30-pins.js`: stationWaiting, clockEnter, clockKit, clockNow, clockIn, clockOut, startBreak, endBreak · `src/pos/31-time-clock-screen.js`: renderTimeclock
+- **`@schedule`** — `src/pos/27-team-and-safety.js`: breakDue · `src/pos/35-schedule.js`: parseHM, shiftHrs, staffShifts, cellShift, weeklyHours, timeoffReq, pendingTimeoff, requestTimeoff, askTimeoff, setTimeoff, offeredShifts, offerShift, cancelOffer, coverShift, setShift, publishSchedule, renderSchedule · `src/pos/36-worker-page.js`: renderWorker
 - **`@owner`** — `facts/aggregates/staff.js`: view · `facts/core/staff.js`: addAbility, can, isOwner, employeeSaveCheck · `facts/modules/staff.js`: employeeRule
-- **`@identity`** — `builder.html`: uid, pinScramble, samePin, scrambled, openShopFile · `facts/core/station.js`: loadAccessNow, saveAccessNow · `facts/hub/hub.js`: activeDevices, rescueOver, enroll, revoke, enrolled, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf · `hub-guard.js`: samePerson · `hub.js`: lineKeys, keepApart, reserveNumbers · `packs/auction/catalog.html`: uid · `packs/shared/crm.js`: mint · `packs/shared/office.js`: tidyUrl · `pos.html`: dataId, otherShops, askWhose, lineKeys, keepApart, nextNumber, orderId, newLineId, saleKey, whoseChip, backupSays, withApproval, factsConnect, pinIs, pinScramble, pinSaid, pinFor, pinWait, clockEnter, genUnitTag · `tools/try-shop.js`: device
+- **`@identity`** — `facts/core/station.js`: loadAccessNow, saveAccessNow · `facts/hub/hub.js`: activeDevices, rescueOver, enroll, revoke, enrolled, deviceOf, allowedDevice, handInDevice, stationTrust, callerOf · `hub-guard.js`: samePerson · `hub.js`: lineKeys, keepApart, reserveNumbers · `packs/auction/catalog.html`: uid · `packs/shared/crm.js`: mint · `packs/shared/office.js`: tidyUrl · `src/builder/01-small-helpers.js`: uid · `src/builder/08-staff-and-stations.js`: pinScramble, samePin · `src/builder/10-download.js`: scrambled, openShopFile · `src/pos/03-opening.js`: dataId, otherShops, askWhose · `src/pos/06-joining-copies.js`: lineKeys, keepApart · `src/pos/07-numbers-and-first-run.js`: nextNumber, orderId, newLineId · `src/pos/11-customer-lines.js`: saleKey · `src/pos/12-putting-right.js`: whoseChip · `src/pos/17-backup-and-files.js`: backupSays · `src/pos/19-managers-yes.js`: withApproval · `src/pos/28-facts-connection.js`: factsConnect · `src/pos/29-facts-team.js`: pinIs · `src/pos/30-pins.js`: pinScramble, pinSaid, pinFor, pinWait, clockEnter · `src/pos/40-sending-an-order.js`: genUnitTag · `tools/parts.js`: sum · `tools/try-shop.js`: device
 
 ### The record of what happened
 
-- **`@log`** — `hub-replay.js`: readLog · `hub.js`: newLine, appendLog, aside, startOver · `pos.html`: saveSettings, adjustStock, logActivity, signHours, factsRecordNow · `tools/validate-cardconnect.js`: log
+- **`@log`** — `hub-replay.js`: readLog · `hub.js`: newLine, appendLog, aside, startOver · `src/pos/07-numbers-and-first-run.js`: saveSettings · `src/pos/15-order-steps.js`: adjustStock · `src/pos/16-log-and-attention.js`: logActivity · `src/pos/26-hours.js`: signHours · `src/pos/28-facts-connection.js`: factsRecordNow · `tools/validate-cardconnect.js`: log
 - **`@trail`** — `packs/auction/crm.html`: noteMerchant, trailLine · `packs/shared/crm.js`: addNote, history
-- **`@audit`** — `backup-verify.js`: verifyBackup · `check-invariants.js`: checkInvariants, checkMoney · `facts/core/station.js`: auditSlice · `facts/hub/hub.js`: factsBetween, checkConflicts, conflictsOf, conflictsLater, flushConflicts · `hub-notices.js`: log, known, read · `hub.js`: appendLog · `pos.html`: sharedSettings, moneyOff, moneyOffCard, seenButton, actingStaff, logActivity, logLines, logId, officeSync, activityCSV, withApproval, addExpense, voidExpense, payAccount, voidAccountPay, saveDrawerCount, saveDrawerLine, pinWrong
-- **`@error`** — `backup.js`: decrypt · `facts/core/station.js`: noteFailure, failMsg, halt, rehalt, loadEffects, checkPersist, holdEffectsOf, settleEffect, failCommit · `facts/hub/hub.js`: save, tell, stageAlert, applyAlerts, unapplyAlerts, raise, tooLarge · `facts/hub/projections.js`: refuseChange · `facts/modules/define.js`: said · `facts/station/views.js`: checkSay · `facts/sync/sync.js`: pullFailed · `hub-replay.js`: replay · `hub.js`: newLine, setAside, handle · `packs/auction/catalog.html`: record · `packs/auction/crm.html`: attempt · `packs/auction/directory.js`: DirectoryError · `packs/auction/feemath.js`: FeeMathError, refuse, show · `packs/shared/crm.js`: CrmError · `packs/shared/feed.js`: FeedError · `packs/shared/lead.js`: LeadError · `packs/shared/submit.js`: SubmitError · `packs/shared/volume.js`: VolumeError · `pos.html`: bar, sig, hubUrl, where, crashHeaders, record, persistDB, keepNew, downBar, saveBar, flash, connectNotice, eachOrder, hubWaits, say, factsStatusText
+- **`@audit`** — `backup-verify.js`: verifyBackup · `check-invariants.js`: checkInvariants, checkMoney · `facts/core/station.js`: auditSlice · `facts/hub/hub.js`: factsBetween, checkConflicts, conflictsOf, conflictsLater, flushConflicts · `hub-notices.js`: log, known, read · `hub.js`: appendLog · `src/pos/08-settings-and-stores.js`: sharedSettings · `src/pos/11-customer-lines.js`: moneyOff · `src/pos/12-putting-right.js`: moneyOffCard, seenButton · `src/pos/16-log-and-attention.js`: actingStaff, logActivity, logLines, logId, officeSync, activityCSV · `src/pos/19-managers-yes.js`: withApproval · `src/pos/20-day-money.js`: addExpense, voidExpense, payAccount, voidAccountPay, saveDrawerCount, saveDrawerLine · `src/pos/30-pins.js`: pinWrong
+- **`@error`** — `backup.js`: decrypt · `facts/core/station.js`: noteFailure, failMsg, halt, rehalt, loadEffects, checkPersist, holdEffectsOf, settleEffect, failCommit · `facts/hub/hub.js`: save, tell, stageAlert, applyAlerts, unapplyAlerts, raise, tooLarge · `facts/hub/projections.js`: refuseChange · `facts/modules/define.js`: said · `facts/station/views.js`: checkSay · `facts/sync/sync.js`: pullFailed · `hub-replay.js`: replay · `hub.js`: newLine, setAside, handle · `packs/auction/catalog.html`: record · `packs/auction/crm.html`: attempt · `packs/auction/directory.js`: DirectoryError · `packs/auction/feemath.js`: FeeMathError, refuse, show · `packs/shared/crm.js`: CrmError · `packs/shared/feed.js`: FeedError · `packs/shared/lead.js`: LeadError · `packs/shared/submit.js`: SubmitError · `packs/shared/volume.js`: VolumeError · `src/pos/00-page.html`: bar · `src/pos/01-crash-reporter.js`: sig, hubUrl, where, crashHeaders, record · `src/pos/04-saving.js`: persistDB, keepNew, downBar, saveBar · `src/pos/15-order-steps.js`: flash · `src/pos/18-drawing-the-page.js`: connectNotice · `src/pos/19-managers-yes.js`: eachOrder, hubWaits · `src/pos/28-facts-connection.js`: say, factsStatusText · `tools/parts.js`: BOTH · `tools/version.js`: stop
 - **`@invariant`** — `check-invariants.js`: checkInvariants, checkMoney · `facts/core/station.js`: validMs, effectRowValid, applyAcks · `hub.js`: mergeArr, nightly · `packs/auction/feemath.js`: FeeMathError, refuse, wholeIn, centsIn, optCents, optBool, reqBool, oneOf, onlyKeys, listOf, textIn, lotText, isoDate, div, roundBp, roundMilliPct, sumCents, checkBrackets, optCap, checkBuyback, optTitledFee, checkSched, checkLines, checkPrem, checkTaxTerms, checkTerms, checkPayments, checkFees, checkAdjustments, checkDeductions, extraHoldback · `packs/shared/reconcile.js`: isVerified
-- **`@archive`** — `hub-replay.js`: newestCheckpointAtOrBefore, replay · `hub.js`: ckptPath, writeCheckpoint, startOver · `pos.html`: oldOrders, moveOut, moveDays, movedAway, activityCSV, downloadFile, csvCell, csvRows, csvParse, backupJSON, customersCSV, salesCSV, catalogCSV, slug
-- **`@docs`** — `builder.html`: genClaudeMd · `facts/core/registry.js`: allTypes, allAggregates, catalogMarkdown · `packs/shared/submit.js`: renderDocument · `tools/code-index.js`: commentEnding, readLabel, fileLabel, functionsIn, listFiles, survey, problems, keywords, cell, at, mapText, indexText, staleness, find
+- **`@archive`** — `hub-replay.js`: newestCheckpointAtOrBefore, replay · `hub.js`: ckptPath, writeCheckpoint, startOver · `src/pos/04-saving.js`: oldOrders, moveOut, moveDays, movedAway · `src/pos/16-log-and-attention.js`: activityCSV · `src/pos/17-backup-and-files.js`: downloadFile, csvCell, csvRows, csvParse, backupJSON, customersCSV, salesCSV, catalogCSV, slug
+- **`@docs`** — `facts/core/registry.js`: allTypes, allAggregates, catalogMarkdown · `packs/shared/submit.js`: renderDocument · `src/builder/09-items-and-guide.js`: genClaudeMd · `tools/code-index.js`: commentEnding, readLabel, fileLabel, functionsIn, listFiles, survey, problems, keywords, cell, at, mapText, indexText, staleness, find
 - **`@proof`** — `facts/core/event.js`: canonFast · `facts/hub/projections.js`: stats · `facts/station/views.js`: memoCheck, checkSay, canonOf · `run-tests.js`: opt, wrong · `tools/check-count.js`: hear, read · `tools/import-facts.js`: isProof, proofsWrong, verify · `tools/sample-shop.js`: sampleShop · `tools/try-shop.js`: say · `tools/try-version.js`: plain, paid, missing, factsIn, tryOut
 
 ### Running the business
 
-- **`@customer`** — `builder.html`: toggleLoyalty · `facts/core/staff.js`: setsTicketCustomer · `facts/server.js`: readApp · `hub-guard.js`: counts, samePerson, holds, customer · `hub.js`: custKey, movesOf, counted, startOf, heldOf, joinCustomer · `packs/auction/board.html`: business · `packs/shared/import.js`: samePerson · `pos.html`: custKey, phoneDigits, unnamed, samePerson, atPhone, customerOf, keepCustomer, movesOf, counted, startOf, heldOf, joinCustomer, freshDB, seedFirstRun, unsettle, holderOf, earnRate, holdersByOrder, squareUp, custLine, custStart, moveOrder, canMove, fixBox, textAnswer, textAgreed, customersCSV, importCustomersCSV, winbackDays, lastVisits, lapsedCustomers, acctStop, askWho, nobodyOk, attachCustomer, putCustomer, addCustomerAt, renderCustomerPick, onPaid, renderCustomerBar, usualPrice
-- **`@store`** — `facts/aggregates/timeclock.js`: sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules · `facts/hub/hub.js`: scopeNote, scopeOf · `payments/pay-server.js`: openBook, note · `pos.html`: storesOn, storeList, storeById, storeName, isPlantStore, plantStore, defaultStoreId, stkey, homeStore, setStore, storeForOrder, storeChip, assembledAt, printDoc
-- **`@inventory`** — `pos.html`: soldOf, remainingOf, is86, tracksStock, stockOnHand, adjustStock, isLowStock, isOutOfStock, catalogCSV
-- **`@catalog`** — `builder.html`: importItemsCSV, flashItems, applyImportedData, enabledCount, selectItem, removeStation, addItem, removeItem, itemEditor · `pos.html`: checkFlow, lineTaxRate, lineAge, is86, needsConfig, catalogCSV, renderIntake, configPanel, priceItem, baseOf · `tools/check-shop.js`: checkFlow
-- **`@checklist`** — `builder.html`: stationEditor
-- **`@report`** — `backup-verify.js`: readStatus, writeStatus · `builder.html`: toggleSaleRule, saleRuleRow · `facts/modules/settings.js`: changeNow · `hub-guard.js`: soldOnce · `packs/auction/auction-sheet.html`: groupBy, render · `packs/auction/crm.html`: renderKpis · `packs/auction/feemath.js`: statement · `packs/auction/pipeline.html`: renderKpis · `packs/shared/pipeline.js`: summarize · `pos.html`: lastTouch, keepRates, returnedMoney, saleParts, moneyIn, handedOver, noteSale, soldNow, keepSale, soldBefore, saleRule, saleRulesWith, saleEvents, notTold, salesCSV, tipsForDay, lapsedCustomers, expenseCats, dayExpenses, dayExpenseTotal, dayMoney, daySales, dayEnds, drawerCounts, saveDrawerCount, saveDrawerLine, drawerLine, overShort, renderReport, hoursCard, openIncidents, ackIncident, fileIncident, setTableState, turnsToday, turnStats · `tools/validate-cardconnect.js`: record, report
-- **`@settings`** — `builder.html`: pay, hasTender, toggleTender, toggleTip, toggleTipPool, toggleRoundUp, toggleLoyalty, setDeposit, setTimer, setCapacity, toggleDiscounts, toggleAutoText, toggleNotify, toggleSplit, toggleScan, toggleQuotes, toggleCoursing, couponList, addCoupon, removeCoupon, taxPct, setTax, taxClassNames, taxClassesEditor, toggleSaleRule, toggleTaxIncluded, addStaff, staffRowsEditor, approvalsEditor, removeStaff, setWelcome · `facts/core/staff.js`: setsSavedAddress, settingsRuled, settingsPinChecked · `facts/modules/settings.js`: vSet, changeNow, step, fold · `packs/auction/auction-sheet.html`: setup · `pos.html`: flowId, checkFlow, flowNotice, applySettings, saveSettings, keepRates, sharedOver, sharedSettings, shareSettings, settingsWaiting, settingsToShare, smallLogo, setFlow, saleRule, saleRulesWith, coursingOn, courseLabel, closedOn, promiseFor, applyBranding, tipPoolOn, winbackDays, expenseCats, accountPayKinds, laborRules, isOff, incidentTypes, floorStates, askWho, printOn · `texts/texts.js`: settingsFrom · `tools/check-shop.js`: checkFlow
-- **`@admin`** — `facts/hub/hub.js`: stranded, watch · `pos.html`: applySettings, saveSettings
+- **`@customer`** — `facts/core/staff.js`: setsTicketCustomer · `facts/server.js`: readApp · `hub-guard.js`: counts, samePerson, holds, customer · `hub.js`: custKey, movesOf, counted, startOf, heldOf, joinCustomer · `packs/auction/board.html`: business · `packs/shared/import.js`: samePerson · `src/builder/07-money-settings.js`: toggleLoyalty · `src/pos/04-saving.js`: custKey, phoneDigits, unnamed, samePerson, atPhone, customerOf, keepCustomer · `src/pos/06-joining-copies.js`: movesOf, counted, startOf, heldOf, joinCustomer · `src/pos/07-numbers-and-first-run.js`: freshDB, seedFirstRun · `src/pos/10-refunds.js`: unsettle · `src/pos/11-customer-lines.js`: holderOf, earnRate, holdersByOrder, squareUp, custLine, custStart · `src/pos/12-putting-right.js`: moveOrder, canMove, fixBox · `src/pos/14-texts.js`: textAnswer, textAgreed · `src/pos/17-backup-and-files.js`: customersCSV, importCustomersCSV · `src/pos/18-drawing-the-page.js`: winbackDays, lastVisits, lapsedCustomers · `src/pos/19-managers-yes.js`: acctStop · `src/pos/37-boards-and-stations.js`: askWho · `src/pos/38-who-is-it-for.js`: nobodyOk, attachCustomer, putCustomer, addCustomerAt, renderCustomerPick, onPaid, renderCustomerBar · `src/pos/40-sending-an-order.js`: usualPrice
+- **`@store`** — `facts/aggregates/timeclock.js`: sinceStart, storeInForce, storeByName, plantByName, plantHomeAt, mainOf, shiftStore, storeRules · `facts/hub/hub.js`: scopeNote, scopeOf · `payments/pay-server.js`: openBook, note · `src/pos/08-settings-and-stores.js`: storesOn, storeList, storeById, storeName, isPlantStore, plantStore, defaultStoreId, stkey, homeStore, setStore, storeForOrder, storeChip, assembledAt · `src/pos/41-detail-and-print.js`: printDoc
+- **`@inventory`** — `src/pos/15-order-steps.js`: soldOf, remainingOf, is86, tracksStock, stockOnHand, adjustStock, isLowStock, isOutOfStock · `src/pos/17-backup-and-files.js`: catalogCSV
+- **`@catalog`** — `src/builder/05-your-data.js`: importItemsCSV, flashItems, applyImportedData · `src/builder/06-guided.js`: enabledCount, selectItem · `src/builder/08-staff-and-stations.js`: removeStation · `src/builder/09-items-and-guide.js`: addItem, removeItem, itemEditor · `src/pos/03-opening.js`: checkFlow · `src/pos/09-money.js`: lineTaxRate, lineAge · `src/pos/15-order-steps.js`: is86, needsConfig · `src/pos/17-backup-and-files.js`: catalogCSV · `src/pos/39-taking-an-order.js`: renderIntake, configPanel · `src/pos/40-sending-an-order.js`: priceItem, baseOf · `tools/check-shop.js`: checkFlow
+- **`@checklist`** — `src/builder/08-staff-and-stations.js`: stationEditor
+- **`@report`** — `backup-verify.js`: readStatus, writeStatus · `facts/modules/settings.js`: changeNow · `hub-guard.js`: soldOnce · `packs/auction/auction-sheet.html`: groupBy, render · `packs/auction/crm.html`: renderKpis · `packs/auction/feemath.js`: statement · `packs/auction/pipeline.html`: renderKpis · `packs/shared/pipeline.js`: summarize · `src/builder/07-money-settings.js`: toggleSaleRule, saleRuleRow · `src/pos/04-saving.js`: lastTouch · `src/pos/07-numbers-and-first-run.js`: keepRates · `src/pos/09-money.js`: returnedMoney · `src/pos/11-customer-lines.js`: saleParts, moneyIn, handedOver, noteSale, soldNow, keepSale, soldBefore, saleRule, saleRulesWith, saleEvents · `src/pos/14-texts.js`: notTold · `src/pos/17-backup-and-files.js`: salesCSV · `src/pos/18-drawing-the-page.js`: tipsForDay, lapsedCustomers · `src/pos/20-day-money.js`: expenseCats, dayExpenses, dayExpenseTotal, dayMoney, daySales, dayEnds, drawerCounts, saveDrawerCount, saveDrawerLine, drawerLine, overShort · `src/pos/21-office-1.js`: renderReport · `src/pos/26-hours.js`: hoursCard · `src/pos/27-team-and-safety.js`: openIncidents, ackIncident, fileIncident · `src/pos/34-floor.js`: setTableState, turnsToday, turnStats · `tools/validate-cardconnect.js`: record, report
+- **`@settings`** — `facts/core/staff.js`: setsSavedAddress, settingsRuled, settingsPinChecked · `facts/modules/settings.js`: vSet, changeNow, step, fold · `packs/auction/auction-sheet.html`: setup · `src/builder/07-money-settings.js`: pay, hasTender, toggleTender, toggleTip, toggleTipPool, toggleRoundUp, toggleLoyalty, setDeposit, setTimer, setCapacity, toggleDiscounts, toggleAutoText, toggleNotify, toggleSplit, toggleScan, toggleQuotes, toggleCoursing, couponList, addCoupon, removeCoupon, taxPct, setTax, taxClassNames, taxClassesEditor, toggleSaleRule, toggleTaxIncluded · `src/builder/08-staff-and-stations.js`: addStaff, staffRowsEditor, approvalsEditor, removeStaff, setWelcome · `src/pos/03-opening.js`: flowId, checkFlow, flowNotice · `src/pos/07-numbers-and-first-run.js`: applySettings, saveSettings, keepRates · `src/pos/08-settings-and-stores.js`: sharedOver, sharedSettings, shareSettings, settingsWaiting, settingsToShare, smallLogo, setFlow · `src/pos/11-customer-lines.js`: saleRule, saleRulesWith · `src/pos/15-order-steps.js`: coursingOn, courseLabel, closedOn, promiseFor · `src/pos/18-drawing-the-page.js`: applyBranding, tipPoolOn, winbackDays · `src/pos/20-day-money.js`: expenseCats, accountPayKinds · `src/pos/26-hours.js`: laborRules, isOff · `src/pos/27-team-and-safety.js`: incidentTypes · `src/pos/34-floor.js`: floorStates · `src/pos/37-boards-and-stations.js`: askWho · `src/pos/41-detail-and-print.js`: printOn · `texts/texts.js`: settingsFrom · `tools/check-shop.js`: checkFlow
+- **`@admin`** — `facts/hub/hub.js`: stranded, watch · `src/pos/07-numbers-and-first-run.js`: applySettings, saveSettings
 
 ### Auctions, and the office that signs merchants up
 
 - **`@auction`** — `facts/modules/lots.js`: isStr, isCents, vSet, vWithdraw, vRestore, clone, blank, step, view, fold · `packs/auction/auction-sheet.html`: opt, addRow, readLots, setup, termsFor, groupBy, compute, esc · `packs/auction/catalog.html`: $, uid, norm, esc, loadLocal, saveLocal, newLot, lotFieldsOnly, factSet, pushLot, pushField, withdraw, renderLots, cleanLotsForExport, refreshSummary, refreshHeaderPreview, refreshExportNotes, recomputeImport, recomputeImportReportOnly, colOverrides, buildColMaps, download, saleSlug · `packs/auction/discover.html`: $, esc, closeText · `packs/auction/hibid.js`: norm, clean, parseMoney, parseIntg, coerce, parseCSV, suggestMapping, applyMapping, fromCSV, csvCell, fmtMoney, toCSV, mergeLots, photoNames, photoPlan, validateLots · `packs/auction/site.html`: $, esc, renderBrowse, show, relatedList · `packs/auction/sitegen.js`: statusWords
 - **`@feed`** — `packs/auction/catalog.html`: lotFieldsOnly, cleanLotsForExport, colOverrides, buildColMaps, saleSlug · `packs/auction/directory.js`: defaultFeedUrl, feedUrls · `packs/auction/discover.html`: $, money, loadAuthority, ingest, renderSources, render, loadFromUrls · `packs/auction/site.html`: $, money, renderBrowse, renderFeed, show, relatedList, renderRelated, dl, renderSeo · `packs/shared/feed.js`: FeedError, hostOf, buildFeed, lotProblem, deltaSince, mergeFeeds, authorize, search, toJsonLd
-- **`@office`** — `packs/auction/board.html`: $, addRow, readSales, currentEstimate, recompute, business, create, register · `packs/shared/office.js`: tidyUrl, say, engine, open, release, keep, sync, beat, start, connect, disconnect, record, waiting, sendLocal · `packs/shared/submit.js`: deliver · `pos.html`: addExpense, voidExpense
+- **`@office`** — `packs/auction/board.html`: $, addRow, readSales, currentEstimate, recompute, business, create, register · `packs/shared/office.js`: tidyUrl, say, engine, open, release, keep, sync, beat, start, connect, disconnect, record, waiting, sendLocal · `packs/shared/submit.js`: deliver · `src/pos/20-day-money.js`: addExpense, voidExpense
 - **`@crm`** — `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote, nameKey, whenOf, step, view, record, fold, factsOf · `facts/server.js`: serveOffice · `packs/auction/board.html`: create, register · `packs/auction/crm.html`: $, esc, money, toCents, load, shared, seedIfEmpty, mkRecord, addMerchant, moveMerchant, noteMerchant, attempt, renderKpis, trailLine, renderList, renderShare, renderAll · `packs/auction/pipeline.html`: current, renderSources · `packs/auction/reconcile.html`: takeBook · `packs/shared/book.js`: local, hub, setHub, load, save, has · `packs/shared/crm.js`: CrmError, at, mint, recordProblem, getRec, add, setStage, addNote, get, history, search
 - **`@pipeline`** — `packs/auction/crm.html`: moveMerchant · `packs/auction/pipeline.html`: $, esc, money, lead, current, renderBar, renderKpis, renderFunnel, renderSources, renderSend, renderAll · `packs/shared/crm.js`: setStage · `packs/shared/lead.js`: LeadError, volumeProblem, normalizePartner, buildLead, markSubmitted · `packs/shared/pipeline.js`: usable, summarize, toSend · `packs/shared/submit.js`: SubmitError, slug, normalizeChannel, makeRef, registrableProblem, renderDocument, buildRegistration, deliver · `packs/shared/volume.js`: VolumeError, estimate
-- **`@reconcile`** — `facts/modules/merchants.js`: nameKey · `packs/auction/reconcile.html`: $, esc, money, dollarsToCents, lead, takeBook, splitCsvLine, parseStatement, variancePct, render, verifiedSites · `packs/shared/reconcile.js`: hostOf, dayNo, nameKey, optCents, statementOK, leadOK, nonEmptyName, reconcile, isVerified · `pos.html`: reconChecked, reconToggle
-- **`@demo`** — `packs/auction/crm.html`: seedIfEmpty · `packs/auction/pipeline.html`: lead · `packs/auction/reconcile.html`: lead · `pos.html`: flowId, setFlow
+- **`@reconcile`** — `facts/modules/merchants.js`: nameKey · `packs/auction/reconcile.html`: $, esc, money, dollarsToCents, lead, takeBook, splitCsvLine, parseStatement, variancePct, render, verifiedSites · `packs/shared/reconcile.js`: hostOf, dayNo, nameKey, optCents, statementOK, leadOK, nonEmptyName, reconcile, isVerified · `src/pos/40-sending-an-order.js`: reconChecked, reconToggle
+- **`@demo`** — `packs/auction/crm.html`: seedIfEmpty · `packs/auction/pipeline.html`: lead · `packs/auction/reconcile.html`: lead · `src/pos/03-opening.js`: flowId · `src/pos/08-settings-and-stores.js`: setFlow
 
 ### The app itself
 
-- **`@screen`** — `builder.html`: render · `built-with-claude.html`: cur · `contact.html`: $, paint, pick · `index.html`: cur · `migrate.html`: $ · `packs/auction/auction-sheet.html`: render · `packs/auction/board.html`: $ · `packs/auction/catalog.html`: $ · `packs/auction/discover.html`: $ · `packs/auction/site.html`: $ · `pos.html`: bar, askWhose, newerScreen, flowNotice, downBar, saveBar, sendBackCard, overButtons, moneyOffCard, statusWord, fixAsk, fixClose, fixBox, fixButton, cardBox, attentionCard, withApproval, eachOrder, nobodyAsks, hubWaits, yesClose, renderReport, hoursBox, signCard, hoursCard, teamCard, helpNow, onlyHere, renderTimeclock, renderBooking, renderRoute, renderKDS, renderFloor, renderSchedule, renderWorker, renderBoard, renderTracker, renderPicker, renderIntake, renderPipeline, renderDetail, renderCheckout
-- **`@nav`** — `builder.html`: selectStation, selectItem, buildAndShow · `migrate.html`: renderTabs, switchEntity · `packs/auction/site.html`: show · `pos.html`: render
-- **`@render`** — `builder.html`: h, flashB, flashItems, escD, dataBuildMaps, dataRenderResult, dataRefreshTabs, flowPreview, taxClassesEditor, taxZonesEditor, saleRuleRow, staffRowsEditor, approvalsEditor, floorDesigner, stationEditor, itemEditor · `built-with-claude.html`: paint · `facts/station/views.js`: make, memo, logFold, followMaintSoon, memoCheck, freshTop · `index.html`: paint · `migrate.html`: money, esc, renderTabs, buildMapSelects, renderResult · `packs/auction/auction-sheet.html`: opt, line, money, esc · `packs/auction/board.html`: money, recompute · `packs/auction/catalog.html`: esc, status, centsToDollars, render, renderLots, refreshSummary, refreshHeaderPreview, buildImpMaps, buildColMaps · `packs/auction/crm.html`: esc, renderKpis, trailLine, renderList, renderShare, renderAll · `packs/auction/directory.js`: escHtml, renderCrossLinks · `packs/auction/discover.html`: esc, money, closeText, renderSources · `packs/auction/pipeline.html`: esc, renderBar, renderKpis, renderFunnel, renderSources, renderSend, renderAll · `packs/auction/reconcile.html`: esc, render · `packs/auction/site.html`: esc, money, renderFeed, renderRelated, renderSeo · `packs/auction/sitegen.js`: escHtml, escXml, money, clip, renderLotPage, renderIndexPage · `packs/shared/office.js`: say · `packs/shared/submit.js`: money, dateOnly · `packs/shared/volume.js`: fmt · `pos.html`: drawSoon, typingNow, storeChip, tableChip, whoseChip, flagChips, textWords, fmtDur, clockChip, money, timeOf, flash, hexToRgb, readableInk, applyBranding, connectNotice, render, overShort, factsEsc, factsViews, stationStatus, stationTeam, renderFactsTeam, stationGate, kdsChip, renderCustomerPick, renderCustomerBar, configPanel, tagChip, bagChip, receiptPanel · `tools/code-index.js`: cell, at, mapText, indexText · `tools/gen-landing.js`: extraSection, stepsSection, moreSection, faqSection, page · `tools/validate-cardconnect.js`: pad
-- **`@input`** — `builder.html`: floorDesigner, oninput · `facts/core/staff.js`: pinText · `packs/auction/auction-sheet.html`: addRow, readLots · `packs/auction/board.html`: addRow, business · `packs/auction/catalog.html`: renderLots
-- **`@scan`** — `builder.html`: toggleScan
-- **`@search`** — `packs/auction/catalog.html`: norm · `packs/auction/crm.html`: $, renderList · `packs/auction/discover.html`: ingest, render, loadFromUrls · `packs/auction/pipeline.html`: $ · `packs/auction/reconcile.html`: $ · `packs/shared/crm.js`: getRec, get, search · `packs/shared/feed.js`: search · `pos.html`: unitHistory · `tools/code-index.js`: keywords, find
-- **`@startup`** — `builder.html`: startGuide · `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: buildNote · `packs/auction/catalog.html`: loadBundle · `packs/shared/office.js`: engine, start · `pos.html`: otherShops, askWhose, newerScreen, flowNotice, hubCode, seedFirstRun, setupInstall, factsWanted, factsBoot, renderPicker
-- **`@media`** — `builder.html`: fileToText, blobUrl · `hub.js`: blobStore, walkBlobs, blobGuard · `migrate.html`: download · `packs/auction/catalog.html`: refreshExportNotes, download · `packs/auction/hibid.js`: photoNames, photoPlan · `packs/auction/site.html`: dl
-- **`@validate`** — `builder.html`: taxPct, samePin, jsonInScript, openShopFile · `contact.html`: missing · `facts/modules/board.js`: text, isId, only, vReport, vSeen, vBooking, share · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote · `facts/modules/settings.js`: vSet, changeNow · `facts/modules/timeclock.js`: isMs, vSigned · `hub-guard.js`: isOrder, damaged · `hub-notices.js`: text · `hub.js`: shapeGuard, stampSanitize, blobGuard, knows · `migrate.html`: renderResult · `packs/auction/board.html`: create · `packs/auction/catalog.html`: toCents, factSet, refreshSummary, refreshExportNotes · `packs/auction/directory.js`: isStr, isHttpUrl, validateDirectory · `packs/auction/discover.html`: loadAuthority · `packs/auction/hibid.js`: validateLots · `packs/auction/sitegen.js`: isStr, isHttpUrl · `packs/shared/crm.js`: isStr, nonEmpty, isInt, recordProblem · `packs/shared/feed.js`: isStr, isHttpUrl, isInt, validateFeed, lotProblem · `packs/shared/import.js`: applyMapping · `packs/shared/lead.js`: isStr, nonEmpty, isHttpUrl, isEmail, isInt, volumeProblem, validateLead · `packs/shared/pipeline.js`: isInt, isStr, usable · `packs/shared/reconcile.js`: isInt, isStr, statementOK, leadOK, nonEmptyName, nonEmpty · `packs/shared/submit.js`: isStr, nonEmpty, isInt, registrableProblem · `packs/shared/volume.js`: isInt, isNum · `payments/pay-server.js`: mayRefund, badMoney · `pos.html`: checkFlow, flowNotice, oldOrders, lineAge, orderAgeReq, refundBlocked, moneyOff, canMove, machineYes, backupSays, restoreBackup, bigOk, bumpStops, tillTapped · `texts/texts.js`: send · `tools/check-shop.js`: checkFlow, checkShop · `tools/code-index.js`: problems, staleness
-- **`@parse`** — `builder.html`: escD, dataRecompute · `contact.html`: val · `hub.js`: readBody · `migrate.html`: recomputeFromText, csvCell, toCsv · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, pctToMilli, readLots, setup · `packs/auction/board.html`: readSales · `packs/auction/catalog.html`: recomputeImport · `packs/auction/directory.js`: hostOf, trimEnd, sitesOf · `packs/auction/hibid.js`: norm, clean, parseMoney, parseIntg, coerce, parseCSV, csvCell · `packs/auction/reconcile.html`: splitCsvLine, parseStatement · `packs/auction/sitegen.js`: slug, trimEnd, absUrl, iso · `packs/shared/book.js`: read · `packs/shared/feed.js`: hostOf · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping, w · `packs/shared/reconcile.js`: hostOf, nameKey · `packs/shared/submit.js`: slug · `payments/pay-server.js`: centsOf, normalize, readAnswer, readBody · `pos.html`: csvParse, readAmount, hexToRgb, parseHM · `texts/texts.js`: e164, plain, soundsLikeStop · `tools/code-index.js`: readLabel, fileLabel, functionsIn, doorsIn · `tools/stop-list.js`: numbersIn
+- **`@screen`** — `built-with-claude.html`: cur · `contact.html`: $, paint, pick · `index.html`: cur · `migrate.html`: $ · `packs/auction/auction-sheet.html`: render · `packs/auction/board.html`: $ · `packs/auction/catalog.html`: $ · `packs/auction/discover.html`: $ · `packs/auction/site.html`: $ · `src/builder/11-screens-1.js`: render · `src/pos/00-page.html`: bar · `src/pos/03-opening.js`: askWhose, newerScreen, flowNotice · `src/pos/04-saving.js`: downBar, saveBar · `src/pos/09-money.js`: sendBackCard · `src/pos/12-putting-right.js`: overButtons, moneyOffCard, statusWord, fixAsk, fixClose, fixBox, fixButton · `src/pos/13-card-charges.js`: cardBox · `src/pos/16-log-and-attention.js`: attentionCard · `src/pos/19-managers-yes.js`: withApproval, eachOrder, nobodyAsks, hubWaits, yesClose · `src/pos/21-office-1.js`: renderReport · `src/pos/26-hours.js`: hoursBox, signCard, hoursCard · `src/pos/27-team-and-safety.js`: teamCard, helpNow, onlyHere · `src/pos/31-time-clock-screen.js`: renderTimeclock · `src/pos/32-bookings.js`: renderBooking · `src/pos/33-route-and-kitchen.js`: renderRoute, renderKDS · `src/pos/34-floor.js`: renderFloor · `src/pos/35-schedule.js`: renderSchedule · `src/pos/36-worker-page.js`: renderWorker · `src/pos/37-boards-and-stations.js`: renderBoard, renderTracker, renderPicker · `src/pos/39-taking-an-order.js`: renderIntake · `src/pos/40-sending-an-order.js`: renderPipeline · `src/pos/41-detail-and-print.js`: renderDetail · `src/pos/42-checkout-1.js`: renderCheckout
+- **`@nav`** — `migrate.html`: renderTabs, switchEntity · `packs/auction/site.html`: show · `src/builder/06-guided.js`: selectStation, selectItem · `src/builder/10-download.js`: buildAndShow · `src/pos/18-drawing-the-page.js`: render
+- **`@render`** — `built-with-claude.html`: paint · `facts/station/views.js`: make, memo, logFold, followMaintSoon, memoCheck, freshTop · `index.html`: paint · `migrate.html`: money, esc, renderTabs, buildMapSelects, renderResult · `packs/auction/auction-sheet.html`: opt, line, money, esc · `packs/auction/board.html`: money, recompute · `packs/auction/catalog.html`: esc, status, centsToDollars, render, renderLots, refreshSummary, refreshHeaderPreview, buildImpMaps, buildColMaps · `packs/auction/crm.html`: esc, renderKpis, trailLine, renderList, renderShare, renderAll · `packs/auction/directory.js`: escHtml, renderCrossLinks · `packs/auction/discover.html`: esc, money, closeText, renderSources · `packs/auction/pipeline.html`: esc, renderBar, renderKpis, renderFunnel, renderSources, renderSend, renderAll · `packs/auction/reconcile.html`: esc, render · `packs/auction/site.html`: esc, money, renderFeed, renderRelated, renderSeo · `packs/auction/sitegen.js`: escHtml, escXml, money, clip, renderLotPage, renderIndexPage · `packs/shared/office.js`: say · `packs/shared/submit.js`: money, dateOnly · `packs/shared/volume.js`: fmt · `src/builder/01-small-helpers.js`: h · `src/builder/05-your-data.js`: flashB, flashItems, escD, dataBuildMaps, dataRenderResult, dataRefreshTabs · `src/builder/06-guided.js`: flowPreview · `src/builder/07-money-settings.js`: taxClassesEditor, taxZonesEditor, saleRuleRow · `src/builder/08-staff-and-stations.js`: staffRowsEditor, approvalsEditor, floorDesigner, stationEditor · `src/builder/09-items-and-guide.js`: itemEditor · `src/pos/04-saving.js`: drawSoon, typingNow · `src/pos/08-settings-and-stores.js`: storeChip, tableChip · `src/pos/12-putting-right.js`: whoseChip, flagChips · `src/pos/14-texts.js`: textWords · `src/pos/15-order-steps.js`: fmtDur, clockChip, money, timeOf, flash · `src/pos/18-drawing-the-page.js`: hexToRgb, readableInk, applyBranding, connectNotice, render · `src/pos/20-day-money.js`: overShort · `src/pos/28-facts-connection.js`: factsEsc, factsViews · `src/pos/29-facts-team.js`: stationStatus, stationTeam, renderFactsTeam, stationGate · `src/pos/32-bookings.js`: kdsChip · `src/pos/38-who-is-it-for.js`: renderCustomerPick, renderCustomerBar · `src/pos/39-taking-an-order.js`: configPanel · `src/pos/40-sending-an-order.js`: tagChip, bagChip · `src/pos/41-detail-and-print.js`: receiptPanel · `tools/code-index.js`: cell, at, mapText, indexText · `tools/gen-landing.js`: extraSection, stepsSection, moreSection, faqSection, page · `tools/validate-cardconnect.js`: pad
+- **`@input`** — `facts/core/staff.js`: pinText · `packs/auction/auction-sheet.html`: addRow, readLots · `packs/auction/board.html`: addRow, business · `packs/auction/catalog.html`: renderLots · `src/builder/08-staff-and-stations.js`: floorDesigner · `src/builder/11-screens-1.js`: oninput
+- **`@scan`** — `src/builder/07-money-settings.js`: toggleScan
+- **`@search`** — `packs/auction/catalog.html`: norm · `packs/auction/crm.html`: $, renderList · `packs/auction/discover.html`: ingest, render, loadFromUrls · `packs/auction/pipeline.html`: $ · `packs/auction/reconcile.html`: $ · `packs/shared/crm.js`: getRec, get, search · `packs/shared/feed.js`: search · `src/pos/40-sending-an-order.js`: unitHistory · `tools/code-index.js`: keywords, find
+- **`@startup`** — `facts/hub/buildwatch.js`: buildVerdict · `facts/hub/hub.js`: buildNote · `packs/auction/catalog.html`: loadBundle · `packs/shared/office.js`: engine, start · `src/builder/06-guided.js`: startGuide · `src/pos/03-opening.js`: otherShops, askWhose, newerScreen, flowNotice · `src/pos/04-saving.js`: hubCode · `src/pos/07-numbers-and-first-run.js`: seedFirstRun · `src/pos/17-backup-and-files.js`: setupInstall · `src/pos/28-facts-connection.js`: factsWanted, factsBoot · `src/pos/37-boards-and-stations.js`: renderPicker
+- **`@media`** — `hub.js`: blobStore, walkBlobs, blobGuard · `migrate.html`: download · `packs/auction/catalog.html`: refreshExportNotes, download · `packs/auction/hibid.js`: photoNames, photoPlan · `packs/auction/site.html`: dl · `src/builder/01-small-helpers.js`: fileToText · `src/builder/10-download.js`: blobUrl
+- **`@validate`** — `contact.html`: missing · `facts/modules/board.js`: text, isId, only, vReport, vSeen, vBooking, share · `facts/modules/merchants.js`: isStr, common, vSet, vStage, vNote · `facts/modules/settings.js`: vSet, changeNow · `facts/modules/timeclock.js`: isMs, vSigned · `hub-guard.js`: isOrder, damaged · `hub-notices.js`: text · `hub.js`: shapeGuard, stampSanitize, blobGuard, knows · `migrate.html`: renderResult · `packs/auction/board.html`: create · `packs/auction/catalog.html`: toCents, factSet, refreshSummary, refreshExportNotes · `packs/auction/directory.js`: isStr, isHttpUrl, validateDirectory · `packs/auction/discover.html`: loadAuthority · `packs/auction/hibid.js`: validateLots · `packs/auction/sitegen.js`: isStr, isHttpUrl · `packs/shared/crm.js`: isStr, nonEmpty, isInt, recordProblem · `packs/shared/feed.js`: isStr, isHttpUrl, isInt, validateFeed, lotProblem · `packs/shared/import.js`: applyMapping · `packs/shared/lead.js`: isStr, nonEmpty, isHttpUrl, isEmail, isInt, volumeProblem, validateLead · `packs/shared/pipeline.js`: isInt, isStr, usable · `packs/shared/reconcile.js`: isInt, isStr, statementOK, leadOK, nonEmptyName, nonEmpty · `packs/shared/submit.js`: isStr, nonEmpty, isInt, registrableProblem · `packs/shared/volume.js`: isInt, isNum · `payments/pay-server.js`: mayRefund, badMoney · `src/builder/07-money-settings.js`: taxPct · `src/builder/08-staff-and-stations.js`: samePin · `src/builder/10-download.js`: jsonInScript, openShopFile · `src/pos/03-opening.js`: checkFlow, flowNotice · `src/pos/04-saving.js`: oldOrders · `src/pos/09-money.js`: lineAge, orderAgeReq · `src/pos/10-refunds.js`: refundBlocked · `src/pos/11-customer-lines.js`: moneyOff · `src/pos/12-putting-right.js`: canMove · `src/pos/13-card-charges.js`: machineYes · `src/pos/17-backup-and-files.js`: backupSays, restoreBackup · `src/pos/19-managers-yes.js`: bigOk · `src/pos/32-bookings.js`: bumpStops · `src/pos/42-checkout-1.js`: tillTapped · `texts/texts.js`: send · `tools/check-shop.js`: checkFlow, checkShop · `tools/code-index.js`: problems, staleness · `tools/parts.js`: whole, changed
+- **`@parse`** — `contact.html`: val · `hub.js`: readBody · `migrate.html`: recomputeFromText, csvCell, toCsv · `packs/auction/auction-sheet.html`: dollarsToCents, pctToBp, pctToMilli, readLots, setup · `packs/auction/board.html`: readSales · `packs/auction/catalog.html`: recomputeImport · `packs/auction/directory.js`: hostOf, trimEnd, sitesOf · `packs/auction/hibid.js`: norm, clean, parseMoney, parseIntg, coerce, parseCSV, csvCell · `packs/auction/reconcile.html`: splitCsvLine, parseStatement · `packs/auction/sitegen.js`: slug, trimEnd, absUrl, iso · `packs/shared/book.js`: read · `packs/shared/feed.js`: hostOf · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping, w · `packs/shared/reconcile.js`: hostOf, nameKey · `packs/shared/submit.js`: slug · `payments/pay-server.js`: centsOf, normalize, readAnswer, readBody · `src/builder/05-your-data.js`: escD, dataRecompute · `src/pos/17-backup-and-files.js`: csvParse, readAmount · `src/pos/18-drawing-the-page.js`: hexToRgb · `src/pos/35-schedule.js`: parseHM · `texts/texts.js`: e164, plain, soundsLikeStop · `tools/code-index.js`: readLabel, fileLabel, functionsIn, doorsIn · `tools/parts.js`: take · `tools/stop-list.js`: numbersIn
 
 ### Making a POS, and the public site
 
-- **`@builder`** — `builder.html`: h, uid, flashB, chooseTrade, HI, enabledCount, addStation, moveStation, floorTables, addTable, removeTable, addItem, removeItem, genClaudeMd, jsonInScript, assemble, openShopFile, blobUrl, buildAndShow, render · `tools/sample-shop.js`: sampleShop
-- **`@wizard`** — `builder.html`: startGuide, guideTrade, ensureStation, dropStation, guideTeam, guideFinish, render
-- **`@build`** — `builder.html`: scrambled, assemble · `contact.html`: write · `packs/auction/directory.js`: buildDirectory · `packs/auction/sitegen.js`: generate · `packs/shared/feed.js`: buildFeed · `packs/shared/lead.js`: buildLead · `tools/check-shop.js`: checkShop
-- **`@template`** — `builder.html`: chooseTrade, guideTrade, genClaudeMd
-- **`@import`** — `builder.html`: fileToText, importItemsCSV, flashItems, HI, dataRecompute, dataBuildMaps, dataRenderResult, dataRefreshTabs, applyImportedData, openShopFile, oninput · `facts/modules/merchants.js`: factsOf · `hub.js`: counted, startOf · `migrate.html`: $, esc, renderTabs, switchEntity, recomputeFromText, buildMapSelects, renderResult, csvCell, toCsv, buildBundle, download · `packs/auction/catalog.html`: recomputeImport, buildImpMaps, recomputeImportReportOnly · `packs/auction/hibid.js`: suggestMapping, applyMapping, fromCSV, toCSV · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping, samePerson, w, dedupeKey, applyMapping, importCSV · `packs/shared/office.js`: waiting, sendLocal · `pos.html`: samePerson, counted, startOf, seedFirstRun, custStart, csvParse, readAmount, importCustomersCSV · `tools/import-facts.js`: importFrom
+- **`@builder`** — `src/builder/01-small-helpers.js`: h, uid · `src/builder/05-your-data.js`: flashB, chooseTrade, HI · `src/builder/06-guided.js`: enabledCount · `src/builder/08-staff-and-stations.js`: addStation, moveStation, floorTables, addTable, removeTable · `src/builder/09-items-and-guide.js`: addItem, removeItem, genClaudeMd · `src/builder/10-download.js`: jsonInScript, assemble, openShopFile, blobUrl, buildAndShow · `src/builder/11-screens-1.js`: render · `tools/sample-shop.js`: sampleShop
+- **`@wizard`** — `src/builder/06-guided.js`: startGuide, guideTrade, ensureStation, dropStation, guideTeam, guideFinish · `src/builder/11-screens-1.js`: render
+- **`@build`** — `contact.html`: write · `packs/auction/directory.js`: buildDirectory · `packs/auction/sitegen.js`: generate · `packs/shared/feed.js`: buildFeed · `packs/shared/lead.js`: buildLead · `src/builder/10-download.js`: scrambled, assemble · `tools/check-shop.js`: checkShop · `tools/parts.js`: text, write, sum, pieces, join, book, note, whole, changed, BOTH, build, take · `tools/version.js`: stop, above
+- **`@template`** — `src/builder/05-your-data.js`: chooseTrade · `src/builder/06-guided.js`: guideTrade · `src/builder/09-items-and-guide.js`: genClaudeMd
+- **`@import`** — `facts/modules/merchants.js`: factsOf · `hub.js`: counted, startOf · `migrate.html`: $, esc, renderTabs, switchEntity, recomputeFromText, buildMapSelects, renderResult, csvCell, toCsv, buildBundle, download · `packs/auction/catalog.html`: recomputeImport, buildImpMaps, recomputeImportReportOnly · `packs/auction/hibid.js`: suggestMapping, applyMapping, fromCSV, toCSV · `packs/shared/import.js`: norm, clean, digits, parseMoney, parseIntg, parseBool, coerce, parseCSV, suggestMapping, samePerson, w, dedupeKey, applyMapping, importCSV · `packs/shared/office.js`: waiting, sendLocal · `src/builder/01-small-helpers.js`: fileToText · `src/builder/05-your-data.js`: importItemsCSV, flashItems, HI, dataRecompute, dataBuildMaps, dataRenderResult, dataRefreshTabs, applyImportedData · `src/builder/10-download.js`: openShopFile · `src/builder/11-screens-1.js`: oninput · `src/pos/04-saving.js`: samePerson · `src/pos/06-joining-copies.js`: counted, startOf · `src/pos/07-numbers-and-first-run.js`: seedFirstRun · `src/pos/11-customer-lines.js`: custStart · `src/pos/17-backup-and-files.js`: csvParse, readAmount, importCustomersCSV · `tools/import-facts.js`: importFrom
 - **`@website`** — `built-with-claude.html`: cur, paint · `contact.html`: $, val, cards, paint, missing, write, pick · `index.html`: cur, paint · `packs/auction/directory.js`: DirectoryError, hostOf, defaultFeedUrl, buildDirectory, sitesOf, feedUrls, relatedTo · `packs/auction/site.html`: renderBrowse, renderRelated, dl, renderSeo · `packs/auction/sitegen.js`: escHtml, escXml, jsonLd, slug, lotPath, absUrl, statusWords, lotJsonLd, breadcrumbJsonLd, relatedFooter, renderLotPage, renderIndexPage, renderSitemap, renderRobots, generate, renderLotPageWith, renderIndexPageWith, renderSitemapWith · `tools/gen-landing.js`: faqLd, ld, page · `tools/indexnow.js`: send
 - **`@seo`** — `packs/auction/site.html`: renderBrowse, relatedList, renderRelated, renderSeo · `packs/auction/sitegen.js`: jsonLd, lotJsonLd, breadcrumbJsonLd, renderSitemap, renderRobots, renderSitemapWith · `packs/shared/feed.js`: toJsonLd · `tools/gen-landing.js`: faqLd, ld · `tools/indexnow.js`: urlsToSend, send
 
 ### The computer it runs on
 
-- **`@station`** — `builder.html`: ensureStation, dropStation, flowPreview, selectStation, addStation, removeStation, moveStation, stationEditor · `facts/aggregates/timeclock.js`: storeByName, plantByName, plantHomeAt · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/hlc.js`: makeClock · `facts/core/log.js`: mine, lastOf · `facts/core/station.js`: hostMono, makeStation, validMs, noteFailure, mono, halt, rehalt, loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, mine, rebuildVersions, noteVersion, clockWrongWords, stampAheadWords, refusedLast, withTile, auditSlice · `facts/hub/hub.js`: goodStationId, activeDevices, rescueOver, enroll, revoke, enrolled, bandOf, stationTrust, stranded, noteClock, pullInfo, scopeNote, scopeOf, eventsOf, stationsKnown, stationCounts, watch · `facts/store/browser.js`: openBrowserStore, lastFlush · `facts/sync/http.js`: attach · `facts/sync/sync.js`: attach, detach · `packs/auction/catalog.html`: start · `pos.html`: where, enabledModules, stageOf, skey, boundStation, bindStation, unbind, homeStore, setStore, lineComplete, allComplete, courseReleased, fireNextCourse, linesAtStation, afterChange, render, factsStop, factsBoot, factsDisconnect, renderPicker
+- **`@station`** — `facts/aggregates/timeclock.js`: storeByName, plantByName, plantHomeAt · `facts/bundle.js`: resolveAll, build, assemble · `facts/core/hlc.js`: makeClock · `facts/core/log.js`: mine, lastOf · `facts/core/station.js`: hostMono, makeStation, validMs, noteFailure, mono, halt, rehalt, loadAccessNow, saveAccessNow, leaseFresh, takeLease, renewLease, sameLease, mine, rebuildVersions, noteVersion, clockWrongWords, stampAheadWords, refusedLast, withTile, auditSlice · `facts/hub/hub.js`: goodStationId, activeDevices, rescueOver, enroll, revoke, enrolled, bandOf, stationTrust, stranded, noteClock, pullInfo, scopeNote, scopeOf, eventsOf, stationsKnown, stationCounts, watch · `facts/store/browser.js`: openBrowserStore, lastFlush · `facts/sync/http.js`: attach · `facts/sync/sync.js`: attach, detach · `packs/auction/catalog.html`: start · `src/builder/06-guided.js`: ensureStation, dropStation, flowPreview, selectStation · `src/builder/08-staff-and-stations.js`: addStation, removeStation, moveStation, stationEditor · `src/pos/01-crash-reporter.js`: where · `src/pos/02-demo-shops.js`: enabledModules, stageOf · `src/pos/03-opening.js`: skey · `src/pos/08-settings-and-stores.js`: boundStation, bindStation, unbind, homeStore, setStore · `src/pos/15-order-steps.js`: lineComplete, allComplete, courseReleased, fireNextCourse, linesAtStation, afterChange · `src/pos/18-drawing-the-page.js`: render · `src/pos/28-facts-connection.js`: factsStop, factsBoot, factsDisconnect · `src/pos/37-boards-and-stations.js`: renderPicker
 - **`@shell`** — `facts/server.js`: close
-- **`@install`** — `pos.html`: setupInstall
+- **`@install`** — `src/pos/17-backup-and-files.js`: setupInstall
 - **`@deploy`** — `facts/core/station.js`: reconcileRegistry · `tools/try-version.js`: opt, freePort, tryOut
-- **`@watchdog`** — `facts/aggregates/staff.js`: outrankedAlert · `facts/hub/hub.js`: callerOf, stationCounts · `facts/modules/board.js`: share · `facts/modules/define.js`: alertOf · `facts/modules/staff.js`: outrankedTell · `hub-notices.js`: ours, openNotices, add, open, rested, done, show · `hub.js`: waits, settledNow, nightly, wellbeing · `pos.html`: attentionList, attentionCard, attentionDone · `texts/texts.js`: tellOnce
+- **`@watchdog`** — `facts/aggregates/staff.js`: outrankedAlert · `facts/hub/hub.js`: callerOf, stationCounts · `facts/modules/board.js`: share · `facts/modules/define.js`: alertOf · `facts/modules/staff.js`: outrankedTell · `hub-notices.js`: ours, openNotices, add, open, rested, done, show · `hub.js`: waits, settledNow, nightly, wellbeing · `src/pos/16-log-and-attention.js`: attentionList, attentionCard, attentionDone · `texts/texts.js`: tellOnce
 - **`@chrome`** — `tools/try-flow.js`: findChromium
-- **`@backup`** — `backup-verify.js`: newestBackup, verifyBackup, readStatus, writeStatus · `backup.js`: encrypt, decrypt, readHeader · `facts/hub/hub.js`: takeNewEpoch, restamp, rewindCheck, reseed · `facts/hub/sqlite-store.js`: copyTo, rawRange · `hub-notices.js`: show, copied · `hub.js`: startOver, nightly, holds · `pos.html`: rebuildFromMirror, attentionList, backupJSON, backupSays, restoreBackup · `tools/copy-shop.js`: lastCopy, copyShop
-- **`@agent`** — `pos.html`: printHook, printDoc
+- **`@backup`** — `backup-verify.js`: newestBackup, verifyBackup, readStatus, writeStatus · `backup.js`: encrypt, decrypt, readHeader · `facts/hub/hub.js`: takeNewEpoch, restamp, rewindCheck, reseed · `facts/hub/sqlite-store.js`: copyTo, rawRange · `hub-notices.js`: show, copied · `hub.js`: startOver, nightly, holds · `src/pos/03-opening.js`: rebuildFromMirror · `src/pos/16-log-and-attention.js`: attentionList · `src/pos/17-backup-and-files.js`: backupJSON, backupSays, restoreBackup · `tools/copy-shop.js`: lastCopy, copyShop
+- **`@agent`** — `src/pos/41-detail-and-print.js`: printHook, printDoc
 
 ## By file
 
@@ -158,93 +158,6 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `encrypt` | zip and lock the data under a passphrase; the header carries everything needed to open it except the passphrase | `@backup` |
 | `decrypt` | open a snapshot; throws on a wrong passphrase or any changed byte, so a bad copy is never handed back | `@backup` `@error` |
 | `readHeader` | read a backup's header without the passphrase (backup-verify uses this for age/metadata) | `@backup` |
-
-### builder.html
-
-| Function | What it does | Keywords |
-|---|---|---|
-| `h` | tiny element maker the whole page is built with; the html attribute is set raw, so callers must escape it, string children are safe text | `@render` `@builder` |
-| `uid` | random short id for new items, stations, tables and staff; not checked for clashes | `@builder` `@identity` |
-| `fileToText` | hidden file input behind a button; hands the picked CSV's text to the callback, nothing leaves the browser | `@import` `@media` |
-| `flashB` | bottom-of-page message in the builder; it stays up until replaced because nothing hides it | `@render` `@builder` |
-| `importItemsCSV` | quick paste of name, price, category, barcode rows added to the items; the names of items whose price could not be read are kept in importItemsCSV.unread, and flashItems says so | `@import` `@catalog` |
-| `flashItems` | says how many items a paste brought in, and names the ones that still need a price | `@import` `@catalog` `@render` |
-| `chooseTrade` | starts the full editor from a fresh copy of a trade template, dropping any edits made to the last one | `@template` `@builder` |
-| `HI` | the shared import core, or null when packs/shared/import.js did not load, which makes the data step show a notice instead | `@import` `@builder` |
-| `escD` | escapes imported text before the data step puts it in HTML; covers text only, not quotes inside attributes | `@parse` `@render` |
-| `dataRecompute` | re-reads one section's pasted CSV and redraws only that section so typing keeps focus; keeps the owner's column choices unless told to reset | `@import` `@parse` |
-| `dataBuildMaps` | draws the column-matching dropdowns for one data section; a change re-runs that section's preview at once | `@import` `@render` |
-| `dataRenderResult` | runs the column mapping for one section, keeps the result for Apply, and shows counts, warnings and the first few rows | `@import` `@render` |
-| `dataRefreshTabs` | updates the ready count beside each of the four data sections | `@import` `@render` |
-| `applyImportedData` | folds the imported lists into the build: items and staff replace what was there, stock attaches by barcode or name, customers become the seed | `@import` `@switch` `@catalog` |
-| `startGuide` | opens the guided interview at its first question with its earlier answers cleared | `@wizard` `@startup` |
-| `guideTrade` | picks the trade inside the guided interview; loads a fresh template copy, so choosing again discards edits | `@wizard` `@template` |
-| `ensureStation` | adds a station of this type only if the build has none, so answering the team question twice makes no duplicates | `@station` `@wizard` |
-| `dropStation` | removes every station of a type; does not clean item paths, so it is used only for staff screens items never pass through | `@station` `@wizard` |
-| `guideTeam` | the just-me or team answer: a team turns on time clock, schedule, worker portal and ready texts; solo removes those three stations | `@wizard` `@employee` `@timeclock` |
-| `guideFinish` | last guided step: several computers sets facts storage and the hub address, refusing a malformed one because it goes into the download | `@wizard` `@sync` `@hub` |
-| `flowPreview` | the customer-to-payment strip of stations; click one to edit it, and replaced in place while a name is being typed | `@render` `@station` |
-| `enabledCount` | item and station counts for a build; nothing in the page calls it now | `@builder` `@catalog` |
-| `selectStation` | opens one station's editor and closes any open item editor | `@station` `@nav` |
-| `selectItem` | opens one item's editor and closes any open station editor | `@catalog` `@nav` |
-| `pay` | shortcut to the build's payment settings, the object the tender, tip, split and deposit switches all change | `@settings` `@money` |
-| `hasTender` | whether the shop takes this way of paying, used to light the wizard's buttons | `@settings` `@money` |
-| `toggleTender` | turns a way of paying on or off for the shop; the screens never offer it for cash, which is always taken | `@settings` `@money` |
-| `toggleTip` | turns tip prompts on with starter presets, or off, which discards any presets the template had | `@settings` `@money` |
-| `toggleTipPool` | turns on sharing tips by hours worked in the finished file | `@settings` `@payroll` |
-| `toggleRoundUp` | turns on round-up-for-charity with a placeholder cause the owner should rename later | `@settings` `@money` |
-| `toggleLoyalty` | turns loyalty points on with starter earning and reward values, or removes the whole program | `@settings` `@customer` |
-| `setDeposit` | sets the up-front deposit share and marks the deposit payment point; zero or blank removes the deposit | `@settings` `@money` |
-| `setTimer` | picks how orders age on screen: no timer, minutes since started, or a promised-by time, each with preset limits | `@settings` `@order` |
-| `setCapacity` | sets the most orders the queue should hold, keeping any minutes-per-order value; zero or blank means no limit | `@settings` `@order` |
-| `toggleDiscounts` | turns register discounts on or off; turning them off also throws away the shop's coupon codes | `@settings` `@money` |
-| `toggleAutoText` | asks for the ready text to go out by itself; it only does once the shop has a server with Twilio set up | `@settings` `@sms` |
-| `toggleNotify` | turns on the order-ready text with a starter message; the finished file still needs a sender set up | `@settings` `@sms` |
-| `toggleSplit` | turns splitting a check on or off in the finished file | `@settings` `@split` `@money` |
-| `toggleScan` | turns on barcode ringing, which matches the barcode typed on each item | `@settings` `@scan` |
-| `toggleQuotes` | turns quotes and estimates on or off in the finished file | `@settings` `@quote` |
-| `toggleCoursing` | turns on course pacing and supplies starter course names; the names stay behind if it is turned off | `@settings` `@order` |
-| `couponList` | the shop's named coupons, or an empty list when discounts are only the plain on switch | `@settings` `@money` |
-| `addCoupon` | adds a sample coupon; the first named code replaces the register's quick discount buttons | `@settings` `@money` |
-| `removeCoupon` | removes a coupon; removing the last one leaves discounts on with the quick buttons | `@settings` `@money` |
-| `taxPct` | a tax rate once it is typed, or null when it is over 25 percent, which is a slip of the finger: said, and the box shows the rate that still stands | `@tax` `@settings` `@validate` |
-| `setTax` | sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them | `@tax` `@settings` |
-| `taxClassNames` | names of the shop's tax classes, which decide whether an item's editor offers a class choice | `@tax` `@settings` |
-| `taxClassesEditor` | editor for charging different rates by kind of item; a class with a blank name is dropped, and items without a class use the shop rate | `@tax` `@render` `@settings` |
-| `addTaxZone` | adds a delivery area starting at the shop's own rate; does nothing until a sales tax is set | `@tax` `@delivery` |
-| `removeTaxZone` | removes a delivery area and drops the empty list, so deliveries fall back to the shop's own rate | `@tax` `@delivery` |
-| `taxZonesEditor` | editor for destination sales tax, one name and rate per town; shown when there is a delivery route or areas already exist | `@tax` `@delivery` `@render` |
-| `toggleSaleRule` | switches when a sale and its tax count: when the order is picked up or handed over, as it comes, or when it is paid (cash basis) | `@tax` `@report` `@settings` |
-| `saleRuleRow` | the choice of when a sale counts, with the warning that a state may have to allow the cash basis first | `@tax` `@report` `@render` |
-| `toggleTaxIncluded` | switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set | `@tax` `@settings` |
-| `pinScramble` | a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page | `@identity` `@permission` |
-| `sha256` | SHA-256 of plain text, as hex | `@permission` |
-| `addStaff` | adds a person with a starter PIN nobody else has | `@employee` `@settings` |
-| `samePin` | the people who share a PIN, in words, or null: a PIN has to say who it is | `@employee` `@validate` `@identity` |
-| `staffRowsEditor` | one row for each person: name, PIN, wage and role; a clash of PINs is said under the list as it is typed | `@employee` `@settings` `@render` |
-| `approvalsEditor` | what needs an owner's or manager's PIN: all of it once there is one, each can be switched off, and how much the counter may give by itself | `@permission` `@settings` `@render` |
-| `removeStaff` | removes a person from the build and drops the staff list entirely when it is empty | `@employee` `@settings` |
-| `setWelcome` | sets the note and daily specials staff see at clock-in, one special per line; empty parts are removed from the build | `@settings` `@timeclock` |
-| `addStation` | adds a work station with prices hidden and opens its editor | `@station` `@builder` |
-| `removeStation` | deletes a station and takes it out of every item's path, so no item is sent to a screen that is gone | `@station` `@catalog` |
-| `moveStation` | swaps a station with its neighbor to change the flow order and keeps it selected; stops at either end | `@station` `@builder` |
-| `floorTables` | the build's table list, created on first use, so reading it can add an empty floor to the settings | `@floor` `@builder` |
-| `addTable` | adds a two-seat table at the next open grid spot, numbered by count, and selects it | `@floor` `@builder` |
-| `removeTable` | takes a table off the floor plan and closes its editor | `@floor` `@builder` |
-| `floorDesigner` | drag-and-drop room layout; positions snap to a grid, a small movement counts as a click, and unplaced tables are placed first | `@floor` `@render` `@input` |
-| `stationEditor` | editor for one station: name, role, whether prices show, order in the flow, and the checks that hold an order there until ticked | `@station` `@render` `@checklist` |
-| `addItem` | adds a blank zero-price item with no work stations and opens its editor | `@catalog` `@builder` |
-| `removeItem` | deletes an item from the build and closes its editor | `@catalog` `@builder` |
-| `itemEditor` | editor for one item: price, path through stations, choices, add-ons, tax class, age check, stock and barcode; unset options are left out | `@catalog` `@render` `@price` |
-| `genClaudeMd` | writes the shop's own CLAUDE.md from its settings: stations, items with prices, how to run it; it lists no PINs | `@docs` `@template` `@builder` |
-| `jsonInScript` | JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code | `@builder` `@validate` |
-| `scrambled` | the setup as it goes into a one-computer file: every PIN scrambled, so whoever opens the file cannot read the owner's | `@build` `@identity` `@permission` |
-| `assemble` | puts settings, imported customers and, for several stations, the v2 engine into pos.html; strips PINs from a multi-station file | `@build` `@builder` `@sync` |
-| `openShopFile` | opens a shop's own file again: its settings come back as they are, with the same id, items and people, to be changed and put into today's register | `@builder` `@import` `@identity` `@validate` |
-| `blobUrl` | makes a temporary download link for the finished files; the links are never released, the page is short-lived | `@builder` `@media` |
-| `buildAndShow` | builds the file and moves to the download step; a failed build stays on the editor and says why | `@builder` `@nav` |
-| `render` | redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview | `@screen` `@wizard` `@builder` |
-| `oninput` | as a CSV is typed or pasted, stores it and guesses the columns afresh, dropping any column choices made by hand | `@import` `@input` |
 
 ### built-with-claude.html
 
@@ -1439,18 +1352,162 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `authed` | does this caller carry the shared key, compared in constant time; with no key set on the server, nobody does | `@card` `@permission` |
 | `readBody` | a request's JSON; one over a megabyte is cut off, an unreadable one is empty | `@card` `@parse` |
 
-### pos.html
+### run-tests.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `opt` | the word after an option, or the default | `@proof` |
+| `wrong` | why this test is not a pass, or "" when it is | `@proof` |
+
+### src/builder/01-small-helpers.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `h` | tiny element maker the whole page is built with; the html attribute is set raw, so callers must escape it, string children are safe text | `@render` `@builder` |
+| `uid` | random short id for new items, stations, tables and staff; not checked for clashes | `@builder` `@identity` |
+| `fileToText` | hidden file input behind a button; hands the picked CSV's text to the callback, nothing leaves the browser | `@import` `@media` |
+
+### src/builder/05-your-data.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `flashB` | bottom-of-page message in the builder; it stays up until replaced because nothing hides it | `@render` `@builder` |
+| `importItemsCSV` | quick paste of name, price, category, barcode rows added to the items; the names of items whose price could not be read are kept in importItemsCSV.unread, and flashItems says so | `@import` `@catalog` |
+| `flashItems` | says how many items a paste brought in, and names the ones that still need a price | `@import` `@catalog` `@render` |
+| `chooseTrade` | starts the full editor from a fresh copy of a trade template, dropping any edits made to the last one | `@template` `@builder` |
+| `HI` | the shared import core, or null when packs/shared/import.js did not load, which makes the data step show a notice instead | `@import` `@builder` |
+| `escD` | escapes imported text before the data step puts it in HTML; covers text only, not quotes inside attributes | `@parse` `@render` |
+| `dataRecompute` | re-reads one section's pasted CSV and redraws only that section so typing keeps focus; keeps the owner's column choices unless told to reset | `@import` `@parse` |
+| `dataBuildMaps` | draws the column-matching dropdowns for one data section; a change re-runs that section's preview at once | `@import` `@render` |
+| `dataRenderResult` | runs the column mapping for one section, keeps the result for Apply, and shows counts, warnings and the first few rows | `@import` `@render` |
+| `dataRefreshTabs` | updates the ready count beside each of the four data sections | `@import` `@render` |
+| `applyImportedData` | folds the imported lists into the build: items and staff replace what was there, stock attaches by barcode or name, customers become the seed | `@import` `@switch` `@catalog` |
+
+### src/builder/06-guided.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `startGuide` | opens the guided interview at its first question with its earlier answers cleared | `@wizard` `@startup` |
+| `guideTrade` | picks the trade inside the guided interview; loads a fresh template copy, so choosing again discards edits | `@wizard` `@template` |
+| `ensureStation` | adds a station of this type only if the build has none, so answering the team question twice makes no duplicates | `@station` `@wizard` |
+| `dropStation` | removes every station of a type; does not clean item paths, so it is used only for staff screens items never pass through | `@station` `@wizard` |
+| `guideTeam` | the just-me or team answer: a team turns on time clock, schedule, worker portal and ready texts; solo removes those three stations | `@wizard` `@employee` `@timeclock` |
+| `guideFinish` | last guided step: several computers sets facts storage and the hub address, refusing a malformed one because it goes into the download | `@wizard` `@sync` `@hub` |
+| `flowPreview` | the customer-to-payment strip of stations; click one to edit it, and replaced in place while a name is being typed | `@render` `@station` |
+| `enabledCount` | item and station counts for a build; nothing in the page calls it now | `@builder` `@catalog` |
+| `selectStation` | opens one station's editor and closes any open item editor | `@station` `@nav` |
+| `selectItem` | opens one item's editor and closes any open station editor | `@catalog` `@nav` |
+
+### src/builder/07-money-settings.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `pay` | shortcut to the build's payment settings, the object the tender, tip, split and deposit switches all change | `@settings` `@money` |
+| `hasTender` | whether the shop takes this way of paying, used to light the wizard's buttons | `@settings` `@money` |
+| `toggleTender` | turns a way of paying on or off for the shop; the screens never offer it for cash, which is always taken | `@settings` `@money` |
+| `toggleTip` | turns tip prompts on with starter presets, or off, which discards any presets the template had | `@settings` `@money` |
+| `toggleTipPool` | turns on sharing tips by hours worked in the finished file | `@settings` `@payroll` |
+| `toggleRoundUp` | turns on round-up-for-charity with a placeholder cause the owner should rename later | `@settings` `@money` |
+| `toggleLoyalty` | turns loyalty points on with starter earning and reward values, or removes the whole program | `@settings` `@customer` |
+| `setDeposit` | sets the up-front deposit share and marks the deposit payment point; zero or blank removes the deposit | `@settings` `@money` |
+| `setTimer` | picks how orders age on screen: no timer, minutes since started, or a promised-by time, each with preset limits | `@settings` `@order` |
+| `setCapacity` | sets the most orders the queue should hold, keeping any minutes-per-order value; zero or blank means no limit | `@settings` `@order` |
+| `toggleDiscounts` | turns register discounts on or off; turning them off also throws away the shop's coupon codes | `@settings` `@money` |
+| `toggleAutoText` | asks for the ready text to go out by itself; it only does once the shop has a server with Twilio set up | `@settings` `@sms` |
+| `toggleNotify` | turns on the order-ready text with a starter message; the finished file still needs a sender set up | `@settings` `@sms` |
+| `toggleSplit` | turns splitting a check on or off in the finished file | `@settings` `@split` `@money` |
+| `toggleScan` | turns on barcode ringing, which matches the barcode typed on each item | `@settings` `@scan` |
+| `toggleQuotes` | turns quotes and estimates on or off in the finished file | `@settings` `@quote` |
+| `toggleCoursing` | turns on course pacing and supplies starter course names; the names stay behind if it is turned off | `@settings` `@order` |
+| `couponList` | the shop's named coupons, or an empty list when discounts are only the plain on switch | `@settings` `@money` |
+| `addCoupon` | adds a sample coupon; the first named code replaces the register's quick discount buttons | `@settings` `@money` |
+| `removeCoupon` | removes a coupon; removing the last one leaves discounts on with the quick buttons | `@settings` `@money` |
+| `taxPct` | a tax rate once it is typed, or null when it is over 25 percent, which is a slip of the finger: said, and the box shows the rate that still stands | `@tax` `@settings` `@validate` |
+| `setTax` | sets the shop's sales tax from a typed percent, keeping areas, classes and included; blank or zero drops the whole tax setup with them | `@tax` `@settings` |
+| `taxClassNames` | names of the shop's tax classes, which decide whether an item's editor offers a class choice | `@tax` `@settings` |
+| `taxClassesEditor` | editor for charging different rates by kind of item; a class with a blank name is dropped, and items without a class use the shop rate | `@tax` `@render` `@settings` |
+| `addTaxZone` | adds a delivery area starting at the shop's own rate; does nothing until a sales tax is set | `@tax` `@delivery` |
+| `removeTaxZone` | removes a delivery area and drops the empty list, so deliveries fall back to the shop's own rate | `@tax` `@delivery` |
+| `taxZonesEditor` | editor for destination sales tax, one name and rate per town; shown when there is a delivery route or areas already exist | `@tax` `@delivery` `@render` |
+| `toggleSaleRule` | switches when a sale and its tax count: when the order is picked up or handed over, as it comes, or when it is paid (cash basis) | `@tax` `@report` `@settings` |
+| `saleRuleRow` | the choice of when a sale counts, with the warning that a state may have to allow the cash basis first | `@tax` `@report` `@render` |
+| `toggleTaxIncluded` | switches between tax inside the shelf price and tax added on top; does nothing until a sales tax is set | `@tax` `@settings` |
+
+### src/builder/08-staff-and-stations.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `pinScramble` | a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page | `@identity` `@permission` |
+| `sha256` | SHA-256 of plain text, as hex | `@permission` |
+| `addStaff` | adds a person with a starter PIN nobody else has | `@employee` `@settings` |
+| `samePin` | the people who share a PIN, in words, or null: a PIN has to say who it is | `@employee` `@validate` `@identity` |
+| `staffRowsEditor` | one row for each person: name, PIN, wage and role; a clash of PINs is said under the list as it is typed | `@employee` `@settings` `@render` |
+| `approvalsEditor` | what needs an owner's or manager's PIN: all of it once there is one, each can be switched off, and how much the counter may give by itself | `@permission` `@settings` `@render` |
+| `removeStaff` | removes a person from the build and drops the staff list entirely when it is empty | `@employee` `@settings` |
+| `setWelcome` | sets the note and daily specials staff see at clock-in, one special per line; empty parts are removed from the build | `@settings` `@timeclock` |
+| `addStation` | adds a work station with prices hidden and opens its editor | `@station` `@builder` |
+| `removeStation` | deletes a station and takes it out of every item's path, so no item is sent to a screen that is gone | `@station` `@catalog` |
+| `moveStation` | swaps a station with its neighbor to change the flow order and keeps it selected; stops at either end | `@station` `@builder` |
+| `floorTables` | the build's table list, created on first use, so reading it can add an empty floor to the settings | `@floor` `@builder` |
+| `addTable` | adds a two-seat table at the next open grid spot, numbered by count, and selects it | `@floor` `@builder` |
+| `removeTable` | takes a table off the floor plan and closes its editor | `@floor` `@builder` |
+| `floorDesigner` | drag-and-drop room layout; positions snap to a grid, a small movement counts as a click, and unplaced tables are placed first | `@floor` `@render` `@input` |
+| `stationEditor` | editor for one station: name, role, whether prices show, order in the flow, and the checks that hold an order there until ticked | `@station` `@render` `@checklist` |
+
+### src/builder/09-items-and-guide.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `addItem` | adds a blank zero-price item with no work stations and opens its editor | `@catalog` `@builder` |
+| `removeItem` | deletes an item from the build and closes its editor | `@catalog` `@builder` |
+| `itemEditor` | editor for one item: price, path through stations, choices, add-ons, tax class, age check, stock and barcode; unset options are left out | `@catalog` `@render` `@price` |
+| `genClaudeMd` | writes the shop's own CLAUDE.md from its settings: stations, items with prices, how to run it; it lists no PINs | `@docs` `@template` `@builder` |
+
+### src/builder/10-download.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `jsonInScript` | JSON safe to place inside a script tag, so a name holding a closing tag cannot end the tag early or inject code | `@builder` `@validate` |
+| `scrambled` | the setup as it goes into a one-computer file: every PIN scrambled, so whoever opens the file cannot read the owner's | `@build` `@identity` `@permission` |
+| `assemble` | puts settings, imported customers and, for several stations, the v2 engine into pos.html; strips PINs from a multi-station file | `@build` `@builder` `@sync` |
+| `openShopFile` | opens a shop's own file again: its settings come back as they are, with the same id, items and people, to be changed and put into today's register | `@builder` `@import` `@identity` `@validate` |
+| `blobUrl` | makes a temporary download link for the finished files; the links are never released, the page is short-lived | `@builder` `@media` |
+| `buildAndShow` | builds the file and moves to the download step; a failed build stays on the editor and says why | `@builder` `@nav` |
+
+### src/builder/11-screens-1.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `render` | redraws the whole builder for the current step: guided questions, data import, editor, or download with live preview | `@screen` `@wizard` `@builder` |
+| `oninput` | as a CSV is typed or pasted, stores it and guesses the columns afresh, dropping any column choices made by hand | `@import` `@input` |
+
+### src/pos/00-page.html
 
 | Function | What it does | Keywords |
 |---|---|---|
 | `bar` | the red bar, once, with the words that fit: not started, or failed on the way | `@error` `@screen` |
+
+### src/pos/01-crash-reporter.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `sig` | makes the fault signature (message, file, line, column) that lets a repeating crash count as one | `@error` |
 | `hubUrl` | finds the hub address for crash reports on its own, because it must work before the rest of the engine has loaded | `@error` `@hub` |
 | `where` | the name of this screen, once the engine has loaded | `@error` `@station` |
 | `crashHeaders` | the report's headers, with this device's key when it is connected; before the engine has loaded there is no key to add | `@error` `@hub` `@permission` |
 | `record` | sends each distinct fault once to the hub crash endpoint, capped per page load, and can never throw or re-enter itself | `@error` `@hub` |
+
+### src/pos/02-demo-shops.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `enabledModules` | works out which modules a shop has purely from its station types, so nobody switches modules on by hand | `@module` `@station` |
 | `stageOf` | names where an order is by its least advanced unfinished line; pub gives the customer tracker wording from the flow's lifecycle labels | `@order` `@station` |
+
+### src/pos/03-opening.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `flowId` | picks which business this page runs: the flow in the link first, then the last one chosen here, then the first available | `@settings` `@demo` |
 | `dataId` | the name everything of this shop is stored under | `@storage` `@identity` |
 | `dkey` | the browser storage key for this business's whole database, one per shop so demos and shops never mix | `@storage` |
@@ -1467,6 +1524,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `loadDB` | reads the whole shop from this device, healing from the mirror copies when the main save is missing or damaged | `@storage` `@mirror` |
 | `savedText` | the shop as last saved, or as held in this page when there was no room to save it | `@storage` |
 | `dropMirror` | removes the spare copy of each collection, and the one from before the last version: it gives way before an order does, and an out-of-date one must never be healed from | `@storage` `@mirror` |
+
+### src/pos/04-saving.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `persistDB` | writes the whole shop plus a spare copy of each changed collection, with no time stamping and no hub push | `@storage` `@mirror` `@error` |
 | `threeWay` | one list or one set of named values as two tabs left it: what the other tab did stays, and only what this one changed since `was` goes on top | `@storage` `@merge` |
 | `joinTab` | another tab saved while this one was holding what it had no room for: its orders, customers and lists are taken into `db` before that is written, so neither tab wipes the other's | `@storage` `@merge` |
@@ -1490,6 +1552,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `typingNow` | true while someone is in a box on the screen, or has a finger on a button: a redraw would wipe what they typed or lose the tap, so a hub answer waits for the next one | `@render` `@sync` |
 | `hubCode` | the shop code a plain hub asks for (hub.js), kept for that one address: typed once, or in the link the hub prints (#code=), which leaves the address bar at once | `@hub` `@permission` `@startup` |
 | `hubHeaders` | headers for a call to a hub: this device's key goes along only to the very hub it was connected to, never to another address | `@hub` `@permission` `@sync` |
+
+### src/pos/06-joining-copies.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `hlcNow` | gives an edit stamp that never goes backward, so a station with a wrong wall clock still supersedes the copy it edited | `@clock` `@sync` |
 | `stampScale` | puts old millisecond stamps and newer hybrid stamps on one scale so they can be compared; must match hub.js | `@clock` `@sync` |
 | `stampNewer` | decides which of two edits wins in a merge, with a tie going to the first; must match hub.js | `@clock` `@sync` `@merge` |
@@ -1508,6 +1575,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `joinRecord` | the winning copy of an order with the payments and refunds of both, the lines returned on either, how far along it is, the refund of all of it, and the sale if only one wrote it down | `@order` `@merge` `@money` `@refund` |
 | `keepApart` | a computer that worked alone numbered its orders R1, R2, and so did the next one | `@order` `@merge` `@identity` |
 | `syncMergeArr` | folds hub records into the local list: newer stamp wins, absence never deletes, and an order status cannot move backward if advanceOnly | `@merge` `@sync` |
+
+### src/pos/07-numbers-and-first-run.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `fpHash` | a small fast hash; this block is byte-for-byte the same in the register and the hub | `@mirror` `@sync` |
 | `fingerprint` | one short value for a whole collection, the same whatever order it is in | `@mirror` `@sync` |
 | `nextNumber` | the number for a new order (the caller has just loaded DB and saves it) | `@order` `@identity` |
@@ -1520,6 +1592,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `applySettings` | lays the owner's saved settings (name, colour, logo, tax, tips, labor target) over the flow so the rest of the engine just reads FLOW | `@settings` `@admin` |
 | `saveSettings` | saves an owner's settings change, applies it at once and logs which settings were touched | `@settings` `@admin` `@log` |
 | `keepRates` | before a setting changes: orders from before they kept their own tax rate and sale get today's written down, so the change cannot reach back to them; the caller saves | `@settings` `@tax` `@report` |
+
+### src/pos/08-settings-and-stores.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `sharedOver` | the shared settings laid over this computer's own; the earlier rules for when a sale counts that only this computer knows are kept in front | `@settings` `@sync` |
 | `sharedSettings` | takes in what the hub says the settings are: saved, applied and logged here only when something is different; never redrawn while someone is typing | `@settings` `@sync` `@audit` |
 | `shareSettings` | shares the settings that were changed: the PIN is checked by the hub first, so nothing is written that it would refuse | `@settings` `@sync` `@permission` |
@@ -1544,6 +1621,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `storeChip` | draws the store badge on an order card, and nothing for a single-store shop | `@store` `@render` |
 | `tableChip` | draws the table badge on an order, and nothing when it has no table | `@floor` `@render` |
 | `assembledAt` | the assembled at plant note for a drop-store order, used on cards and tickets; blank if the order belongs to the plant | `@store` `@garment` |
+
+### src/pos/09-money.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `lineSubtotal` | adds up price times quantity before discount and tax, and still counts returned lines | `@money` |
 | `recordDiscount` | the discount in force, never more than the order's subtotal | `@money` `@price` |
 | `stampTax` | writes today's rates on an order and on any line that has none yet; a rate already there stays | `@money` `@tax` `@order` |
@@ -1564,6 +1646,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `tendersLeft` | the payments an order still holds, in cents, one entry per card (by its reference) or kind of payment; cards first | `@refund` `@money` |
 | `refundCard` | ask the processor for one card refund; true only when it says the money went back | `@refund` `@card` |
 | `sendBackCard` | on every screen of this computer until somebody has done it: money the register gave back on a card that no machine knows of yet | `@card` `@refund` `@screen` |
+
+### src/pos/10-refunds.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `backGroups` | the payments money goes back to: the last one when it covers the amount, else each its share | `@money` `@refund` |
 | `backWords` | how it goes back, in the clerk's words | `@money` `@refund` |
 | `giveBack` | send cents back across the payments they came from, in proportion, never more than each still holds | `@refund` `@money` `@card` |
@@ -1572,6 +1659,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `refundBlocked` | why these lines cannot come back, in words, or null: a gift card that has been spent from is money already used | `@refund` `@validate` |
 | `refundRecord` | give back everything the order still holds and mark it REFUNDED; false (and still PAID, to try again) when a card refund is declined, a gift card on it is used, or there is nothing left | `@refund` `@money` `@ar` |
 | `returnLines` | give back the chosen lines' price and tax and mark them returned, then save | `@refund` `@money` `@ar` |
+
+### src/pos/11-customer-lines.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `payAdapter` | picks the card processor named in the flow, falling back to one that only records the sale and charges nothing | `@card` `@port` |
 | `cardTenders` | the card payments on an order, leaving out refunds; their count is part of the double-charge key | `@card` `@money` |
 | `holderOf` | whose account, gift card or points paid on this order: the customer who holds that payment's line, whoever the order belongs to now | `@customer` `@ar` `@credit` `@refund` |
@@ -1595,6 +1687,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `saleEvents` | when an order's sales and tax count, in cents: [{ts, net, tax, f}] | `@money` `@report` `@tax` |
 | `moneyOff` | what is wrong with an order's money, or null: { cents, title, words } | `@money` `@refund` `@validate` `@audit` |
 | `askBack` | what a button about money going back does: a manager's PIN where the shop asks for one, else a yes, and never on a second tap | `@money` `@refund` `@permission` |
+
+### src/pos/12-putting-right.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `overButtons` | the two ways to settle what came in beyond an order: hand it back, or keep it for the customer as gift card money when there is a customer | `@money` `@refund` `@credit` `@screen` |
 | `moneyOffCard` | the orders whose money does not fit, drawn at the counter and in the Office: what came in and went back, and a way to settle it | `@money` `@refund` `@screen` `@audit` |
 | `settleOver` | gives back what came in beyond an order, from the last payment when that covers it, or keeps it on the customer's gift balance; the sale itself stays as it is | `@money` `@refund` `@card` `@credit` |
@@ -1613,6 +1710,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `fixClose` | puts the box away | `@order` `@screen` |
 | `fixBox` | the box behind "Fix this order": what the order is, and the ways to put it right that apply to it now | `@order` `@screen` `@refund` `@customer` |
 | `fixButton` | the button on an order's card | `@order` `@screen` |
+
+### src/pos/13-card-charges.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `waitingHere` | a finished order still in the shop, waiting for its customer; one delivered but not paid for is not | `@order` `@delivery` |
 | `machineYes` | for a card taken outside an order's own screen: asks what the shop's card machine said | `@card` `@validate` |
 | `chargeCardOnce` | charges a card at most once per key by checking the order's own tender list first, and adds the tender only if approved | `@card` `@money` |
@@ -1624,6 +1726,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `cardAnswer` | what the card answered, put on the order: money that came in is always written down, also when somebody has moved on | `@card` `@money` `@order` |
 | `cardBox` | an order waiting for its card: what to do about it, and nothing else to pay with | `@card` `@money` `@screen` |
 | `cardLabel` | the card line shown on checkout and receipts: brand and last four when a real processor gave them, else just Card | `@card` `@receipt` |
+
+### src/pos/14-texts.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `textingOn` | true only when a real text sender is connected; decides what every text button promises | `@sms` `@port` |
 | `customSender` | true when this copy was given its own text sender by name; the built-in one only writes the message | `@sms` `@port` |
 | `hubTexts` | true when this device is connected to a hub that has texting switched on | `@sms` `@hub` |
@@ -1640,6 +1747,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `canAlert` | true when a safety alert can really reach a manager: a sender is connected and a manager phone is set | `@sms` `@employee` |
 | `notifyAdapter` | picks the text sender named in the flow, falling back to one that records the message but sends nothing | `@sms` `@port` |
 | `composeNotify` | fills the shop's ready-message template with name, order number, shop, status and balance due | `@sms` `@order` |
+
+### src/pos/15-order-steps.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `lineComplete` | true once a line has passed every station on its path | `@order` `@station` |
 | `allComplete` | true when every line is finished; what allows an order to become READY | `@order` `@station` |
 | `coursingOn` | tells whether this shop holds later courses back; off means everything goes to the kitchen at once | `@settings` `@order` |
@@ -1673,6 +1785,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `todayStr` | today's date in the device's own time zone, the day key used across the engine | `@clock` |
 | `shiftDay` | moves a day key forward or back by whole days, anchored at noon so daylight saving cannot skip one | `@clock` |
 | `flash` | shows the bottom message bar, announced to screen readers; it goes away after 8 seconds, so it never sits on top of a button | `@render` `@error` |
+
+### src/pos/16-log-and-attention.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `actingStaff` | names who to credit for an action, only when exactly one person is clocked in; otherwise blank or a multiple-on-shift note | `@employee` `@audit` |
 | `logActivity` | appends one event with station, staff, order and amount to the owner's activity trail, keeps the latest 3000 and saves the database | `@audit` `@log` |
 | `logLines` | an order of log lines both sides agree on: the hub's copy and this device's, each once | `@audit` `@hub` |
@@ -1683,6 +1800,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `attentionCard` | the "Needs attention" card at the top of the Office; not there when there is nothing | `@watchdog` `@screen` `@permission` |
 | `attentionDone` | takes one line off the list, with an owner's or manager's PIN where the shop has one | `@watchdog` `@permission` `@hub` |
 | `activityCSV` | exports the activity trail as a spreadsheet file, for one day or all of it | `@audit` `@archive` |
+
+### src/pos/17-backup-and-files.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `downloadFile` | hands the user a file made in the browser, with no server involved | `@archive` |
 | `csvCell` | quotes a value for CSV only when it contains a comma, quote or line break | `@archive` |
 | `csvRows` | joins rows into CSV text with safe quoting; every export goes through it | `@archive` |
@@ -1697,6 +1819,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `backupSays` | whose backup a file is, how old, and how much is in it, beside what is here now | `@backup` `@validate` `@identity` |
 | `restoreBackup` | replaces all data on this device from a backup file, refusing a newer kind of data, another shop's, and anything without a records list; no edit stamps, no hub push | `@backup` `@storage` `@validate` |
 | `setupInstall` | gives the page the shop's own app name, colour and letter icon for Add to Home Screen; runs once per load | `@install` `@startup` |
+
+### src/pos/18-drawing-the-page.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `hexToRgb` | reads a short or long hex colour into red, green and blue, or null if it is not one | `@render` `@parse` |
 | `readableInk` | chooses dark or white text so buttons stay readable on the shop's brand colour | `@render` |
 | `applyBranding` | paints the shop's colour, name and logo (or first-letter badge) onto the page header and accents | `@render` `@settings` |
@@ -1711,6 +1838,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `winbackDays` | days without a visit before a customer counts as lapsed, thirty unless the shop sets its own | `@customer` `@settings` |
 | `lastVisits` | each customer's newest order time, {customer key: time}, from one pass over the orders | `@customer` |
 | `lapsedCustomers` | lists customers with a phone who have ordered before but not within the win-back window, longest absent first | `@customer` `@report` |
+
+### src/pos/19-managers-yes.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `approvers` | the owners and managers who can say yes: those with a PIN, from the hub's staff when this device is on one | `@permission` `@employee` |
 | `isBoss` | an owner or manager | `@permission` `@employee` |
 | `needsApproval` | says whether an action needs a manager PIN: yes, unless the owner switched it off; false when no manager or owner exists, so a small shop is never locked out | `@permission` |
@@ -1726,6 +1858,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `freeRide` | an order that comes to nothing though its items have a price, and no manager said yes to that yet: a coupon, an old quote, a price typed as zero | `@permission` `@price` |
 | `bigOk` | whether a typed amount can be right: over the most the shop allows it is refused, over ten thousand it is asked | `@price` `@validate` |
 | `acctStop` | why a customer may not simply put this on their account: nobody approved them, it goes over their limit, or an old charge is still open | `@customer` `@permission` `@credit` |
+
+### src/pos/20-day-money.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `expenseCats` | the shop's own expense categories, or the built-in list when it has none | `@settings` `@report` |
 | `dayExpenses` | the day's expenses, leaving out voided ones, which stay on file | `@money` `@report` |
 | `dayExpenseTotal` | the day's overhead total, subtracted in the office report to reach net profit | `@money` `@report` |
@@ -1745,7 +1882,17 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `drawerLine` | the last line of this kind for a day and store, or null | `@report` `@money` |
 | `overShort` | how far off a count is, in words, from cents | `@report` `@money` `@render` |
 | `dayLaborCost` | hours worked that day × wage; the wage saved on the punch beats the one in setup | `@payroll` `@timeclock` `@money` |
+
+### src/pos/21-office-1.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderReport` | the office: day sales, margin, expenses, net profit, drawer count, labor, stock, house accounts, refunds, audit log and backup | `@report` `@screen` `@money` |
+
+### src/pos/26-hours.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `laborRules` | meal and rest break rules: worker-protective defaults that the flow's labor config overrides, so an unconfigured shop still reminds | `@timeclock` `@settings` |
 | `openPunch` | a person's punch with no clock-out, or undefined; this is what "on the clock" means everywhere, who the activity log credits included | `@timeclock` |
 | `missedOut` | true for a punch still open after 16 hours: a missed clock-out, not a shift (the hub's time clock marks the same length) | `@timeclock` `@payroll` |
@@ -1765,6 +1912,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `signHours` | writes down the worker's answer, on the hub or on this computer | `@timeclock` `@payroll` `@employee` `@log` |
 | `hoursCard` | in the Office: shifts somebody has to look at, each with the button to put it right | `@timeclock` `@payroll` `@report` `@screen` |
 | `isOff` | was this person switched off on this computer | `@employee` `@settings` |
+
+### src/pos/27-team-and-safety.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `teamCard` | the team with its buttons | `@employee` `@permission` `@screen` |
 | `onBreak` | true while the punch has a break with no end; safe to call with no punch | `@timeclock` |
 | `curBreak` | the punch's unfinished break record, used to show when it began | `@timeclock` |
@@ -1780,6 +1932,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `helpNow` | on the Office and the counter: somebody asked for help and nobody has said yet that they saw it | `@employee` `@screen` |
 | `onlyHere` | on a list that does not travel: says so, in a shop with several computers | `@hub` `@screen` |
 | `fileIncident` | saves a safety report or panic alert, then texts the configured manager phone if a sender is connected; the screen is told whether it really went, and a failed text never blocks the record | `@employee` `@sms` `@report` |
+
+### src/pos/28-facts-connection.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `factsWanted` | true only when the flow asks for facts storage AND the engine bundle is on the page; decides if this device uses a hub time clock | `@fact` `@startup` |
 | `factsKey` | the per-flow localStorage key that holds this device's hub address and station name, never its token | `@fact` `@storage` |
 | `factsCfg` | this device's saved hub address and station name, or null when never connected or unreadable | `@fact` `@storage` |
@@ -1803,6 +1960,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `factsMissing` | setup staff the hub does not know yet, by id; everyone on a brand-new hub, and its owner when the setup names nobody (a PIN is what lets them change the shop's settings) | `@fact` `@employee` |
 | `factsAddTeam` | puts missing staff on the hub with PINs sent only as hashes; first the owner, then others under a hub-checked approver PIN; safe to rerun | `@fact` `@employee` `@permission` |
 | `clockKitFor` | THE CLOCK KIT'S ADAPTER (the shop's kitFor, Part 3b §4): the kit gets a DB built from the facts — the hub's punches (the time clock module's compat projection) and the punches this device held before it… | `@fact` `@timeclock` |
+
+### src/pos/29-facts-team.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `stationStatus` | on a hub: the line that says how this device stands with it, and Disconnect (nothing on one computer) | `@timeclock` `@sync` `@render` |
 | `stationTeam` | on a hub that is connected: the team card for whoever the hub is missing (nothing on one computer) | `@timeclock` `@employee` `@render` |
 | `renderFactsTeam` | the card that takes a PIN for each person the hub is missing, plus an approver when it has staff; false when nobody is missing | `@employee` `@render` `@fact` |
@@ -1810,6 +1972,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `clockStaff` | who works here, for the clock and every PIN: the hub's staff (with their PIN hashes) when this device is on a hub, else the setup's | `@timeclock` `@employee` |
 | `pinOwner` | whose PIN this is, among clockStaff() narrowed by ok(): a plain compare of the setup's PINs on one computer; on a hub, the hub's PIN hashes by the origin shop's empByPin (core/staff.js: what was typed is… | `@timeclock` `@permission` |
 | `pinIs` | whether this is the person's PIN: scrambled in a shop's own file, plain in the demo | `@identity` `@permission` |
+
+### src/pos/30-pins.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `pinScramble` | a PIN as the shop's file keeps it: scrambled many times over, so nobody reads it off the page | `@identity` `@permission` |
 | `sha256` | SHA-256 of plain text, as hex | `@permission` |
 | `pinSaid` | why the last PIN was not taken, or the words the screen would say | `@identity` |
@@ -1827,7 +1994,17 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `clockOut` | page-level door to the kit, hub or not; ends a running break too | `@timeclock` |
 | `startBreak` | page-level door to the kit for the on-shift screen's break button, hub or not | `@timeclock` |
 | `endBreak` | page-level door to the kit for the on-shift screen's end-break button, hub or not | `@timeclock` |
+
+### src/pos/31-time-clock-screen.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderTimeclock` | PIN pad, welcome or goodbye, on-shift actions with live pay and safety report, and who is on; hub connection problems come first | `@timeclock` `@screen` `@employee` |
+
+### src/pos/32-bookings.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `saveBooking` | changes an appointment, or adds one, and notes what the hub is owed; the caller has just read the data | `@booking` `@hub` |
 | `bookedToo` | the other appointments that person has at that hour, or that hour for a shop with nobody to choose; one with "anyone" is not counted against anybody | `@booking` `@clock` |
 | `providerNames` | who can be booked: the flow's performers, else every staff name | `@booking` `@employee` |
@@ -1836,10 +2013,20 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `kdsChip` | the kitchen ticket's age pill; its thresholds come from the kds config, separate from the shop's order timer | `@order` `@render` `@clock` |
 | `bumpStops` | what a bump would skip: a checklist not ticked off, or pieces not counted, at a station some released piece still has to pass | `@assemble` `@validate` |
 | `bumpRecord` | finishes every released line at all its stations at once, held courses untouched, then may mark the order ready | `@order` `@assemble` |
+
+### src/pos/33-route-and-kitchen.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderRoute` | driver's manifest: schedule stops, filter by day, mark picked up or delivered; ready orders match a stop by phone, else name | `@route` `@screen` `@driver` |
 | `routePickup` | opens an undetailed zero-piece order for the stop's customer, adding them if new, to be itemized later at the detail station | `@route` `@pickup` `@order` |
 | `routeDeliver` | marks the ready orders and the stop delivered; a paid order is finished, and one with money still owed stays open at the counter until it is paid | `@route` `@delivery` `@order` |
 | `renderKDS` | kitchen display: tickets in progress oldest first with released lines only, plus Bump and Fire next course | `@order` `@screen` `@assemble` |
+
+### src/pos/34-floor.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `floorStates` | table states in order: the flow's own list, else the restaurant service cycle; the first one always means empty | `@floor` `@settings` |
 | `floorStateById` | looks up a table state, falling back to the first one so an unknown id still draws | `@floor` |
 | `tableRec` | a table's live state with its timestamps, defaulted to empty; config holds the layout, the DB holds only this | `@floor` |
@@ -1851,6 +2038,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `turnsToday` | seatings completed today, counted by the day the table was cleared | `@floor` `@report` |
 | `turnStats` | today's completed turns, average length, and covers assuming every seat was filled | `@floor` `@report` |
 | `renderFloor` | table map by state, spatial when tables carry x and y, with turn stats, open checks, and advance or jump for the chosen table | `@floor` `@screen` `@money` |
+
+### src/pos/35-schedule.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `parseHM` | HH:MM to minutes since midnight, null when blank | `@schedule` `@parse` |
 | `shiftHrs` | length of a shift in hours; an end at or before the start counts as 0, so overnight shifts are not supported | `@schedule` |
 | `staffShifts` | every shift held for one person; shifts carry a weekday, not a date, so this is one standing week | `@schedule` |
@@ -1868,13 +2060,28 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `setShift` | replaces a person's shift for a day, or clears it with no times; refuses on an approved day off, and any edit un-publishes the week | `@schedule` |
 | `publishSchedule` | stamps the week as posted and texts each scheduled worker their shifts when a sender is connected; only names whose text really went are kept | `@schedule` `@sms` |
 | `renderSchedule` | the manager's staff × weekday grid with OT flags, shift editor, coverage, day-off queue and publish | `@schedule` `@screen` |
+
+### src/pos/36-worker-page.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `kudosFor` | shout-outs received by a person, newest first; the portal and the clock-in welcome show them | `@employee` |
 | `giveKudos` | saves a thank-you note to a teammate; ignored without a recipient or a note | `@employee` |
 | `renderWorker` | worker portal behind a PIN: hours, pay estimate with overtime, week, open shifts to claim, day-off requests and shout-outs | `@employee` `@screen` `@schedule` |
+
+### src/pos/37-boards-and-stations.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderBoard` | read-only staff board of every order by status, showing where each piece is and any balance left after a deposit | `@order` `@screen` |
 | `renderTracker` | customer-facing board of open orders: number, stage and item names only, never prices or customer details | `@portal` `@screen` `@order` |
 | `renderPicker` | device setup when no station is bound: branding on first run, sample businesses in the demo, store and workstation choice | `@station` `@screen` `@startup` |
 | `askWho` | does this shop want a customer on every order | `@settings` `@customer` `@order` |
+
+### src/pos/38-who-is-it-for.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `nobodyOk` | may the order on the screen go out: with nobody on it, a shop that wants a customer asks once more | `@customer` `@order` `@intake` |
 | `attachCustomer` | puts a customer on the draft by phone, or opens the "who is it?" choice when the number is on file and the name does not settle it | `@customer` `@intake` |
 | `putCustomer` | puts a saved customer on the draft, optionally with the name they were missing; nothing is saved until the order is sent | `@customer` `@intake` |
@@ -1882,8 +2089,18 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `renderCustomerPick` | the "who is it?" choice at a number on file: one button per person there, or a name for someone new | `@customer` `@render` `@intake` |
 | `onPaid` | what a sale gives its customer once it is paid: points, and the value of gift cards bought | `@customer` `@credit` `@money` |
 | `renderCustomerBar` | look up or add a customer on the draft, with points, gift balance and one-tap usual order; hidden unless the flow keeps customers | `@customer` `@render` `@intake` |
+
+### src/pos/39-taking-an-order.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderIntake` | builds the draft order: search or scan, item tiles, price edits, table, deposit, capacity hold, quick drop and saved quotes | `@intake` `@screen` `@catalog` |
 | `configPanel` | modifiers, add-ons, flags and performer for the item being added | `@intake` `@render` `@catalog` |
+
+### src/pos/40-sending-an-order.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `genUnitTag` | short random-looking tag for one serialized unit; not checked for uniqueness, and staff can overwrite it by scan | `@garment` `@identity` |
 | `unitHistory` | every saved order carrying this tag, the current one included; parses the whole DB on each call | `@garment` `@search` |
 | `tagChip` | tag pill for a serialized piece plus a "returning" count from its history; empty for ordinary items | `@garment` `@render` |
@@ -1901,6 +2118,11 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `reconToggle` | flips one piece's counted-out mark at this station; every mark must be on before the order can leave | `@reconcile` `@assemble` |
 | `pieceCount` | pieces rather than lines: adds up quantities, a missing one counting as 1 | `@garment` `@assemble` |
 | `renderPipeline` | one screen for every production and staging station; flags, checklist and piece count must clear before work moves on | `@assemble` `@rack` `@screen` |
+
+### src/pos/41-detail-and-print.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `renderDetail` | lists dropped orders, then itemizes one with the intake catalog | `@detail` `@screen` `@order` |
 | `printOn` | whether templated ticket, tag and bag label buttons show; off unless the flow turns print on, receipts print regardless | `@print` `@settings` |
 | `printHook` | the local print agent's hook if one is installed on this computer, else null and the browser prints | `@print` `@agent` |
@@ -1911,17 +2133,15 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `docTag` | the tag for one piece as plain text: order, customer, item, unit tag, bag and due time | `@print` `@garment` |
 | `docBagLabel` | one bag's label as plain text, with its piece count and where it was assembled for a drop store | `@print` `@bag` |
 | `receiptPanel` | on-screen receipt with tax, tip and every tender, refunds as negatives; its Print button prints the page, not the print agent | `@receipt` `@money` `@render` |
+
+### src/pos/42-checkout-1.js
+
+| Function | What it does | Keywords |
+|---|---|---|
 | `tillSeen` | what the buttons on an order's card were drawn from: when this differs, the card is out of date | `@money` `@order` |
 | `tillTapped` | true for a moment after a payment was taken: the press is a second tap | `@money` `@validate` |
 | `tillPress` | what a button on an order's card does: act on the order as it is now, or say that it has changed | `@money` `@order` `@card` |
 | `renderCheckout` | pickup and payment: tips, discounts, tax area, ID check before any tender, split, cash, card, house account, then close and text | `@money` `@screen` `@card` |
-
-### run-tests.js
-
-| Function | What it does | Keywords |
-|---|---|---|
-| `opt` | the word after an option, or the default | `@proof` |
-| `wrong` | why this test is not a pass, or "" when it is | `@proof` |
 
 ### texts/texts.js
 
@@ -1983,9 +2203,9 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `keywords` | a function's keywords with the aliases folded in and the invented ones dropped | `@docs` `@search` |
 | `cell` | text that is safe inside a table cell | `@docs` `@render` |
 | `at` | keywords as they are written in the code | `@docs` `@render` |
-| `mapText` | the generated half of CODEMAP.md: every file by area, every address the servers answer, every proof by subject | `@docs` `@render` |
+| `mapText` | docs/CODE-FILES.md: every file by area, every address the servers answer, every proof by subject | `@docs` `@render` |
 | `indexText` | docs/CODE-INDEX.md: every labelled function, first by keyword (names only), then by file (with its purpose) | `@docs` `@render` |
-| `staleness` | what is wrong with the two written files: missing, behind the code, or a link or a `name()` in the hand-written half that leads nowhere | `@docs` `@validate` |
+| `staleness` | what is wrong with the written files: missing, behind the code, or a link or a `name()` in CODEMAP.md that leads nowhere, or stands in another file than the one its row links to | `@docs` `@validate` |
 | `find` | print every function carrying all the words, those with the word in their name first | `@docs` `@search` |
 
 ### tools/copy-shop.js
@@ -2026,6 +2246,23 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 |---|---|---|
 | `urlsToSend` | the URLs to announce: the paths given on the command line, else every page the sitemap lists | `@seo` |
 | `send` | one POST to the shared IndexNow endpoint; any participating engine shares it with the others | `@seo` `@website` |
+
+### tools/parts.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `text` | a file's text with one kind of line end, whatever the computer | `@build` `@storage` |
+| `write` | writes a file whole or not at all | `@build` `@storage` |
+| `sum` | a short name for a text: two texts that differ have two names | `@build` `@identity` |
+| `pieces` | a program's pieces in order, [{file, text}]; anything else in the folder is refused, so a stray copy is never built in | `@build` |
+| `join` | the program its pieces make | `@build` |
+| `book` | what each program was, and of which pieces, when it last matched them | `@build` `@storage` |
+| `note` | writes that down for the programs named, when it is not what stands there already | `@build` `@storage` |
+| `whole` | do these pieces make a whole program? Says the first thing wrong, with its piece and line, or nothing | `@build` `@validate` |
+| `changed` | which side changed since they last matched: '' (the same), 'pieces', 'program' or 'both' | `@build` `@validate` |
+| `BOTH` | in words, why a program with changes on both sides is left alone | `@build` `@error` |
+| `build` | writes the programs from their pieces; a program changed by hand is never written over, unless the caller says the pieces are right, and then what stood there is kept beside it | `@build` |
+| `take` | cuts a program changed by hand at the first line of each piece and writes the pieces that changed | `@build` `@parse` |
 
 ### tools/sample-shop.js
 
@@ -2083,3 +2320,10 @@ From a terminal, with today's line numbers: `node tools/code-index.js --find mon
 | `run` | the whole list, in the form's order | `@card` |
 | `pad` | text padded into a column | `@render` |
 | `report` | every reference by form section, and a warning on anything not expected | `@card` `@report` |
+
+### tools/version.js
+
+| Function | What it does | Keywords |
+|---|---|---|
+| `stop` | says why, and stops | `@build` `@error` |
+| `above` | is this number higher than that one | `@build` |

@@ -27,16 +27,16 @@ instead of renting it. If you want to help, that principle is the north star —
 | File | What it is |
 |---|---|
 | `index.html` | The customPOS.com landing page (self-contained). |
-| `pos.html` | **The engine.** One self-contained file — the whole POS. Config-driven via `window.CUSTOMPOS_FLOW`. |
-| `builder.html` | The wizard/studio: pick a trade, configure, download the engine with your config baked in. |
+| `src/pos/` → `pos.html` | **The engine**, in small pieces that are joined into one self-contained file. Config-driven via `window.CUSTOMPOS_FLOW`. |
+| `src/builder/` → `builder.html` | The wizard/studio, the same way: pick a trade, configure, download the engine with your config baked in. |
 | `hub.js` | Optional zero-dependency Node sync server (see [docs/HUB-SYNC.md](docs/HUB-SYNC.md)). |
 | `build.js` | Inlines the engine into the builder → `dist/custompos.html` (one hostable file). |
 | `tests/` | Browser-driven tests; one file per feature. |
 | `docs/` | The design docs, the payments blueprint, the sync model. |
 | `JOURNAL.md` | The honest running build log — please keep it flowing. |
 
-`pos.html` and `builder.html` are intentionally single-file monoliths (that's the ownership model). Find your way
-around with the `/* ===== SECTION ===== */` banners and the module registry near the top of `pos.html`.
+A shop gets a single file (that's the ownership model), but nobody has to work in one. **Change a piece in `src/`, then run `npm run ready`.** No
+piece is over 24 KB, so a person or a small AI plan can take in the one it needs ([CODEMAP.md](CODEMAP.md) says which).
 
 ## The bar for a change
 
@@ -62,7 +62,7 @@ Every change is verified in a real browser with **zero console errors** before i
   it's a module that lights up on config. The test: *can a business skip this and still ring up and record a
   sale?* If yes, it's optional — gate it behind config, don't force it on everyone.
 - **Label what you add** — one line above each new function and at the top of each new file ([the rule](CODEMAP.md#labels-the-rule-for-new-code)),
-  then `node tools/code-index.js --write`. [CODEMAP.md](CODEMAP.md) is also the quickest way to find where something lives.
+  then `npm run ready`. [CODEMAP.md](CODEMAP.md) is also the quickest way to find where something lives.
 - **Update the docs you touched** — the relevant `docs/*.md`, and add a `JOURNAL.md` entry
   telling the story of the change.
 

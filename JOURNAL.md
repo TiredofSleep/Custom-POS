@@ -2577,3 +2577,24 @@ It has a page of its own now, `dry-cleaning-software.html`. The older pages had 
 they point to it instead, and a test keeps that old wording from coming back. Three free things for one trade can confuse people, so the page
 has a small table: which one fits which shop. It also says what the system cannot do, first among them that no button brings in customers from
 another system.
+
+## 2026-12-27: the register in small pieces
+
+The owner reminded us what this is for: somebody on a small Claude plan should be able to build their shop on it. One file of 546 KB is good for
+a shop and bad for a helper with little room to read. So the register is kept in 46 pieces now and the builder in 15, none over 24 KB, each
+with a line that says what it is. Joined in order they are the same two files as before; without the new heading lines, not a letter differed.
+Nothing is translated or packed, and a shop still gets one file.
+
+`npm run ready` joins them. A change made in the big file by hand is not lost: it is refused, and one command puts it into its piece. If both
+sides changed, neither is written over until somebody says which is right.
+
+What a helper reads first went from 75 KB to 15 KB: CODEMAP.md is the short table again, and the long list moved to docs/CODE-FILES.md.
+
+We tried it. Two fresh helpers got the same small wish, "show the average order on the day report", one in the old layout and one in the new.
+Both did it. Beyond what any conversation starts with, the old layout took about 45,000 tokens of reading and the new one about 31,000. That is
+one try each, on an easy job, so it is a sign and not a proof, and we do not promise what a plan can do. It did find a real flaw: the table sent
+the helper to the wrong piece of the Office screen. The table names all five now.
+
+A second reviewer tried to break the joining and did: two people's merged work could keep an old version number, a missing piece or a name made
+twice still gave a "finished" program that would not start, and a hand change in one file blocked a change in the other. All of that is refused
+or handled now, with the piece and the line, and small-pieces.js holds each case.
