@@ -101,7 +101,7 @@ Long:
 dry-cleaner-pos is free, open-source software for dry cleaners and laundries. It is the general version of the system a two-store cleaner
 runs on every day. It covers drop-off, piece-by-piece detail, heat-seal barcodes, assembly by scan, rack spots, pickup, house accounts,
 monthly statements, cash drawers, sales tax by store, a delivery route, a time clock and payroll hours. Tablets keep working when the
-internet is down, and much of it is in Spanish too.
+internet is down, and much of it is in Spanish too. A customer list from another system comes in from a CSV file.
 
 There is no monthly software fee. You need a small server of your own (about $6 a month) and an AI coding helper or someone who can code;
 there is no support line. It starts with your own card machine. Texts and e-mail need your own accounts.

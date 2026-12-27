@@ -2598,3 +2598,8 @@ the helper to the wrong piece of the Office screen. The table names all five now
 A second reviewer tried to break the joining and did: two people's merged work could keep an old version number, a missing piece or a name made
 twice still gave a "finished" program that would not start, and a hand change in one file blocked a change in the other. All of that is refused
 or handled now, with the piece and the line, and small-pieces.js holds each case.
+
+## 2026-12-27: customers can move over to dry-cleaner-pos
+
+dry-cleaner-pos can bring in a customer list from another system now, so its page here no longer says that it cannot. What the page still says:
+past tickets, photos, saved cards and what somebody owes do not come over. The test of the page moved with the words.
