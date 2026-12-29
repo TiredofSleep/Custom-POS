@@ -27,7 +27,7 @@ happen in the optional Node companion (the sync/hub server), which is the only p
 
 ## 2. The golden rule: the browser never touches a card number
 
-The design keeps the business **out of PCI scope** the easy way:
+The design keeps the business's **card-security (PCI) duties small**:
 
 1. The card is captured by the **processor's own hosted field / tokenizer** (an iframe) or by a
    **registered physical terminal** — never by our HTML.
@@ -35,8 +35,9 @@ The design keeps the business **out of PCI scope** the easy way:
 3. The **server** (holding the secret API key) exchanges that token for an authorization.
 4. Our code stores only the **token + last four + brand** — never a PAN, never a CVV.
 
-Because the raw card data never enters the merchant's page or database, the merchant qualifies for the
-lightest-weight PCI self-assessment. This is a feature, not an afterthought — say so in the builder.
+Because the card number never enters the merchant's page or database, the yearly PCI self-assessment is usually a
+short one. It is not zero: which form a shop fills in is for its card company to say. Do not promise a shop that it
+has no PCI duties or no liability.
 
 ## 3. The engine-facing interface (processor-agnostic)
 

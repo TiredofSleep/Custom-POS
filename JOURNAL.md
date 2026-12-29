@@ -2618,3 +2618,6 @@ The owner is starting to sign other shops up, and the first shop's card setup li
 hands, all 22 pages of the processor's validation form with a blank screenshot of each, the four rounds it took us and why, going live, and
 eighteen dead ends. The costliest one goes first: production answers 401 until the form is approved, and that looks exactly like a wrong
 password. Every screenshot was taken with nothing typed in. The two from the origin shop's own screens had the owner's name painted out.
+
+The card sign-up guide says the same now: where a card number goes, and who answers for what. The number goes from the reader to the card
+company and reaches nobody here. The shop keeps its own duties, so the guide also says not to promise that it has none.

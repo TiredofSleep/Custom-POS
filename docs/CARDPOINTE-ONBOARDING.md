@@ -39,6 +39,24 @@ every page of the processor's validation form, with a blank screenshot of each.
 
 ---
 
+## 1a. Where the card number goes, and who answers for what
+
+**The card number goes from the reader, or from Fiserv's own secure box, straight to Fiserv.** It never reaches the
+point of sale, the shop's server, customPOS or the person who helps. The shop's system gets back a **token** (a
+stand-in that is not the card number), the brand, the expiry and the last four digits. When a card is typed into the
+secure box to be saved, its security code passes through the shop's own system once, to be checked, and is not kept.
+
+| Who | Answers for |
+|---|---|
+| **Fiserv / CardPointe** | reading, carrying and keeping the card number |
+| **The shop** | its own card agreement, refunds and disputed charges, the yearly card-security (PCI) form, its readers, and keeping its keys private |
+| **Whoever helps** | guiding. They never take, see or keep a card number, a key, a password or a merchant statement |
+
+Do not tell a shop that "all the liability is Fiserv's". That is not what a card agreement says; the shop's own part is
+in its agreement.
+
+---
+
 ## 2. The people, by role
 
 | Role | Who they work for | What they do in onboarding |
