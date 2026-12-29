@@ -1,0 +1,15 @@
+/* @station @order @screen — the kitchen's screen: what to make, oldest first, one tap when it is done (packs/restaurant/kitchen.js) */
+(function () {
+'use strict';
+const R = window.R, C = R.C, esc = R.esc, WARM = 8, HOT = 15, WORDS = { togo: 'TO GO', drive: 'DRIVE-THRU', phone: 'PHONE', delivery: 'DELIVERY', counter: 'COUNTER', dinein: '' };
+/* @station @screen — the tickets of this screen's station. A line taken off stays, struck out, until somebody taps the ticket away */
+R.screens.kitchen = function () {
+  const v = R.checks(), m = R.menu(), at = R.cfg.kitchen || '', names = Array.from(new Set(m.items.map(function (i) { return i.station; }).filter(Boolean))).sort(), list = C.kitchen(v, at || null);
+  const pick = '<div class="row" style="margin-bottom:10px">' + [''].concat(names).map(function (n) { return '<button data-do="station" data-station="' + esc(n) + '" class="' + (n === at ? 'on' : '') + '">' + esc(n || 'All stations') + '</button>'; }).join('') + (R.bumped ? '<button data-do="recall" style="margin-left:auto">Bring back the last one</button>' : '') + '</div>';
+  return pick + (list.length ? '<div class="tickets">' + list.map(function (t) { const n = R.mins(t.at), c = v.byId.get(t.check); return '<article class="ticket ' + (n >= HOT ? 'hot' : n >= WARM ? 'warm' : '') + '"><div class="top"><span>' + esc(R.title(c)) + '</span><span class="num">' + n + ' min</span></div><div class="soft" style="padding:4px 12px">#' + esc(t.no) + ' ' + WORDS[t.kind] + ' ' + esc(R.name(t.server)) + '</div>' + t.lines.map(function (x) { return '<div class="line"><b class="num">' + x.qty + '</b><span class="grow">' + (x.off ? '<b class="alert">STOP. TAKEN OFF</b><br><span class="off">' + esc(x.name) + '</span>' : esc(x.name)) + (x.mods.length ? '<br><span class="soft" style="font-size:16px">' + x.mods.map(function (k) { return esc(k.name); }).join('<br>') + '</span>' : '') + (x.allergy ? '<br><b class="alert">ALLERGY: ' + esc(x.note) + '</b>' : x.note ? '<br><b>' + esc(x.note) + '</b>' : '') + (x.seat ? '<br><span class="soft">seat ' + x.seat + '</span>' : '') + '</span></div>'; }).join('') + '<button class="done go" data-do="bump" data-check="' + esc(t.check) + '" data-lines="' + esc(t.lines.map(function (x) { return x.line; }).join()) + '">' + (t.lines.some(function (x) { return x.allergy && !x.off; }) ? 'Allergy seen. Done' : 'Done') + '</button></article>'; }).join('') + '</div>' : '<p style="text-align:center;margin-top:16vh;font-size:20px">Nothing to make.</p>');
+};
+R.acts.station = function (d) { R.cfg.kitchen = d.station; R.keep(); R.draw(); };
+/* @station @order @fact — the lines that were on the ticket when it was tapped are made, and no others */
+R.acts.bump = function (d) { const l = d.lines.split(','); if (R.mine('check.bump', { id: d.check, lines: l })) { R.bumped = { id: d.check, lines: l }; R.calm(document.getElementById('app'), 'calm'); R.draw(); } };
+R.acts.recall = function () { const b = R.bumped; R.bumped = null; if (b) R.mine('check.recall', b); };
+})();

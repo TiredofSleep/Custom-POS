@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node run-tests.js",
-    "ready": "node facts/bundle.js --out facts.bundle.js && node tools/version.js && node tools/code-index.js --write",
+    "ready": "node facts/bundle.js --out facts.bundle.js && node facts/bundle.js --restaurant --out packs/restaurant/engine.js && node tools/version.js && node tools/code-index.js --write",
     "hub": "node hub.js",
     "pay": "node payments/pay-server.js",
     "build": "node build.js",

@@ -2624,3 +2624,10 @@ company and reaches nobody here. The shop keeps its own duties, so the guide als
 
 The contact page takes questions about connecting a card reader now, and the guide says who to call for what: the card company for the account
 and the money, us for the connection.
+
+**2026-12-29: a restaurant, on the new engine.** `packs/restaurant/` is a register, a handheld, a kitchen screen and an office in one page, on the shop's own hub.
+Two new modules carry it: `facts/modules/menu.js` and `facts/modules/checks.js`. Two people can work on one check at once; a payment is never refused for being
+too much, only shown as owed back; the seats of a split check add up to the cent. What the hub refuses is not shown as done on the screen that tried it, and the
+screen says why. A second reviewer tried to break the money and the sign-in before anything was published; what they found is fixed or listed in its README, and each fix
+is a proof in `tests/restaurant-hard.js`, `tests/restaurant-night.js` or `facts/test/checks-module.test.js`. The older restaurant template stays as it is. Cards run on the shop's own machine for now. Next: card readers, the floor plan, printing,
+schedules, stock.

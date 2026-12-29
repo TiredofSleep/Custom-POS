@@ -107,9 +107,12 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/hub/projections.js`](../facts/hub/projections.js) *(imported)* | one shared answer per aggregate, keyed by that aggregate's own head, followed one fact at a time and handed out frozen | `@hub` `@fold` | 14 |
 | [`facts/hub/sqlite-store.js`](../facts/hub/sqlite-store.js) *(imported)* | the hub's facts, enrolments, cursors and alerts in one SQLite file, each save one all-or-nothing transaction | `@hub` `@storage` `@fact` | 27 |
 | [`facts/modules/board.js`](../facts/modules/board.js) | WHAT THE WHOLE SHOP MUST SEE: safety reports and appointments, as facts every computer reads | `@fact` `@module` `@booking` `@employee` | 9 |
+| [`facts/modules/checks.js`](../facts/modules/checks.js) | A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every register and kitchen screen shares | `@fact` `@module` `@order` `@money` | 26 |
 | [`facts/modules/define.js`](../facts/modules/define.js) | THE MODULE CONTRACT (docs/V2-MODULAR-IMPORT.md, Part 3): defineModule() checks one module's manifest and registers its fact types; assemble() puts a set of modules together and hands the hub ONE judge of… | `@fact` `@module` | 7 |
 | [`facts/modules/lots.js`](../facts/modules/lots.js) | THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts | `@fact` `@module` `@auction` | 10 |
+| [`facts/modules/menu.js`](../facts/modules/menu.js) | THE RESTAURANT'S MENU: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and kitchen screen reads | `@fact` `@module` `@catalog` | 10 |
 | [`facts/modules/merchants.js`](../facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
+| [`facts/modules/refused.js`](../facts/modules/refused.js) | NO IS NO: a station keeps offering the hub what the hub refused, so something a person was told did not happen could happen by itself an hour later, after they had done it over | `@fact` `@station` `@sync` `@error` | 2 |
 | [`facts/modules/settings.js`](../facts/modules/settings.js) | THE SHOP'S SETTINGS: its name, colour and logo, the sales tax, tips, the labor target, and which day a sale counts, as facts every computer in the shop reads | `@fact` `@module` `@settings` `@tax` | 4 |
 | [`facts/modules/staff.js`](../facts/modules/staff.js) | THE STAFF MODULE: who works here, what each may do and the PIN that proves it is them — the origin shop's own staff files (imported, unedited) given this repo's module shape, so the hub judges every… | `@fact` `@module` `@permission` | 6 |
 | [`facts/modules/timeclock.js`](../facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 11 |
@@ -170,6 +173,19 @@ Plain rules with no screen, usable from a page or from Node.
 | [`packs/auction/feemath.js`](../packs/auction/feemath.js) | owns every auction money number; refuses any input it cannot compute exactly | `@money` `@price` `@tax` `@invariant` | 54 |
 | [`packs/auction/hibid.js`](../packs/auction/hibid.js) | lots in and out of HiBid and Auction Flex as CSV, whatever each template calls its columns | `@auction` `@import` | 16 |
 | [`packs/auction/sitegen.js`](../packs/auction/sitegen.js) | a plain page for every lot, plus the index and site map, so a search engine sees an auction before it closes | `@website` `@seo` `@auction` | 24 |
+
+## The restaurant
+
+Register, handheld, kitchen screen and office, on the shop's own hub.
+
+| File | What it is for | Keywords | Functions |
+|---|---|---|---|
+| [`packs/restaurant/index.html`](../packs/restaurant/index.html) | the restaurant's register, handheld, kitchen screen and office in one page | `@screen` `@order` |  |
+| [`packs/restaurant/kitchen.js`](../packs/restaurant/kitchen.js) | the kitchen's screen: what to make, oldest first, one tap when it is done (packs/restaurant/kitchen.js) | `@station` `@order` `@screen` |  |
+| [`packs/restaurant/office.js`](../packs/restaurant/office.js) | the office: today's money, the menu, what is sold out, the team, the name and the tax (packs/restaurant/office.js) | `@screen` `@catalog` `@employee` `@settings` | 5 |
+| [`packs/restaurant/pay.js`](../packs/restaurant/pay.js) | taking money for a check, tips from the paper slips, and giving money back (packs/restaurant/pay.js) | `@money` `@card` `@screen` | 7 |
+| [`packs/restaurant/register.js`](../packs/restaurant/register.js) | the checks on the floor, ringing an order and sending it (packs/restaurant/register.js) | `@order` `@screen` | 10 |
+| [`packs/restaurant/shop.js`](../packs/restaurant/shop.js) | THE RESTAURANT PAGE'S GROUND: this device on the shop's hub, who is signed in, one door for writing a fact, and drawing (packs/restaurant/shop.js) | `@station` `@fact` `@screen` | 4 |
 
 ## Shared libraries
 
@@ -320,6 +336,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **error** | [`crash-reporter.js`](../tests/crash-reporter.js) | a screen crash reaches the hub's crash log but never the synced data; a repeated fault counts once and a storm of faults is capped |
 | **fact** | [`facts/test/board-module.test.js`](../facts/test/board-module.test.js) | THE BOARD MODULE (facts/modules/board.js), over real HTTP against facts/server.js: a call for help made at one computer is on the other; an appointment changed in two places keeps both changes; nothing… |
 |  | [`facts/test/bundle.test.js`](../facts/test/bundle.test.js) | THE BUNDLE: the facts engine runs in a browser-shaped context with no Node at all, a fact made inside it verifies in Node, and the build refuses anything it cannot serve |
+|  | [`facts/test/checks-module.test.js`](../facts/test/checks-module.test.js) | A RESTAURANT'S CHECKS AND MENU (facts/modules/checks.js, menu.js), over real HTTP against facts/server.js: two registers and a kitchen on one shop, each with its own key |
 |  | [`facts/test/cli.test.js`](../facts/test/cli.test.js) | THE HUB AS A SHOP STARTS IT: the documented command, run as its own process (stage-2 review: every other test built the hub in-process WITH modules, so none noticed the command ran with no rules at all) |
 |  | [`facts/test/engine-laws.test.js`](../facts/test/engine-laws.test.js) | the engine's laws, one proof each: nothing dropped, one order everywhere, the hub decides |
 |  | [`facts/test/lots-module.test.js`](../facts/test/lots-module.test.js) | THE AUCTION LOTS MODULE (facts/modules/lots.js), over real HTTP against facts/server.js: the gap the catalog's old sync had, and the two the shop's side raised before any real lot is written… |
@@ -372,6 +389,10 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **order** | [`age-check.js`](../tests/age-check.js) | an age-restricted item hides payment until the ID check is confirmed and logs the check; an order without one rings straight through |
 |  | [`deposit-and-flags.js`](../tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |
 |  | [`fix-order.js`](../tests/fix-order.js) | A WRONG ORDER IS PUT RIGHT ON THE RECORD: voided with a reason and its money given back first, a wrong payment undone so the right one can be taken, or moved to the right customer; never erased, and the… |
+|  | [`lib/restaurant-kit.js`](../tests/lib/restaurant-kit.js) | what the restaurant's browser proofs share: a real hub, and screens connected to it with their own keys (tests/restaurant.js, tests/restaurant-hard.js) |
+|  | [`restaurant-hard.js`](../tests/restaurant-hard.js) | THE RESTAURANT PAGE ON A HARD NIGHT (packs/restaurant/): what a second reviewer broke, each kept as a proof |
+|  | [`restaurant-night.js`](../tests/restaurant-night.js) | THE RESTAURANT PAGE AND ITS PEOPLE (packs/restaurant/), what a second reviewer broke, each kept as a proof |
+|  | [`restaurant.js`](../tests/restaurant.js) | THE RESTAURANT PAGE (packs/restaurant/) on a real hub: a shop set up from nothing, then one service across a counter screen, a phone as the handheld and a kitchen screen: choices, seats, an allergy,… |
 |  | [`right-order.js`](../tests/right-order.js) | THE RIGHT ORDER TO THE RIGHT PERSON, SAFELY MADE: the name is on every work screen, an allergy is seen and answered at each station before work moves on, a kitchen cannot skip a checklist, and an order… |
 |  | [`ticket-numbers.js`](../tests/ticket-numbers.js) | no two devices of one shop ever give the same ticket number: at the same moment, offline, after the hub restarts, and after it is restored from an older copy |
 |  | [`timer.js`](../tests/timer.js) | a waiting ticket turns from green to red as it ages, and an order past its promised time shows overdue |

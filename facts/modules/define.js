@@ -15,6 +15,8 @@
      pin        true: the hub must also hold a PIN check it made itself for that person on that tablet (a grant), not just the tablet's word.
                 The grants ride with a send as the origin shop's do: bundle.grants = { personId: grant }, and opts.grantCheck is
                 facts/hub/pingrant.js verify(grant, station, person, at) → null | why (imported, the shop's own file)
+     late       optional true, only with 'self' and no pin: taken from somebody who has been switched off too: a tablet that was out of touch brings what
+                they did (an order rung, cash in the drawer). It is work done, not a permission: refusing it only loses it, and the page is what locks them out
      rule       optional (p, who, staff, e) → null | reason: the module's own extra rule, run after the authority passes — it can only refuse more
      tell       optional (e, staff, bundle) → null | {note, key?, kind?, station?}: the fact is ADMITTED and a person is told (the hub's
                 alerts, as the origin shop's hub does: {alert}) — run last, only on a fact every rule above admitted, and told only once the
@@ -70,10 +72,11 @@ function defineModule(m) {
     prefixes.add(t.split('.')[0]);
     const a = parseAuthority(f.authority, where);
     if (f.pin && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': a hub-checked PIN needs a person to check — not with "' + a.kind + '"');
+    if (f.late != null && (f.late !== true || a.kind !== 'self' || f.pin)) throw new Error(where + ': late is true, for a fact a person writes about their own work, with no PIN — or absent');
     if (f.rule != null && typeof f.rule !== 'function') throw new Error(where + ': rule is a function (p, who, staff, e, held) → null | reason, or absent');
     if (f.tell != null && typeof f.tell !== 'function') throw new Error(where + ': tell is a function (e, staff, bundle) → null | alert, or absent');
     if (f.tell && (a.kind === 'any' || a.kind === 'hub-only')) throw new Error(where + ': tell reads the person — not with "' + a.kind + '"');
-    rules[t] = { kind: a.kind, right: a.right, pin: !!f.pin, self: f.self || 'staffId', rule: f.rule || null, tell: f.tell || null, module: m.name };
+    rules[t] = { kind: a.kind, right: a.right, pin: !!f.pin, late: !!f.late, self: f.self || 'staffId', rule: f.rule || null, tell: f.tell || null, module: m.name };
     if (f.adopt) { if (!registry.knows(t)) throw new Error(where + ': adopt names a type nobody registered'); return; }
     if (typeof f.validate !== 'function') throw new Error(where + ': validate(payload) → null | reason is required (law 7: validate at the door)');
     if (f.admit != null && typeof f.admit !== 'function') throw new Error(where + ': admit is a function or absent');
@@ -148,7 +151,7 @@ function assemble(mods, opts) {
     if (!staff.byId.size) return (firstOk && !firstOk(e)) ? 'a new shop starts with its owner (an active owner, written first)' : null;
     const who = e.actor != null ? staff.byId.get(String(e.actor)) : null;
     if (!who) return 'a ' + e.type + ' must name an active person (actor), and ' + (e.actor == null ? 'it names no one' : 'that person is not on staff');
-    if (who.active === false) return who.name + ' is not active';
+    if (who.active === false && !r.late) return who.name + ' is not active';
     const p = e.payload || {}, owner = staff.isOwner(who);
     let why = null;
     if (r.kind === 'owner' && !owner) why = 'only an owner may write a ' + e.type;

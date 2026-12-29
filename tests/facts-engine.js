@@ -65,12 +65,14 @@ const upstream = (prov.proofs || []).reduce(function (n, p) { return n + (p.pass
   const want = require('../facts/bundle').build().replace(/\r\n/g, '\n'), file = path.join(ROOT, 'facts.bundle.js');
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : null;
   check(have === want, 'facts.bundle.js is what facts/ builds now' + (have === want ? '' : ' — rebuild it: node facts/bundle.js --out facts.bundle.js'));
+  const rest = path.join(ROOT, 'packs/restaurant/engine.js'), same = fs.existsSync(rest) && fs.readFileSync(rest, 'utf8').replace(/\r\n/g, '\n') === require('../facts/bundle').build({ restaurant: true }).replace(/\r\n/g, '\n');
+  check(same, 'packs/restaurant/engine.js is what facts/ builds for the restaurant' + (same ? '' : ' — rebuild it: npm run ready'));
 })();
 
 const env = Object.assign({}, process.env); Object.keys(env).forEach(function (k) { if (/^CUSTOMPOS_(SHARD|SHARDS|SMOKE)/.test(k)) delete env[k]; });
 /* every imported proof file runs here at exactly the count that passed inside the export upstream (Unit 0.3: the engine laws and the
    shared files' own proofs, each its own file) */
-const runList = (prov.proofs || []).map(function (p) { return [p.file.replace(/^facts\//, ''), p.passed, 'the imported proofs, ' + p.file.replace(/^facts\/test\//, '') + ', as upstream']; }).concat([['test/wire.test.js', 14, 'the wire'], ['test/bundle.test.js', 3, 'the bundle'], ['test/modules.test.js', 5, 'the module contract'], ['test/staff.test.js', 10, 'the staff module and the PIN the hub checks'], ['test/timeclock-module.test.js', 8, 'the time clock module'], ['test/lots-module.test.js', 5, 'the auction lots module'], ['test/merchants-module.test.js', 5, 'the merchants module (the office book)'], ['test/settings-module.test.js', 5, 'the settings module'], ['test/board-module.test.js', 5, 'the board module (safety reports and appointments)'], ['test/cli.test.js', 3, 'the hub as a shop starts it']]);
+const runList = (prov.proofs || []).map(function (p) { return [p.file.replace(/^facts\//, ''), p.passed, 'the imported proofs, ' + p.file.replace(/^facts\/test\//, '') + ', as upstream']; }).concat([['test/wire.test.js', 14, 'the wire'], ['test/bundle.test.js', 3, 'the bundle'], ['test/modules.test.js', 5, 'the module contract'], ['test/staff.test.js', 10, 'the staff module and the PIN the hub checks'], ['test/timeclock-module.test.js', 8, 'the time clock module'], ['test/lots-module.test.js', 5, 'the auction lots module'], ['test/checks-module.test.js', 17, 'the restaurant menu and checks'], ['test/merchants-module.test.js', 5, 'the merchants module (the office book)'], ['test/settings-module.test.js', 5, 'the settings module'], ['test/board-module.test.js', 5, 'the board module (safety reports and appointments)'], ['test/cli.test.js', 3, 'the hub as a shop starts it']]);
 runList.forEach(function (t) {
   const r = spawnSync(process.execPath, [path.join(FACTS, t[0])], { cwd: FACTS, encoding: 'utf8', env: env, timeout: 600000 });
   const m = /(\d+) passed, (\d+) failed\s*$/.exec(String(r.stdout || '').trim());

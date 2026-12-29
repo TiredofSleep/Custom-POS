@@ -27,6 +27,9 @@ const EXPOSE = { station: 'core/station.js', sync: 'sync/sync.js', http: 'sync/h
   event: 'core/event.js', hlc: 'core/hlc.js', incfold: 'core/incfold.js', log: 'core/log.js', timeclock: 'aggregates/timeclock.js',
   modules: 'modules/define.js', staff: 'modules/staff.js', clock: 'modules/timeclock.js', settings: 'modules/settings.js', board: 'modules/board.js', lots: 'modules/lots.js', merchants: 'modules/merchants.js', record: 'station/record.js', views: 'station/views.js' };
 
+/* the restaurant's own modules: in its page's engine (packs/restaurant/engine.js), so no other shop's download carries them */
+const RESTAURANT = { files: ['modules/menu.js', 'modules/checks.js', 'modules/refused.js'], expose: { menu: 'modules/menu.js', checks: 'modules/checks.js', refused: 'modules/refused.js' } };
+
 /* @facts @station — each module's requires, resolved: spec → module key; throws on anything the bundle cannot serve */
 function resolveAll(key, src, have) {
   /* pre-push review: a require spelled with a \u escape, reached through arguments, or built by eval / Function got past the scan
@@ -49,25 +52,25 @@ function resolveAll(key, src, have) {
 
 /* @facts @station — the bundle's text (opts.extra: more modules by key, for the proofs) */
 function build(opts) {
-  const extra = (opts && opts.extra) || {}, keys = FILES.concat(Object.keys(extra));
+  const extra = (opts && opts.extra) || {}, rest = !!(opts && opts.restaurant), keys = FILES.concat(rest ? RESTAURANT.files : [], Object.keys(extra)), expose = rest ? Object.assign({}, EXPOSE, RESTAURANT.expose) : EXPOSE;
   const src = function (k) { return Object.prototype.hasOwnProperty.call(extra, k) ? extra[k] : fs.readFileSync(path.join(ROOT, k), 'utf8').replace(/\r\n/g, '\n'); };   /* LF, as git stores it: the same bundle from any checkout */
   const parts = keys.map(function (k) {
     const s = src(k), table = resolveAll(k, s, keys);
     return '__def(' + JSON.stringify(k) + ', ' + JSON.stringify(table) + ', function (module, exports, require) {\n' + s + '\n});';
   });
-  const text = assemble(parts);
+  const text = assemble(parts, false, expose);
   /* the last gate: the built text runs once in a bare context (no require, no process) and every module loads — whatever the scan
      missed still stops the build, never a tablet */
   const vm = require('vm'), nodeCrypto = require('crypto');
   const ctx = { console: { log: function () {}, warn: function () {}, error: function () {} }, TextEncoder: TextEncoder, crypto: { getRandomValues: function (b) { return nodeCrypto.randomFillSync(b); } }, setTimeout: setTimeout, clearTimeout: clearTimeout };
   ctx.globalThis = ctx; vm.createContext(ctx);
-  try { vm.runInContext(assemble(parts, true), ctx); }
+  try { vm.runInContext(assemble(parts, true, expose), ctx); }
   catch (e) { throw new Error('the built bundle does not run with no Node: ' + e.message); }
   try { keys.forEach(function (k) { ctx.__factsLoad(k); }); } catch (e) { throw new Error('a module does not load inside the bundle: ' + e.message); }
   return text;
 }
 /* @facts @station — the bundle's wrapper around its modules (gate: the build's own test copy also hands out its loader) */
-function assemble(parts, gate) {
+function assemble(parts, gate, expose) {
   return '/* the facts engine for a browser — built by facts/bundle.js; do not edit, rebuild */\n(function (G) {\n"use strict";\n' +
     'var __mods = {}, __cache = {};\n' +
     'function __def(k, table, fn) { __mods[k] = { table: table, fn: fn }; }\n' +
@@ -75,14 +78,14 @@ function assemble(parts, gate) {
     '  m.fn(mod, mod.exports, function (spec) { var t = m.table[spec]; if (!t) throw new Error(k + ": require(\\"" + spec + "\\") is not in the bundle"); return __load(t); }); return mod.exports; }\n' +
     parts.join('\n') + '\n' +
     (gate ? 'G.__factsLoad = __load;\n' : '') +
-    'G.CustomPOSFacts = {' + Object.keys(EXPOSE).map(function (n) { return ' ' + n + ': __load(' + JSON.stringify(EXPOSE[n]) + ')'; }).join(',') + ' };\n' +
+    'G.CustomPOSFacts = {' + Object.keys(expose).map(function (n) { return ' ' + n + ': __load(' + JSON.stringify(expose[n]) + ')'; }).join(',') + ' };\n' +
     '})(typeof globalThis !== "undefined" ? globalThis : this);\n';
 }
 
 module.exports = { build: build, FILES: FILES, EXPOSE: EXPOSE };
 
 if (require.main === module) {
-  const a = process.argv.slice(2), i = a.indexOf('--out'), text = build();
-  if (i >= 0 && a[i + 1]) { fs.mkdirSync(path.dirname(path.resolve(a[i + 1])), { recursive: true }); fs.writeFileSync(a[i + 1], text); console.log('wrote ' + a[i + 1] + ' (' + FILES.length + ' modules, ' + Buffer.byteLength(text) + ' bytes)'); }
+  const a = process.argv.slice(2), i = a.indexOf('--out'), rest = a.indexOf('--restaurant') >= 0, text = build({ restaurant: rest });
+  if (i >= 0 && a[i + 1]) { fs.mkdirSync(path.dirname(path.resolve(a[i + 1])), { recursive: true }); fs.writeFileSync(a[i + 1], text); console.log('wrote ' + a[i + 1] + ' (' + (FILES.length + (rest ? RESTAURANT.files.length : 0)) + ' modules, ' + Buffer.byteLength(text) + ' bytes)'); }
   else console.log('the facts bundle: ' + FILES.length + ' modules, ' + Buffer.byteLength(text) + ' bytes (add --out <file> to write it)');
 }

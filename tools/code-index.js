@@ -50,11 +50,12 @@ const AREAS = [
   ['Texts to customers', 'The shop\'s texts, sent by its server through its own Twilio account.', /^texts\//],
   ['The auction pack: pages', 'Open one in a browser; each works on its own.', /^packs\/auction\/.*\.html$/],
   ['The auction pack: libraries', 'Plain rules with no screen, usable from a page or from Node.', /^packs\/auction\/.*\.js$/],
+  ['The restaurant', 'Register, handheld, kitchen screen and office, on the shop\'s own hub.', /^packs\/restaurant\//],
   ['Shared libraries', 'Used by more than one page.', /^packs\/shared\//],
   ['The public site', 'The home page and one page per trade.', /^[a-z-]+\.html$/],
   ['Tools', 'Run by a person or by the build, never by a shop.', /^(tools\/|build\.js|run-tests\.js)/]
 ];
-const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$|^(pos|builder)\.html$|^src\/[a-z]+\/\d\d-end\.html$/;   // built from what is listed
+const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$|^packs\/restaurant\/engine\.js$|^(pos|builder)\.html$|^src\/[a-z]+\/\d\d-end\.html$/;   // built from what is listed
 const IS_PROOF = /^tests\/|^facts\/test\//;
 /* What an imported file is for when it does not say so itself (nobody here may edit it to add a label). */
 const NOTES = {

@@ -5,7 +5,7 @@ to read, also on a small Claude plan.
 
 ## Working without reading everything
 1. **Find the place** in the CODEMAP table, or with `node tools/code-index.js --find refund`. Open that one piece (none is over 24 KB).
-2. **Never open whole:** `pos.html`, `builder.html`, `facts.bundle.js`, `docs/CODE-INDEX.md`, `docs/CODE-FILES.md`, `JOURNAL.md`,
+2. **Never open whole:** `pos.html`, `builder.html`, `facts.bundle.js`, `packs/restaurant/engine.js`, `docs/CODE-INDEX.md`, `docs/CODE-FILES.md`, `JOURNAL.md`,
    `single-pc/`, `reference/`. Search in them.
 3. **Change the piece**, in `src/pos/` or `src/builder/`, never `pos.html` or `builder.html`. New functions and files need a label (the rule is in CODEMAP.md).
 4. **`npm run ready`** joins the pieces, numbers the version and refreshes the lists.
