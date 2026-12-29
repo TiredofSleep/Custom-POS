@@ -271,3 +271,21 @@ screenshot, the four rounds, going live) is in [CARDPOINTE-ONBOARDING.md](CARDPO
    card-present.
 4. Add **card-on-file** (save token) and **refund/void** using the same interface.
 5. Keep every processor-specific field inside the adapter; the engine stays processor-agnostic.
+
+## Card readers on the restaurant's server (`facts/`)
+
+The restaurant page asks its own hub for a card, and the hub alone talks to the reader. The readers are named in the server's settings file, which
+only the shop's owner fills in:
+
+| Setting | What goes there |
+|---|---|
+| `CUSTOMPOS_READERS` | `practice`, or a name and serial number for each reader: `Bar=SERIAL1,Window=SERIAL2` |
+| `CUSTOMPOS_CARDPOINTE_SITE` | the site name of the card account |
+| `CUSTOMPOS_CARDPOINTE_MID` | the merchant number |
+| `CUSTOMPOS_CARDPOINTE_USER`, `CUSTOMPOS_CARDPOINTE_PASS` | the gateway login |
+| `CUSTOMPOS_CARDPOINTE_TERMINAL_KEY` | the terminal key |
+| `CUSTOMPOS_CARDPOINTE_LIVE` | `1` for real money. Left out, the card company's test side is used and every screen says practice |
+
+Half a setting is refused when the server starts, in words. Before real money, try each of these on a real reader and write down what the terminal
+answers: approved, declined, Cancel, a reader that is switched off in the middle, a connection that is cut, and a refund. The code was only
+tried against a pretend card company so far.

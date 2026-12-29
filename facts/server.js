@@ -53,7 +53,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:index\.html|(?:engine|shop|register|pay|kitchen|me|office|week|amounts|shelf|intake|recipes)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:index\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|amounts|shelf|intake|recipes)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
@@ -130,7 +130,10 @@ function startHubServer(opts) {
   const hub = makeHub({ persist: store, authority: A ? A.judge : null, notify: hubAlert, now: opts.now, build: opts.build ? function () { return opts.build.hash; } : undefined });
   const texts = opts.texts || null, app = opts.app || null, code = appCode(adminKey);
   /* @facts @hub @permission — the enrolled device behind a request's x-custompos-token header, or null */
-  const help = helpDesk(hub);
+  const voice = voiceOf(hub), help = helpDesk(hub, voice);
+  /* @hub @card — the shop's card readers, when it has any (facts/cards/desk.js) */
+  const cards = opts.cards || (hub.facts().some(function (e) { return e.aggregate === 'cards'; }) ? NOREADER : null);   /* none in the settings any more: what is open is still settled, and none is offered */
+  const desk = cards ? require('./cards/desk').cardDesk(Object.assign({ hub: hub, write: function (l) { const r = voice(l); if (!r.ok) console.error('[cards] not written: ' + r.why); return r.ok; }, tell: hubAlert }, cards)) : null;
   const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };
 
@@ -237,7 +240,7 @@ function startHubServer(opts) {
                whole bundle is refused, and an empty send is how a tablet checks its name and token at Connect (pos.html factsConnect) */
             const dev = hub.allowedDevice(String((j && j.token) || ''));
             if (dev && j && typeof j.station === 'string' && j.station !== dev.station) { send(res, 200, { refused: 'this setup token belongs to a different device name — check the name the hub gave this device' }); return; }
-            send(res, 200, hub.receive(j)); return;
+            send(res, 200, hub.receive(j)); if (desk) setImmediate(desk.tick); return;
           }
           /* the pull carries `at` (the fact the tablet holds at its cursor — how a hub restored from an older copy is caught and takes a
              new identity) and `info` (the tablet's clock, build and scope, for the watch); both go to the hub (pre-push review: dropped) */
@@ -286,24 +289,31 @@ function startHubServer(opts) {
       const host = opts.host || '127.0.0.1', port = server.address().port;
       resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server,
         /* @hub @shell — stop answering, and close the database only if this server opened it */
-        close: function () { return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (texts) texts.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
+        close: function () { return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (texts) texts.close(); if (desk) desk.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
     });
   });
 }
 
+/* what a server without a card reader says of the cards it once asked for */
+const NOREADER = { readers: [], driver: { charge: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); }, stop: function () { return Promise.resolve(); }, look: function () { return Promise.resolve({ state: 'unknown', why: 'no card reader is connected to the hub' }); }, back: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); } } };
+/* @facts @hub @identity — the server's own voice: facts it writes itself, all of them or none that matter: true when the hub took every one. list: [{type, key, payload, actor?}] */
+function voiceOf(hub) {
+  const ev = require('./core/event'), make = require('./core/hlc').makeClock; let clock = make('hub-services'), token = null, seen = 0;
+  return function (list) {
+    token = token || hub.enroll('hub-services', { by: 'the server' }); if (!token) return { ok: false, why: 'the server cannot save right now' }; const f = hub.facts(); if (f.length < seen) seen = 0; if (clock.peek().t > Date.now() + 300000) { clock = make('hub-services'); seen = 0; }   /* this server's own clock ran ahead and was set right */ for (; seen < f.length; seen++) if (f[seen].hlc.t < Date.now() + 300000) clock.adopt(f[seen].hlc);   /* later than anything here, also when a register's clock is a little ahead. Never by hours: the hub would refuse its own words until then */ let events; try { events = list.map(function (x) { const def = registry.typeDef(x.type), bad = def ? def.validate(x.payload) : 'this server does not keep them'; if (bad) throw new Error(bad); return ev.makeEvent({ type: x.type, aggregate: def.aggregate, key: x.key, payload: x.payload, actor: x.actor == null ? null : x.actor, hlc: clock.now(), station: 'hub-services', at: Date.now() }); }); } catch (e) { return { ok: false, why: e.message, never: true }; }
+    const r = hub.receive({ token: token, station: 'hub-services', events: events }), acks = r.eventAcks || [], bad = acks.find(function (a) { return !a || !a.ok; }); return bad || acks.length !== events.length ? { ok: false, why: String((bad && bad.reason) || r.refused || 'not saved') } : { ok: true };
+  };
+}
 /* @facts @employee @clock — writes calls for help down as the server's own facts. A device may send so many an hour; its name goes along, and a time that is off by more than ten minutes becomes the server's */
-function helpDesk(hub) {
-  const ev = require('./core/event'), clock = require('./core/hlc').makeClock('hub-services'), sent = new Map(); let token = null;
+function helpDesk(hub, voice) {
+  const sent = new Map();
   return function (report, from, theirNow) {   /* how long ago it was is told by the device's own clock, right or wrong */
     if (!registry.typeDef('safety.report')) return { ok: false, refused: 'this server does not keep them' };
     const now = Date.now(), n = (sent.get(from) || []).filter(function (t) { return t > now - 3600000; }), p = Object.assign({}, report && typeof report === 'object' && !Array.isArray(report) ? report : {});
     if (hub.facts().some(function (e) { return e.type === 'safety.report' && e.payload.id === p.id; })) return { ok: true };
     if (n.length >= 60) return { ok: false, refused: 'too many from this device in an hour' };
     const ago = +theirNow - p.ts; if (ago >= 0 && ago < 30 * 86400000) p.ts = Math.round(now - ago); else if (!(Math.abs(p.ts - now) < 600000)) p.ts = now;
-    const def = registry.typeDef('safety.report'), bad = def.validate(p); if (bad) return { ok: false, refused: bad, never: true };
-    token = token || hub.enroll('hub-services', { by: 'the server' }); if (!token) return { ok: false, refused: 'the server cannot save right now' };
-    const e = ev.makeEvent({ type: 'safety.report', aggregate: def.aggregate, key: p.id, payload: p, hlc: clock.now(), station: 'hub-services', at: now }), r = hub.receive({ token: token, station: 'hub-services', events: [e] }), a = (r.eventAcks || [])[0];
-    if (!a || !a.ok) return { ok: false, refused: String((a && a.reason) || r.refused || 'not saved') };
+    const r = voice([{ type: 'safety.report', key: p.id, payload: p }]); if (!r.ok) return Object.assign({ ok: false, refused: r.why }, r.never ? { never: true } : {});
     n.push(now); sent.set(from, n); return { ok: true };
   };
 }
@@ -333,9 +343,10 @@ if (require.main === module) {
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
-  startHubServer({ build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
+  let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) console.log('card readers: ' + cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ')); } catch (e) { stop(e.message); }
+  startHubServer({ cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
     .then(function (s) { if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = s.hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
       console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });

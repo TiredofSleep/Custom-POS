@@ -3,7 +3,8 @@
 A register, a handheld, a kitchen screen and an office for a restaurant, in one web page. Every screen shares one live record on the
 restaurant's own server (the *hub*, [`facts/`](../../facts/README.md)). Free, MIT.
 
-**Being built. Not ready to run a restaurant yet.** It takes no cards by itself: it writes down what you ran on your own card machine.
+**Being built. Not ready to run a restaurant yet.** Card readers work with a practice reader and a pretend card company. No real reader has been tried with it yet, so for real
+payments use your own card machine and write down what it said.
 
 ## Works today
 
@@ -11,14 +12,23 @@ restaurant's own server (the *hub*, [`facts/`](../../facts/README.md)). Free, MI
 - **Handheld:** the same page on a phone. It keeps taking orders with no connection, as long as the page stays open, and sends them when it is back.
 - **Kitchen:** each station sees its own, oldest first, green to red as it waits. A line taken off says STOP.
 - **Money:** all at once, by seat, evenly, or any amount. Cash with change. Tips now or from the paper slip.
+- **Card readers:** the guest picks a tip, the reader asks for the card, and the payment is on the check by itself. A lost answer is looked up, never charged again. Money goes back to the same card. No card number ever comes here.
+- **Tables:** a map you draw by dragging, one for each room. Colors show who sits, eats and has waited long. A waiting list, and tables booked ahead.
+- **Prices:** a discount on a whole check, and prices for certain hours, like happy hour.
+- **Courses:** hold a line for later, then send the rest.
+- **Cash drawers:** begin one, take money out or put it in, count it. Who counts is not told what should be there. Cash that is in no drawer is named, with the register and the person.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
 - **Schedule:** a week, people by days. Open shifts, copying the week before, a first draft for the open ones, and a warning when somebody is off, cannot work then, has too little rest or goes over forty hours. The planned labor cost stands beside what a usual week sells. Nobody sees a change before you show it to everybody.
 - **Me:** each person clocks in and out, takes breaks, sees their shifts, gives one away or asks for one, asks for time off and says when they can work. A manager says yes or no.
-- **Office:** today's money, tips by person, the menu, sold out or how many are left, the team, the name and the tax.
+- **Office:** a day or a week: what was sold, by hour, item and person, tips, wages, discounts, and what was given away. It prints. Also the menu, sold out or how many are left, the team, the name and the tax.
 
 ## Good to know
 
 - Each screen counts its own orders with its own letter: A1, A2 on one, B1 on the next. Two screens that start on the same letter at the same moment sort it out by their next order.
+- The tip on a card reader is chosen before the card. It cannot be changed afterwards.
+- What belongs to a cash drawer goes by the order things happened in. Turning a clock back hides nothing.
+- Prices for certain hours go by the restaurant's time zone, whatever a tablet is set to.
+- A screen whose clock is off by more than a minute asks for no card, and says so.
 - The working day turns at 4 in the morning, so a late night is one day.
 - What the hub refuses is said on the screen that tried it, and is not tried again later by itself.
 - Everybody's device must be set to the restaurant's time zone. The page says so when it is not.
@@ -29,8 +39,8 @@ restaurant's own server (the *hub*, [`facts/`](../../facts/README.md)). Free, MI
 
 ## Next
 
-Card readers · opening with no connection · keeping only recent checks on each screen · a floor plan · printed tickets and receipts · correcting a punch and the hours for payday on this page ·
-recipes, stock counts, deliveries and waste · happy hour and menus by time of day · online orders · longer reports.
+Trying a real card reader · opening with no connection · keeping only recent checks on each screen · moving and joining checks · printed tickets and receipts · correcting a punch and the hours for payday on this page ·
+sharing out tips · online orders.
 
 ## Try it
 
@@ -45,6 +55,10 @@ CUSTOMPOS_ADMIN_KEY=<long random> node facts/server.js --db ../custompos-hub-dat
 2. Open `http://127.0.0.1:8790/packs/restaurant/index.html`, type the screen's name and key.
 3. The owner chooses a name and a PIN. Then add the menu and the team in Office.
 
+To try the card reader without one, start the server with `CUSTOMPOS_READERS=practice`. It charges nobody and says so on every screen. An amount
+that ends in .01 is declined, .02 pays half, .03 loses the answer and finds it, .04 loses it for good. Real readers:
+[docs/PAYMENTS-MODULE.md](../../docs/PAYMENTS-MODULE.md).
+
 For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../docs/HUB-SYNC.md).
 
 ## Where things are
@@ -55,6 +69,11 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | What a menu item is | `facts/modules/menu.js` |
 | Ringing and sending an order | `register.js` |
 | Taking money, tips, giving back | `pay.js` |
+| Card readers on the screen | `reader.js` |
+| What is asked of a reader and what came of it | `facts/modules/cards.js`; the hub's hands on it are `facts/cards/` |
+| The map, seating, the waiting list | `floor.js`, with `facts/modules/floor.js` |
+| Discounts, prices for certain hours | `deals.js` |
+| The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
 | The office | `office.js` |
 | Who works when: the rules, the warnings, the first draft, what it costs | `facts/modules/schedule.js` |
@@ -67,4 +86,4 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js` and `tests/restaurant-shelf.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

@@ -4,11 +4,11 @@ const { chromium } = require('playwright-core'), { spawn } = require('child_proc
 const net = require('net'), fs = require('fs'), path = require('path'), os = require('os');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', ROOT = path.resolve(__dirname, '../..'), ADMIN = 'test-operator-key-restaurant-0001';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-/* @proof — runs fn(x) on a new hub with a browser, says each check, and ends the process: 0 when all held */
-async function run(name, fn) {
+/* @proof — runs fn(x) on a new hub with a browser, says each check, and ends the process: 0 when all held. env: more settings for that hub */
+async function run(name, fn, env) {
   let bad = 0; const say = (what, ok, got) => { console.log((ok ? '✓ ' : '✗ ') + what + (ok || got === undefined ? '' : ' — got ' + JSON.stringify(got).slice(0, 500))); if (!ok) bad++; };
   const port = await freePort(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-rest-')), url = 'http://127.0.0.1:' + port, errors = [], x = { url, errors, say, sleep, cut: false };
-  const hub = spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dir, 'facts.db'), '--port', String(port), '--host', '127.0.0.1', '--with-blob'], { cwd: ROOT, env: Object.assign({}, process.env, { CUSTOMPOS_ADMIN_KEY: ADMIN }), stdio: 'ignore' });
+  const hub = spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dir, 'facts.db'), '--port', String(port), '--host', '127.0.0.1', '--with-blob'], { cwd: ROOT, env: Object.assign({}, process.env, { CUSTOMPOS_ADMIN_KEY: ADMIN }, env), stdio: 'ignore' });
   let b; try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/v2/health')).ok) break; } catch (e) {} await sleep(100); }
     const key = async (station) => (await (await fetch(url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station }) })).json()).token;

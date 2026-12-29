@@ -6,6 +6,8 @@
      menu.out   sold out, or so many left (`left`: 0 is sold out, a number counts down as they are ordered, null is plenty again). Anybody working may say it:
                 the cook knows first.
 
+     menu.deal  a price for certain hours: so much off some parts of the menu, on these days, from and until. It needs the "prices" right too.
+
    Money is whole cents. An item's price is copied onto each order when it is rung (facts/modules/checks.js), so a new price never changes an old check. */
 'use strict';
 const { defineModule } = require('./define');
@@ -49,6 +51,17 @@ function vSet(p) {
   for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) return '"' + k + '" is not part of a menu item'; const why = FIELDS[k](s[k]); if (why) return why; }
   return only(p, ['item', 'set']);
 }
+const clocks = new Map();
+/* @clock @validate — what the clock on the wall of a place says at a moment, or null when there is no such place */
+function clockOf(tz) { if (!clocks.has(tz)) { let f = null; try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', weekday: 'short', hour: 'numeric', minute: 'numeric' }); } catch (e) { /* no such place */ } clocks.set(tz, f); } return clocks.get(tz); }
+/* each part of a price for certain hours. from and until are minutes after midnight where the restaurant is (tz), whatever a screen is set to; until before from: it goes on past midnight */
+const DEAL = {
+  name: function (v) { return text(v, 60) ? null : 'the name is up to 60 characters'; }, ppm: function (v) { return Number.isInteger(v) && v >= 0 && v <= 1000000 ? null : 'the part off is in millionths'; }, cents: function (v) { return isCents(v) ? null : 'so much off is whole cents'; },
+  categories: function (v) { return Array.isArray(v) && v.length <= 60 && v.every(function (x) { return text(x, 40, true); }) ? null : 'the parts of the menu are a list of names'; }, days: function (v) { return Array.isArray(v) && v.length <= 7 && v.every(function (d, i) { return Number.isInteger(d) && d >= 0 && d <= 6 && v.indexOf(d) === i; }) ? null : 'days are 0 (Sunday) to 6'; },
+  from: function (v) { return Number.isInteger(v) && v >= 0 && v < 1440 ? null : 'from is a minute of the day'; }, until: function (v) { return Number.isInteger(v) && v >= 0 && v < 1440 ? null : 'until is a minute of the day'; }, tz: function (v) { return text(v, 60) && clockOf(v) ? null : 'the time zone is one like America/Chicago'; }, gone: function (v) { return typeof v === 'boolean' ? null : 'gone is yes or no'; }
+};
+/* @facts @validate @catalog — a menu.deal's shape: known parts only, each well formed */
+function vDeal(p) { if (!isId(p.deal)) return 'deal names it'; const s = p.set; if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length) return 'set lists what changed'; for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(DEAL, k)) return '"' + k + '" is not part of a price for certain hours'; const why = DEAL[k](s[k]); if (why) return why; } return only(p, ['deal', 'set']); }
 /* @facts @validate @inventory — a menu.out's shape: the item, how many are left, and who says so */
 function vOut(p) {
   if (!isId(p.item)) return 'item names the item'; if (!isId(p.by)) return 'by names who says so';
@@ -56,10 +69,10 @@ function vOut(p) {
 }
 
 const INC = {
-  init: function () { return { items: new Map() }; },
+  init: function () { return { items: new Map(), deals: new Map() }; },
   /* @fact @fold @catalog — one fact onto the menu */
   step: function (s, e) {
-    const p = e.payload; let x = s.items.get(p.item);
+    const p = e.payload; if (e.type === 'menu.deal') { s.deals.set(p.deal, Object.assign({ deal: p.deal, name: '', ppm: 0, cents: 0, categories: [], days: [], from: 0, until: 0, tz: '', gone: false }, s.deals.get(p.deal), JSON.parse(JSON.stringify(p.set)))); return; } let x = s.items.get(p.item);
     if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, gone: false, left: null, leftAt: 0 });
     if (e.type === 'menu.set') Object.keys(FIELDS).forEach(function (k) { if (p.set[k] !== undefined) x[k] = JSON.parse(JSON.stringify(p.set[k])); });
     else if (e.type === 'menu.out') { x.left = p.left; x.leftAt = e.at; }
@@ -68,9 +81,13 @@ const INC = {
   view: function (s) {
     const items = Array.from(s.items.values()).filter(function (x) { return !x.gone && x.name; }).sort(function (a, b) { return a.sort - b.sort || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }), cats = [];
     items.forEach(function (x) { if (cats.indexOf(x.category) < 0) cats.push(x.category); });
-    return { byId: s.items, items: items, categories: cats };
+    return { byId: s.items, items: items, categories: cats, deals: Array.from(s.deals.values()).filter(function (d) { return !d.gone && d.name; }).sort(function (a, b) { return a.from - b.from || (a.name < b.name ? -1 : 1); }) };
   }
 };
+/* @clock @catalog — is a price for certain hours on at a moment, by the clock of the restaurant. Past midnight it still belongs to the evening it began */
+function isOn(d, at) { const f = d.tz ? clockOf(d.tz) : null, t = new Date(at), o = {}; if (f) f.formatToParts(t).forEach(function (x) { o[x.type] = x.value; }); const m = f ? +o.hour * 60 + +o.minute : t.getHours() * 60 + t.getMinutes(), day = f ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday) : t.getDay(), night = d.until <= d.from; return m >= d.from && (night || m < d.until) ? d.days.indexOf(day) >= 0 : night && m < d.until ? d.days.indexOf((day + 6) % 7) >= 0 : false; }
+/* @money @catalog — what an item costs at a moment: {cents, deal}. The best price for the guest counts, one at a time, never below nothing */
+function priceAt(view, item, at) { let best = { cents: item.cents, deal: null }; view.deals.forEach(function (d) { if (d.categories.indexOf(item.category) < 0 || !isOn(d, at)) return; const off = d.ppm ? Math.floor((item.cents * d.ppm + 500000) / 1000000) : d.cents, n = Math.max(0, item.cents - off); if (n < best.cents) best = { cents: n, deal: d }; }); return best; }
 /* @facts @fold @catalog — the menu over a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 
@@ -79,9 +96,10 @@ const MENU = defineModule({
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the menu, field by field, latest wins per field; sold out or how many are left' },
   facts: {
     'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, gone?}}.' },
+    'menu.deal': { authority: 'needs:prices', pin: true, validate: vDeal, doc: 'A price for certain hours. payload {deal, set: {name?, ppm?, cents?, categories?, days?, from?, until?, tz?, gone?}}.' },
     'menu.out': { authority: 'self', self: 'by', validate: vOut, doc: 'Sold out, or how many are left. payload {item, left, by}.' }
   },
   views: { menu: fold }
 });
 
-module.exports = { MENU: MENU, fold: fold, AGG: AGG, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };
+module.exports = { MENU: MENU, fold: fold, AGG: AGG, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };

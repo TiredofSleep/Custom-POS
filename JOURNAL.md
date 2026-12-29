@@ -2643,3 +2643,11 @@ A copied shift is named after the one it comes from and its week, so copying twi
 checks sold, by the recipe as it was when the dish was sent. So a check taken off, or a delivery written down late, puts itself right. A count is the truth from its moment on, and the
 difference is what is missing. Amounts are whole millionths of a unit, so an ounce of a pound adds up. The forms ask before they take what looks wrong: a pack that should have been a
 pound, a bill that is there already, a delivery the count already had in it. The food cost names what it does not know instead of calling it 0%.
+
+**2026-12-29: cards, tables, drawers.** The restaurant page takes a card on a reader now. The hub alone talks to it, and writes down what it is about to do before it does it, so a hub that
+is switched off in the middle asks the card company what became of a card and does not charge again. When nobody knows, it says that nobody knows. Only the practice reader and a pretend card
+company were used; the first real reader is still to come. With it came a map of the tables, a waiting list, bookings, discounts, prices for certain hours, holding a course, cash drawers
+and a day or a week on one page. Two reviewers tried to break it, the cards twice. The hub was killed hundreds of times in the middle of payments, and each time every charge was on its check
+once. What they did find became proofs that failed first: `facts/test/cards-module.test.js`, `facts/test/floor-module.test.js`, `tests/restaurant-cards.js`, `-floor.js`, `-deals.js`. The
+lesson of the drawers: go by the order things were written in, never by the clock on the wall. The lesson of the map: two files gave a button the same name and one stopped working
+without a word, so `tests/restaurant-names.js` reads every file for that.
