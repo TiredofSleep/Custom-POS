@@ -42,6 +42,8 @@ const FIELDS = {
   choices: choices,
   taxed: function (v) { return typeof v === 'boolean' ? null : 'taxed is yes or no'; },
   sort: function (v) { return Number.isInteger(v) && Math.abs(v) <= 100000 ? null : 'sort is a whole number'; },
+  about: function (v) { return text(v, 200, true) ? null : 'what it is, in up to 200 characters'; },
+  online: function (v) { return typeof v === 'boolean' ? null : 'online is yes or no: whether guests may order it from their own phone'; },
   gone: function (v) { return typeof v === 'boolean' ? null : 'gone is yes or no'; }
 };
 /* @facts @validate @catalog — a menu.set's shape: the item, and known parts only, each well formed */
@@ -73,7 +75,7 @@ const INC = {
   /* @fact @fold @catalog — one fact onto the menu */
   step: function (s, e) {
     const p = e.payload; if (e.type === 'menu.deal') { s.deals.set(p.deal, Object.assign({ deal: p.deal, name: '', ppm: 0, cents: 0, categories: [], days: [], from: 0, until: 0, tz: '', gone: false }, s.deals.get(p.deal), JSON.parse(JSON.stringify(p.set)))); return; } let x = s.items.get(p.item);
-    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, gone: false, left: null, leftAt: 0 });
+    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, about: '', online: true, gone: false, left: null, leftAt: 0 });
     if (e.type === 'menu.set') Object.keys(FIELDS).forEach(function (k) { if (p.set[k] !== undefined) x[k] = JSON.parse(JSON.stringify(p.set[k])); });
     else if (e.type === 'menu.out') { x.left = p.left; x.leftAt = e.at; }
   },
@@ -95,11 +97,11 @@ const MENU = defineModule({
   name: 'menu', version: 1, layer: 'operations', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the menu, field by field, latest wins per field; sold out or how many are left' },
   facts: {
-    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, gone?}}.' },
+    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, about?, online?, gone?}}.' },
     'menu.deal': { authority: 'needs:prices', pin: true, validate: vDeal, doc: 'A price for certain hours. payload {deal, set: {name?, ppm?, cents?, categories?, days?, from?, until?, tz?, gone?}}.' },
     'menu.out': { authority: 'self', self: 'by', validate: vOut, doc: 'Sold out, or how many are left. payload {item, left, by}.' }
   },
   views: { menu: fold }
 });
 
-module.exports = { MENU: MENU, fold: fold, AGG: AGG, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };
+module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };

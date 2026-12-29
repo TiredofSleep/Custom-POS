@@ -1,0 +1,62 @@
+'use strict';
+/* @facts @module @order — ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js). The guest has no key to the shop, so the hub checks and
+   prices what they send and writes it down itself (facts/online.js). It goes on a check, and to the kitchen, only when somebody working says yes.
+
+     web.set      when orders are taken: on or off, the hours, how long it takes, a few words for the guests. Needs the "settings" right and a PIN the hub checked
+     web.pause    no more for now, until a time; anybody working may say it: the kitchen knows first
+     web.order    one order, priced by the hub. Only the hub writes it
+     web.answer   yes, with how many minutes and the check it goes on; or no, and why. The first answer stands */
+const { defineModule } = require('./define'), incfold = require('../core/incfold'), M = require('./menu');
+const AGG = 'online', text = M.text, only = M.only, DAY = 86400000;
+/* @facts @validate — an id made of letters, digits and dashes only */
+const isId = function (v) { return M.isId(v) && /^[\w-]+$/.test(v); }, minutes = function (v) { return Number.isInteger(v) && v >= 1 && v <= 600; }, minute = function (v) { return Number.isInteger(v) && v >= 0 && v < 1440; };
+/* each part of when orders are taken. hours: Sunday to Saturday, each [from, until] in minutes after midnight where the restaurant is, or null for closed; the same minute twice is the whole day */
+const FIELDS = {
+  on: function (v) { return typeof v === 'boolean' ? null : 'on is yes or no'; }, minutes: function (v) { return minutes(v) ? null : 'it takes 1 to 600 minutes'; }, words: function (v) { return text(v, 300, true) ? null : 'the words are up to 300 characters'; },
+  hours: function (v) { return Array.isArray(v) && v.length === 7 && v.every(function (h) { return h === null || (Array.isArray(h) && h.length === 2 && h.every(minute)); }) ? null : 'hours are seven days, each from and until, or closed'; }, tz: function (v) { return text(v, 60) && M.clockOf(v) ? null : 'the time zone is one like America/Chicago'; }
+};
+/* @facts @validate — when orders are taken: known parts only */
+function vSet(p) { const s = p.set; if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length) return 'set lists what changed'; for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) return '"' + k + '" is not a part of it'; const why = FIELDS[k](s[k]); if (why) return why; } return only(p, ['set']); }
+/* @facts @validate — a pause */
+function vPause(p) { return !isId(p.by) ? 'by names who says so' : p.until !== null && !(Number.isSafeInteger(p.until) && p.until > 0) ? 'until is a time, or null to go on' : only(p, ['by', 'until']); }
+/* @facts @validate @order — an order as the hub wrote it */
+function vOrder(p) {
+  if (!isId(p.order)) return 'order names it'; if (!text(p.name, 60)) return 'a name is needed'; if (!text(p.phone, 30, true)) return 'the phone number is short'; if (!text(p.table, 20, true)) return 'the table is a short name'; if (!text(p.note, 200, true)) return 'the note is up to 200 characters';
+  if (typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (typeof p.mark !== 'string' || !/^[0-9a-f]{16}$/.test(p.mark)) return 'mark tells two orders apart';
+  if (!M.isCents(p.total)) return 'the total is whole cents'; if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 60) return 'an order has 1 to 60 dishes';
+  for (const x of p.lines) if (!x || typeof x !== 'object' || !isId(x.line) || !M.isId(x.item) || !text(x.name, 80) || !M.isCents(x.cents) || !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 99 || !text(x.station, 40, true) || !text(x.note, 200, true) || typeof x.allergy !== 'boolean' || typeof x.taxed !== 'boolean' || !Array.isArray(x.mods) || x.mods.length > 60 || !x.mods.every(function (m) { return m && text(m.name, 60) && M.isCents(m.cents) && !only(m, ['name', 'cents']); }) || only(x, ['line', 'item', 'name', 'cents', 'qty', 'station', 'note', 'allergy', 'taxed', 'mods'])) return 'a dish is not right';
+  return only(p, ['order', 'name', 'phone', 'table', 'note', 'allergy', 'mark', 'total', 'lines']);
+}
+/* @facts @validate @order — yes with minutes and a check, or no with a reason */
+function vAnswer(p) { if (!isId(p.order)) return 'order names it'; if (!isId(p.by)) return 'by names who says so'; return p.ok === true ? (!minutes(p.minutes) ? 'say in how many minutes' : !isId(p.check) ? 'check names where it goes' : only(p, ['order', 'by', 'ok', 'minutes', 'check'])) : p.ok === false ? (text(p.why, 200) ? only(p, ['order', 'by', 'ok', 'why']) : 'say why not') : 'ok is yes or no'; }
+const INC = {
+  init: function () { return { set: { on: false, minutes: 20, words: '', hours: null, tz: '' }, until: 0, orders: new Map(), n: 0 }; },
+  /* @facts @fold @order — the latest settings and pause, each order once, and its first answer */
+  step: function (s, e) {
+    const p = e.payload; s.n++; if (e.type === 'web.set') s.set = Object.assign({}, s.set, JSON.parse(JSON.stringify(p.set))); else if (e.type === 'web.pause') s.until = p.until || 0; else if (e.type === 'web.order') { if (!s.orders.has(p.order)) s.orders.set(p.order, Object.assign({}, p, { at: e.at, answer: null })); }
+    else { const o = s.orders.get(p.order); if (o && !o.answer) o.answer = { ok: p.ok, by: p.by, at: e.at, id: e.id, minutes: p.minutes || 0, check: p.check || '', why: p.why || '' }; }
+  },
+  view: function (s) { const l = Array.from(s.orders.values()); return { set: s.set, until: s.until, byId: s.orders, orders: l, n: s.n }; }
+};
+/* @facts @fold @order — it all from the facts */
+function fold(events) { return incfold.foldVia(INC, events, AGG); }
+/* @facts @clock @order — whether orders are taken at a moment: null, or why not in words for a guest */
+function shut(v, at) { const s = v.set; return !s.on ? 'Online orders are switched off.' : v.until > at ? 'The kitchen is very busy. Try again a little later.' : s.hours && !s.hours.some(function (h, d) { return h && M.isOn({ from: h[0], until: h[1], days: [d], tz: s.tz }, at); }) ? 'Orders are not taken at this hour.' : null; }
+/* @facts @order — the orders of the last day that wait for an answer, the oldest first */
+function waiting(v, at) { return v.orders.filter(function (o) { return !o.answer && o.at > at - DAY; }).sort(function (a, b) { return a.at - b.at; }); }
+/* @facts @order — orders somebody said yes to whose dishes are not on the check: that screen was switched off between the two. checks: the checks view */
+function stranded(v, checks, at) { return v.orders.filter(function (o) { if (!o.answer || !o.answer.ok || o.answer.at < at - DAY) return false; const c = checks.byId.get(o.answer.check); return !c || !o.lines.every(function (x) { return c.moved.has(x.line) || c.lines.some(function (y) { return y.line === x.line; }); }); }); }
+const seen = new WeakMap();
+/* @facts @hub @order — the orders the hub knows, with this send's own facts on top. What was read once is not read again */
+function known(held) { const ours = function (e) { return e.aggregate === AGG; }; let b = seen.get(held.master); if (!b || held.master.length < b.n) seen.set(held.master, b = { n: 0, l: [] }); for (; b.n < held.master.length; b.n++) if (ours(held.master[b.n])) b.l.push(held.master[b.n]); return fold(b.l.concat(held.staged.filter(ours))); }
+const ONLINE = defineModule({
+  name: 'online', version: 1, layer: 'operations', requires: ['staff', 'menu', 'checks'],
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'orders from guests\' own phones, and when they are taken' },
+  facts: {
+    'web.set': { authority: 'needs:settings', pin: true, validate: vSet, doc: 'When online orders are taken. payload {set: {on?, minutes?, words?, hours?, tz?}}.' },
+    'web.pause': { authority: 'self', self: 'by', validate: vPause, doc: 'No more online orders until a time, or null to go on. payload {by, until}.' },
+    'web.order': { authority: 'hub-only', validate: vOrder, doc: 'An order a guest sent, priced by the hub. payload {order, name, phone, table, note, allergy, mark, total, lines}.' },
+    'web.answer': { authority: 'self', self: 'by', validate: vAnswer, rule: function (p, who, staff, e, held) { const o = known(held).byId.get(p.order); return !o ? 'there is no such order' : o.answer ? 'somebody answered that order already' : null; }, doc: 'Yes or no to an order. payload {order, by, ok: true, minutes, check} or {order, by, ok: false, why}.' }
+  }
+});
+module.exports = { ONLINE: ONLINE, fold: fold, INC: INC, AGG: AGG, shut: shut, waiting: waiting, stranded: stranded };

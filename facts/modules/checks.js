@@ -12,6 +12,8 @@
      check.comp     a line given away (`off: true` takes that back). A manager's, the same way.
      check.deal     a discount on the whole check: a part of it, or so many cents (`off: true` takes it back). A manager's, the same way. The latest one stands.
      check.hold     lines the kitchen should not have yet: the next course (`off: true`: it may)
+     check.move     lines go to another check, with all that is known of them: whether the kitchen has them, a note, an allergy, that they were given away. Never off a check that
+                    somebody paid on. What a screen that has not heard of it yet says of such a line counts where the line is now. `seats` is added to their seats.
      check.pay      money that came in: cash, a card on the shop's own machine, or a card on a reader the hub talks to (only the hub writes that one: facts/cards/desk.js). NEVER refused for being too much: it is in the drawer already.
      check.tip      the tip written on the paper slip afterwards
      check.refund   money given back, out of one payment, never more than it brought. What is given back is no longer paid. `forgive`: that many cents of it are not
@@ -52,7 +54,7 @@ function vItem(p) {
   if (!isCents(p.cents)) return 'the price is whole cents'; if (!Number.isInteger(p.qty) || p.qty < 1 || p.qty > 999) return 'qty is a whole number from 1';
   if (p.mods != null && !(Array.isArray(p.mods) && p.mods.length <= 60 && p.mods.every(function (m) { return m && typeof m === 'object' && text(m.name, 60) && isCents(m.cents) && !only(m, ['name', 'cents']); }))) return 'mods are names with whole cents';
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
-  if (p.station != null && !text(p.station, 40, true)) return 'station is a short name'; if (p.note != null && !text(p.note, 200, true)) return 'the note is up to 200 characters';
+  if (p.station != null && !text(p.station, 40, true)) return 'station is a short name'; if (p.note != null && !text(p.note, 420, true)) return 'the note is up to 420 characters';
   if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no';
   return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'instead']);
 }
@@ -66,6 +68,8 @@ function vWhy(p) { if (!isId(p.line)) return 'line names the line'; if (!text(p.
 function vDeal(p) { if (p.off === true) return only(p, ['id', 'off']); if (p.off != null) return 'off is true, or left out'; const part = p.ppm != null, cents = p.cents != null; if (part === cents) return 'a discount is a part of the check, or whole cents'; if (part ? !(Number.isInteger(p.ppm) && p.ppm > 0 && p.ppm <= 1000000) : !(isCents(p.cents) && p.cents)) return part ? 'the part is in millionths, up to all of it' : 'the discount is whole cents'; return text(p.reason, 200) ? only(p, ['id', 'ppm', 'cents', 'reason']) : 'say why'; }
 /* @facts @validate @order — lines that wait, or not any more */
 function vHold(p) { return !ids(p.lines) ? 'lines names up to 200 lines, each once' : p.off != null && p.off !== true ? 'off is true, or left out' : only(p, ['id', 'by', 'lines', 'off']); }
+/* @facts @validate @order — lines that go to another check */
+function vMove(p) { return !ids(p.lines) ? 'lines names up to 200 lines, each once' : !isId(p.to) || p.to === p.id ? 'to names another check' : p.seats != null && !(Number.isInteger(p.seats) && p.seats >= 0 && p.seats <= 100) ? 'seats is a whole number' : p.guests != null && !(Number.isInteger(p.guests) && p.guests >= 0 && p.guests <= 500) ? 'guests is a whole number' : only(p, ['id', 'by', 'to', 'lines', 'seats', 'guests']); }
 /* @facts @validate @money — money that came in: for the check, the tip beside it, and what was handed over in cash */
 function vPay(p) {
   if (!isId(p.pay)) return 'pay names the payment'; if (HOWS.indexOf(p.how) < 0) return 'how is one of ' + HOWS.join(', ');
@@ -86,49 +90,58 @@ function vRefund(p) {
 function on(shape, byWhom) { return function (p) { return !isId(p.id) ? 'id names the check' : byWhom && !isId(p.by) ? 'by names who did it' : shape(p); }; }
 
 /* ---------- what the hub itself looks up before it takes a fact: which lines the kitchen has, and what each payment brought ---------- */
-const seen = new WeakMap(), NONE = { lines: new Map(), pays: new Map(), backs: new Set() };
-/* @facts @hub @order — one admitted fact into the hub's own short list, kept check by check */
-function note(b, e) {
-  const p = e.payload; let c = b.get(p.id); if (!c) b.set(p.id, c = { lines: new Map(), pays: new Map(), backs: new Set() }); const y = c.pays.get(p.pay);
-  if (e.type === 'check.item') { if (!c.lines.has(p.line)) c.lines.set(p.line, { sent: false, off: false }); const o = c.lines.get(p.instead); if (o) o.off = true; }
-  else if (e.type === 'check.drop' || e.type === 'check.void') { const x = c.lines.get(p.line); if (x) x.off = true; }
-  else if (e.type === 'check.send') p.lines.forEach(function (l) { const x = c.lines.get(l); if (x) x.sent = true; });
+const seen = new WeakMap(), fresh = function () { return { lines: new Map(), pays: new Map(), backs: new Set(), moved: new Map() }; }, NONE = fresh();
+/* @facts @order — the check a line is on now: a line that went to another check, and maybe on to a third. get(id) gives a check, or nothing */
+function where(get, id, line) { let c = get(id); for (let n = 0; c && c.moved.has(line) && n < 50; n++) c = get(c.moved.get(line)); return c; }
+/* @facts @hub @order — one admitted fact into the hub's own short list, kept check by check. get(id) gives a check, or nothing; put(id) one that may be written to */
+function note(get, put, e) {
+  const p = e.payload, c = put(p.id), at = function (l) { const k = where(put, p.id, l); return k && k.lines.get(l); }, y = c.pays.get(p.pay);
+  if (e.type === 'check.item') { if (!c.lines.has(p.line) && !c.moved.has(p.line)) c.lines.set(p.line, { sent: false, off: false, went: null }); const o = c.lines.get(p.instead); if (o) o.off = true; }
+  else if (e.type === 'check.drop' || e.type === 'check.void') { const x = at(p.line); if (x) x.off = true; }
+  else if (e.type === 'check.send') p.lines.forEach(function (l) { const x = at(l); if (x) x.sent = true; });
+  else if (e.type === 'check.move') p.lines.forEach(function (l) { const t = put(p.to), x = c.lines.get(l); if (!x || x.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); t.lines.set(l, x); x.went = e.hlc; });
   else if (e.type === 'check.pay') { if (!y) c.pays.set(p.pay, { how: p.how, cents: p.cents, tip: p.tip, tipAt: null, by: p.by, backCents: 0, backTip: 0 }); }
   else if (e.type === 'check.tip') { if (y && (!y.tipAt || hlc.compareEvents(y.tipAt, e) < 0)) { y.tip = p.tip; y.tipAt = e; } }
   else if (e.type === 'check.refund') { if (y) { y.backCents += p.cents; y.backTip += p.tip; } c.backs.add(p.refund); }
 }
+const stage = new WeakMap();
 /* @facts @hub @order — what the hub knows of one check, with this send's earlier facts on top. The list of all facts is read once, then only what is new */
-function book(held, id) {
+function book(held, id) { return bookOf(held)(id) || NONE; }
+/* @facts @hub @order — the same for any check: a function of its id, or nothing when the hub knows no such check */
+function bookOf(held) {
   let b = seen.get(held.master); if (!b || held.master.length < b.n) seen.set(held.master, b = { n: 0, at: new Map() });
-  for (; b.n < held.master.length; b.n++) { const e = held.master[b.n]; if (e.type.indexOf('check.') === 0) note(b.at, e); }
-  const mine = held.staged.filter(function (e) { return e.type.indexOf('check.') === 0 && e.payload.id === id; }), have = b.at.get(id) || NONE; if (!mine.length) return have;
-  const copy = function (m) { return new Map(Array.from(m, function (kv) { return [kv[0], Object.assign({}, kv[1])]; })); }, top = new Map([[id, { lines: copy(have.lines), pays: copy(have.pays), backs: new Set(have.backs) }]]);
-  mine.forEach(function (e) { note(top, e); }); return top.get(id);
+  for (; b.n < held.master.length; b.n++) { const e = held.master[b.n]; if (e.type.indexOf('check.') === 0) note(null, function (id) { let c = b.at.get(id); if (!c) b.at.set(id, c = fresh()); return c; }, e); }
+  const mine = held.staged.filter(function (e) { return e.type.indexOf('check.') === 0; }), base = function (id) { return b.at.get(id); }; if (!mine.length) return base; let k = stage.get(held.staged); if (k && k.b === b && k.n > held.staged.length) k = null;
+  const copy = function (m) { return new Map(Array.from(m, function (kv) { return [kv[0], Object.assign({}, kv[1])]; })); }; if (!k || k.b !== b || k.at !== b.n) stage.set(held.staged, k = { b: b, at: b.n, n: 0, top: new Map() }); const top = k.top;
+  const put = function (id) { let c = top.get(id); if (!c) { const h = b.at.get(id) || NONE; top.set(id, c = { lines: copy(h.lines), pays: copy(h.pays), backs: new Set(h.backs), moved: new Map(h.moved) }); } return c; };
+  for (; k.n < held.staged.length; k.n++) if (held.staged[k.n].type.indexOf('check.') === 0) note(null, put, held.staged[k.n]); return function (id) { return top.get(id) || base(id); };
 }
 /* @facts @hub @money — whether the hub has a payment under that number on a check */
 function hasPay(held, id, pay) { return book(held, id).pays.has(pay); }
 /* what each fact may not do, though its shape is right: null, or why not */
 const RULES = {
-  item: function (p, who, staff, e, held) { const l = book(held, p.id).lines, x = l.get(p.instead); return l.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
-  drop: function (p, who, staff, e, held) { const x = book(held, p.id).lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
+  move: function (p, who, staff, e, held) { const get = bookOf(held), c = get(p.id), t = get(p.to); return !c || !t ? 'there is no such check' : c.pays.size ? 'somebody paid on that check already: take the rest of the money there' : p.lines.some(function (l) { const x = c.lines.get(l); return !x || x.off || (x.went && hlc.compare(e.hlc, x.went) < 0); }) ? 'somebody took one of those off, or moved it, already' : p.lines.some(function (l) { return t.lines.has(l); }) ? 'one of those is there already' : null; },
+  item: function (p, who, staff, e, held) { const c = book(held, p.id), l = c.lines, x = l.get(p.instead); return l.has(p.line) || c.moved.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
+  drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
   pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
   tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that tip was charged with the card: it cannot be changed here' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
   refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
-function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), deal: null, n: 0, out: null }; }
+function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), moved: new Map(), deal: null, n: 0, out: null }; }
 const INC = {
   init: function () { return { checks: new Map() }; },
   /* @fact @fold @order @money — one fact onto its check. The first line, payment or refund under an id stands */
   step: function (s, e) {
     const p = e.payload, who = e.actor == null ? null : String(e.actor); let c = s.checks.get(p.id); if (!c) s.checks.set(p.id, c = blank(p.id)); c.out = null; c.n++;
-    const x = p.line != null ? c.lines.get(p.line) : null, each = function (fn) { p.lines.forEach(function (l) { const y = c.lines.get(l); if (y) fn(y); }); };
+    const on = function (l) { const k = where(function (id) { return s.checks.get(id); }, p.id, l), y = k && k.lines.get(l); if (y) k.out = null; return y; }, x = p.line != null ? (e.type === 'check.item' ? c.lines.get(p.line) : on(p.line)) : null, each = function (fn) { p.lines.forEach(function (l) { const y = on(l); if (y) fn(y); }); };
     if (e.type === 'check.open') { if (c.known) return; c.known = true; c.no = p.no; c.taxPpm = p.taxPpm; c.openedAt = e.at; c.openedBy = p.by; c.openedOn = String(e.station); c.server = p.by; Object.assign(c, p.set); }
     else if (e.type === 'check.set') Object.assign(c, p.set);
-    else if (e.type === 'check.item') { if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
+    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
     else if (e.type === 'check.deal') c.deal = p.off ? null : { ppm: p.ppm || 0, cents: p.cents || 0, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.hold') each(function (y) { y.held = !p.off; });
+    else if (e.type === 'check.move') { let t = s.checks.get(p.to); if (!t) s.checks.set(p.to, t = blank(p.to)); t.out = null; t.n++; p.lines.forEach(function (l) { const y = c.lines.get(l); if (!y || y.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); y.n = t.n; if (y.seat && p.seats) y.seat = Math.min(100, y.seat + p.seats); t.lines.set(l, y); }); if (p.guests) t.guests = Math.min(500, t.guests + p.guests); }
     else if (e.type === 'check.send') each(function (y) { if (!y.sentAt && !y.off) { y.sentAt = e.at; y.sent = e.id; } });
     else if (e.type === 'check.bump') each(function (y) { y.madeAt = e.at; });
     else if (e.type === 'check.recall') each(function (y) { y.madeAt = 0; });
@@ -163,7 +176,7 @@ function sums(c) {
   /* what was forgiven was forgiven for the food of that moment, by the order of the facts, because two clocks may differ: never more than what is left of it on the check */
   const forgiven = c.refunds.filter(function (r) { return r.forgive; }).sort(function (a, b) { return a.n && b.n ? a.n - b.n : a.at - b.at; }).reduce(function (n, r) { return Math.min(n + r.forgive, worth(sold.filter(function (x) { return x.n && r.n ? x.n < r.n : x.at <= r.at; }))); }, 0), owed = Math.max(0, total - forgiven);
   const back = add(c.refunds, function (r) { return r.cents; }), paid = add(c.pays, function (p) { return p.cents; }) - back, due = Math.max(0, owed - paid), extra = Math.max(0, paid - owed);
-  const gone = c.gone && !live.length && !c.pays.length, done = live.length > 0 || c.pays.length > 0;
+  const gone = (c.gone || (c.moved && c.moved.size > 0)) && !live.length && !c.pays.length, done = live.length > 0 || c.pays.length > 0;
   return { goods: goods, dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
     unsent: live.filter(function (x) { return !x.sentAt; }).length, state: gone ? 'gone' : done && !due && !extra && live.every(function (x) { return x.sentAt; }) ? 'settled' : 'open' };
 }
@@ -185,7 +198,7 @@ function bySeat(c) {
 function kitchen(view, station) {
   const out = new Map();
   view.checks.forEach(function (c) { if (c.cooking) c.lines.forEach(function (x) {
-    if (!x.sentAt || x.madeAt || !x.station || (station && x.station !== station)) return; const k = x.sent; if (!out.has(k)) out.set(k, { send: k, check: c.id, no: c.no, kind: c.kind, table: c.table, name: c.name, server: c.server, at: x.sentAt, lines: [] }); out.get(k).lines.push(x);
+    if (!x.sentAt || x.madeAt || !x.station || (station && x.station !== station)) return; const k = x.sent + ' ' + c.id; if (!out.has(k)) out.set(k, { send: x.sent, check: c.id, no: c.no, kind: c.kind, table: c.table, name: c.name, server: c.server, at: x.sentAt, lines: [] }); out.get(k).lines.push(x);
   }); });
   return Array.from(out.values()).sort(function (a, b) { return a.at - b.at || (a.send < b.send ? -1 : 1); });
 }
@@ -193,13 +206,15 @@ function kitchen(view, station) {
 function left(item, view) { if (!item || item.left == null) return null; let n = item.left; view.checks.forEach(function (c) { if (c.rung > item.leftAt) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > item.leftAt) n -= x.qty; }); }); return Math.max(0, n); }
 
 /* @facts @fold @station — the checks kept up as facts come: a check hangs on its own facts alone, so a new one, a late one or one the hub refused has only its own check read
-   again. drop(fact) lets go of a refused one */
+   again. Checks that lines went between are read together from then on (first: the one that stands for all of them). drop(fact) lets go of a refused one */
 function live() {
-  const facts = new Map(), done = new Map(), again = new Set(), had = new Set(); let v = null;
+  const facts = new Map(), done = new Map(), again = new Set(), had = new Set(), up = new Map(), first = function (id) { let n = id; while (up.has(n)) n = up.get(n); if (n !== id) up.set(id, n); return n; }; let v = null;
+  /* @facts @fold — two checks that are read together from now on */
+  const join = function (a, b) { const x = first(a), y = first(b); if (x === y) return; const m = facts.get(x) || [], n = facts.get(y) || []; facts.delete(y); facts.set(x, m.concat(n)); up.set(y, x); again.delete(y); again.add(x); };
   return {
-    feed: function (list) { list.forEach(function (e) { if (e.aggregate !== AGG || had.has(e.id)) return; had.add(e.id); const id = e.payload.id, l = facts.get(id); if (l) l.push(e); else facts.set(id, [e]); again.add(id); }); },
-    drop: function (e) { const l = facts.get(e.payload.id); if (!had.has(e.id) || !l) return; facts.set(e.payload.id, l.filter(function (x) { return x.id !== e.id; })); again.add(e.payload.id); },
-    view: function () { if (v && !again.size) return v; again.forEach(function (id) { const c = fold(facts.get(id)).checks[0]; if (c) done.set(id, c); else done.delete(id); }); again.clear(); const checks = Array.from(done.values()); return (v = { checks: checks, byId: done, open: checks.filter(function (c) { return c.sums.state === 'open'; }) }); }
+    feed: function (list) { list.forEach(function (e) { if (e.aggregate !== AGG || had.has(e.id)) return; had.add(e.id); if (e.type === 'check.move') join(e.payload.id, e.payload.to); const id = first(e.payload.id), l = facts.get(id); if (l) l.push(e); else facts.set(id, [e]); again.add(id); }); },
+    drop: function (e) { const id = first(e.payload.id), l = facts.get(id); if (!had.has(e.id) || !l) return; [e.payload.id, e.payload.to].forEach(function (k) { if (k) done.delete(k); }); facts.set(id, l.filter(function (x) { return x.id !== e.id; })); again.add(id); },
+    view: function () { if (v && !again.size) return v; again.forEach(function (id) { const l = fold(facts.get(id)).checks; if (!l.length) done.delete(id); l.forEach(function (c) { done.set(c.id, c); }); }); again.clear(); const checks = Array.from(done.values()); return (v = { checks: checks, byId: done, open: checks.filter(function (c) { return c.sums.state === 'open'; }) }); }
   };
 }
 
@@ -221,6 +236,7 @@ const CHECKS = defineModule({
     'check.comp': Object.assign({ validate: on(vWhy), doc: 'A line given away, or not after all. payload {id, line, reason, off?}.' }, boss('adjust')),
     'check.deal': Object.assign({ validate: on(vDeal), doc: 'A discount on the whole check, or none after all. payload {id, ppm or cents, reason} or {id, off}.' }, boss('adjust')),
     'check.hold': Object.assign({ validate: on(vHold, true), doc: 'Lines that wait for the next course, or not any more. payload {id, by, lines, off?}.' }, by),
+    'check.move': Object.assign({ validate: on(vMove, true), rule: RULES.move, doc: 'Lines that go to another check. payload {id, by, to, lines, seats?, guests?}. seats: added to each seat; guests: that come along.' }, by),
     'check.refund': Object.assign({ validate: on(vRefund), rule: RULES.refund, doc: 'Money given back. payload {id, pay, refund, cents, tip, reason, forgive?}.' }, boss('void'))
   },
   views: { checks: fold }

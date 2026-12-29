@@ -17,6 +17,7 @@ const LOGO_MAX = 200000;                                /* a fact is at most 256
 /* each setting and what it may be: null when it is fine, or what is wrong with it. This may only widen after a release (a fact is kept for good) */
 const FIELDS = {
   bizName: function (v) { return typeof v === 'string' && v.trim() && v.length <= 120 ? null : 'the name is 1 to 120 characters'; },
+  receiptTop: function (v) { return typeof v === 'string' && v.length <= 300 ? null : 'what stands on the receipt is at most 300 characters'; },
   brandColor: function (v) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? null : 'the colour is six hex digits'; },
   logo: function (v) { return v === null || (typeof v === 'string' && /^data:image\/[a-z.+-]{1,20};base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= LOGO_MAX) ? null : 'the logo is a small picture, or none'; },
   taxRate: function (v) { return typeof v === 'number' && v >= 0 && v <= 1 ? null : 'the tax rate is between 0 and 1 (0.0825 is 8.25%)'; },
@@ -62,8 +63,8 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 const SETTINGS = defineModule({
   name: 'settings', version: 1, layer: 'core', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the shop\'s settings, field by field, latest wins per field; when a sale counts is a dated list' },
-  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, openDays?, closedDates?, askCustomer?, saleRule?}}.' } },
+  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, receiptTop?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, targetLaborPct?, openDays?, closedDates?, askCustomer?, saleRule?}}.' } },
   views: { settings: fold }
 });
 
-module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX };
+module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, INC: INC, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX };

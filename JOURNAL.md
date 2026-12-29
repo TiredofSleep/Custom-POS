@@ -2651,3 +2651,19 @@ and a day or a week on one page. Two reviewers tried to break it, the cards twic
 once. What they did find became proofs that failed first: `facts/test/cards-module.test.js`, `facts/test/floor-module.test.js`, `tests/restaurant-cards.js`, `-floor.js`, `-deals.js`. The
 lesson of the drawers: go by the order things were written in, never by the clock on the wall. The lesson of the map: two files gave a button the same name and one stopped working
 without a word, so `tests/restaurant-names.js` reads every file for that.
+
+**2026-12-29: paper, moving, tips, and guests who order themselves.** Four more parts of the restaurant. Paper goes through the browser, so any printer the computer knows will do. Dishes move
+from one check to another with everything known about them, and two checks that shared dishes are read together from then on, so an order of facts nobody expected still ends in the same sums.
+Tips can be shared by hours and points; a closed day is written down person by person, and when something changes after it the page says so instead of changing what people were told. Guests
+order from their own phones at `/order`. That door is open to anybody, so the hub believes nothing but which dishes and choices were picked; it prices the order itself, and an order whose total
+is not what the guest saw is not taken. Nothing reaches the kitchen before somebody working says yes. Trying it on real screens found what the rules' own proofs could not: a lost answer made a
+second order, because the page forgot the order's number between two presses, and the box on the dark kitchen screen had pale words on white. The hours for payday have a page now, where a
+forgotten clock-out is put right and the person it is about is asked whether it is; and the register opens with no connection, from a copy of the page that is only ever replaced whole.
+A second reader tried to break these parts before they went out, and every finding became a proof that failed first: `tests/restaurant-tickets.js` is new, the others were added to. What it
+taught: what a guest writes about an allergy goes to every cook who touches the order and is never cut off; a second try of an order is the same order only when every word in it is the same;
+the hub's own reading of the facts must put a late one in its place exactly as the screens do; and a printer remembers dishes, not tickets, because two screens can send the same dish.
+A second round of the same found that nobody was shown when a whole shift was added or taken out, that a break nobody ended ate the rest of a shift's pay with no way to put it right (`break.fix`
+does that now, and clocking out in a break asks when it ended), and that a raise changed the pay of weeks already worked. The register's own copy of the page is numbered so that a wrong clock
+cannot make an old one win, and a sign-in page of the network is never mistaken for it. The proof of the slow line found one more in the cure: a page the browser was still allowed to cut off.
+A rate of pay now has the day it counts from (`pay.rate`): the first cure, a rule about slips made within a day, left a slip found on payday wrong for good. Pay is worked out from what held when
+the hours were worked, and every correction is a new word beside the old one, never a change of it.

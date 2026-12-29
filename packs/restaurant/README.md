@@ -9,7 +9,7 @@ payments use your own card machine and write down what it said.
 ## Works today
 
 - **Orders:** counter, table, to go, drive-thru, phone, delivery. Items with choices, seats, notes and an allergy mark.
-- **Handheld:** the same page on a phone. It keeps taking orders with no connection, as long as the page stays open, and sends them when it is back.
+- **Handheld:** the same page on a phone. It keeps taking orders with no connection and sends them when it is back. The page itself opens without one too, once it was opened with one.
 - **Kitchen:** each station sees its own, oldest first, green to red as it waits. A line taken off says STOP.
 - **Money:** all at once, by seat, evenly, or any amount. Cash with change. Tips now or from the paper slip.
 - **Card readers:** the guest picks a tip, the reader asks for the card, and the payment is on the check by itself. A lost answer is looked up, never charged again. Money goes back to the same card. No card number ever comes here.
@@ -17,6 +17,10 @@ payments use your own card machine and write down what it said.
 - **Prices:** a discount on a whole check, and prices for certain hours, like happy hour.
 - **Courses:** hold a line for later, then send the rest.
 - **Cash drawers:** begin one, take money out or put it in, count it. Who counts is not told what should be there. Cash that is in no drawer is named, with the register and the person.
+- **Paper:** bills and receipts, and kitchen tickets that print by themselves on a device beside a printer, with a STOP slip when a dish is taken off and a NOW slip when a table moves while it cooks.
+- **Moving:** some dishes to another check, or all of them, when two tables become one. The kitchen's tickets go along.
+- **Online orders:** guests order for pick-up from their own phone, or at a table by scanning its code. The hub prices it. Somebody working says yes before it goes to the kitchen, and the guest's page says when it is ready. They pay at the restaurant.
+- **Tips:** everybody keeps their own, or a part goes into a pool shared by hours and points for each job. A day is closed, and each person sees their own.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
 - **Schedule:** a week, people by days. Open shifts, copying the week before, a first draft for the open ones, and a warning when somebody is off, cannot work then, has too little rest or goes over forty hours. The planned labor cost stands beside what a usual week sells. Nobody sees a change before you show it to everybody.
 - **Me:** each person clocks in and out, takes breaks, sees their shifts, gives one away or asks for one, asks for time off and says when they can work. A manager says yes or no.
@@ -33,14 +37,19 @@ payments use your own card machine and write down what it said.
 - What the hub refuses is said on the screen that tried it, and is not tried again later by itself.
 - Everybody's device must be set to the restaurant's time zone. The page says so when it is not.
 - Planning done with no connection waits on that screen. If the page is loaded again meanwhile, it is sent when the manager types their PIN there.
-- A forgotten clock-out shows in red on the schedule. Correcting one is not on this page yet.
+- Opening with no connection needs HTTPS, as browsers only allow it there (or on the hub's own computer). Card readers, manager PINs and online orders need the hub.
+- A forgotten clock-out shows in red on the schedule. Put it right in Office, Hours. So does a break nobody ended, on that page.
+- A new rate of pay asks from which day it counts. Hours before that day keep the old one.
+- Automatic kitchen tickets need a browser that prints without asking: start Chrome with `--kiosk-printing` on that device.
+- Online orders need the hub on an address guests can reach, with HTTPS. The guest's page is `/order`, and `/order/12` for table 12. A guest's name and phone number stay in the restaurant's own record, like the rest of an order.
+- Managers and owners keep their own tips and get nothing from the pool. Who else may share is up to the law where you are.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
 - Every screen keeps every check. After some months (about 40,000 checks) a screen takes ten seconds to open. That is on the list below.
 
 ## Next
 
-Trying a real card reader · opening with no connection · keeping only recent checks on each screen · moving and joining checks · printed tickets and receipts · correcting a punch and the hours for payday on this page ·
-sharing out tips · online orders.
+Trying a real card reader · keeping only recent checks on each screen · paying
+online before pick-up · a tip changed after a card reader took it.
 
 ## Try it
 
@@ -72,6 +81,12 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Card readers on the screen | `reader.js` |
 | What is asked of a reader and what came of it | `facts/modules/cards.js`; the hub's hands on it are `facts/cards/` |
 | The map, seating, the waiting list | `floor.js`, with `facts/modules/floor.js` |
+| Paper: receipts, kitchen tickets | `paper.js` |
+| Moving dishes, joining checks | `move.js` |
+| Sharing tips | `tips.js`, with `facts/modules/tips.js` |
+| Hours for payday, a punch put right | `hours.js` |
+| Opening with no connection | `offline.js` and `sw.js` |
+| Online orders | the guest's page `order.html` and `order.js`; ours `online.js` and `qr.js`; the rules `facts/modules/online.js`; the door `facts/online.js` |
 | Discounts, prices for certain hours | `deals.js` |
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
@@ -86,4 +101,4 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

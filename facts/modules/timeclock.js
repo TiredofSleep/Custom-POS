@@ -18,17 +18,19 @@ const TC = require('../aggregates/timeclock');
 const isMs = function (v) { return typeof v === 'number' && Number.isFinite(v) && v > 0; };
 /* @facts @timeclock — why a break fact is malformed, or null */
 function vBreak(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.shiftId !== 'string' || !p.shiftId) return 'a break names its shift'; return isMs(p.at) ? null : 'at is a real time'; }
-/* @facts @fold @timeclock — breaks by shift: { byShift: { shiftId: [{start, end|null}] } }; an end closes that shift's open break */
+/* @facts @fold @timeclock — breaks by shift: { byShift: { shiftId: [{start, end|null}] } }; an end closes that shift's open break; a fix
+   puts what somebody with the payroll right says in the place of all of them. said: the end was only told later, and when */
 function foldBreaks(evs) {
   /* stage-2 review: a plain {} let a fact naming shift "constructor" break every device's fold for good (facts are forever); a map with no
      prototype cannot be poisoned. The facts go in the order they were made (their hybrid clock), not by the time a tablet wrote in them,
      and an end written a moment before its start (a skewed tablet) closes the break at its start instead of leaving it open forever. */
   const byShift = Object.create(null), at = function (e) { return e.hlc ? [e.hlc.t || 0, e.hlc.c || 0] : [e.payload.at, 0]; };
   evs.slice().sort(function (a, b) { const x = at(a), y = at(b); return (x[0] - y[0]) || (x[1] - y[1]) || String(a.id).localeCompare(String(b.id)); }).forEach(function (e) {
-    if (e.type !== 'break.start' && e.type !== 'break.end') return;
+    if (e.type !== 'break.start' && e.type !== 'break.end' && e.type !== 'break.fix') return;
     const p = e.payload, list = byShift[p.shiftId] = byShift[p.shiftId] || [];
-    if (e.type === 'break.start') { if (!list.some(function (b) { return b.end == null; })) list.push({ start: p.at, end: null }); }
-    else if (e.type === 'break.end') { const open = list.filter(function (b) { return b.end == null; })[0]; if (open) open.end = Math.max(p.at, open.start); }
+    if (e.type === 'break.fix') byShift[p.shiftId] = p.breaks.map(function (b) { return { start: b.start, end: b.end }; });
+    else if (e.type === 'break.start') { if (!list.some(function (b) { return b.end == null; })) list.push({ start: p.at, end: null }); }
+    else if (e.type === 'break.end') { const open = list.filter(function (b) { return b.end == null; })[0]; if (open) { open.end = Math.max(p.at, open.start); if (e.at - p.at > 600000) open.said = e.at; } }
   });
   return { byShift: byShift };
 }
@@ -93,6 +95,29 @@ function notOwn(p, who) { return who && String(who.id) === String(p.empId) && wh
 function vSigned(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.edit !== 'string' || !p.edit || p.edit.length > 200) return 'edit names the change'; if (typeof p.ok !== 'boolean') return 'ok is yes or no'; return p.note == null || (typeof p.note === 'string' && p.note.length <= 300) ? null : 'the note is up to 300 characters'; }
 /* @facts @timeclock @payroll @permission — a change of somebody's hours: never one's own, and it says why, because the worker is shown it */
 function changeRule(p, who) { return notOwn(p, who) || (typeof p.why === 'string' && p.why.trim() && p.why.length <= 300 ? null : 'a change of hours says why, in up to 300 characters'); }
+/* @facts @timeclock @payroll @validate — the breaks of one shift as they were: up to 20, one after the other, and why they are changed */
+function vFix(p) {
+  if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.shiftId !== 'string' || !p.shiftId) return 'a break names its shift'; if (typeof p.why !== 'string' || !p.why.trim() || p.why.length > 300) return 'a change of hours says why, in up to 300 characters';
+  if (!Array.isArray(p.breaks) || p.breaks.length > 20) return 'breaks lists up to 20'; let till = 0; return p.breaks.every(function (b) { const ok = b && isMs(b.start) && isMs(b.end) && b.start >= till && b.end > b.start; till = b && b.end; return ok; }) ? null : 'each break has a start and an end after it, and they do not overlap';
+}
+/* @facts @timeclock — whose shift a break or a change is for, as the hub knows it: a person's id, or null while it has not heard of that clock-in */
+function shiftOwner(id, held) { const s = held.staged.concat(held.master).find(function (x) { return x.id === id && (x.type === 'clock.in' || x.type === 'clock.manual'); }); return s ? String(s.payload.empId) : null; }
+/* @facts @timeclock @permission — a break is on one's own shift. One the hub has not heard of yet blocks nobody */
+function breakRule(p, who, staff, e, held) { const o = shiftOwner(p.shiftId, held); return o !== null && o !== String(p.empId) ? 'that is not a shift of theirs' : timeRule(p, who, staff, e, held); }
+/* @facts @payroll @validate — what somebody earns an hour from a moment on, in whole cents */
+function vRate(p) { return typeof p.empId !== 'string' || !p.empId ? 'empId names the person' : !Number.isInteger(p.cents) || p.cents < 0 || p.cents > 100000 ? 'cents is whole cents an hour, up to 1000 dollars' : isMs(p.from) ? null : 'from is a real time'; }
+/* @facts @payroll @permission — not one's own, and not from a day still to come: until then the old one would be gone already */
+function rateRule(p, who, staff, e) { return notOwn(p, who) || (p.from > Math.max(e.at || 0, (e.hlc && e.hlc.t) || 0) + AHEAD ? 'a rate counts from today or from a day before' : null); }
+/* @facts @payroll @fold — everybody's rate over time: Map person → [{from, cents}], in order. Each new word on it, a person's own record (employee.set) or a rate with its day (pay.rate), counts from its
+   moment on, in the place of all that was said for after it. The first one holds for all before it too. So a raise changes nothing that was worked already, and a slip is put right by saying from which day */
+function rates(facts) {
+  const m = new Map(); facts.filter(function (e) { return e.type === 'pay.rate' || (e.type === 'employee.set' && e.payload.set && 'rate' in e.payload.set); }).sort(function (a, b) { return a.hlc.t - b.hlc.t || a.hlc.c - b.hlc.c || (a.id < b.id ? -1 : 1); }).forEach(function (e) {
+    const p = e.payload, set = e.type === 'employee.set', from = set ? e.at : p.from, cents = set ? Math.round((+p.set.rate || 0) * 100) : p.cents; const l = m.get(p.empId); m.set(p.empId, l ? l.filter(function (x) { return x.from < from; }).concat([{ from: from, cents: cents }]) : [{ from: 0, cents: cents }]); }); return m;
+}
+/* @facts @payroll — the rate that held at a moment, in cents; 0 when none was ever set */
+function rateAt(list, at) { let r = null; (list || []).forEach(function (x) { if (x.from <= at) r = x; }); return r ? r.cents : 0; }
+/* @facts @timeclock @payroll @permission — never on one's own shift, whoever the fact says it is about: the hub looks up whose shift that is */
+function fixRule(p, who, staff, e, held) { const own = notOwn(p, who); if (own) return own; return shiftOwner(p.shiftId, held) === String(p.empId) ? null : 'that is not a shift of theirs'; }
 const AHEAD = 5 * 60000;
 /* @facts @timeclock @payroll @permission — the time on a punch: never later than the moment it was written, and somebody who has left punches only for work before that */
 function timeRule(p, who, staff, e, held) {
@@ -109,11 +134,13 @@ const TIMECLOCK = defineModule({
     'clock.edit': Object.assign({ adopt: true }, FIX, { rule: changeRule }), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
     'clock.autoclose': { adopt: true, authority: 'hub-only' },
     'hours.signed': { authority: 'self', self: 'empId', validate: vSigned, doc: 'A worker signs a change of their hours, or says it is wrong. payload {empId, edit, ok, note?}' },
-    'break.start': Object.assign({ validate: vBreak, admit: admitBreak, rule: timeRule, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
-    'break.end': Object.assign({ validate: vBreak, admit: admitBreak, rule: timeRule, doc: 'The open break of a shift ends. payload {empId, shiftId, at}' }, PUNCH)
+    'break.fix': { authority: 'needs:payroll', self: 'empId', pin: true, validate: vFix, admit: admitBreak, rule: fixRule, doc: 'The breaks of a shift put right, in the place of all that were tapped. payload {empId, shiftId, breaks: [{start, end}], why}' },
+    'pay.rate': { authority: 'needs:employees', pin: true, validate: vRate, rule: rateRule, doc: 'What somebody earns an hour from a moment on. payload {empId, cents, from}' },
+    'break.start': Object.assign({ validate: vBreak, admit: admitBreak, rule: breakRule, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
+    'break.end': Object.assign({ validate: vBreak, admit: admitBreak, rule: breakRule, doc: 'The open break of a shift ends. payload {empId, shiftId, at}' }, PUNCH)
   },
   views: { shifts: function (facts) { return TC.fold(facts.filter(function (e) { return /^clock\./.test(e.type); })); }, breaks: foldBreaks, punches: punches },
   needsConfig: { 'labor.mealAfterHrs': 5, 'labor.mealMins': 30, 'labor.restEveryHrs': 4, 'labor.restMins': 10, 'timeclock.autoCloseAfterHrs': 0 }
 });
 
-module.exports = { TIMECLOCK: TIMECLOCK, LONG_SHIFT: LONG_SHIFT, HOURS_FROM: HOURS_FROM, punches: punches, openShift: openShift, foldBreaks: foldBreaks };
+module.exports = { TIMECLOCK: TIMECLOCK, LONG_SHIFT: LONG_SHIFT, HOURS_FROM: HOURS_FROM, punches: punches, openShift: openShift, foldBreaks: foldBreaks, rates: rates, rateAt: rateAt };
