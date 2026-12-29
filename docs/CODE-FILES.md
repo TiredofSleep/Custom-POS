@@ -116,6 +116,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/schedule.js`](../facts/modules/schedule.js) | WHO WORKS WHEN: the schedule, shifts nobody has yet, shifts given away and picked up, days off and the times a person can work, as facts every screen reads | `@fact` `@module` `@schedule` `@employee` | 25 |
 | [`facts/modules/settings.js`](../facts/modules/settings.js) | THE SHOP'S SETTINGS: its name, colour and logo, the sales tax, tips, the labor target, and which day a sale counts, as facts every computer in the shop reads | `@fact` `@module` `@settings` `@tax` | 4 |
 | [`facts/modules/staff.js`](../facts/modules/staff.js) | THE STAFF MODULE: who works here, what each may do and the PIN that proves it is them — the origin shop's own staff files (imported, unedited) given this repo's module shape, so the hub judges every… | `@fact` `@module` `@permission` | 6 |
+| [`facts/modules/stock.js`](../facts/modules/stock.js) | THE KITCHEN'S STOCK: what is on the shelf, what each dish uses, deliveries, counts and waste, as facts every screen reads | `@fact` `@module` `@inventory` | 21 |
 | [`facts/modules/timeclock.js`](../facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 12 |
 | [`facts/server.js`](../facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 12 |
 | [`facts/station/crypto-shim.js`](../facts/station/crypto-shim.js) *(imported)* | the two things the engine asks of Node's crypto, for a browser; its SHA-256 must equal Node's byte for byte | `@fact` `@chrome` | 4 |
@@ -181,12 +182,16 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 
 | File | What it is for | Keywords | Functions |
 |---|---|---|---|
+| [`packs/restaurant/amounts.js`](../packs/restaurant/amounts.js) | amounts as people write and read them: 12.5, 1/2, 1 1/2, 4 oz of what is kept by the pound, 1 lb 4 oz, 2 dozen (packs/restaurant/amounts.js) | `@inventory` `@parse` | 2 |
 | [`packs/restaurant/index.html`](../packs/restaurant/index.html) | the restaurant's register, handheld, kitchen screen and office in one page | `@screen` `@order` |  |
+| [`packs/restaurant/intake.js`](../packs/restaurant/intake.js) | writing down what happens to the stock: a count, a delivery, what is thrown away, and taking one back (packs/restaurant/intake.js) | `@inventory` `@input` | 10 |
 | [`packs/restaurant/kitchen.js`](../packs/restaurant/kitchen.js) | the kitchen's screen: what to make, oldest first, one tap when it is done (packs/restaurant/kitchen.js) | `@station` `@order` `@screen` |  |
 | [`packs/restaurant/me.js`](../packs/restaurant/me.js) | a person's own page: on and off the clock, their shifts, shifts to pick up or give away, time off, and when they can work (packs/restaurant/me.js) | `@employee` `@schedule` `@timeclock` `@screen` | 4 |
 | [`packs/restaurant/office.js`](../packs/restaurant/office.js) | the office: today's money, the menu, what is sold out, the team, the name and the tax (packs/restaurant/office.js) | `@screen` `@catalog` `@employee` `@settings` | 5 |
 | [`packs/restaurant/pay.js`](../packs/restaurant/pay.js) | taking money for a check, tips from the paper slips, and giving money back (packs/restaurant/pay.js) | `@money` `@card` `@screen` | 7 |
+| [`packs/restaurant/recipes.js`](../packs/restaurant/recipes.js) | setting the shelf up: what the kitchen buys, and what each dish and each choice on it uses (packs/restaurant/recipes.js) | `@inventory` `@catalog` `@screen` | 5 |
 | [`packs/restaurant/register.js`](../packs/restaurant/register.js) | the checks on the floor, ringing an order and sending it (packs/restaurant/register.js) | `@order` `@screen` | 10 |
+| [`packs/restaurant/shelf.js`](../packs/restaurant/shelf.js) | the shelf: what there should be, what to order, and what the week's food cost (packs/restaurant/shelf.js) | `@inventory` `@screen` `@report` | 3 |
 | [`packs/restaurant/shop.js`](../packs/restaurant/shop.js) | THE RESTAURANT PAGE'S GROUND: this device on the shop's hub, who is signed in, one door for writing a fact, and drawing (packs/restaurant/shop.js) | `@station` `@fact` `@screen` | 5 |
 | [`packs/restaurant/week.js`](../packs/restaurant/week.js) | the planner's week: who works when, what it costs beside what is usually sold, what people ask for, and publishing (packs/restaurant/week.js) | `@schedule` `@employee` `@screen` `@payroll` | 4 |
 
@@ -348,6 +353,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts/test/schedule-module.test.js`](../facts/test/schedule-module.test.js) | WHO WORKS WHEN (facts/modules/schedule.js), over real HTTP against facts/server.js: a manager and three people on two screens |
 |  | [`facts/test/settings-module.test.js`](../facts/test/settings-module.test.js) | THE SETTINGS MODULE (facts/modules/settings.js), over real HTTP against facts/server.js: a tax rate set on one computer is on the others; two people who change different settings both keep their change;… |
 |  | [`facts/test/staff.test.js`](../facts/test/staff.test.js) | THE STAFF MODULE AND THE PIN THE HUB CHECKS (facts/modules/staff.js over the origin shop's aggregates/staff.js, core/staff.js and hub/pingrant.js), over real HTTP against facts/server.js |
+|  | [`facts/test/stock-module.test.js`](../facts/test/stock-module.test.js) | THE KITCHEN'S STOCK (facts/modules/stock.js) beside real checks (checks.js): the rules over real HTTP against facts/server.js, then the sums alone |
 |  | [`facts/test/timeclock-module.test.js`](../facts/test/timeclock-module.test.js) | THE TIME CLOCK MODULE (facts/modules/timeclock.js), over real HTTP against facts/server.js with the staff module: a clock-in on one tablet is on every tablet (the gap Custom POS's DB.punches has today: it… |
 |  | [`facts/test/wire.test.js`](../facts/test/wire.test.js) | THE WIRE: the facts engine over HTTP, against this repo's own small hub (facts/server.js) |
 |  | [`builder-facts.js`](../tests/builder-facts.js) | THE BUILDER'S "SEVERAL COMPUTERS" (Stage 2): a download built for several stations carries the v2 engine and opens its time clock on the shared hub; a download for one computer carries none of it (the… |
@@ -377,6 +383,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **install** | [`pwa.js`](../tests/pwa.js) | the POS installs as an app under the business's own name, color and home-screen icon |
 | **invariant** | [`check-invariants.js`](../tests/check-invariants.js) | the read-only audit catches duplicate orders, bad quantities, prices and tenders, limbo statuses and id-less tombstones, but allows a shared phone |
 | **inventory** | [`inventory.js`](../tests/inventory.js) | selling down flags low, then out of stock with the tile disabled; receiving, waste and a recount correct the count and are logged |
+|  | [`restaurant-shelf.js`](../tests/restaurant-shelf.js) | THE STOCK WHEN PEOPLE DO THINGS IN THE WRONG ORDER (packs/restaurant/amounts.js, shelf.js, intake.js, recipes.js): a bill typed after the count, a double tap, a form left open, a renamed choice, a pack that… |
+|  | [`restaurant-stock.js`](../tests/restaurant-stock.js) | THE RESTAURANT'S STOCK (packs/restaurant/shelf.js, recipes.js): setting up, a recipe in ounces, a delivery, a count from a phone in the walk-in, what was sold and thrown away coming off, the order list, and… |
 | **log** | [`activity-log.js`](../tests/activity-log.js) | the office log records orders, cash, price overrides and refunds, filters to overrides alone, totals the theft-sensitive ones and exports to CSV |
 | **mirror** | [`mirror-fingerprint.js`](../tests/mirror-fingerprint.js) | station and hub share one byte-identical fingerprint, so silent drift is named by collection and healed even when revision numbers agree |
 | **money** | [`cash-basis.js`](../tests/cash-basis.js) | sales, tax and tips count on the day they are paid: split payments add up to the cent, house accounts count when paid, a finished day never changes, and a random year of trading balances |

@@ -21,7 +21,7 @@ R.worked = function (who, from, to) {
 R.onClock = function (who) { return R.worked(who, 0, Infinity).filter(function (s) { return s.out == null; }).pop(); };
 /* @timeclock @fact — on the clock, off it, a break and back */
 R.acts.clock = function (d) {
-  const me = R.who.id, on = R.onClock(me), at = Date.now(), newest = R.st.log.all().slice(-50).reduce(function (n, e) { return Math.max(n, (e.hlc && e.hlc.t) || 0); }, 0); if (d.how === 'in' ? on : !on) { R.draw(); return; } if (at < newest - 300000) { R.tell('The clock of this screen is behind. Set the time, then clock in or out.', true); return; }
+  const me = R.who.id, on = R.onClock(me), at = Date.now(); if (d.how === 'in' ? on : !on) { R.draw(); return; } if (R.clockBack()) { R.tell(R.clockBack(), true); return; }
   if (d.how === 'in') R.put('clock.in', { empId: me, at: at }); else if (d.how === 'out') R.put('clock.out', { empId: me, at: at, shiftId: on.id }); else if (d.how === 'break') R.put('break.start', { empId: me, shiftId: on.id, at: at }); else R.many(on.breaks, function (tap) { return R.put('break.end', { empId: me, shiftId: tap, at: at }); }); R.calm(document.getElementById('app'), 'calm');
 };
 /* @schedule @render — one shift in words */

@@ -60,7 +60,11 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Who works when: the rules, the warnings, the first draft, what it costs | `facts/modules/schedule.js` |
 | The planner's week | `week.js` |
 | A person's own page and the clock | `me.js` |
+| Stock: what there should be, by the recipes and what was sold | `facts/modules/stock.js` |
+| The shelf, the order list, the week's food cost | `shelf.js` |
+| Counting, deliveries, throwing away | `intake.js`, and `amounts.js` reads what people type |
+| What the kitchen buys, and what each dish uses | `recipes.js` |
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js` and `schedule-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js` and `tests/restaurant-shifts.js`.
+Checks: `node facts/test/checks-module.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js` and `tests/restaurant-shelf.js`.

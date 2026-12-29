@@ -2638,3 +2638,8 @@ asked for themselves. Warnings warn; they do not stop a manager, who may know be
 it the person was looking at, and the hub refuses what was meant for an older one: a phone that was out of touch, a form left open and two managers at once all come down to that one rule.
 A copied shift is named after the one it comes from and its week, so copying twice makes nothing twice. A second reviewer went through it before it was published; each fix has its proof in
 `tests/restaurant-shifts.js` or the module's own. Changing a menu item in the first version of this page made a second item; that is fixed, with a proof.
+
+**2026-12-29: what the kitchen has.** `facts/modules/stock.js` never stores a number for what is left. It is worked out from the last count, what came, what was thrown away and what the
+checks sold, by the recipe as it was when the dish was sent. So a check taken off, or a delivery written down late, puts itself right. A count is the truth from its moment on, and the
+difference is what is missing. Amounts are whole millionths of a unit, so an ounce of a pound adds up. The forms ask before they take what looks wrong: a pack that should have been a
+pound, a bill that is there already, a delivery the count already had in it. The food cost names what it does not know instead of calling it 0%.

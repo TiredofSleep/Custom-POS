@@ -28,7 +28,7 @@ const EXPOSE = { station: 'core/station.js', sync: 'sync/sync.js', http: 'sync/h
   modules: 'modules/define.js', staff: 'modules/staff.js', clock: 'modules/timeclock.js', settings: 'modules/settings.js', board: 'modules/board.js', lots: 'modules/lots.js', merchants: 'modules/merchants.js', record: 'station/record.js', views: 'station/views.js' };
 
 /* the restaurant's own modules: in its page's engine (packs/restaurant/engine.js), so no other shop's download carries them */
-const RESTAURANT = { files: ['modules/menu.js', 'modules/checks.js', 'modules/refused.js', 'modules/schedule.js'], expose: { schedule: 'modules/schedule.js', menu: 'modules/menu.js', checks: 'modules/checks.js', refused: 'modules/refused.js' } };
+const RESTAURANT = { files: ['modules/menu.js', 'modules/checks.js', 'modules/refused.js', 'modules/schedule.js', 'modules/stock.js'], expose: { stock: 'modules/stock.js', schedule: 'modules/schedule.js', menu: 'modules/menu.js', checks: 'modules/checks.js', refused: 'modules/refused.js' } };
 
 /* @facts @station — each module's requires, resolved: spec → module key; throws on anything the bundle cannot serve */
 function resolveAll(key, src, have) {

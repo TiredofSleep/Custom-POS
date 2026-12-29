@@ -13,7 +13,7 @@ R.day = function (from, to) {
   }); return t;
 };
 /* @screen — the office, one part at a time */
-R.screens.office = function () { const at = R.ui.office || 'today', b = function (k, w) { return '<button data-do="office" data-part="' + k + '" class="' + (at === k ? 'on' : '') + '">' + w + '</button>'; }; return '<div class="card ' + (at === 'week' ? 'full' : 'wide') + '"><div class="row">' + b('today', 'Today') + b('week', 'Schedule') + b('menu', 'Menu') + b('team', 'Team') + b('shop', 'Name and tax') + '</div>' + ({ today: today, week: R.week, menu: menu, team: team, shop: shop })[at]() + '</div>'; };
+R.screens.office = function () { const at = R.ui.office || 'today', b = function (k, w) { return '<button data-do="office" data-part="' + k + '" class="' + (at === k ? 'on' : '') + '">' + w + '</button>'; }; return '<div class="card ' + (at === 'week' ? 'full' : 'wide') + '"><div class="row">' + b('today', 'Today') + b('week', 'Schedule') + b('shelf', 'Stock') + b('menu', 'Menu') + b('team', 'Team') + b('shop', 'Name and tax') + '</div>' + ({ today: today, week: R.week, shelf: R.shelf, menu: menu, team: team, shop: shop })[at]() + '</div>'; };
 R.acts.office = function (d) { R.ui.office = d.part; R.draw(); };
 /* @report @permission @render — today's sums, for those who may see reports */
 function today() {
@@ -43,7 +43,7 @@ R.allowed = allowed;
 R.forms.dish = function (f) {
   const say = document.getElementById('dishSay'), cents = R.cents(f.price.value); if (cents == null) { say.textContent = 'The price is dollars, like 12.50'; return; } let ch; try { ch = R.choicesFrom(f.choices.value); } catch (e) { say.textContent = e.message; return; }
   const set = { name: f.elements.name.value.trim(), cents: cents, category: f.category.value.trim(), station: f.station.value.trim().toLowerCase(), choices: ch, taxed: f.taxed.checked }, id = f.item.value, old = id && dishWas; R.ui.lastCat = set.category; R.ui.lastSt = set.station; if (old) Object.keys(set).forEach(function (k) { if (JSON.stringify(set[k]) === JSON.stringify(old[k])) delete set[k]; }); if (!Object.keys(set).length) { R.shut(); return; }
-  allowed('prices', old ? 'Change the menu' : 'Add to the menu', function (p) { R.put('menu.set', { item: id || R.id('i'), set: set }, p); });
+  allowed('prices', old ? 'Change the menu' : 'Add to the menu', function (p) { if (R.put('menu.set', { item: id || R.id('i'), set: set }, p) && old && set.choices) R.lostRecipes(id, old, set.choices); });
 };
 R.acts.undish = function (d) { allowed('prices', 'Take it off the menu', function (p) { R.put('menu.set', { item: d.id, set: { gone: true } }, p); }); };
 /* @employee @render — who works here */
