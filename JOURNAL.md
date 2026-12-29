@@ -2603,3 +2603,10 @@ or handled now, with the piece and the line, and small-pieces.js holds each case
 
 dry-cleaner-pos can bring in a customer list from another system now, so its page here no longer says that it cannot. What the page still says:
 past tickets, photos, saved cards and what somebody owes do not come over. The test of the page moved with the words.
+
+## 2026-12-29: we guide, and hold nothing
+
+The contact page used to ask a shop to attach its card statement to an email. The owner does not want this project to take or hold anybody's
+private papers, so it does not ask any more. The page shows a shop how to work out its own real rate, says that a statement goes straight to
+the card company, and asks people not to send statements, card numbers, passwords or keys. A test keeps the old request from coming back on
+any page.

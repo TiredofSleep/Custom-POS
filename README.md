@@ -62,7 +62,7 @@ sale.** Charging a card from inside customPOS is still to come.
 We can also introduce you to our card-processing partner. If you sign up with them, they pay us a share of what they
 earn, and that is the only way we make money. The quote and the approval come from them. Cash only, or happy with the
 processor you have? The POS is still 100% free and fully yours. **No paywalls, no feature gates, no subscription.**
-Questions, or a card statement you want looked over: [custompos.org/contact.html](https://custompos.org/contact.html).
+Questions, or a card-processing quote: [custompos.org/contact.html](https://custompos.org/contact.html).
 
 > *Software is free. Knowledge is free.* This project is a deliberate stance on how technology — and AI — should
 > serve people: by helping them **own** their tools, not rent them.

@@ -80,6 +80,11 @@ const words = h => h.replace(/<style>[\s\S]*?<\/style>|<script>[\s\S]*?<\/script
   say('no rate, no processor name, no promise', !claims(words(PAGE)));
   say('control: a rate or a name would be caught', claims('an average of 1.9%') && claims('CardPointe') && claims('as low as'));
   say('it says how the project is paid and who quotes', /they pay us a share/.test(PAGE) && /quote and the approval come from them/.test(PAGE));
+  /* @proof — does a page ask a shop to hand us its papers: we guide, and never take or hold them */
+  const asks = t => /\b(attach|upload|(send|email|show) us)\b[^.]{0,40}\b(statement|password|key)|(look(ed)?|read) (it |over )[^.]{0,40}(statement|with you)|statement (review|[^.]{0,20}looked over)/i.test(t.replace(/<[^>]*>/g, '').replace(/Please do not send us[^.]*\./, ''));
+  const papers = ['contact.html', 'index.html', 'README.md', 'dry-cleaner.html', 'laundromat.html', 'dry-cleaning-software.html'].filter(f => asks(read(f)));
+  say('no page asks for a card statement, a password or a key ' + papers.join(' '), !papers.length && /Please do not send us/.test(PAGE));
+  say('control: asking for one would be caught', asks('Attach a recent processing statement') && asks('a card statement you want looked over') && asks('Ask us to look over your card statement') && asks('Email us your password'));
   const from = ['index.html', 'single-pc.html', 'built-with-claude.html', 'restaurant.html', 'retail.html', 'salon.html', 'repair-shop.html', 'dry-cleaner.html', 'laundromat.html', 'jewelry.html'];
   const miss = from.filter(f => !read(f).includes('href="contact.html"')); say('every public page links to it ' + miss.join(' '), !miss.length);
   say('it is published and in the sitemap', /cp contact\.html _site\//.test(read('.github/workflows/pages.yml')) && read('sitemap.xml').includes('<loc>https://custompos.org/contact.html</loc>'));
