@@ -52,6 +52,14 @@ secure box to be saved, its security code passes through the shop's own system o
 | **The shop** | its own card agreement, refunds and disputed charges, the yearly card-security (PCI) form, its readers, and keeping its keys private |
 | **Whoever helps** | guiding. They never take, see or keep a card number, a key, a password or a merchant statement |
 
+### Who to call
+
+| For | Call |
+|---|---|
+| Declined cards, deposits, disputed charges, statements, the yearly security form, a broken reader, the CardPointe web site | **Fiserv's own support:** open a ticket inside CardPointe, or call the line on [cardconnect.com](https://cardconnect.com/), 877-828-0720 when this was written (December 2026). They can see the shop's account; nobody here can |
+| The test account, the validation form, production logins and reader keys | Fiserv's **Integration Delivery** (§2) |
+| Connecting the reader to the point of sale | **us:** [custompos.org/contact.html](https://custompos.org/contact.html), "Connecting a card reader" |
+
 Do not tell a shop that "all the liability is Fiserv's". That is not what a card agreement says; the shop's own part is
 in its agreement.
 

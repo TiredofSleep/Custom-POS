@@ -2621,3 +2621,6 @@ password. Every screenshot was taken with nothing typed in. The two from the ori
 
 The card sign-up guide says the same now: where a card number goes, and who answers for what. The number goes from the reader to the card
 company and reaches nobody here. The shop keeps its own duties, so the guide also says not to promise that it has none.
+
+The contact page takes questions about connecting a card reader now, and the guide says who to call for what: the card company for the account
+and the money, us for the connection.

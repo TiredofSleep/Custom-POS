@@ -14,6 +14,7 @@ const PLANTS = [
   ['a typed line break cannot fake a line', ".replace(/[\\r\\n]+/g,' ')", ''],
   ['a missing answer stops it and says why', "if(!val('name')) return ['name','Please add your name.'];", ''],
   ['a help question carries no card lines', 'if(c) rows.push', 'if(true) rows.push'],
+  ['a card reader question says so', "?'Card reader help: ':", "?'customPOS question: ':"],
   ['the email app and the Gmail link get the same email', "'&body='+b;\n    $('out')", "'&body=';\n    $('out')"],
 ];
 
@@ -55,6 +56,8 @@ async function drive(b, html) {
   await p.selectOption('#topic', 'pos'); const help = await send();
   r['a help question carries no card lines'] = !!help && help.subject === 'customPOS help: Demo & Sons, 100% clean?' && !/Processor now|Card sales|partner/.test(help.body) && !(await p.isVisible('#now'));
 
+  await p.selectOption('#topic', 'reader'); const rd = await send();
+  r['a card reader question says so'] = !!rd && rd.subject === 'Card reader help: Demo & Sons, 100% clean?' && !/Processor now|partner/.test(rd.body);
   let wide = true; for (const w of [320, 390, 768]) { await p.setViewportSize({ width: w, height: 800 }); wide = wide && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth); }
   r['it fits a phone'] = wide; r['every box has a label'] = await p.evaluate(() => [...document.querySelectorAll('input,select,textarea')].every(e => e.labels && e.labels.length));
   r['no console errors'] = !errors.length; if (errors.length) console.log(errors);

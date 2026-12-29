@@ -87,6 +87,7 @@
           <select id="topic">
             <option value="cards">Card processing or a quote</option>
             <option value="pos">Setting up or changing customPOS</option>
+            <option value="reader">Connecting a card reader</option>
             <option value="other">Something else</option>
           </select></label>
         <div class="two">
@@ -135,6 +136,9 @@
       </ol>
       <p><b>Please do not send us</b> card statements, card numbers, bank or tax numbers, passwords or keys. We guide you; we never need them and do not want to hold them. When your shop takes a card, its number goes from the card machine to the card company and never reaches us.</p>
 
+      <h2>If you need help connecting a card reader</h2>
+      <p>Write to us. We guide you through it step by step, and you type your own keys. For a declined card, a deposit, a disputed charge or a broken reader, call your card company: it has its own support line, and it can see your account. We cannot.</p>
+
       <h2>How we get paid</h2>
       <p>customPOS is free. If you choose to process cards through our partner, they pay us a share of what they earn. If you don't, you owe nothing and the software still works.</p>
     </aside>
@@ -170,7 +174,7 @@
     if(c) rows.push(['Processor now',val('now')],['Card sales a month',$('vol').value],['OK to share with your card-processing partner for a quote',$('share').checked?'Yes':'Not yet']);
     var body=rows.filter(function(r){ return r[1]; }).map(function(r){ return r[0]+': '+r[1]; }).join('\n');
     var m=$('msg').value.trim(); if(m) body+='\n\n'+m;
-    return { subject:(c?'Card processing: ':$('topic').value==='pos'?'customPOS help: ':'customPOS question: ')+who, body:body+'\n\nSent from custompos.org/contact.html' };
+    return { subject:(c?'Card processing: ':$('topic').value==='pos'?'customPOS help: ':$('topic').value==='reader'?'Card reader help: ':'customPOS question: ')+who, body:body+'\n\nSent from custompos.org/contact.html' };
   }
   $('topic').addEventListener('change',paint); paint();
   $('f').addEventListener('submit',function(e){
