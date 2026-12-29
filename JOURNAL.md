@@ -2631,3 +2631,10 @@ too much, only shown as owed back; the seats of a split check add up to the cent
 screen says why. A second reviewer tried to break the money and the sign-in before anything was published; what they found is fixed or listed in its README, and each fix
 is a proof in `tests/restaurant-hard.js`, `tests/restaurant-night.js` or `facts/test/checks-module.test.js`. The older restaurant template stays as it is. Cards run on the shop's own machine for now. Next: card readers, the floor plan, printing,
 schedules, stock.
+
+**2026-12-29: who works when.** The restaurant page has a planner's week, and a page for each person with the time clock on it. `facts/modules/schedule.js` keeps what is planned apart from
+what everybody was shown, so a manager can move shifts around without anybody's phone changing. A shift given away stays the giver's until a manager says yes, and nobody answers what they
+asked for themselves. Warnings warn; they do not stop a manager, who may know better. The auto draft only uses people who do that job and only where there would be no warning. What changes a shift says which version of
+it the person was looking at, and the hub refuses what was meant for an older one: a phone that was out of touch, a form left open and two managers at once all come down to that one rule.
+A copied shift is named after the one it comes from and its week, so copying twice makes nothing twice. A second reviewer went through it before it was published; each fix has its proof in
+`tests/restaurant-shifts.js` or the module's own. Changing a menu item in the first version of this page made a second item; that is fixed, with a proof.

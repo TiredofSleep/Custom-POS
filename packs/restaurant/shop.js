@@ -24,9 +24,11 @@ const kept = {};
 R.view = function (name) {
   let k = kept[name]; if (!k || k.st !== R.st) k = kept[name] = { st: R.st, n: 0, no: 0, inc: null };
   const no = R.no.all(); if (no.length > k.no) { no.slice(k.no).forEach(function (x) { const e = R.st.log.get(x.id); if (!k.inc || !e || e.aggregate !== name) return; if (k.inc.drop) k.inc.drop(e); else { k.inc = null; k.n = 0; } }); k.no = no.length; }
-  if (!k.inc) k.inc = name === 'checks' ? F.checks.live() : F.incfold.makeInc(F.registry.aggregate(name).inc, name, { lazy: true, keep: 1 });
+  if (!k.inc) k.inc = name === 'checks' ? F.checks.live() : F.registry.aggregate(name).inc ? F.incfold.makeInc(F.registry.aggregate(name).inc, name, { lazy: true, keep: 1 }) : plain(name);
   const all = R.st.log.all(); if (all.length > k.n) { k.inc.feed(all.slice(k.n).filter(function (e) { return !R.no.has(e.id); })); k.n = all.length; } return k.inc.view();
 };
+/* @fact @fold — the same for a part whose rules only know how to read everything at once (breaks): read again when there is something new */
+function plain(name) { let l = [], v = null; return { feed: function (list) { const m = list.filter(function (e) { return e.aggregate === name; }); if (m.length) { l = l.concat(m); v = null; } }, view: function () { return v || (v = F.registry.aggregate(name).fold(l)); } }; }
 /* @fact @fold — the parts by name */
 R.checks = function () { return R.view('checks'); }; R.menu = function () { return R.view('menu'); }; R.set = function () { return R.view('settings').set; };
 /* @employee — everybody who works here now */
@@ -43,7 +45,9 @@ R.taxPpm = function () { return Math.round((R.set().taxRate || 0) * 1000000); };
    is written down whatever the clock says, and the hub judges it later */
 R.clockOff = function () { const m = Math.round((R.skew || 0) / 60000); return Math.abs(R.skew || 0) <= 300000 ? '' : 'The clock of this screen or of the hub is wrong: this one is ' + Math.abs(m) + ' minutes ' + (m > 0 ? 'ahead' : 'behind') + '. Set the time, then go on.'; };
 /* @fact @validate — writes one fact in a person's name, at once on this device, and sends it: the fact. False, with words on the screen, when it makes no sense */
-R.put = function (type, p, actor) { const who = actor || R.who; let e; if (R.online && R.clockOff()) { R.tell(R.clockOff(), true); return false; } try { e = R.st.record(type, p.id || p.item || p.empId || 'shop', p, { actor: who ? who.id : null }); } catch (e) { R.tell(e.message, true); return false; } R.draw(); setTimeout(R.draw, 700); return e; };
+R.put = function (type, p, actor) { const who = actor || R.who; let e; if (R.online && R.clockOff()) { R.tell(R.clockOff(), true); return false; } try { e = R.st.record(type, p.id || p.item || p.empId || 'shop', p, { actor: who ? who.id : null }); } catch (e) { R.tell(e.message, true); return false; } R.draw(); clearTimeout(R.drawT); R.drawT = setTimeout(R.draw, 700); return e; };
+/* @fact @screen — many facts, and the page drawn once. fn answers false to stop */
+R.many = function (list, fn) { R.hold = true; try { return list.every(function (x) { return fn(x) !== false; }); } finally { R.hold = false; R.draw(); } };
 /* @fact @hub — the same, and waits for the hub's word: true taken, false refused, null no answer. For what must not be done twice, like money handed back */
 R.sure = async function (type, p, actor) { const e = R.put(type, p, actor); if (!e) return false; for (let i = 0; i < 160; i++) { const x = R.st.log.get(e.id); if (x && x.pos) return true; if (R.no.has(e.id)) return false; if (i % 40 === 39) R.sync(); await new Promise(function (r) { setTimeout(r, 50); }); } return null; };
 /* @fact @order — the same, for a fact a person writes about their own work */
@@ -51,7 +55,9 @@ R.mine = function (type, p) { return R.put(type, Object.assign({ by: R.who.id },
 /* @sync — sends what waits and takes in what is new */
 R.sync = async function () { if (!R.st || R.busy) return; R.busy = true; const was = R.online; try { R.st.tick(); } catch (e) {} try { const r = await F.sync.homeAsync(R.st, R.remote); R.online = !!(r && r.pull && r.pull.ok); } catch (e) { R.online = false; } R.busy = false; if (was !== R.online || R.st.log.all().length !== R.seen) R.draw(); };
 /* @employee @permission — a PIN checked by the hub, so that what needs one is taken. True, or why not */
-R.pass = async function (person, pin) { try { const r = await fetch(R.cfg.hub + '/v2/pin-grant', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ token: R.st.accessToken, empId: person.id, pin: pin }) }).then(function (x) { return x.json(); }); if (r.grant) { R.passes[person.id] = r.grant; return true; } return r.refused || 'the hub did not take that PIN'; } catch (e) { return 'the hub cannot be reached, and this needs it'; } };
+R.pass = async function (person, pin) { try { const r = await fetch(R.cfg.hub + '/v2/pin-grant', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ token: R.st.accessToken, empId: person.id, pin: pin }) }).then(function (x) { return x.json(); }); if (r.grant) { R.passes[person.id] = r.grant; R.sync(); return true; } return r.refused || 'the hub did not take that PIN'; } catch (e) { return 'the hub cannot be reached, and this needs it'; } };
+/* @employee @permission @sync — why a fact is not sent yet: it needs a PIN the hub checked, and that person has not given theirs since this page opened. Nothing is lost: it goes when they do */
+R.unsure = function (e) { const m = [F.checks.CHECKS, F.menu.MENU, F.schedule.SCHEDULE, F.staff.STAFF, F.settings.SETTINGS, F.clock.TIMECLOCK].find(function (x) { return x && x.rules && x.rules[e.type]; }), g = R.passes[e.actor], p = m && m.rules[e.type].pin && e.actor != null && R.view('staff').byId.get(String(e.actor)); return p && p.active !== false && !(g && g.exp > Date.now()) ? 'it goes when ' + p.name + ' types their PIN here again' : null; };
 /* @employee @permission — asks for the PIN of somebody who may do this, then does it in their name. Nobody else's screen or sign-in changes, and Cancel means no */
 R.boss = function (right, why, then) {
   R.box('<h1>' + R.esc(why) + '</h1><p class="soft">The PIN of somebody who may do this.</p><form data-form="boss"><input id="bossPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN"><p id="bossSay" class="alert" role="alert"></p><div class="row"><button type="button" data-do="shut">Cancel</button><button class="go grow">Go on</button></div></form>');
@@ -88,11 +94,11 @@ function stillHere() { if (!R.who) return; const p = R.view('staff').byId.get(R.
 R.busyCard = function () { return !!(R.pay && R.pay.asked && !R.pay.done && Date.now() - R.pay.asked < 900000); };
 /* @screen — draws the page as things stand. Never over somebody typing in it */
 R.draw = function () {
-  const app = document.getElementById('app'), a = document.activeElement; if (!R.st) return; R.seen = R.st.log.all().length; stillHere(); if (R.watch) R.watch();
+  const app = document.getElementById('app'), a = document.activeElement; if (!R.st || R.hold) return; R.seen = R.st.log.all().length; stillHere(); if (R.watch) R.watch();
   if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.value !== a.defaultValue) return;
   const cook = R.who && R.ui.tab === 'kitchen'; document.body.className = cook ? 'cook' : ''; const s = !R.view('staff').byId.size ? R.screens.first : !R.who ? R.screens.lock : R.screens[R.ui.tab];
   const tab = function (t, words) { return '<button data-do="tab" data-tab="' + t + '" class="' + (R.ui.tab === t ? 'on' : '') + '">' + words + '</button>'; };
-  const html = bars() + (R.who ? '<header><b>' + R.esc(R.set().bizName || 'Restaurant') + '</b>' + tab('checks', 'Checks') + tab('kitchen', 'Kitchen') + tab('office', 'Office') + '<button data-do="lock" title="Sign out"><span class="long">' + R.esc(R.who.name) + ' · </span>Lock</button></header>' : '') + '<main>' + s() + '</main>';
+  const html = bars() + (R.who ? '<header><b>' + R.esc(R.set().bizName || 'Restaurant') + '</b>' + tab('checks', 'Checks') + tab('kitchen', 'Kitchen') + tab('me', 'Me') + tab('office', 'Office') + '<button data-do="lock" title="Sign out"><span class="long">' + R.esc(R.who.name) + ' · </span>Lock</button></header>' : '') + '<main>' + s() + '</main>';
   if (html === R.last) return; const keep = Array.from(document.querySelectorAll('main,.menu,.lines,.cats')).map(function (x) { return [x.className || x.tagName, x.scrollTop, x.scrollLeft]; }); R.last = html; app.innerHTML = html;
   document.querySelectorAll('main,.menu,.lines,.cats').forEach(function (x) { const k = keep.find(function (y) { return y[0] === (x.className || x.tagName); }); if (k) { x.scrollTop = k[1]; x.scrollLeft = k[2]; } });
 };
@@ -142,7 +148,7 @@ R.keep = function () { try { localStorage.setItem(KEY, JSON.stringify(R.cfg)); }
 /* @startup @station — opens this device's own record, connects it, and keeps in step every two seconds */
 async function boot(token) {
   const store = await F.browserStore.openBrowserStore(R.cfg.station, { prefix: 'custompos-restaurant-' }), st = F.station.makeStation({ id: R.cfg.station, persist: store }), NO = KEY + '_no_' + R.cfg.station; if (token) st.setAccess(token);
-  if (!st.accessToken) { st.close(); connectPage(); return; } R.remote = F.http.httpHub(R.cfg.hub, { timeoutMs: 8000, onAnswer: function (j) { if (typeof j.now === 'number') R.skew = Date.now() - j.now; } }); let was = null; try { was = localStorage.getItem(NO); } catch (e) {} R.no = F.refused.list(was, function (t) { try { localStorage.setItem(NO, t); } catch (e) {} }); st.setTransport(F.refused.once(function (b) { b.grants = R.passes; return R.remote.receive(b); }, R.no, function (id) { return st.log.everWitnessed(st.log.get(id)); })); R.st = st; await R.sync(); R.draw(); setInterval(R.sync, 2000);
+  if (!st.accessToken) { st.close(); connectPage(); return; } R.remote = F.http.httpHub(R.cfg.hub, { timeoutMs: 8000, onAnswer: function (j) { if (typeof j.now === 'number') R.skew = Date.now() - j.now; } }); let was = null; try { was = localStorage.getItem(NO); } catch (e) {} R.no = F.refused.list(was, function (t) { try { localStorage.setItem(NO, t); } catch (e) {} }); st.setTransport(F.refused.once(function (b) { b.grants = R.passes; return R.remote.receive(b); }, R.no, function (id) { return st.log.everWitnessed(st.log.get(id)); }, R.unsure)); R.st = st; await R.sync(); R.draw(); setInterval(R.sync, 2000);
   setInterval(function () { if (R.who && R.ui.tab !== 'kitchen' && Date.now() - (R.touched || 0) > IDLE && !R.busyCard()) { const p = R.pay && R.pay.asked && !R.pay.done ? R.pay : null; R.acts.lock(); if (p) { R.ui.pinSay = 'Nobody said what the card machine answered for ' + R.money(p.cents + p.tip) + '. Look at the machine, then at the check.'; R.draw(); } } else if (R.who) R.draw(); }, 10000);
 }
 window.addEventListener('pagehide', function () { if (R.st) R.st.close(); });

@@ -93,18 +93,24 @@ function notOwn(p, who) { return who && String(who.id) === String(p.empId) && wh
 function vSigned(p) { if (typeof p.empId !== 'string' || !p.empId) return 'empId names the person'; if (typeof p.edit !== 'string' || !p.edit || p.edit.length > 200) return 'edit names the change'; if (typeof p.ok !== 'boolean') return 'ok is yes or no'; return p.note == null || (typeof p.note === 'string' && p.note.length <= 300) ? null : 'the note is up to 300 characters'; }
 /* @facts @timeclock @payroll @permission — a change of somebody's hours: never one's own, and it says why, because the worker is shown it */
 function changeRule(p, who) { return notOwn(p, who) || (typeof p.why === 'string' && p.why.trim() && p.why.length <= 300 ? null : 'a change of hours says why, in up to 300 characters'); }
-const PUNCH = { authority: 'self-or:payroll', self: 'empId' };
+const AHEAD = 5 * 60000;
+/* @facts @timeclock @payroll @permission — the time on a punch: never later than the moment it was written, and somebody who has left punches only for work before that */
+function timeRule(p, who, staff, e, held) {
+  const at = p.at != null ? p.at : e.type === 'clock.in' ? p.in : p.out, wrote = Math.max(e.at || 0, (e.hlc && e.hlc.t) || 0); if (typeof at !== 'number') return null; if (at > wrote + AHEAD) return 'a punch is never for a time still to come'; if (!who || who.active !== false) return null;
+  let left = 0; held.master.concat(held.staged).forEach(function (x) { if (x.type === 'employee.set' && x.payload.empId === who.id && x.payload.set && x.payload.set.active != null) left = x.payload.set.active ? Infinity : x.at; }); return at <= left ? null : who.name + ' does not work here any more';
+}
+const PUNCH = { authority: 'self-or:payroll', self: 'empId', late: true };   /* late: hours worked with no connection still count when the person was marked as left in between */
 const FIX = { authority: 'needs:payroll', self: 'empId', pin: true, rule: notOwn };
 const TIMECLOCK = defineModule({
   name: 'timeclock', version: 1, layer: 'operations', requires: ['staff'],
   aggregate: { name: 'breaks', fold: foldBreaks, doc: 'unpaid breaks inside a shift (Custom POS\'s; the engine\'s clock has none)' },
   facts: {
-    'clock.in': Object.assign({ adopt: true, rule: wageRule }, PUNCH), 'clock.out': Object.assign({ adopt: true }, PUNCH),
+    'clock.in': Object.assign({ adopt: true, rule: function (p, who, staff, e, held) { return wageRule(p) || timeRule(p, who, staff, e, held); } }, PUNCH), 'clock.out': Object.assign({ adopt: true, rule: timeRule }, PUNCH),
     'clock.edit': Object.assign({ adopt: true }, FIX, { rule: changeRule }), 'clock.void': Object.assign({ adopt: true }, FIX), 'clock.manual': Object.assign({ adopt: true }, FIX),
     'clock.autoclose': { adopt: true, authority: 'hub-only' },
     'hours.signed': { authority: 'self', self: 'empId', validate: vSigned, doc: 'A worker signs a change of their hours, or says it is wrong. payload {empId, edit, ok, note?}' },
-    'break.start': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
-    'break.end': Object.assign({ validate: vBreak, admit: admitBreak, doc: 'The open break of a shift ends. payload {empId, shiftId, at}' }, PUNCH)
+    'break.start': Object.assign({ validate: vBreak, admit: admitBreak, rule: timeRule, doc: 'A break starts inside a shift. payload {empId, shiftId, at}' }, PUNCH),
+    'break.end': Object.assign({ validate: vBreak, admit: admitBreak, rule: timeRule, doc: 'The open break of a shift ends. payload {empId, shiftId, at}' }, PUNCH)
   },
   views: { shifts: function (facts) { return TC.fold(facts.filter(function (e) { return /^clock\./.test(e.type); })); }, breaks: foldBreaks, punches: punches },
   needsConfig: { 'labor.mealAfterHrs': 5, 'labor.mealMins': 30, 'labor.restEveryHrs': 4, 'labor.restMins': 10, 'timeclock.autoCloseAfterHrs': 0 }

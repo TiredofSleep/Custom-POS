@@ -7,6 +7,9 @@
      no.all()        what was refused: [{id, why, seen}], oldest first
      no.see(id)      a person has read it
 
+   A fact that needs a PIN the hub checked waits here while nobody's PIN has been given (wait(e): words, or nothing): after a new page the first send goes out before anybody signed in,
+   and a week of planning must not be refused for that. It goes with the next send after that person signs in.
+
    Not final: a hub that is busy (it says retry); one whose clock disagrees (it may be the hub's that is wrong); one being filled again after a loss, which does not know its
    people yet; and any fact a hub had taken before (taken(id)): it did happen, so a hub put back from an older copy is asked until it has it again. */
 'use strict';
@@ -19,12 +22,12 @@ function list(text, save) {
     add: function (id, why) { if (!m.has(id)) { m.set(id, { id: id, why: String(why || 'the hub did not say why'), seen: false }); keep(); } }, see: function (id) { const x = m.get(id); if (x && !x.seen) { x.seen = true; keep(); } } };
 }
 /* @facts @station @sync — a transport that offers each fact until the hub has answered it, and not after a no: the station is given the same answer again */
-function once(send, no, taken) {
+function once(send, no, taken, wait) {
   return function (bundle) {
-    const held = bundle.events.filter(function (e) { return no.has(e.id); }), b = held.length ? Object.assign({}, bundle, { events: bundle.events.filter(function (e) { return !no.has(e.id); }) }) : bundle;
+    const why = new Map(); bundle.events.forEach(function (e) { const w = no.has(e.id) ? no.why(e.id) : wait ? wait(e) : null; if (w) why.set(e.id, w); }); const held = bundle.events.filter(function (e) { return why.has(e.id); }), b = held.length ? Object.assign({}, bundle, { events: bundle.events.filter(function (e) { return !why.has(e.id); }) }) : bundle;
     return Promise.resolve(send(b)).then(function (r) {
       if (!r || !Array.isArray(r.eventAcks)) return r; r.eventAcks.forEach(function (a) { if (a && !a.ok && typeof a.id === 'string' && !LATER.test(String(a.reason || '')) && !(taken && taken(a.id))) no.add(a.id, a.reason); });
-      return held.length ? Object.assign({}, r, { eventAcks: r.eventAcks.concat(held.map(function (e) { return { id: e.id, ok: false, reason: no.why(e.id) }; })) }) : r;
+      return held.length ? Object.assign({}, r, { eventAcks: r.eventAcks.concat(held.map(function (e) { return { id: e.id, ok: false, reason: why.get(e.id) }; })) }) : r;
     });
   };
 }

@@ -27,6 +27,7 @@ main{flex:1;min-height:0;overflow:auto;padding:14px} .row{display:flex;gap:8px;a
 #app.calm main button,.sheet.fresh button{pointer-events:none} #box{position:fixed;inset:0;background:rgba(20,26,40,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:5} #box.up{display:flex} .sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--paper);border-radius:16px;padding:20px} .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .cook{background:#161b26;color:#eef1f6} .cook main{padding:10px} .cook header{background:#0f131c;border-color:#2b3345} .cook header button{background:#222a3a;border-color:#35405a;color:#eef1f6} .cook .row>button{background:#222a3a;border-color:#35405a;color:#eef1f6} .cook header .on,.cook .row>.on{background:#0b6e5f;border-color:#0b6e5f}
 .tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start} .ticket{background:#fff;color:var(--ink);border-radius:12px;overflow:hidden;border-top:8px solid #2f8f5b} .ticket.warm{border-color:#d58a00} .ticket.hot{border-color:#c5362b} .ticket .top{display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);font-size:18px;font-weight:700} .ticket .line{font-size:20px;min-height:56px} .ticket .done{width:100%;border:0;border-radius:0;min-height:56px;font-size:18px}
+.gridbox{overflow-x:auto;margin:0 -8px} .grid{border-collapse:collapse;width:100%;min-width:900px} .grid th,.grid td{border:1px solid var(--line);padding:4px;vertical-align:top;font-size:14px;width:12%} .grid thead th{font-weight:650;padding:6px} .grid tbody th{text-align:left;position:sticky;left:0;background:var(--paper);min-width:96px;padding:8px} .grid td.away{background:var(--ground)} .shift{display:block;width:100%;min-height:44px;padding:4px 6px;margin-bottom:4px;text-align:left;font-size:14px;background:var(--pick);border-color:var(--go);line-height:1.25} .shift.draft{border-style:dashed;background:var(--paper)} .shift.off2{border-color:var(--bad)} .plus{width:100%;min-height:36px;padding:0;border-color:transparent;background:transparent;color:var(--soft)} .card.full{max-width:1200px;margin-top:0}
 @media (max-width:820px){ .sell{display:flex;flex-direction:column;height:auto;min-height:100%} .menu{flex:1;display:flex;flex-direction:column;overflow:visible} .menu .narrow{margin-top:auto} .bill{flex:1} .sell.menuside .bill,.sell.billside .menu{display:none} .narrow{display:block;position:sticky;bottom:0;padding-top:10px;background:var(--ground)} .narrow button{width:100%;min-height:56px} main{padding:10px} header{padding:6px 8px} header button{padding:6px 10px} header .long,header b{display:none} header button{flex:1} }
 @media (prefers-reduced-motion:reduce){ button:active{transform:none} }
 </style>
@@ -40,6 +41,8 @@ main{flex:1;min-height:0;overflow:auto;padding:14px} .row{display:flex;gap:8px;a
 <script src="pay.js"></script>
 <script src="kitchen.js"></script>
 <script src="office.js"></script>
+<script src="me.js"></script>
+<script src="week.js"></script>
 <script>R.start();</script>
 </body>
 </html>

@@ -226,4 +226,12 @@ H.testAsync('a very long shift waits for somebody else to look at it, whatever i
   } finally { await srv.close(); rmDb(f); }
 });
 
+H.testAsync('a punch is never for a time still to come, and somebody who has left punches only for work before that', async function () {
+  const f = dbFile('left'), srv = await startHubServer({ db: f, adminKey: ADMIN, modules: [S.STAFF, TCM.TIMECLOCK], grantSecret: require('crypto').randomBytes(16).toString('hex'), notify: function () {} });
+  try {
+    const A = await shop(srv), now = Date.now(); H.ok(!(await put(A, 'clock.in', 'clk', { empId: 'clk', at: now + HOUR }, 'clk')).ok, 'an hour from now'); const i = await put(A, 'clock.in', 'clk', { empId: 'clk', at: now - HOUR }, 'clk'); H.ok(i.ok, 'negative control: an hour ago'); H.ok(!(await put(A, 'break.start', 'clk', { empId: 'clk', shiftId: i.id, at: now + HOUR }, 'clk')).ok, 'nor a break');
+    await A.pin('own', '1111'); await put(A, 'employee.set', 'clk', { empId: 'clk', set: { active: false } }, 'own'); await new Promise(function (r) { setTimeout(r, 15); }); H.ok(!(await put(A, 'clock.out', 'clk', { empId: 'clk', at: Date.now(), shiftId: i.id }, 'clk')).ok, 'gone home after they had left'); H.ok(!(await put(A, 'clock.in', 'clk', { empId: 'clk', at: Date.now() }, 'clk')).ok, 'nor come back'); H.ok((await put(A, 'clock.out', 'clk', { empId: 'clk', at: now - 1000, shiftId: i.id }, 'clk')).ok, 'negative control: gone home before that, from a phone that was out of touch');
+  } finally { await srv.close(); rmDb(f); }
+});
+
 H.done();

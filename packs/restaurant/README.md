@@ -12,6 +12,8 @@ restaurant's own server (the *hub*, [`facts/`](../../facts/README.md)). Free, MI
 - **Kitchen:** each station sees its own, oldest first, green to red as it waits. A line taken off says STOP.
 - **Money:** all at once, by seat, evenly, or any amount. Cash with change. Tips now or from the paper slip.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
+- **Schedule:** a week, people by days. Open shifts, copying the week before, a first draft for the open ones, and a warning when somebody is off, cannot work then, has too little rest or goes over forty hours. The planned labor cost stands beside what a usual week sells. Nobody sees a change before you show it to everybody.
+- **Me:** each person clocks in and out, takes breaks, sees their shifts, gives one away or asks for one, asks for time off and says when they can work. A manager says yes or no.
 - **Office:** today's money, tips by person, the menu, sold out or how many are left, the team, the name and the tax.
 
 ## Good to know
@@ -19,12 +21,15 @@ restaurant's own server (the *hub*, [`facts/`](../../facts/README.md)). Free, MI
 - Each screen counts its own orders with its own letter: A1, A2 on one, B1 on the next. Two screens that start on the same letter at the same moment sort it out by their next order.
 - The working day turns at 4 in the morning, so a late night is one day.
 - What the hub refuses is said on the screen that tried it, and is not tried again later by itself.
+- Everybody's device must be set to the restaurant's time zone. The page says so when it is not.
+- Planning done with no connection waits on that screen. If the page is loaded again meanwhile, it is sent when the manager types their PIN there.
+- A forgotten clock-out shows in red on the schedule. Correcting one is not on this page yet.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
 - Every screen keeps every check. After some months (about 40,000 checks) a screen takes ten seconds to open. That is on the list below.
 
 ## Next
 
-Card readers · opening with no connection · keeping only recent checks on each screen · a floor plan · printed tickets and receipts · schedules, shift swaps and time off · the time clock on this page ·
+Card readers · opening with no connection · keeping only recent checks on each screen · a floor plan · printed tickets and receipts · correcting a punch and the hours for payday on this page ·
 recipes, stock counts, deliveries and waste · happy hour and menus by time of day · online orders · longer reports.
 
 ## Try it
@@ -52,7 +57,10 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Taking money, tips, giving back | `pay.js` |
 | The kitchen screen | `kitchen.js` |
 | The office | `office.js` |
+| Who works when: the rules, the warnings, the first draft, what it costs | `facts/modules/schedule.js` |
+| The planner's week | `week.js` |
+| A person's own page and the clock | `me.js` |
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js` and `tests/restaurant-night.js`.
+Checks: `node facts/test/checks-module.test.js` and `schedule-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js` and `tests/restaurant-shifts.js`.
