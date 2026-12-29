@@ -330,7 +330,7 @@ right thing. Build the shop's actual screens first, run the form through them, a
 1. After approval, Integration Delivery issues **new** production credentials: one gateway API user/password that covers
    every MID of the merchant, **one** Bolt Auth Key, the HSN of each production terminal and the production Bolt host
    `bolt.cardpointe.com`. Credentials made before certification stay dead, so don't re-test them.
-2. Write them into the payments server's env file (make a backup copy first). Set the environment to `prod`. Store 1
+2. The **shop owner** writes them into the payments server's env file (make a backup copy first); whoever helps never takes, reads or keeps them. Set the environment to `prod`. Store 1
    uses the plain names, and each other store gets its own suffixed MID and terminal values.
 3. **Check, read-only:** `GET /inquire/<anything>/<MID>` for each MID should now answer 200, not 401.
 4. **Pair each terminal with its store.** The email did not say which HSN belonged to which MID. Probe `connect` with
@@ -364,8 +364,8 @@ right thing. Build the shop's actual screens first, run the form through them, a
 | D14 | A $0 check → *"Invalid amount"* | $0 must be `capture:"N"` | §6, page 8 |
 | D15 | A saved card charged under the wrong store | the token was charged with the default MID | each saved card remembers the store it was saved at |
 | D16 | Terminal sale → *"Non-numeric expiry"* | `authCard` returns no expiry unless asked | send `includeExpirationDate: true` |
-| D17 | Terminal refuses a sale: `Invalid value for param: 'bin'` | the gateway accepts `bin`, Bolt does not | never send `bin` to Bolt. It took a counter down for a day. |
-| D18 | A timeout, a cancel or a lost answer, and nobody knows if the card was charged | the answer was lost, not declined | put a **unique `orderId` on every charge**. Look up an unclear one with `inquireByOrderid`, void it with `voidByOrderId`. Say "declined" only for a real bank decline. Every double charge at the origin shop began at a screen that called "we don't know" a decline. |
+| D17 | Terminal refuses a sale: `Invalid value for param: 'bin'` | the gateway accepts `bin`, Bolt does not | never send `bin` to Bolt. |
+| D18 | A timeout, a cancel or a lost answer, and nobody knows if the card was charged | the answer was lost, not declined | put a **unique `orderId` on every charge**. Look up an unclear one with `inquireByOrderid`, void it with `voidByOrderId`. Say "declined" only for a real bank decline. A screen that calls "we don't know" a decline is how a customer gets charged twice. |
 
 ![The card box inside the POS, refused by Fiserv's firewall (name and support ID removed)](img/cardpointe/x2-iframe-rejected-by-firewall.png)
 
@@ -380,7 +380,6 @@ The origin shop was the first. For the second, these questions decide how much o
 2. Does each merchant get its **own Bolt Auth Key**? (Ours had one key for both stores' terminals.)
 3. Can **"Refunds Unsettled"** be on from the start in UAT?
 4. What settlement time does the shop want? The default is 9:30 PM Eastern, and the account rep can change it.
-5. The commercial side (the software's share of processing) should be **in writing before the second shop is boarded**.
 
 ## 11. Screens we still owe this page
 
