@@ -9,6 +9,7 @@ a developer connecting a point of sale to a processor. It runs on the merchant's
 >   ([docs/PAYMENTS-MODULE.md](../docs/PAYMENTS-MODULE.md)).
 > - **customPOS does not use it yet.** The POS records a card sale you ran on your own card machine.
 > - Read [Known gaps](#known-gaps-before-real-money) before you build on it.
+> - Signing a shop up with the processor, step by step: [docs/CARDPOINTE-ONBOARDING.md](../docs/CARDPOINTE-ONBOARDING.md).
 
 The service and customPOS are both free. How the project is paid is on the [front page](../README.md#how-we-keep-it-free).
 

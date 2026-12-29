@@ -258,6 +258,9 @@ The reference integration has completed the processor's full transaction-scenari
 That means the flows in this document are proven end-to-end against the processor's sandbox — not theoretical.
 The module can be built against this blueprint with confidence.
 
+**Signing up a new shop:** the human side (who to write to, the test terminal, every page of the validation form with a
+screenshot, the four rounds, going live) is in [CARDPOINTE-ONBOARDING.md](CARDPOINTE-ONBOARDING.md).
+
 ## 8. Build order (suggested, for Phase 5)
 
 1. Ship a **record-only adapter** (no processor) so the POS works out of the box — a card sale is *recorded* on

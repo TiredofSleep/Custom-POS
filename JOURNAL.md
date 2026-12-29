@@ -2610,3 +2610,11 @@ The contact page used to ask a shop to attach its card statement to an email. Th
 private papers, so it does not ask any more. The page shows a shop how to work out its own real rate, says that a statement goes straight to
 the card company, and asks people not to send statements, card numbers, passwords or keys. A test keeps the old request from coming back on
 any page.
+
+## 2026-12-29: signing up the next shop for cards, screen by screen
+
+The owner is starting to sign other shops up, and the first shop's card setup lived only in one long conversation. It is written up now in
+[docs/CARDPOINTE-ONBOARDING.md](docs/CARDPOINTE-ONBOARDING.md): who to write to first, what comes back, what the shop owner does with their
+hands, all 22 pages of the processor's validation form with a blank screenshot of each, the four rounds it took us and why, going live, and
+eighteen dead ends. The costliest one goes first: production answers 401 until the form is approved, and that looks exactly like a wrong
+password. Every screenshot was taken with nothing typed in. The two from the origin shop's own screens had the owner's name painted out.
