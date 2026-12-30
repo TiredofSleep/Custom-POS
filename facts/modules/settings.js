@@ -14,6 +14,15 @@ const incfold = require('../core/incfold');
 const AGG = 'settings', DAY_AND_A_BIT = 26 * 3600000;   /* the longest day of the year has 25 hours */
 const TAX_MAX = 0.25;                                   /* a new rate above this is a slip of the finger (825 for 8.25) */
 const LOGO_MAX = 200000;                                /* a fact is at most 256 KB as it travels, and every device keeps every one */
+const PARTY_MAX = 500000;                               /* half, in millionths */
+/* @facts @validate — a gratuity as a part in millionths: 0 for none */
+function partyPart(n) { return Number.isInteger(n) && n >= 0 && n <= PARTY_MAX; }
+/* @facts @settings @validate — a large party's gratuity: {steps: up to 3 of {guests, ppm}, from fewer to more guests, taxed}. more: names a check's own copy may add (checks.js) */
+function partyWhy(v, more) {
+  const near = function (n, max) { return Number.isInteger(n) && n >= 1 && n <= max; };
+  return v && typeof v.taxed === 'boolean' && Array.isArray(v.steps) && v.steps.length <= 3 && Object.keys(v).every(function (k) { return ['steps', 'taxed'].concat(more || []).indexOf(k) >= 0; })
+    && v.steps.every(function (x, i) { return x && Object.keys(x).sort().join() === 'guests,ppm' && near(x.guests, 500) && near(x.ppm, PARTY_MAX) && (!i || v.steps[i - 1].guests < x.guests); }) ? null : 'the gratuity for large parties is { steps: [{ guests, ppm }], taxed }, up to half';
+}
 /* each setting and what it may be: null when it is fine, or what is wrong with it. This may only widen after a release (a fact is kept for good) */
 const FIELDS = {
   bizName: function (v) { return typeof v === 'string' && v.trim() && v.length <= 120 ? null : 'the name is 1 to 120 characters'; },
@@ -24,6 +33,7 @@ const FIELDS = {
   taxIncluded: function (v) { return typeof v === 'boolean' ? null : 'tax included is yes or no'; },
   slipTips: function (v) { return v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).sort().join() === 'at,on,tz' && typeof v.on === 'boolean' && Number.isInteger(v.at) && v.at >= 0 && v.at < 1440 && typeof v.tz === 'string' && /^[A-Za-z0-9_+\/-]{1,60}$/.test(v.tz) ? null : 'tips on the slip are { on, at: the minute of the day the cards are taken, tz: the time zone }'; },
   tipPresets: function (v) { return Array.isArray(v) && v.length <= 10 && v.every(function (n) { return typeof n === 'number' && n > 0 && n <= 100; }) ? null : 'tips are up to 10 percentages'; },
+  partyTips: function (v) { return partyWhy(v); },
   targetLaborPct: function (v) { return typeof v === 'number' && v >= 0 && v <= 100 ? null : 'the labor target is a percentage'; },
   openDays: function (v) { return Array.isArray(v) && v.length >= 1 && v.length <= 7 && v.every(function (n, i) { return Number.isInteger(n) && n >= 0 && n <= 6 && (!i || v[i - 1] < n); }) ? null : 'open days are numbers from 0 (Sunday) to 6, in order'; },
   closedDates: function (v) { return Array.isArray(v) && v.length <= 200 && v.every(function (d) { return typeof d === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d); }) ? null : 'closed dates are like 2026-12-25, up to 200'; },
@@ -65,8 +75,8 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 const SETTINGS = defineModule({
   name: 'settings', version: 1, layer: 'core', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the shop\'s settings, field by field, latest wins per field; when a sale counts is a dated list' },
-  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, receiptTop?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, slipTips?, targetLaborPct?, openDays?, closedDates?, askCustomer?, saleRule?}}.' } },
+  facts: { 'settings.set': { authority: 'needs:settings', pin: true, validate: vSet, rule: changeNow, doc: 'Settings changed. payload {set: {bizName?, receiptTop?, brandColor?, logo?, taxRate?, taxIncluded?, tipPresets?, slipTips?, partyTips?, targetLaborPct?, openDays?, closedDates?, askCustomer?, saleRule?}}.' } },
   views: { settings: fold }
 });
 
-module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, INC: INC, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX };
+module.exports = { SETTINGS: SETTINGS, fold: fold, AGG: AGG, INC: INC, FIELDS: Object.keys(FIELDS), LOGO_MAX: LOGO_MAX, TAX_MAX: TAX_MAX, PARTY_MAX: PARTY_MAX, partyWhy: partyWhy, partyPart: partyPart };

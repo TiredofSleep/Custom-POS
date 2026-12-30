@@ -2698,3 +2698,10 @@ around one hub, with a made-up place, a week of orders behind it and three on th
 `facts/server.js` and all it needs as it is, over a few stand-ins for what Node gives (`facts/practice/node.js`), and takes the restaurant's own pages with one script before theirs. A change to the real
 program is a change to the practice one, and `tests/restaurant-demo.js` fails until it is built again. Nothing is written on the device before somebody says yes. After a yes the whole record is in the browser's
 own database, written before the hub answers a screen, so it is there when the browser was closed. One window at a time has it, and a window that keeps nothing cannot touch what another one keeps. Start over brings the sample back, and Clear leaves nothing at all.
+
+**2026-12-30: a gratuity for large parties.** A restaurant says from how many guests, and how much, in one or two steps. The rule is copied onto each check when it is opened, like the tax rate, so a new
+rule never touches an old bill. It follows the number of guests until somebody pays. Each payment carries the rate the guest was shown, so a paid check cannot open again because a number was corrected
+while the card was on the reader, or on a tablet that was away. What came in is written down for who served the table at that moment, and a later change is a line of its own, so a closed day stays as it was. A manager takes it off,
+or sets another, with a reason and a PIN. Dishes that go onto a new check take it along, because a party that asks for separate checks is still a party. It is a line of its own on the register, on
+paper and on the guest's phone, and nobody is offered a percentage on top of it. In the US it counts as wages and not as a tip, so it is kept apart all the way to the payroll file. Whether sales tax is on it is
+a switch. Proofs: `facts/test/checks-module.test.js` and `tests/restaurant-party.js`. The size limit of `facts.bundle.js` went from 102 to 105 KB, because the shop's settings are in it.

@@ -12,6 +12,8 @@ function title(c) { return c.kind === 'dinein' && c.table ? 'Table ' + c.table :
 const label = function (c) { return '#' + c.no + ', ' + title(c); };
 /* @facts @money @render — whole cents as people write them */
 function money(n) { const a = Math.abs(n); return (n < 0 ? '-' : '') + '$' + String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+$)/g, ',') + '.' + String(a % 100).padStart(2, '0'); }
+/* @facts @money @render — a large party's gratuity in words, wherever it stands: Gratuity 20%, party of 8 */
+function gratuity(c) { const n = C.partyOf(c); return 'Gratuity ' + c.sums.gratPpm / 10000 + '%' + (c.said || n < 2 ? '' : ', party of ' + n); }
 /* @facts @clock @render — a time of day */
 function hour(at) { const d = new Date(at), m = d.getMinutes(), h = d.getHours(); return (h % 12 || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm'); }
 /* @facts @print @order — one ticket: where it goes, what to make, and an allergy nobody can miss. word: STOP, or NOW and its new place. was: how the check stood on the ticket before */
@@ -36,15 +38,15 @@ function due(checks, done, o, x) {
 function bill(c, x) {
   const s = c.sums, set = x.set, l = [['h', set.bizName || 'Restaurant']], r = function (a, b, big) { l.push(['r', a, b, big]); }; if (set.receiptTop) set.receiptTop.split('\n').forEach(function (t) { l.push(['mid', t]); }); l.push(['mid', '#' + c.no + ', ' + title(c)], ['mid', new Date(c.openedAt).toLocaleDateString('en-US') + ' ' + x.hour(c.openedAt) + ', ' + x.name(c.server)], ['hr']);
   c.lines.filter(function (y) { return !y.off; }).forEach(function (y) { r(y.qty + ' ' + y.name, y.comp ? '0.00' : (C.lineCents(y) / 100).toFixed(2)); y.mods.forEach(function (m) { l.push(['in', m.name + (m.cents ? ' ' + money(m.cents) : '')]); }); }); l.push(['hr']);
-  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Food and drink', money(s.goods)); r('Tax', money(s.tax)); r('Total', money(s.total), true);
+  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Food and drink', money(s.goods)); if (s.grat) r(gratuity(c), money(s.grat)); r('Tax', money(s.tax)); r('Total', money(s.total), true);
   c.pays.forEach(function (p) { r((p.how === 'cash' ? 'Cash' : p.how === 'reader' ? x.card(p.pay) : 'Card') + (p.practice ? ', NO REAL MONEY' : ''), money(p.cents)); if (p.tip) r('  and a tip', money(p.tip)); }); c.refunds.forEach(function (y) { r('Given back', money(-y.cents - y.tip)); }); if (s.over) r('Owed back to you', money(s.over), true); else if (s.paid || !s.due) r('Left to pay', money(s.due), true);
-  if (s.due && (set.tipPresets || []).length) { l.push(['hr'], ['mid', 'If you want to leave a tip']); set.tipPresets.slice(0, 4).forEach(function (t) { r(t + '%', money(Math.round(s.due * t / 100))); }); } l.push(['mid', 'Thank you']); return l;
+  if (s.due && s.grat) l.push(['hr'], ['mid', 'The gratuity is in the total.']); else if (s.due && (set.tipPresets || []).length) { l.push(['hr'], ['mid', 'If you want to leave a tip']); set.tipPresets.slice(0, 4).forEach(function (t) { r(t + '%', money(Math.round(s.due * t / 100))); }); } l.push(['mid', 'Thank you']); return l;
 }
 /* @facts @print @receipt @card — the slip to sign after a card was held: a line for the tip and one for the total. guest: the copy that goes with the guest */
 function slip(c, p, guest, x) {
-  const blank = '$ __________', l = [['h', x.set.bizName || 'Restaurant'], ['mid', label(c)], ['mid', new Date(p.at).toLocaleDateString('en-US') + ' ' + x.hour(p.at) + ', ' + x.name(p.by)], ['mid', x.card(p.pay)]]; if (p.practice) l.push(['mid', 'PRACTICE: NO REAL MONEY', true]); l.push(['hr'], ['r', 'Amount', money(p.cents), true], ['p', ''], ['r', 'Tip', blank, true], ['p', ''], ['r', 'Total', blank, true]);
-  (x.set.tipPresets || []).slice(0, 4).forEach(function (t, i) { if (!i) l.push(['p', '']); l.push(['mid', t + '% is ' + money(Math.round(p.cents * t / 100))]); }); if (!guest) l.push(['p', ''], ['p', ''], ['p', 'X ____________________________']); l.push(['mid', guest ? 'Your copy. Thank you' : 'Sign this one and leave it here']); return l;
+  const blank = '$ __________', l = [['h', x.set.bizName || 'Restaurant'], ['mid', label(c)], ['mid', new Date(p.at).toLocaleDateString('en-US') + ' ' + x.hour(p.at) + ', ' + x.name(p.by)], ['mid', x.card(p.pay)]]; if (p.practice) l.push(['mid', 'PRACTICE: NO REAL MONEY', true]); l.push(['hr'], ['r', 'Amount', money(p.cents), true], ['p', ''], ['r', c.sums.grat ? 'More tip' : 'Tip', blank, true], ['p', ''], ['r', 'Total', blank, true]);
+  if (c.sums.grat) l.push(['p', ''], ['mid', 'A gratuity of ' + c.sums.gratPpm / 10000 + '% is in the amount.']); else (x.set.tipPresets || []).slice(0, 4).forEach(function (t, i) { if (!i) l.push(['p', '']); l.push(['mid', t + '% is ' + money(Math.round(p.cents * t / 100))]); }); if (!guest) l.push(['p', ''], ['p', ''], ['p', 'X ____________________________']); l.push(['mid', guest ? 'Your copy. Thank you' : 'Sign this one and leave it here']); return l;
 }
 /* @facts @print — a page that only shows that a printer works */
 function test(name, x) { return [['h', 'Test'], ['mid', x.set.bizName || ''], ['mid', name || ''], ['mid', x.hour(x.now)], ['r', 'Left', 'right'], ['dish', '1 Big'], ['mid', 'This printer works.']]; }
-module.exports = { title: title, label: label, money: money, hour: hour, ticket: ticket, due: due, bill: bill, slip: slip, test: test, DAY: DAY };
+module.exports = { gratuity: gratuity, title: title, label: label, money: money, hour: hour, ticket: ticket, due: due, bill: bill, slip: slip, test: test, DAY: DAY };

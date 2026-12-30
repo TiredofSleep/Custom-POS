@@ -7,7 +7,7 @@
      begin(ask, card, from)     one card, on its way through the card desk (facts/cards/desk.js); null, or why not
      pay(j, from)               pays a check by its link. Sent twice under one try it is one
      state(j)                   the check behind a link as its guest may see it, and what became of a try, also when the link was taken back meanwhile. The link is the secret: nobody can guess another's */
-const C = require('./modules/checks'), K = require('./modules/cards');
+const C = require('./modules/checks'), K = require('./modules/cards'), P = require('./modules/paper');
 const TRIES = 40, SPAN = 600000, BAD = 6, EACH_BAD = 5, ALL_BAD = 15, MOST_BAD = 40, WIDE_BAD = 10, OUT = 5, EACH_OUT = 3, HOME = 4, KEEP = 30 * 86400000, HOUR = 3600000;
 /* Somebody who tries out stolen cards needs many. So: so many tries from one address in ten minutes (TRIES); so many cards the card company declined on one link in an hour (BAD). With an order anybody can
    come, so there it is stricter: so many declined from one address in an hour (EACH_BAD), and so many on their way at one moment, in all (OUT) and from one address (EACH_OUT). So many
@@ -51,14 +51,14 @@ function payDoor(opts) {
     const f = find(j.id); if (!f.c) return no('This link does not work any more. Please ask us.'); if (!isTry(j.try)) return no('That did not work. Load this page again.'); if (!offer()) return no('Cards cannot be taken here right now. Please pay at the restaurant.');
     const old = desk.view().byId.get(j.try); if (old) return old.link === f.link.link ? { ok: true } : no('That did not work. Load this page again.'); const s = f.c.sums; if (s.due <= 0) return no('Nothing is left to pay.', { again: true }); if (desk.view().open.some(function (a) { return a.check === f.c.id; })) return no('It is being paid at this moment. Look again in a minute.', { again: true });
     if (!cents(j.due) || !cents(j.tip) || j.due + j.tip > 1e7) return no('That sum is not right.'); if (j.due !== s.due) return no('The bill changed. Look at it again.', { again: true }); const c = card(j.card); if (c.refused) return c;
-    return begin(Object.assign({ ask: j.try, by: f.link.by, check: f.c.id, pay: 'w' + j.try, cents: s.due, tip: j.tip, link: f.link.link }), c, from, null, j.again) || { ok: true };
+    return begin(Object.assign({ ask: j.try, by: f.link.by, check: f.c.id, pay: 'w' + j.try, cents: s.due, tip: j.tip, link: f.link.link }, C.partyStamp(f.c)), c, from, null, j.again) || { ok: true };
   }
   /* @hub @card — what became of a card, in a guest's words: asked, paid, no (and why), unknown. What a manager wrote about it is not for the guest */
   function said(a) { return a.state === 'paid' ? { state: 'paid', cents: a.got == null ? a.cents + a.tip : a.got, last4: a.last4, brand: a.brand } : a.state === 'no' ? { state: 'no', why: a.settle && !a.declined ? 'We looked it up: your card was not charged' : (a.why || 'Declined').slice(0, 200) } : { state: a.state === 'unknown' ? 'unknown' : 'asked' }; }
   /* @hub @card @money — see above */
   function state(j) {
     const f = find(j.id), set = opts.set(), a = isTry(j.try) ? desk.view().byId.get(j.try) : null; const mine = a && a.link === j.id ? { try: said(a) } : {}; if (!f.c) return Object.assign({ state: f.state }, f.state === 'over' ? mine : {}); const c = f.c, o = offer(), paid = c.pays.reduce(function (n, p) { return n + p.cents + p.tip; }, 0) - c.refunds.reduce(function (n, r) { return n + r.cents + r.tip; }, 0);
-    return Object.assign({ state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {});
+    return Object.assign({ state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && c.sums.grat ? { tips: [] } : {});
   }
   return { offer: offer, card: card, begin: begin, pay: pay, state: state, said: said, ask: function (id) { return desk ? desk.view().byId.get(id) || null : null; } };
 }

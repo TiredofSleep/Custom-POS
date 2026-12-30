@@ -24,6 +24,7 @@ payments use your own card machine and write down what it said.
 - **Online orders:** guests order for pick-up from their own phone, or at a table by scanning its code. The hub prices it. Somebody working says yes before it goes to the kitchen, and the guest's page says when it is ready. They pay at the restaurant, or online with a card when you switch that on: the card is held, charged with your yes, and let go of with your no.
 - **Paying on the guest's phone:** a code to scan at the table, or a link in a text. The guest sees the bill, picks a tip and types the card into the card company's own field. The payment comes onto the check by itself.
 - **Tips:** everybody keeps their own, or a part goes into a pool shared by hours and points for each job. A day is closed, and each person sees their own.
+- **Large parties:** a gratuity that is on the bill by itself, like 18% from six guests and 20% from ten. You set the numbers. A manager can take it off with a reason. A party that wants separate checks has it on each. It goes to the server as the money comes in, and stands apart from tips in the day, the pool and the payroll file.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
 - **Schedule:** a week, people by days. Open shifts, copying the week before, a first draft for the open ones, and a warning when somebody is off, cannot work then, has too little rest or goes over forty hours. The planned labor cost stands beside what a usual week sells. Nobody sees a change before you show it to everybody.
 - **Me:** each person clocks in and out, takes breaks, sees their shifts, gives one away or asks for one, asks for time off and says when they can work. A manager says yes or no.
@@ -46,6 +47,9 @@ payments use your own card machine and write down what it said.
 - A new rate of pay asks from which day it counts. Hours before that day keep the old one.
 - Without a print hub, automatic kitchen tickets need a browser that prints without asking: start Chrome with `--kiosk-printing` on that device.
 - Online orders need the hub on an address guests can reach, with HTTPS. The guest's page is `/order`, and `/order/12` for table 12. A guest's name and phone number stay in the restaurant's own record, like the rest of an order.
+- The gratuity of a large party is on the food and drink after a discount, before tax. A new rule is for new checks. Paid is paid: what the guest was shown stays when somebody corrects the number of guests later, and only a manager changes it. It belongs to whoever served the table when the money came in. A table nobody counted is asked about before its bill is printed or paid. An order that was paid online when it was sent has none.
+- Two different parties joined by mistake and taken apart again: check the guests on both. The bills are right, but the new check's guests are not in the day's count.
+- In the US a gratuity the guest did not choose is a service charge and counts as wages, not as a tip ([IRS](https://www.irs.gov/businesses/small-businesses-self-employed/tip-recordkeeping-and-reporting)). Whether sales tax is due on it depends on the state. There is a switch for that: ask your accountant.
 - Managers and owners keep their own tips and get nothing from the pool. Who else may share is up to the law where you are.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
 - Every screen keeps every check. After some months (about 40,000 checks) a screen takes ten seconds to open. That is on the list below.
@@ -93,6 +97,7 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Paper: receipts, kitchen tickets | `paper.js`; what is on each page is `facts/modules/paper.js` |
 | Printers on the print hub | `printers.js`, with `facts/modules/print.js` and `facts/print/` |
 | Moving dishes, joining checks | `move.js` |
+| The gratuity of large parties | `party.js`; what it comes to is in `facts/modules/checks.js` (`partyPpm`, `partyIn`) |
 | Sharing tips | `tips.js`, with `facts/modules/tips.js` |
 | Hours for payday, a punch put right | `hours.js` |
 | Opening with no connection | `offline.js` and `sw.js` |
@@ -112,4 +117,4 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

@@ -71,10 +71,10 @@ H.testAsync('a rule for when a sale counts starts today: it cannot reach back in
 
 H.test('the door refuses a setting that is not one, and a value that makes no sense', function () {
   const T = makeStation({ id: 'lone' }), no = function (set, more) { let why = null; try { T.record('settings.set', 'shop', Object.assign({ set: set }, more), { actor: 'own' }); } catch (e) { why = e.message; } return why; };
-  [{}, { cardKey: 'x' }, { taxRate: 8.25 }, { taxRate: -0.1 }, { taxRate: '0.08' }, { taxRate: NaN }, { taxIncluded: 'yes' }, { bizName: '  ' }, { brandColor: 'red' }, { logo: 'https://example.com/x.png' }, { logo: 'data:image/png;base64,' + 'A'.repeat(SET.LOGO_MAX) }, { tipPresets: [0] }, { tipPresets: 'x' }, { saleRule: { rule: 'never', from: 1 } }, { constructor: 1 }]
+  [{}, { cardKey: 'x' }, { taxRate: 8.25 }, { taxRate: -0.1 }, { taxRate: '0.08' }, { taxRate: NaN }, { taxIncluded: 'yes' }, { bizName: '  ' }, { brandColor: 'red' }, { logo: 'https://example.com/x.png' }, { logo: 'data:image/png;base64,' + 'A'.repeat(SET.LOGO_MAX) }, { tipPresets: [0] }, { tipPresets: 'x' }, { partyTips: { steps: [{ guests: 6, ppm: 15 }] } }, { partyTips: { steps: [{ guests: 8, ppm: 150000 }, { guests: 6, ppm: 200000 }], taxed: false } }, { partyTips: { steps: [{ guests: 6, ppm: 600000 }], taxed: false } }, { partyTips: { steps: [{ guests: 6, ppm: 150000 }], taxed: false, with: 8 } }, { saleRule: { rule: 'never', from: 1 } }, { constructor: 1 }]
     .forEach(function (s) { H.ok(no(s), 'refused: ' + JSON.stringify(s).slice(0, 60)); });
   H.ok(no({ taxRate: 0.1 }, { note: 'x' }), 'refused: anything beside what changed');
-  H.eq(no({ taxRate: 0.0825, taxIncluded: false, bizName: 'Shop', brandColor: '#1f6feb', logo: null, tipPresets: [], targetLaborPct: 28 }), null, 'negative control: a full, sensible change is taken');
+  H.eq(no({ taxRate: 0.0825, taxIncluded: false, bizName: 'Shop', brandColor: '#1f6feb', logo: null, tipPresets: [], targetLaborPct: 28, partyTips: { steps: [{ guests: 6, ppm: 150000 }, { guests: 10, ppm: 200000 }], taxed: true } }) || no({ partyTips: { steps: [], taxed: false } }), null, 'negative control: a full, sensible change is taken');
 });
 
 H.test('the fold gives the same answer in any order of arrival', function () {

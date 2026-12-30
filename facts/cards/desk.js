@@ -38,7 +38,7 @@ function cardDesk(opts) {
   function paid(a, x) {
     read(); const c = checks.view().byId.get(a.check), got = x.cents == null ? a.cents + a.tip : x.cents; if (a.web) return say(a, 'paid', Object.assign({}, x, { cents: got }), short(a, got) ? [] : [{ type: 'web.paid', key: 'online', payload: { order: a.web } }]);   /* it goes on a check when somebody said yes */ const cents = Math.min(a.cents, got), more = [];
     const had = c && c.pays.find(function (y) { return y.pay === a.pay; }); if (had && had.how !== 'reader') tell({ kind: 'card-number-twice', key: 'card2:' + a.ask, note: 'A register used the number of a card payment for another payment too. Both are on the check. Look at that register.' });
-    if (!had || had.how !== 'reader') more.push({ type: 'check.pay', key: a.check, actor: a.by, payload: Object.assign({ id: a.check, by: a.by, pay: had ? 'k' + a.order : a.pay, how: 'reader', cents: cents, tip: got - cents }, a.seat ? { seat: a.seat } : {}, toy(a) ? { practice: true } : {}, a.hold ? { hold: true } : {}) });
+    if (!had || had.how !== 'reader') more.push({ type: 'check.pay', key: a.check, actor: a.by, payload: Object.assign({ id: a.check, by: a.by, pay: had ? 'k' + a.order : a.pay, how: 'reader', cents: cents, tip: got - cents }, a.seat ? { seat: a.seat } : {}, a.party === undefined ? {} : { party: a.party }, toy(a) ? { practice: true } : {}, a.hold ? { hold: true } : {}) });
     const wait = c ? c.lines.filter(function (l) { return !l.sentAt && !l.off && !l.held; }).map(function (l) { return l.line; }) : []; if (wait.length) more.push({ type: 'check.send', key: a.check, actor: a.by, payload: { id: a.check, by: a.by, lines: wait.slice(0, 200) } });
     return say(a, 'paid', Object.assign({}, x, { cents: got }), more);
   }

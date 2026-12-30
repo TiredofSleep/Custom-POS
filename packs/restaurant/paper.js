@@ -20,7 +20,7 @@ R.page = function (rows) { return rows.map(function (r) { const t = esc(r[1] || 
 /* @print @render — what a page needs to know about the shop */
 R.about = function () { return { set: R.set(), now: Date.now(), hour: R.hour, name: R.name, card: R.cardWords }; };
 R.receipt = function (c) { return R.page(W.bill(c, R.about())); };
-R.acts.paper = function (d) { const c = R.checks().byId.get((d && d.id) || R.ui.check); if (c) R.printOut('bill', { check: c.id }, [W.bill(c, R.about())]); };
+R.acts.paper = function (d) { const c = R.checks().byId.get((d && d.id) || R.ui.check); if (c && R.counted(c, function () { R.acts.paper(d); })) R.printOut('bill', { check: c.id }, [W.bill(c, R.about())]); };
 
 /* ---------- the kitchen's tickets ---------- */
 /* @print @station @storage — what this device printed already: a dish's id (and off: before it for a STOP) → [when, the check in words]. Two days are enough: nothing older is printed anyway */
