@@ -57,7 +57,7 @@ dialog h2{margin:0 0 8px;font-size:21px}dialog .row{display:flex;flex-wrap:wrap;
  .pane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 }
 @media (max-width:520px){header{padding:6px 10px}h1,#state:not(.yes){display:none}#guide,.say{padding:6px 10px;font-size:15px}header button{min-height:34px;padding:0 9px;font-size:14px}#tabs{padding:6px 8px;gap:5px}#tabs button{padding:0 9px;font-size:15px}}
-@media (max-width:520px){header{gap:6px 7px}#state{font-size:13.5px}}
+@media (max-width:520px){header{flex-wrap:nowrap;gap:7px}header button{flex:none;white-space:nowrap}#state{font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* a phone held sideways: the page scrolls, and a screen has the whole height */
 @media (max-height:480px) and (max-width:1079px){html,body{height:auto}main{flex:none;height:100dvh;min-height:330px}}
 </style>
