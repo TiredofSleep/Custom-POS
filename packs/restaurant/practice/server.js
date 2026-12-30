@@ -4512,9 +4512,11 @@ function payDoor(opts) {
   /* @hub @card @money — the check behind a link: {link, c}, or why there is none */
   function find(id) { const l = isTry(id) ? desk.view().links.get(id) : null, c = l && desk.checks().byId.get(l.check); return !l || !c || !c.known ? { state: 'none' } : l.off || c.gone || l.at < Date.now() - (l.here ? HOUR : KEEP) ? { state: 'over' } : { link: l, c: c }; }
   /* @hub @card @money — see above */
-  function pay(j, from) {
+  function pay(j, from) { const r = judged(j, from); if (r.refused && !r.wait && j.again === true && typeof j.epoch === 'string' && j.epoch && j.epoch !== opts.epoch() && isTry(j.try) && !desk.view().byId.get(j.try)) { r.refused += ' A card that was sent before may have been charged already: ask us before you pay.'; r.wait = true; } r.epoch = opts.epoch(); return r; }
+  /* @hub @card @money — the same, without a word on how certain a no is */
+  function judged(j, from) {
     if (!isTry(j.try)) return no('That did not work. Load this page again.'); const old = desk.view().byId.get(j.try); if (old) return old.link && old.link === j.id ? { ok: true } : no('That did not work. Load this page again.');
-    const wait = young(j.try, j.again); if (wait) return wait;   /* before a word about the link, which the copy may not know either. Any other no from here on is certain: this card was not charged */
+    const wait = young(j.try, j.again); if (wait) return wait;   /* before a word about the link, which the copy may not know either. Any other no from here on is certain: this card was not charged; unless the first press went to this hub before it was put back from a copy (pay, epoch) */
     const f = find(j.id); if (!f.c) return no('This link does not work any more. Please ask us.'); if (!offer()) return no('Cards cannot be taken here right now. Please pay at the restaurant.');
     const s = f.c.sums; if (s.due <= 0) return no('Nothing is left to pay.', { again: true }); if (desk.view().open.some(function (a) { return a.check === f.c.id; })) return no('It is being paid at this moment. Look again in a minute.', { again: true });
     if (!cents(j.due) || !cents(j.tip) || j.due + j.tip > 1e7) return no('That sum is not right.'); if (j.due !== s.due) return no('The bill changed. Look at it again.', { again: true }); const c = card(j.card); if (c.refused) return c;
@@ -4525,7 +4527,7 @@ function payDoor(opts) {
   /* @hub @card @money — see above */
   function state(j) {
     const f = find(j.id), set = opts.set(), a = isTry(j.try) ? desk.view().byId.get(j.try) : null; const mine = a && a.link === j.id ? { try: said(a) } : {}; if (!f.c) return Object.assign({ state: f.state }, f.state === 'over' ? mine : {}); const c = f.c, o = offer(), paid = c.pays.reduce(function (n, p) { return n + p.cents + p.tip; }, 0) - c.refunds.reduce(function (n, r) { return n + r.cents + r.tip; }, 0);
-    return Object.assign({ state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && c.sums.grat ? { tips: [] } : {});
+    return Object.assign({ epoch: opts.epoch(), state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && c.sums.grat ? { tips: [] } : {});
   }
   return { offer: offer, card: card, begin: begin, pay: pay, state: state, said: said, ask: function (id) { return desk ? desk.view().byId.get(id) || null : null; } };
 }
@@ -4871,11 +4873,12 @@ function startHubServer(opts) {
   const voice = voiceOf(hub), help = helpDesk(hub, voice);
   /* @hub @card — the shop's card readers, when it has any (facts/cards/desk.js) */
   const cards = opts.cards || (hub.facts().some(function (e) { return e.aggregate === 'cards'; }) ? NOREADER : null);   /* none in the settings any more: what is open is still settled, and none is offered */
+  if (opts.fromCopy) { const t = hub.enroll('hub-services', { by: 'the server' }); if (t) hub.pull(t, hub.head + 1, hub.epoch, 1); }   /* put back from a copy: it takes a new identity at once, as when a screen finds that it went back in time, and not only when one does. Whoever waits for a word from the hub that was knows that this is another */
   const desk = cards ? require('./cards/desk').cardDesk(Object.assign({ hub: hub, write: function (l) { const r = voice(l); if (!r.ok) console.error('[cards] not written: ' + r.why); return r.ok; }, tell: hubAlert }, cards)) : null;
   /* @hub @station — the addresses the restaurant's own screens came from in the last day: its guests on the same Wi-Fi share them. This machine itself is not one */
   const homes = new Map(), home = function (from) { return homes.get(from) > Date.now() - 86400000; }, near = function (req) { const a = require('./online').addressOf(req); if (/^(127\.|0:0:0:0$)/.test(a) || homes.get(a) > Date.now() - 600000) return; if (homes.size > 200) homes.clear(); homes.set(a, Date.now()); };
   /* @hub @order — guests' own orders, on a hub that runs that part (facts/online.js) */
-  const paying = desk ? require('./pay').payDoor({ desk: desk, set: desk.set, tell: hubAlert, home: home, fromCopy: opts.fromCopy }) : null;
+  const paying = desk ? require('./pay').payDoor({ desk: desk, set: desk.set, tell: hubAlert, home: home, fromCopy: opts.fromCopy, epoch: function () { return hub.epoch; } }) : null;
   const guests = mods.some(function (m) { return m.name === 'online'; }) ? require('./online') : null, door = guests ? guests.guestDoor({ hub: hub, pay: paying, home: home, write: function (l) { const r = voice(l); if (!r.ok) console.error('[online] not written: ' + r.why); return r.ok; } }) : null;
   const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };

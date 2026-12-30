@@ -2716,3 +2716,8 @@ A second reading before it was published found what happens when the connection 
 the number of the press, nothing of the card): it is said on the check and over the ways to pay, also after Back, Close or a reload, and other money is only taken with a second press. After a lost answer
 the tip and the card stand still, so what is sent again is the same (the guests' pages too). A hub that was put back from a copy says "wait" before it says anything about a link. Declined cards that were
 typed in are counted for each check and for the whole shop, and the owner hears of fifteen in an hour. For an order to go the register asks whether the guest is here or on the phone.
+
+A third reading put the hub back from the same copy twice, and the register forgot the warning, because the hub had its old name again. Now a hub that starts on a copy takes a new name by itself, at once, and
+no longer only when a screen finds out. A press says which hub it first went to, and a no from another one is never taken for certain. If somebody sees the charge in the card account, one button writes it onto the check
+under the number the hub would have used, so it can never be there twice. On the guests' pages Back no longer loses what was sent: the same payment is opened again with its tip, and says so. Proof:
+`tests/restaurant-restored.js`.

@@ -2,14 +2,14 @@
    (facts/pay.js); this page only shows it. A try has its own number, kept on this phone, so a press that was sent twice is one, and a page that was closed finds out how it ended */
 (function () {
 'use strict';
-const page = document.getElementById('page'), over = document.getElementById('over'), id = location.hash.slice(1), KEEP = 'custompos_bill_' + id.slice(0, 12); let s = null, tryId = '', close = null, tell = null, note = '', timer = 0;
-try { tryId = localStorage.getItem(KEEP) || ''; } catch (e) { /* only for now */ }
+const page = document.getElementById('page'), over = document.getElementById('over'), id = location.hash.slice(1), KEEP = 'custompos_bill_' + id.slice(0, 12); let s = null, tryId = '', sent = null, close = null, tell = null, note = '', timer = 0;
+try { const k = (localStorage.getItem(KEEP) || '').split(' '); tryId = k[0]; if (k.length > 1) sent = { tip: +k[1] || 0, epoch: k[2] || '' }; } catch (e) { /* only for now */ }
 /* @render — text that cannot become markup, and money */
 const esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }, money = function (c) { return '$' + (c / 100).toFixed(2); };
 /* @hub — asks the hub: its answer, or null when it cannot be reached. What a proxy in between says when the hub is away is no answer */
 async function ask(path, body) { try { const r = await fetch(location.origin + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
-/* @storage — the number of this try; empty when the next press is a new one */
-function keep(v) { tryId = v; try { localStorage.setItem(KEEP, v); } catch (e) { /* only for now */ } }
+/* @storage — the number of this try, with its tip and the hub it went to; empty when the next press is a new one */
+function keep(v, tip) { tryId = v; sent = v ? { tip: tip, epoch: (s && s.epoch) || '' } : null; try { localStorage.setItem(KEEP, v ? [v, tip, sent.epoch].join(' ') : ''); } catch (e) { /* only for now */ } }
 /* @card — words for a card that was tried */
 function words(t) { return t.state === 'paid' ? '<p class="big" role="status">Paid ' + money(t.cents) + (t.last4 ? ' with ' + esc(t.brand || 'card') + ' ' + esc(t.last4) : '') + '. Thank you!</p>' : t.state === 'no' ? '<p class="bad" role="alert">Not paid: ' + esc(t.why) + (/[.!]$/.test(t.why) ? '' : '.') + '</p>' : t.state === 'unknown' ? '<p class="bad" role="alert">We do not know yet whether your card was charged. Please do not pay again: we are finding out. Keep this page open, or ask us.</p>' : '<p role="status">Your card is being checked…</p>'; }
 /* @screen @render — the bill as it stands */
@@ -31,8 +31,8 @@ async function look() {
 }
 /* @card @screen — the card, and one press */
 function pay() {
-  note = ''; const due = s.due; if (s.try) { s.try = null; keep(''); } close = window.cardForm(over, { field: s.field, practice: s.practice, tips: s.tips, had: s.grat ? s.gratWords : '', cents: due, shut: function () { close = tell = null; draw(); }, go: async function (card, tip, say) {
-    const again = !!tryId; if (!tryId) keep(Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return b.toString(16).padStart(2, '0'); }).join('')); const r = await ask('/v2/pay', { id: id, try: tryId, due: due, tip: tip, card: card, again: again }); if (r && r.wait) { say(r.refused, true); return; }   /* the number stays */
+  note = ''; const due = s.due; if (s.try) { s.try = null; keep(''); } close = window.cardForm(over, { field: s.field, practice: s.practice, tips: s.tips, had: s.grat ? s.gratWords : '', cents: due, tip: tryId && sent ? sent.tip : null, shut: function () { close = tell = null; draw(); }, go: async function (card, tip, say) {
+    const again = !!tryId; if (!tryId) keep(Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return b.toString(16).padStart(2, '0'); }).join(''), tip); const r = await ask('/v2/pay', { id: id, try: tryId, due: due, tip: tip, card: card, again: again, epoch: sent ? sent.epoch : '' }); if (r && r.wait) { say(r.refused, true); return; }   /* the number stays */
     if (r && r.ok) { tell = say; look(); return; } if (r) { keep(''); if (r.again) { close(); close = tell = null; note = r.refused; look(); return; } say(r.refused || 'That did not work.'); return; }
     const j = await ask('/v2/pay-state', { id: id, try: tryId }); if (j && j.try) { s = j; tell = say; look(); return; } say('No answer. Look at your connection and press Pay again: it is the same payment and goes only once.', true);   /* the same number goes along with the next press */
   } });

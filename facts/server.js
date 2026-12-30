@@ -133,11 +133,12 @@ function startHubServer(opts) {
   const voice = voiceOf(hub), help = helpDesk(hub, voice);
   /* @hub @card — the shop's card readers, when it has any (facts/cards/desk.js) */
   const cards = opts.cards || (hub.facts().some(function (e) { return e.aggregate === 'cards'; }) ? NOREADER : null);   /* none in the settings any more: what is open is still settled, and none is offered */
+  if (opts.fromCopy) { const t = hub.enroll('hub-services', { by: 'the server' }); if (t) hub.pull(t, hub.head + 1, hub.epoch, 1); }   /* put back from a copy: it takes a new identity at once, as when a screen finds that it went back in time, and not only when one does. Whoever waits for a word from the hub that was knows that this is another */
   const desk = cards ? require('./cards/desk').cardDesk(Object.assign({ hub: hub, write: function (l) { const r = voice(l); if (!r.ok) console.error('[cards] not written: ' + r.why); return r.ok; }, tell: hubAlert }, cards)) : null;
   /* @hub @station — the addresses the restaurant's own screens came from in the last day: its guests on the same Wi-Fi share them. This machine itself is not one */
   const homes = new Map(), home = function (from) { return homes.get(from) > Date.now() - 86400000; }, near = function (req) { const a = require('./online').addressOf(req); if (/^(127\.|0:0:0:0$)/.test(a) || homes.get(a) > Date.now() - 600000) return; if (homes.size > 200) homes.clear(); homes.set(a, Date.now()); };
   /* @hub @order — guests' own orders, on a hub that runs that part (facts/online.js) */
-  const paying = desk ? require('./pay').payDoor({ desk: desk, set: desk.set, tell: hubAlert, home: home, fromCopy: opts.fromCopy }) : null;
+  const paying = desk ? require('./pay').payDoor({ desk: desk, set: desk.set, tell: hubAlert, home: home, fromCopy: opts.fromCopy, epoch: function () { return hub.epoch; } }) : null;
   const guests = mods.some(function (m) { return m.name === 'online'; }) ? require('./online') : null, door = guests ? guests.guestDoor({ hub: hub, pay: paying, home: home, write: function (l) { const r = voice(l); if (!r.ok) console.error('[online] not written: ' + r.why); return r.ok; } }) : null;
   const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };

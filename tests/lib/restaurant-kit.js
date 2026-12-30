@@ -6,13 +6,13 @@ const { chromium } = require('playwright-core'), { spawn } = require('child_proc
 const net = require('net'), fs = require('fs'), path = require('path'), os = require('os');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', ROOT = path.resolve(__dirname, '../..'), ADMIN = 'test-operator-key-restaurant-0001';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-/* @proof — runs fn(x) on a new hub with a browser, says each check, and ends the process: 0 when all held. env: more settings for that hub */
-async function run(name, fn, env) {
+/* @proof — runs fn(x) on a new hub with a browser, says each check, and ends the process: 0 when all held. env: more settings for that hub; seed(dir): writes what is there before it starts. x.between(fn): stops the hub, does something with its folder, and starts it again */
+async function run(name, fn, env, seed) {
   let bad = 0; const say = (what, ok, got) => { console.log((ok ? '✓ ' : '✗ ') + what + (ok || got === undefined ? '' : ' — got ' + JSON.stringify(got).slice(0, 500))); if (!ok) bad++; };
   const port = await freePort(), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-rest-')), url = 'http://127.0.0.1:' + port, errors = [], x = { url, errors, say, sleep, cut: false };
-  const hub = spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dir, 'facts.db'), '--port', String(port), '--host', '127.0.0.1', '--with-blob'], { cwd: ROOT, env: Object.assign({}, process.env, { CUSTOMPOS_ADMIN_KEY: ADMIN }, env), stdio: 'ignore' });
+  if (seed) await seed(dir); const start = () => spawn(process.execPath, [path.join(ROOT, 'facts', 'server.js'), '--db', path.join(dir, 'facts.db'), '--port', String(port), '--host', '127.0.0.1', '--with-blob'], { cwd: ROOT, env: Object.assign({}, process.env, { CUSTOMPOS_ADMIN_KEY: ADMIN }, env), stdio: 'ignore' }), up = async () => { for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/v2/health')).ok) break; } catch (e) {} await sleep(100); } }; let hub = start(); x.between = async (f) => { const end = new Promise((r) => hub.once('exit', r)); hub.kill('SIGTERM'); await end; try { return await f(dir); } finally { hub = start(); await up(); } };
   let b; try {
-    for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/v2/health')).ok) break; } catch (e) {} await sleep(100); }
+    await up();
     const key = async (station) => (await (await fetch(url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station }) })).json()).token;
     b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--disable-component-update', '--disable-background-networking'] });
     x.screen = async (name, w, h, before) => { const ctx = await b.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error' && !(x.cut && /ERR_|Failed to load/.test(m.text()))) errors.push(name + ': ' + m.text()); }); p.on('pageerror', (e) => errors.push(name + ': ' + e.message)); p.on('dialog', (d) => { errors.push(name + ': a dialog said ' + d.message()); d.dismiss(); });
