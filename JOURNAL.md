@@ -2705,3 +2705,9 @@ while the card was on the reader, or on a tablet that was away. What came in is 
 or sets another, with a reason and a PIN. Dishes that go onto a new check take it along, because a party that asks for separate checks is still a party. It is a line of its own on the register, on
 paper and on the guest's phone, and nobody is offered a percentage on top of it. In the US it counts as wages and not as a tip, so it is kept apart all the way to the payroll file. Whether sales tax is on it is
 a switch. Proofs: `facts/test/checks-module.test.js` and `tests/restaurant-party.js`. The size limit of `facts.bundle.js` went from 102 to 105 KB, because the shop's settings are in it.
+
+**2026-12-30: a card typed in at the register.** A shop without a connected reader, or with a guest on the phone, can type the card in on the register. It is the card company's own field, the one guests
+have on their phones, standing in the register's payment box (`packs/restaurant/typed.js` over `cardform.js`). The payment goes through the same door (`facts/pay.js`), so a lost answer, a second press and a
+bill that changed meanwhile are already taken care of. Each box has a number of its own at the hub, dead when the box is closed and in any case after an hour. The card company is told where the card was:
+nothing extra when it was at the counter, `T` when the check is a phone order or a delivery. That has not been tried with a real account yet. A program that scans a card and types it into the field was
+left out on purpose: the number would pass through the shop's computer and ours, and keeping nothing does not change that. Proofs: `facts/test/pay.test.js` and `tests/restaurant-typed.js`.

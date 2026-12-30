@@ -23,6 +23,7 @@ payments use your own card machine and write down what it said.
 - **Moving:** some dishes to another check, or all of them, when two tables become one. The kitchen's tickets go along.
 - **Online orders:** guests order for pick-up from their own phone, or at a table by scanning its code. The hub prices it. Somebody working says yes before it goes to the kitchen, and the guest's page says when it is ready. They pay at the restaurant, or online with a card when you switch that on: the card is held, charged with your yes, and let go of with your no.
 - **Paying on the guest's phone:** a code to scan at the table, or a link in a text. The guest sees the bill, picks a tip and types the card into the card company's own field. The payment comes onto the check by itself.
+- **Typing a card in at the register:** for a guest on the phone, or a shop without a reader. The same field of the card company stands in the register's box. The register never sees the number and keeps nothing of it.
 - **Tips:** everybody keeps their own, or a part goes into a pool shared by hours and points for each job. A day is closed, and each person sees their own.
 - **Large parties:** a gratuity that is on the bill by itself, like 18% from six guests and 20% from ten. You set the numbers. A manager can take it off with a reason. A party that wants separate checks has it on each. It goes to the server as the money comes in, and stands apart from tips in the day, the pool and the payroll file.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
@@ -53,6 +54,17 @@ payments use your own card machine and write down what it said.
 - Managers and owners keep their own tips and get nothing from the pool. Who else may share is up to the law where you are.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
 - Every screen keeps every check. After some months (about 40,000 checks) a screen takes ten seconds to open. That is on the list below.
+
+## What a shop can take cards with
+
+| The shop has | How it works here |
+|---|---|
+| A card machine of its own, from any company | Somebody types the amount on it, then presses Approved or Declined on the screen. Works with all of them, because the two are not connected |
+| A reader connected to the hub | It must come from the card company, set up for the shop's own account. Several registers can share one |
+| No reader | Somebody types the card into the card company's field on the register, or the guest does on their own phone |
+
+A plain swipe reader, a camera or any other program that reads the card and types it for you is not part of this, also when it saves nothing. The card number would go through the shop's computer and
+through this program, and the card rules (PCI DSS) are about every program a number passes through, not only about the ones that keep it.
 
 ## Next
 
@@ -102,7 +114,7 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Hours for payday, a punch put right | `hours.js` |
 | Opening with no connection | `offline.js` and `sw.js` |
 | Online orders | the guest's page `order.html` and `order.js`; ours `online.js` and `qr.js`; the rules `facts/modules/online.js`; the door `facts/online.js` |
-| Paying on the guest's phone | the guest's page `bill.html` and `bill.js`; the card in both guest pages `cardform.js`; ours `link.js`; the door `facts/pay.js`; the pretend field `practice-card.html` |
+| Paying on the guest's phone | the guest's page `bill.html` and `bill.js`; the card in both guest pages `cardform.js`; ours `link.js`; a card typed in at the register `typed.js`; the door `facts/pay.js`; the pretend field `practice-card.html` |
 | Discounts, prices for certain hours | `deals.js` |
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
@@ -117,4 +129,4 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

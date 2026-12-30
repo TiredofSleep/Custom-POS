@@ -45,7 +45,7 @@ function payDoor(opts) {
      older copy may have forgotten that card, and the card company may not show it yet, so it says to wait: { refused, wait: true }, and the phone keeps the number */
   function begin(ask, c, from, more, again) { const left = opts.fromCopy && again === true && !desk.view().byId.get(ask.ask) ? COPY - (performance.now() - begun) : 0; if (left > 0) return no('The restaurant\'s computer was just started again and may not know yet whether this card was charged. Press again in ' + Math.max(2, Math.ceil(left / 60000)) + ' minutes, or ask us.', { wait: true }); const why = abuse(ask.link, from) || desk.begin(ask, c, more); if (!why && ask.web) cameFrom.set(ask.ask, { from: from, at: Date.now() }); return why; }
   /* @hub @card @money — the check behind a link: {link, c}, or why there is none */
-  function find(id) { const l = isTry(id) ? desk.view().links.get(id) : null, c = l && desk.checks().byId.get(l.check); return !l || !c || !c.known ? { state: 'none' } : l.off || c.gone || l.at < Date.now() - KEEP ? { state: 'over' } : { link: l, c: c }; }
+  function find(id) { const l = isTry(id) ? desk.view().links.get(id) : null, c = l && desk.checks().byId.get(l.check); return !l || !c || !c.known ? { state: 'none' } : l.off || c.gone || l.at < Date.now() - (l.here ? HOUR : KEEP) ? { state: 'over' } : { link: l, c: c }; }
   /* @hub @card @money — see above */
   function pay(j, from) {
     const f = find(j.id); if (!f.c) return no('This link does not work any more. Please ask us.'); if (!isTry(j.try)) return no('That did not work. Load this page again.'); if (!offer()) return no('Cards cannot be taken here right now. Please pay at the restaurant.');

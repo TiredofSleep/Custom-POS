@@ -94,7 +94,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/aggregates/timeclock.js`](../facts/aggregates/timeclock.js) *(imported)* | every punch is a fact every station applies in the one order; a human punch outranks the autoclose guess, and what a person must see is shown, never guessed away | `@timeclock` `@payroll` `@fact` | 54 |
 | [`facts/bundle.js`](../facts/bundle.js) | THE FACTS ENGINE FOR A BROWSER: every station-side engine module in one file, zero dependencies | `@fact` `@station` | 3 |
 | [`facts/cards/cardpointe.js`](../facts/cards/cardpointe.js) | CARDPOINTE: the card terminals and the gateway of the shop's own merchant account (facts/cards/cardpointe.js) | `@hub` `@card` `@money` | 13 |
-| [`facts/cards/desk.js`](../facts/cards/desk.js) | THE CARD DESK: the hub's own hands on the card readers (facts/cards/desk.js) | `@hub` `@card` `@money` | 33 |
+| [`facts/cards/desk.js`](../facts/cards/desk.js) | THE CARD DESK: the hub's own hands on the card readers (facts/cards/desk.js) | `@hub` `@card` `@money` | 34 |
 | [`facts/cards/practice.js`](../facts/cards/practice.js) | a reader that is not there: for trying the register, and for the proofs | `@hub` `@card` `@demo` | 2 |
 | [`facts/core/abilities.js`](../facts/core/abilities.js) *(imported)* | the shop's own list (v1 verbatim); core/staff.js is the same for every business, and this file is the part a business writes for itself | `@permission` `@employee` `@owner` |  |
 | [`facts/core/event.js`](../facts/core/event.js) *(imported)* | the one shape of a change: minted once, hashed over its wire form, validated at every door, never edited | `@fact` | 10 |
@@ -205,7 +205,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/amounts.js`](../packs/restaurant/amounts.js) | amounts as people write and read them: 12.5, 1/2, 1 1/2, 4 oz of what is kept by the pound, 1 lb 4 oz, 2 dozen (packs/restaurant/amounts.js) | `@inventory` `@parse` | 2 |
 | [`packs/restaurant/bill.html`](../packs/restaurant/bill.html) | a guest's bill on their own phone, opened by the link they were given, and paid there (packs/restaurant/bill.js) | `@card` `@money` `@screen` |  |
 | [`packs/restaurant/bill.js`](../packs/restaurant/bill.js) | a guest's bill on their own phone (packs/restaurant/bill.js): what is on it, what is left, and paying it with a card | `@card` `@money` `@screen` | 7 |
-| [`packs/restaurant/cardform.js`](../packs/restaurant/cardform.js) | a card on the guest's own phone (packs/restaurant/cardform.js): the tip, the card company's own field, and one button | `@card` `@money` `@screen` | 5 |
+| [`packs/restaurant/cardform.js`](../packs/restaurant/cardform.js) | a card that is typed in (packs/restaurant/cardform.js): the tip, the card company's own field, and one button | `@card` `@money` `@screen` | 5 |
 | [`packs/restaurant/day.js`](../packs/restaurant/day.js) | the office's first page: what was sold and paid on a day or in a week, by hour, item and person, and the cash drawers (packs/restaurant/day.js) | `@report` `@money` `@screen` | 7 |
 | [`packs/restaurant/deals.js`](../packs/restaurant/deals.js) | less than the usual price: a discount on a whole check, and prices for certain hours, like happy hour (packs/restaurant/deals.js) | `@money` `@catalog` `@screen` | 2 |
 | [`packs/restaurant/floor.js`](../packs/restaurant/floor.js) | the floor: a map of the tables with what stands on them, who is waiting, and setting the map up (packs/restaurant/floor.js) | `@floor` `@screen` | 5 |
@@ -237,6 +237,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/slips.js`](../packs/restaurant/slips.js) | the card first, the tip afterwards: the reader holds the money of the check, the guest writes a tip on the slip, somebody types it in here, and the hub takes both together at closing… | `@card` `@money` `@receipt` `@screen` | 5 |
 | [`packs/restaurant/sw.js`](../packs/restaurant/sw.js) | THE PAGE WITHOUT A CONNECTION (packs/restaurant/sw.js): a small program the browser keeps beside the register's page | `@startup` `@storage` `@station` | 4 |
 | [`packs/restaurant/tips.js`](../packs/restaurant/tips.js) | tips by person: what each took, what goes into the pool and out of it, a day closed for good, and what each person sees of their own (packs/restaurant/tips.js) | `@money` `@payroll` `@screen` | 6 |
+| [`packs/restaurant/typed.js`](../packs/restaurant/typed.js) | a card somebody working types in at the register, for a guest whose card cannot be tapped or put in a reader, or who is on the phone (packs/restaurant/typed.js) | `@card` `@money` `@screen` | 7 |
 | [`packs/restaurant/week.js`](../packs/restaurant/week.js) | the planner's week: who works when, what it costs beside what is usually sold, what people ask for, and publishing (packs/restaurant/week.js) | `@schedule` `@employee` `@screen` `@payroll` | 4 |
 
 ## Shared libraries
@@ -380,6 +381,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`restaurant-cards.js`](../tests/restaurant-cards.js) | PAYING WITH A CARD READER, ON REAL SCREENS (packs/restaurant/reader.js, facts/cards/desk.js), with the practice reader: a tip and a payment, a decline, a card that covers half, a lost answer that is found… |
 |  | [`restaurant-pay.js`](../tests/restaurant-pay.js) | A GUEST PAYS ON THEIR OWN PHONE, ON REAL SCREENS (packs/restaurant/link.js, bill.js, cardform.js, order.js), with the practice card: a link to a check, declined and then paid; an order paid when it is sent,… |
 |  | [`restaurant-slips.js`](../tests/restaurant-slips.js) | THE CARD FIRST, THE TIP AFTERWARDS (packs/restaurant/slips.js, facts/cards/desk.js), on real screens with the practice reader: the card is held, the slip is printed, tips are typed in from it, a manager… |
+|  | [`restaurant-typed.js`](../tests/restaurant-typed.js) | A CARD TYPED IN AT THE REGISTER, ON REAL SCREENS (packs/restaurant/typed.js), with the practice card: the card company's own field stands in the register's box, declined and then paid, an answer that is… |
 | **checklist** | [`checklist-capacity.js`](../tests/checklist-capacity.js) | a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order |
 | **clock** | [`facts/test/harness.js`](../facts/test/harness.js) | the test runner the imported proofs use, with one fixed time zone for every run |
 |  | [`engine-clock.js`](../tests/engine-clock.js) | the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does |
