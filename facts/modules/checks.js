@@ -76,11 +76,13 @@ function vPay(p) {
   if (!isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1) return 'cents and tip are whole cents, and not both nothing';
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
   if (p.given != null && (p.how !== 'cash' || !isCents(p.given) || p.given < p.cents + p.tip)) return 'given is the cash handed over: at least what was paid';
-  if (p.practice != null && (p.practice !== true || p.how !== 'reader')) return 'practice is said of a practice reader only';
-  return only(p, ['id', 'by', 'pay', 'how', 'cents', 'tip', 'seat', 'given', 'practice']);
+  if (p.practice != null && (p.practice !== true || p.how !== 'reader')) return 'practice is said of a practice reader only'; if (p.hold != null && (p.hold !== true || p.how !== 'reader')) return 'hold is said of a card on a reader only';
+  return only(p, ['id', 'by', 'pay', 'how', 'cents', 'tip', 'seat', 'given', 'practice', 'hold']);
 }
 /* @facts @validate — the tip on one payment, as it stands now */
 function vTip(p) { return !isId(p.pay) ? 'pay names the payment' : !isCents(p.tip) ? 'the tip is whole cents' : only(p, ['id', 'by', 'pay', 'tip']); }
+/* @facts @validate @card — the hub is about to take a card that was only held: from here on its tip is final. off: it was not taken after all */
+function vTake(p) { return !isId(p.pay) ? 'pay names the payment' : p.off != null && p.off !== true ? 'off is true, or left out' : only(p, ['id', 'pay', 'off']); }
 /* @facts @validate @refund — money given back out of one payment */
 function vRefund(p) {
   if (!isId(p.pay)) return 'pay names the payment'; if (!isId(p.refund)) return 'refund names the refund'; if (!isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1) return 'cents and tip are whole cents, and not both nothing';
@@ -100,7 +102,8 @@ function note(get, put, e) {
   else if (e.type === 'check.drop' || e.type === 'check.void') { const x = at(p.line); if (x) x.off = true; }
   else if (e.type === 'check.send') p.lines.forEach(function (l) { const x = at(l); if (x) x.sent = true; });
   else if (e.type === 'check.move') p.lines.forEach(function (l) { const t = put(p.to), x = c.lines.get(l); if (!x || x.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); t.lines.set(l, x); x.went = e.hlc; });
-  else if (e.type === 'check.pay') { if (!y) c.pays.set(p.pay, { how: p.how, cents: p.cents, tip: p.tip, tipAt: null, by: p.by, backCents: 0, backTip: 0 }); }
+  else if (e.type === 'check.pay') { if (!y) c.pays.set(p.pay, { how: p.how, cents: p.cents, tip: p.tip, tipAt: null, by: p.by, backCents: 0, backTip: 0, hold: !!p.hold, taken: false }); }
+  else if (e.type === 'check.take') { if (y) y.taken = !p.off; }
   else if (e.type === 'check.tip') { if (y && (!y.tipAt || hlc.compareEvents(y.tipAt, e) < 0)) { y.tip = p.tip; y.tipAt = e; } }
   else if (e.type === 'check.refund') { if (y) { y.backCents += p.cents; y.backTip += p.tip; } c.backs.add(p.refund); }
 }
@@ -124,7 +127,7 @@ const RULES = {
   item: function (p, who, staff, e, held) { const c = book(held, p.id), l = c.lines, x = l.get(p.instead); return l.has(p.line) || c.moved.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
   drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
   pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
-  tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that tip was charged with the card: it cannot be changed here' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
+  tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' && !x.hold ? 'that tip was charged with the card: it cannot be changed here' : x.taken ? 'that card was taken already, so its tip is final' : x.hold && x.backCents >= x.cents ? 'that payment was given back' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
   refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
 };
 
@@ -142,14 +145,15 @@ const INC = {
     else if (e.type === 'check.deal') c.deal = p.off ? null : { ppm: p.ppm || 0, cents: p.cents || 0, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.hold') each(function (y) { y.held = !p.off; });
     else if (e.type === 'check.move') { let t = s.checks.get(p.to); if (!t) s.checks.set(p.to, t = blank(p.to)); t.out = null; t.n++; p.lines.forEach(function (l) { const y = c.lines.get(l); if (!y || y.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); y.n = t.n; if (y.seat && p.seats) y.seat = Math.min(100, y.seat + p.seats); t.lines.set(l, y); }); if (p.guests) t.guests = Math.min(500, t.guests + p.guests); }
-    else if (e.type === 'check.send') each(function (y) { if (!y.sentAt && !y.off) { y.sentAt = e.at; y.sent = e.id; } });
+    else if (e.type === 'check.send') each(function (y) { if (!y.sentAt && !y.off) { y.sentAt = e.at; y.heardAt = e.hubAt || e.at; y.sent = e.id; } });
     else if (e.type === 'check.bump') each(function (y) { y.madeAt = e.at; });
     else if (e.type === 'check.recall') each(function (y) { y.madeAt = 0; });
     else if (e.type === 'check.drop') { if (x && !x.off) x.off = { by: who, at: e.at, reason: '' }; }
     else if (e.type === 'check.void') { if (x && !x.off) x.off = { by: who, at: e.at, reason: p.reason }; }
     else if (e.type === 'check.comp') { if (x) x.comp = p.off ? null : { by: who, at: e.at, reason: p.reason }; }
-    else if (e.type === 'check.pay') { if (!c.pays.has(p.pay)) c.pays.set(p.pay, { pay: p.pay, how: p.how, cents: p.cents, tip: p.tip, seat: p.seat || null, given: p.given == null ? null : p.given, practice: !!p.practice, by: p.by, at: e.at, on: e.station, h: e.hlc, tips: [{ cents: p.tip, on: e.station, h: e.hlc, at: e.at, by: p.by }] }); }
-    else if (e.type === 'check.tip') { const y = c.pays.get(p.pay); if (y) { if (p.tip !== y.tip) y.tips.push({ cents: p.tip - y.tip, on: e.station, h: e.hlc, at: e.at, by: who }); y.tip = p.tip; } }
+    else if (e.type === 'check.pay') { if (!c.pays.has(p.pay)) c.pays.set(p.pay, { pay: p.pay, how: p.how, cents: p.cents, tip: p.tip, seat: p.seat || null, given: p.given == null ? null : p.given, practice: !!p.practice, hold: !!p.hold, taken: false, tipped: false, by: p.by, at: e.at, on: e.station, h: e.hlc, tips: [{ cents: p.tip, on: e.station, h: e.hlc, at: e.at, by: p.by }] }); }
+    else if (e.type === 'check.tip') { const y = c.pays.get(p.pay); if (y) { if (p.tip !== y.tip) y.tips.push({ cents: p.tip - y.tip, on: e.station, h: e.hlc, at: e.at, by: who }); y.tip = p.tip; y.tipped = true; } }
+    else if (e.type === 'check.take') { const y = c.pays.get(p.pay); if (y) y.taken = !p.off; }
     else if (e.type === 'check.refund') { if (!c.refunds.has(p.refund)) c.refunds.set(p.refund, { refund: p.refund, pay: p.pay, cents: p.cents, tip: p.tip, reason: p.reason, forgive: p.forgive || 0, by: who, at: e.at, on: e.station, h: e.hlc, n: c.n }); }
   },
   /* @facts @fold @order — checks (every one, with its sums), byId, and open (still being worked on). A check nothing happened to is not worked out again */
@@ -230,8 +234,9 @@ const CHECKS = defineModule({
     'check.send': Object.assign({ validate: on(vLines, true), doc: 'Lines sent to the kitchen. payload {id, by, lines}.' }, by),
     'check.bump': Object.assign({ validate: on(vLines, true), doc: 'Lines made. payload {id, by, lines}.' }, by),
     'check.recall': Object.assign({ validate: on(vLines, true), doc: 'Lines bumped by mistake. payload {id, by, lines}.' }, by),
-    'check.pay': Object.assign({ validate: on(vPay, true), rule: RULES.pay, doc: 'Money that came in. payload {id, by, pay, how, cents, tip, seat?, given?}.' }, by),
+    'check.pay': Object.assign({ validate: on(vPay, true), rule: RULES.pay, doc: 'Money that came in. payload {id, by, pay, how, cents, tip, seat?, given?, hold?}. hold: the card is only held, and taken with its tip later.' }, by),
     'check.tip': Object.assign({ validate: on(vTip, true), rule: RULES.tip, doc: 'The tip on one payment. payload {id, by, pay, tip}.' }, by),
+    'check.take': { authority: 'hub-only', validate: on(vTake), doc: 'The hub takes a card that was held, so its tip is final. payload {id, pay, off?}.' },
     'check.void': Object.assign({ validate: on(vWhy), doc: 'A line taken off after the kitchen had it. payload {id, line, reason}.' }, boss('void')),
     'check.comp': Object.assign({ validate: on(vWhy), doc: 'A line given away, or not after all. payload {id, line, reason, off?}.' }, boss('adjust')),
     'check.deal': Object.assign({ validate: on(vDeal), doc: 'A discount on the whole check, or none after all. payload {id, ppm or cents, reason} or {id, off}.' }, boss('adjust')),

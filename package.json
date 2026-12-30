@@ -12,6 +12,7 @@
     "validate:cc": "node tools/validate-cardconnect.js",
     "facts:test": "node tests/facts-engine.js",
     "facts:hub": "node facts/server.js",
+    "print": "node facts/print/hub.js",
     "facts:bundle": "node facts/bundle.js",
     "facts:import": "node tools/import-facts.js"
   },

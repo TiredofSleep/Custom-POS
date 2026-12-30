@@ -2667,3 +2667,12 @@ does that now, and clocking out in a break asks when it ended), and that a raise
 cannot make an old one win, and a sign-in page of the network is never mistaken for it. The proof of the slow line found one more in the cure: a page the browser was still allowed to cut off.
 A rate of pay now has the day it counts from (`pay.rate`): the first cure, a rule about slips made within a day, left a slip found on payday wrong for good. Pay is worked out from what held when
 the hours were worked, and every correction is a new word beside the old one, never a change of it.
+
+**2026-12-30: the tip after the card, and one computer for every printer.** A card can be held first now. The guest writes the tip on the slip, somebody types it in, and the hub takes both together at closing.
+Before it takes a card or gives anything back, the hub asks the card company what it has, so a lost answer, an older copy of the hub or a hand in the card account does not take a card twice. When nobody
+says, the slip shows it and a manager who looked settles it. A reviewer ran twenty thousand random evenings through it, and what they found became proofs that failed first
+(`facts/test/cards-module.test.js`). Printers can hang on one computer, the print hub (`facts/print/`, docs/PRINTING.md). It is a station like any other and calls out to the hub, so it works with a
+rented server and opens nothing in a router. What came out is a fact, so a new computer in its place prints nothing twice, and when nobody can know, the ticket comes again and says so on top. The
+pages are rows in `facts/modules/paper.js`, which the browser and the print hub both read. A second round of review was about the hours nobody plans for: a printer that
+hangs up twice, a computer killed in the middle of a page, a station moved while tickets wait, a clock three hours off. The print hub now writes down what it is about to print before it does, and a ticket
+nobody is sure of stays on every screen until somebody looked. Only pretend printers and a pretend card company so far.
