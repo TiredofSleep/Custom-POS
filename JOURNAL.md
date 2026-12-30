@@ -2711,3 +2711,8 @@ have on their phones, standing in the register's payment box (`packs/restaurant/
 bill that changed meanwhile are already taken care of. Each box has a number of its own at the hub, dead when the box is closed and in any case after an hour. The card company is told where the card was:
 nothing extra when it was at the counter, `T` when the check is a phone order or a delivery. That has not been tried with a real account yet. A program that scans a card and types it into the field was
 left out on purpose: the number would pass through the shop's computer and ours, and keeping nothing does not change that. Proofs: `facts/test/pay.test.js` and `tests/restaurant-typed.js`.
+
+A second reading before it was published found what happens when the connection goes in the middle. Now the register keeps, until the end is known, that a card was sent for a check (the check, the sum and
+the number of the press, nothing of the card): it is said on the check and over the ways to pay, also after Back, Close or a reload, and other money is only taken with a second press. After a lost answer
+the tip and the card stand still, so what is sent again is the same (the guests' pages too). A hub that was put back from a copy says "wait" before it says anything about a link. Declined cards that were
+typed in are counted for each check and for the whole shop, and the owner hears of fifteen in an hour. For an order to go the register asks whether the guest is here or on the phone.

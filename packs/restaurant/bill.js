@@ -32,9 +32,9 @@ async function look() {
 /* @card @screen — the card, and one press */
 function pay() {
   note = ''; const due = s.due; if (s.try) { s.try = null; keep(''); } close = window.cardForm(over, { field: s.field, practice: s.practice, tips: s.tips, had: s.grat ? s.gratWords : '', cents: due, shut: function () { close = tell = null; draw(); }, go: async function (card, tip, say) {
-    const again = !!tryId; if (!tryId) keep(Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return b.toString(16).padStart(2, '0'); }).join('')); const r = await ask('/v2/pay', { id: id, try: tryId, due: due, tip: tip, card: card, again: again }); if (r && r.wait) { say(r.refused); return; }   /* the number stays */
+    const again = !!tryId; if (!tryId) keep(Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return b.toString(16).padStart(2, '0'); }).join('')); const r = await ask('/v2/pay', { id: id, try: tryId, due: due, tip: tip, card: card, again: again }); if (r && r.wait) { say(r.refused, true); return; }   /* the number stays */
     if (r && r.ok) { tell = say; look(); return; } if (r) { keep(''); if (r.again) { close(); close = tell = null; note = r.refused; look(); return; } say(r.refused || 'That did not work.'); return; }
-    const j = await ask('/v2/pay-state', { id: id, try: tryId }); if (j && j.try) { s = j; tell = say; look(); return; } say('No answer. Look at your connection and press Pay again: it is the same payment and goes only once.');   /* the same number goes along with the next press */
+    const j = await ask('/v2/pay-state', { id: id, try: tryId }); if (j && j.try) { s = j; tell = say; look(); return; } say('No answer. Look at your connection and press Pay again: it is the same payment and goes only once.', true);   /* the same number goes along with the next press */
   } });
 }
 document.addEventListener('click', function (e) { const b = e.target.closest('[data-do]'); if (b) b.dataset.do === 'pay' ? pay() : look(); }); addEventListener('hashchange', function () { location.reload(); }); look();
