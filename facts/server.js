@@ -121,7 +121,7 @@ function startHubServer(opts) {
      admits any registered type. */
   const mods = opts.modules || [];
   /* @facts @hub — what the hub tells its operator (five wrong PINs for one person on one tablet, among others) */
-  const hubAlert = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); };
+  const said = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); }, hubAlert = function (a) { if (opts.fromCopy && a && a.kind === 'store-rewound' && a.station === 'hub-services') return; said(a); };   /* it renews itself on a copy (renewed): who started it is told that once already, in words with a date (hub.js) */
   let grants = null, A = null;
   try {
     if (mods.length) { grants = grantsFor({ secret: opts.grantSecret, dataDir: opts.dataDir || (opts.db ? path.dirname(path.resolve(opts.db)) : null), now: opts.now, alert: function (a) { hubAlert(a); } }); A = assemble(mods, { grantCheck: grants.verify }); }
