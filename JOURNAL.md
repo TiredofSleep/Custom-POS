@@ -2692,3 +2692,9 @@ to have HTTPS too, because browsers do not let a page work with PINs without it;
 pulled the plug on it at every step, fed it damaged copies and gave it broken versions, and most of the script was written anew. Two things change places in one step or not at all: the program (`exchange`) and
 the data (`tools/restaurant-data.js`, whose plan the next start finishes). A copy is looked at entry by entry and tried before anything stops. `tests/restaurant-server.js` runs the whole script on a pretend machine
 (`tests/lib/pretend-machine.js`).
+
+**2026-12-30: a practice restaurant on the site.** `restaurant-demo.html` is the restaurant system for anybody to try, on a computer or a phone: a counter, the kitchen, a handheld and a guest's phone
+around one hub, with a made-up place, a week of orders behind it and three on the floor. The site is only files, so the hub runs inside the page. It is not a copy: `facts/practice/build.js` packs
+`facts/server.js` and all it needs as it is, over a few stand-ins for what Node gives (`facts/practice/node.js`), and takes the restaurant's own pages with one script before theirs. A change to the real
+program is a change to the practice one, and `tests/restaurant-demo.js` fails until it is built again. Nothing is written on the device before somebody says yes. After a yes the whole record is in the browser's
+own database, written before the hub answers a screen, so it is there when the browser was closed. One window at a time has it, and a window that keeps nothing cannot touch what another one keeps. Start over brings the sample back, and Clear leaves nothing at all.

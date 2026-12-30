@@ -200,6 +200,7 @@ The whole build story is in [JOURNAL.md](JOURNAL.md).
 - **The landing page:** open [`index.html`](index.html).
 - **Just the builder, no server:** `node build.js` then open `dist/custompos.html`.
 - **Builder + engine over http:** `python3 -m http.server 8000` → visit `http://localhost:8000/builder.html`.
+- **The practice restaurant:** <https://custompos.org/restaurant-demo.html>, the restaurant system with a made-up place in it. Made by [`facts/practice/`](facts/practice).
 - **The demo engine:** open [`pos.html`](pos.html) directly to play with the demo trades.
 - **The switch wizard:** open [`migrate.html`](migrate.html) directly — paste a CSV export from your old POS and
   download a clean customPOS bundle (all in-browser, nothing uploaded).

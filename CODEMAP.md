@@ -30,7 +30,7 @@ For a person or an AI about to change something. **Look here first; do not read 
 | The first hub (whole records) | [hub.js](hub.js): `mergeArr()`, `commit()`; [docs/HUB-SYNC.md](docs/HUB-SYNC.md) | [hub-merge](tests/hub-merge.js), [sync-contract](tests/sync-contract.js) |
 | Backups | [backup.js](backup.js), [backup-verify.js](backup-verify.js) | [backup-encrypt](tests/backup-encrypt.js), [backup-verify](tests/backup-verify.js) |
 | Moving a shop from another system | [migrate.html](migrate.html) over [packs/shared/import.js](packs/shared/import.js) | [migrate](tests/migrate.js), [import-core](tests/import-core.js) |
-| A restaurant: checks, kitchen, handheld, office | [packs/restaurant/](packs/restaurant/README.md) over [checks.js](facts/modules/checks.js), [menu.js](facts/modules/menu.js) and [cards.js](facts/modules/cards.js) | [restaurant](tests/restaurant.js), [-hard](tests/restaurant-hard.js), [-night](tests/restaurant-night.js), [-cards](tests/restaurant-cards.js), [-floor](tests/restaurant-floor.js), [-online](tests/restaurant-online.js) |
+| A restaurant: checks, kitchen, handheld, office | [packs/restaurant/](packs/restaurant/README.md) over [checks.js](facts/modules/checks.js), [menu.js](facts/modules/menu.js) and [cards.js](facts/modules/cards.js) | [practice site](tests/restaurant-demo.js), [restaurant](tests/restaurant.js), [-hard](tests/restaurant-hard.js), [-night](tests/restaurant-night.js), [-cards](tests/restaurant-cards.js), [-floor](tests/restaurant-floor.js), [-online](tests/restaurant-online.js) |
 | Auction lots and HiBid | [catalog.html](packs/auction/catalog.html) over [hibid.js](packs/auction/hibid.js) and [lots.js](facts/modules/lots.js) | [auction-catalog](tests/auction-catalog.js), [auction-facts-catalog](tests/auction-facts-catalog.js) |
 | Auction fees and settlement | [packs/auction/feemath.js](packs/auction/feemath.js) | [auction-feemath](tests/auction-feemath.js) |
 | The merchant book the office shares | [crm.html](packs/auction/crm.html), [office.js](packs/shared/office.js), [merchants.js](facts/modules/merchants.js) | [auction-office-hub](tests/auction-office-hub.js) |
@@ -46,7 +46,7 @@ For a person or an AI about to change something. **Look here first; do not read 
   because the settings contain a station of that type: the `MODULES` table in [02-demo-shops.js](src/pos/02-demo-shops.js) says which.
 - **Two hubs, two ages.** `hub.js` merges whole records. `facts/server.js` keeps every change as a permanent fact. New shared work goes on the
   second ([docs/WHAT-TO-BUILD.md](docs/WHAT-TO-BUILD.md)).
-- **Do not edit by hand:** `pos.html`, `builder.html`, `facts.bundle.js`, `packs/restaurant/engine.js` and the two lists (all built by `npm run ready`); files marked
+- **Do not edit by hand:** `pos.html`, `builder.html`, `facts.bundle.js`, `packs/restaurant/engine.js`, the practice restaurant's `try*.html` and `practice/server.js`, and the two lists (all built by `npm run ready`); files marked
   *imported* in the list; the trade pages (written by [tools/gen-landing.js](tools/gen-landing.js)); `reference/` and `single-pc/`, the
   origin shop's first release, kept for reading.
 

@@ -20,7 +20,10 @@ const TRADES = [
       ['Split the check','Evenly or by item, mixed tenders, with tip presets built in.'],
       ['Auto kitchen routing','One order fans out to the line, cold station and bar on its own.'],
       ['Tips pooled fairly','Split by hours worked and transparent to the whole team.'],
-      ['Close with confidence','Z-report, labor %, and a cash-drawer count every night.']] },
+      ['Close with confidence','Z-report, labor %, and a cash-drawer count every night.']],
+    demo:{ href:'restaurant-demo.html', line:'Busy place, many screens? We are building a bigger one for you:', big:'Try the practice restaurant', h2:'A bigger system, for a busy restaurant',
+      p:['What you download here is one simple file. We are also building a second, larger restaurant POS: counter, server\'s phone, kitchen screen, guest\'s phone and office, all sharing one live record on a small server of your own. Guests can order and pay from their phones, and it has a floor plan, staff schedule, stock, recipes and tip sharing.',
+        'Try the whole thing in your browser, with a made-up restaurant. No sign-up and no card. It is still being built, and no real card reader has been tried with it yet.'] } },
   { slug:'retail', tmpl:'retail', name:'Retail Store', h1:'Retail POS',
     title:'Free Retail POS Software',
     kw:'retail POS, free retail POS software, retail point of sale, POS for small retail, inventory POS, barcode POS, gift card POS',
@@ -201,6 +204,14 @@ const LIMITS = [
   ['More than one computer','One computer needs nothing else. Sharing between several needs a small server that you run.'],
   ['Backups','Your data lives on your own computer. Save a backup copy often, and keep it somewhere else.'] ];
 
+/* @render @demo — a trade's own practice page, with what stands behind it; empty when it has none */
+function demoSection(t){ return t.demo ? `
+<section><div class="wrap">
+  <h2>${t.demo.h2}</h2>
+  <div class="prose">${t.demo.p.map(x=>`<p>${x}</p>`).join('')}</div>
+  <div class="cta"><a class="btn primary" href="${t.demo.href}">${t.demo.big}</a></div>
+</div></section>
+` : ''; }
 /* @render — the numbered walk-through of an order; empty when a trade has none */
 function stepsSection(t){
   if(!t.steps) return '';
@@ -283,7 +294,8 @@ function page(t){
     <div class="cta">
       <a class="btn primary big" href="builder.html?trade=${t.tmpl}">Build my ${t.name} POS</a>
       <a class="btn big" href="pos.html">See the live demo</a>
-    </div>
+    </div>${t.demo?`
+    <p style="margin-top:18px">${t.demo.line} <a href="${t.demo.href}">${t.demo.big}</a>.</p>`:''}
   </div>
 </div>
 
@@ -298,7 +310,7 @@ ${stepsSection(t)}
   <h2>What it does not do yet</h2>
   <div class="prose"><ul>${LIMITS.map(l=>`<li><b>${l[0]}.</b> ${l[1]}</li>`).join('')}</ul></div>
 </div></section>
-${moreSection(t)}${extraSection(t)}${faqSection(t)}
+${demoSection(t)}${moreSection(t)}${extraSection(t)}${faqSection(t)}
 <section><div class="wrap">
   <h2>Free software, forever</h2>
   <p class="free">The software is <b>$0</b> — no subscription, no per-terminal fee, no upsell. Download one self-contained file, run it in any browser, and it keeps working even offline. The one way we earn: if you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional. <a href="contact.html">Ask us anything →</a></p>

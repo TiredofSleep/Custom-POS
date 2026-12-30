@@ -56,6 +56,11 @@ Trying a real card reader and real printers · trying cards online with a real c
 
 ## Try it
 
+**Without installing anything:** [the practice restaurant](https://custompos.org/restaurant-demo.html), a made-up place with a week of orders in it. It is this program and its real hub, all inside the web page
+([`facts/practice/`](../../facts/practice), [`practice/`](practice)). Orders are kept on your own device if you say yes, and Clear takes them away.
+
+**On your computer:**
+
 You need Node 22 or newer.
 
 ```
