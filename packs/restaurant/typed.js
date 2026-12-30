@@ -11,16 +11,17 @@ R.typedPart = function (p) { return R.onlineCards() && R.checks().byId.get(p.id)
 async function ask(door, body) { try { const r = await fetch(R.cfg.hub.replace(/\/$/, '') + door, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /* @card — a number nobody guesses, of so many bytes */
 const secret = function (n) { return Array.from(crypto.getRandomValues(new Uint8Array(n)), function (b) { return b.toString(16).padStart(2, '0'); }).join(''); };
-/* @card @money @storage — the presses whose end this device does not know: [{ask, link, check, cents, tip, ep: the hub it went to (one that is put back from a copy is another), off: the word that its number is dead}] */
+/* @card @money @storage — the presses whose end this device does not know: [{ask, link, check, cents, tip, ep: the hub it went to (one that is put back from a copy is another), off: the word that its number is dead, far: another hub was seen since}] */
 const KEEP = function () { return 'custompos_restaurant_typed_' + R.cfg.station; }; let sent = null; const marks = function () { if (!sent) try { sent = JSON.parse(localStorage.getItem(KEEP()) || '[]'); } catch (e) { sent = []; } return sent; }, note = function (l) { sent = l; try { localStorage.setItem(KEEP(), JSON.stringify(l)); } catch (e) { /* only until this page is closed */ } }, unmark = function (id) { note(marks().filter(function (m) { return m.ask !== id; })); };
 /* @card @backup — whether the hub cannot know any more: it was put back from a copy since, or it does not take the word that the number is dead. Then only the card company knows */
-const other = function (m) { return m.ep !== R.st.epoch || !!(m.off && R.no.has(m.off)); };
+const other = function (m) { return !!m.far || m.ep !== R.st.epoch || !!(m.off && R.no.has(m.off)); };
 /* @card @money @sync — lets go of what is known by now: the hub wrote the card down, so it shows by itself, or it has heard that the number is dead and this screen has read all there was before that, so no card
    was charged. A hub that was put back from a copy since then knows neither: that one stays until somebody looked */
-const lost = function (m) { const u = m.off && R.st.log.get(m.off); return !R.view('cards').byId.has(m.ask) && !(u && u.pos && m.ep === R.st.epoch && R.st.cursor >= u.pos); };
+const lost = function (m) { const u = m.off && R.st.log.get(m.off); const c = R.checks().byId.get(m.check); return !R.view('cards').byId.has(m.ask) && !(c && c.pays.some(function (y) { return y.pay === 'w' + m.ask; })) && !(u && u.pos && !m.far && m.ep === R.st.epoch && R.st.cursor >= u.pos); };
 let next = 0;   /* when it is tried again */
 /* @card @money @storage — keeps only those, and takes back the numbers of boxes that were closed while nobody was signed in */
 function known() {
+  if (R.st.epoch && marks().some(function (m) { return !m.far && m.ep !== R.st.epoch; })) note(marks().map(function (m) { return m.ep === R.st.epoch ? m : Object.assign({}, m, { far: true }); }));   /* kept in the mark: a hub that is put back again may get its first name back */
   const l = marks(); if (!l.length) return; const left = l.filter(lost); if (left.length !== l.length) note(left);
   shown(); if (R.who && !R.st.readOnly && !R.clockOff() && Date.now() > next && left.some(function (m) { return !m.off && !(on && on.ask === m.ask); })) { next = Date.now() + 10000; setTimeout(function () { note(marks().map(function (m) { if (m.off || (on && on.ask === m.ask) || !R.who) return m; const u = R.mine('card.unlink', { link: m.link }); return u ? Object.assign({}, m, { off: u.id }) : m; })); }, 0); }
 }

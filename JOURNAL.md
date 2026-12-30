@@ -2721,3 +2721,7 @@ A third reading put the hub back from the same copy twice, and the register forg
 no longer only when a screen finds out. A press says which hub it first went to, and a no from another one is never taken for certain. If somebody sees the charge in the card account, one button writes it onto the check
 under the number the hub would have used, so it can never be there twice. On the guests' pages Back no longer loses what was sent: the same payment is opened again with its tip, and says so. Proof:
 `tests/restaurant-restored.js`.
+
+A fourth reading went on where the third had stopped. A phone that sent a card to the hub before it was put back keeps saying so, on the next bill too, until somebody of the restaurant has seen it. When the old
+charge is found after part of the bill was paid in cash, the rest shows as too much and not as a tip. The register's warning goes once the payment is on the check, however it got there, and stays when the
+same copy is put back twice by hand. A hub that cannot save its new name takes no card until it can.

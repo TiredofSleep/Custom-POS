@@ -204,7 +204,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 |---|---|---|---|
 | [`packs/restaurant/amounts.js`](../packs/restaurant/amounts.js) | amounts as people write and read them: 12.5, 1/2, 1 1/2, 4 oz of what is kept by the pound, 1 lb 4 oz, 2 dozen (packs/restaurant/amounts.js) | `@inventory` `@parse` | 2 |
 | [`packs/restaurant/bill.html`](../packs/restaurant/bill.html) | a guest's bill on their own phone, opened by the link they were given, and paid there (packs/restaurant/bill.js) | `@card` `@money` `@screen` |  |
-| [`packs/restaurant/bill.js`](../packs/restaurant/bill.js) | a guest's bill on their own phone (packs/restaurant/bill.js): what is on it, what is left, and paying it with a card | `@card` `@money` `@screen` | 7 |
+| [`packs/restaurant/bill.js`](../packs/restaurant/bill.js) | a guest's bill on their own phone (packs/restaurant/bill.js): what is on it, what is left, and paying it with a card | `@card` `@money` `@screen` | 8 |
 | [`packs/restaurant/cardform.js`](../packs/restaurant/cardform.js) | a card that is typed in (packs/restaurant/cardform.js): the tip, the card company's own field, and one button | `@card` `@money` `@screen` | 5 |
 | [`packs/restaurant/day.js`](../packs/restaurant/day.js) | the office's first page: what was sold and paid on a day or in a week, by hour, item and person, and the cash drawers (packs/restaurant/day.js) | `@report` `@money` `@screen` | 7 |
 | [`packs/restaurant/deals.js`](../packs/restaurant/deals.js) | less than the usual price: a discount on a whole check, and prices for certain hours, like happy hour (packs/restaurant/deals.js) | `@money` `@catalog` `@screen` | 2 |
