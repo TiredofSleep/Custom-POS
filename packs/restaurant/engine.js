@@ -3869,7 +3869,7 @@ const MENU = defineModule({
 module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };
 
 });
-__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js"}, function (module, exports, require) {
+__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./cards":"modules/cards.js"}, function (module, exports, require) {
 /* @facts @module @order @money — A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every
    register and kitchen screen shares. This repo's own file. Two people may work on one check at once, on two screens, and both keep what they did.
 
@@ -3995,7 +3995,7 @@ function bookOf(held) {
 function hasPay(held, id, pay) { return book(held, id).pays.has(pay); }
 /* what each fact may not do, though its shape is right: null, or why not */
 const RULES = {
-  move: function (p, who, staff, e, held) { const get = bookOf(held), c = get(p.id), t = get(p.to); return !c || !t ? 'there is no such check' : c.pays.size ? 'somebody paid on that check already: take the rest of the money there' : p.lines.some(function (l) { const x = c.lines.get(l); return !x || x.off || (x.went && hlc.compare(e.hlc, x.went) < 0); }) ? 'somebody took one of those off, or moved it, already' : p.lines.some(function (l) { return t.lines.has(l); }) ? 'one of those is there already' : null; },
+  move: function (p, who, staff, e, held) { const get = bookOf(held), c = get(p.id), t = get(p.to); return !c || !t ? 'there is no such check' : c.pays.size ? 'somebody paid on that check already: take the rest of the money there' : require('./cards').charging(held, p.id) ? 'a card is being charged for that check at this moment. Wait until that is over' : p.lines.some(function (l) { const x = c.lines.get(l); return !x || x.off || (x.went && hlc.compare(e.hlc, x.went) < 0); }) ? 'somebody took one of those off, or moved it, already' : p.lines.some(function (l) { return t.lines.has(l); }) ? 'one of those is there already' : null; },
   item: function (p, who, staff, e, held) { const c = book(held, p.id), l = c.lines, x = l.get(p.instead); return l.has(p.line) || c.moved.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
   drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
   pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
@@ -4490,6 +4490,9 @@ __def("modules/cards.js", {"./define":"modules/define.js","../core/incfold":"cor
      card.back     a manager gives money back to a card
      card.settle   nobody, not even the card company, could say how one ended: a manager looked it up and says so
      card.now      the hub's word on one of them: sent, unknown, paid or no. Only the hub writes it
+     card.link     somebody working gives a guest a link to one check, to pay it on their own phone. Whoever has the link sees that check and nothing else
+     card.unlink   the link does not work any more
+     card.web      a card typed in on a guest's own phone, for a link or with an order (facts/pay.js). Only the hub writes it, and what it got from the card company's field is in no fact
      card.close    a manager: take these cards that are only held, with the tips as they stand now
      card.took     the hub's word on taking one that was held. Only the hub writes it
      card.readers  which readers there are. Only the hub writes it
@@ -4513,26 +4516,31 @@ function vAsk(p) { return !isId(p.ask) ? 'ask names this one' : !isId(p.check) |
 /* @facts @validate @card @refund — money given back to a card */
 function vBack(p) { return !isId(p.ask) ? 'ask names this one' : !isId(p.check) || !isId(p.pay) ? 'check and pay say which payment' : !isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1 ? 'cents and tip are whole cents, and not both nothing' : p.forgive != null && !(isCents(p.forgive) && p.forgive <= p.cents) ? 'forgive is whole cents, no more than is given back' : !text(p.reason, 200) ? 'say why' : only(p, ['ask', 'check', 'pay', 'cents', 'tip', 'reason', 'forgive']); }
 /* @facts @validate @card — the hub's word. An unknown one keeps what is known: the number it was sent under */
-function vNow(p) { return !isId(p.ask) ? 'ask names this one' : STATES.indexOf(p.state) < 0 ? 'state is one of ' + STATES.join(', ') : p.cents != null && !isCents(p.cents) ? 'cents is what the card gave' : ['why', 'brand', 'last4', 'ref', 'order'].some(function (k) { return p[k] != null && !text(p[k], k === 'why' ? 200 : 40, true); }) ? 'words are short' : p.last4 && !/^\d{4}$/.test(p.last4) ? 'last4 is four digits, never more of a card' : p.practice != null && p.practice !== true ? 'practice is true, or left out' : only(p, ['ask', 'state', 'why', 'cents', 'brand', 'last4', 'ref', 'order', 'practice']); }
+function vNow(p) { return !isId(p.ask) ? 'ask names this one' : STATES.indexOf(p.state) < 0 ? 'state is one of ' + STATES.join(', ') : p.cents != null && !isCents(p.cents) ? 'cents is what the card gave' : ['why', 'brand', 'last4', 'ref', 'order'].some(function (k) { return p[k] != null && !text(p[k], k === 'why' ? 200 : 40, true); }) ? 'words are short' : p.last4 && !/^\d{4}$/.test(p.last4) ? 'last4 is four digits, never more of a card' : ['practice', 'declined', 'lost'].some(function (k) { return p[k] != null && p[k] !== true; }) ? 'practice, declined and lost are true, or left out' : only(p, ['ask', 'state', 'why', 'cents', 'brand', 'last4', 'ref', 'order', 'practice', 'declined', 'lost']); }
 /* @facts @validate @card — the hub's word on taking a card that was held */
 function vTook(p) { return !isId(p.ask) ? 'ask names this one' : STATES.indexOf(p.state) < 0 ? 'state is one of ' + STATES.join(', ') : (p.cents != null && !isCents(p.cents)) || (p.over != null && !isCents(p.over)) ? 'cents is what was taken' : p.why != null && !text(p.why, 200, true) ? 'words are short' : only(p, ['ask', 'state', 'cents', 'why', 'over']); }
 /* @facts @validate @card @settings — the readers */
-function vReaders(p) { return !Array.isArray(p.list) || p.list.length > 60 || !p.list.every(function (r) { return r && typeof r === 'object' && text(r.reader, 40) && text(r.name, 60) && (r.practice == null || r.practice === true) && !only(r, ['reader', 'name', 'practice']); }) ? 'list says which readers there are' : only(p, ['list']); }
+function vReaders(p) { return !Array.isArray(p.list) || p.list.length > 60 || !p.list.every(function (r) { return r && typeof r === 'object' && text(r.reader, 40) && text(r.name, 60) && (r.practice == null || r.practice === true) && !only(r, ['reader', 'name', 'practice']); }) ? 'list says which readers there are' : p.online != null && ['', 'practice', 'live'].indexOf(p.online) < 0 ? 'online says whether cards are taken online' : only(p, ['list', 'online']); }
+/* @facts @validate @card — a link is long enough that nobody guesses one */
+const isLink = function (v) { return typeof v === 'string' && /^[\w-]{20,60}$/.test(v); };
+/* @facts @validate @card — a card from a guest's own phone: for a link, or for an order */
+function vWeb(p) { return !isLink(p.ask) ? 'ask names this one' : !isId(p.check) || !isId(p.pay) || !isId(p.by) ? 'check, pay and by say what it pays' : !isCents(p.cents) || !isCents(p.tip) || !p.cents || p.cents + p.tip > MOST ? 'cents and tip are whole cents' : (p.link == null) === (p.web == null) || !isLink(p.link || p.web) ? 'it is for a link or for an order' : ['hold', 'practice'].some(function (k) { return p[k] != null && p[k] !== true; }) ? 'hold and practice are true, or left out' : only(p, ['ask', 'by', 'check', 'pay', 'cents', 'tip', 'link', 'web', 'hold', 'practice']); }
 
 /* @facts @fold @card — one fact onto the whole: asks (Map ask → what is known), readers. The first ask under an id stands; paid and no are final, also when
    the hub's clock was wrong for a while and an ending comes before its ask (early) */
 function step(s, e) {
-  const p = e.payload; if (e.type === 'card.readers') { s.readers = p.list; s.n++; return; }
+  const p = e.payload; if (e.type === 'card.readers') { s.readers = p.list; s.online = p.online || ''; s.n++; return; }
+  if (e.type === 'card.link') { if (!s.links.has(p.link)) s.links.set(p.link, { link: p.link, check: p.check, by: p.by, at: e.at, off: false }); s.n++; return; } if (e.type === 'card.unlink') { const l = s.links.get(p.link); if (l) l.off = true; s.n++; return; }
   if (e.type === 'card.close') { s.asks.forEach(function (x) { if (onHold(x) && x.took !== 'sent' && x.took !== 'unknown' && e.payload.asks.indexOf(x.ask) >= 0) x.close = true; }); s.n++; return; } const a = s.asks.get(p.ask);
-  if (e.type === 'card.ask' || e.type === 'card.back') { if (!a) s.asks.set(p.ask, { ask: p.ask, kind: e.type === 'card.ask' ? 'pay' : 'back', check: p.check, pay: p.pay, reader: p.reader || null, cents: p.cents, tip: p.tip, seat: p.seat || null, reason: p.reason || '', forgive: p.forgive || 0, by: String(e.actor), at: e.at, hubAt: e.hubAt || 0, state: 'asked', stop: false, settle: null, why: '', got: null, practice: !!p.practice, hold: !!p.hold, took: '', tookAt: 0, tookCents: null, tookWhy: '', over: 0, word: null, close: false, brand: '', last4: '', ref: '', order: '', sentAt: 0, endAt: 0 }); if (!a && s.early.has(p.ask)) step(s, s.early.get(p.ask)); if (!a && s.early.has('took ' + p.ask)) step(s, s.early.get('took ' + p.ask)); }
+  if (e.type === 'card.ask' || e.type === 'card.back' || e.type === 'card.web') { if (!a) s.asks.set(p.ask, { ask: p.ask, kind: e.type === 'card.back' ? 'back' : 'pay', link: p.link || '', web: p.web || '', check: p.check, pay: p.pay, reader: p.reader || null, cents: p.cents, tip: p.tip, seat: p.seat || null, reason: p.reason || '', forgive: p.forgive || 0, by: String(e.actor), at: e.at, hubAt: e.hubAt || 0, state: 'asked', stop: false, settle: null, why: '', got: null, practice: !!p.practice, hold: !!p.hold, took: '', tookAt: 0, tookCents: null, tookWhy: '', over: 0, word: null, close: false, brand: '', last4: '', ref: '', order: '', sentAt: 0, endAt: 0, declined: false, lost: false }); if (!a && s.early.has(p.ask)) step(s, s.early.get(p.ask)); if (!a && s.early.has('took ' + p.ask)) step(s, s.early.get('took ' + p.ask)); }
   else if (!a) { if (e.type === 'card.took') s.early.set('took ' + p.ask, e); if (e.type === 'card.now' && (p.state === 'paid' || p.state === 'no')) s.early.set(p.ask, e); return; }
   else if (e.type === 'card.took') { if (a.took !== 'paid') { a.took = p.state; a.tookAt = e.at; a.tookCents = p.cents == null ? null : p.cents; a.tookWhy = p.why || ''; a.over = p.over || 0; a.close = false; if (p.state !== 'unknown') a.word = null; } }
   else if (e.type === 'card.stop') a.stop = true;
   else if (e.type === 'card.settle') a[taking(a) ? 'word' : 'settle'] = { charged: p.charged, cents: p.cents == null ? null : p.cents, note: p.note, by: String(e.actor) };
-  else if (e.type === 'card.now' && a.state !== 'paid' && a.state !== 'no') { a.state = p.state; ['why', 'brand', 'last4', 'ref', 'order'].forEach(function (k) { if (p[k] != null) a[k] = p[k]; }); if (p.cents != null) a.got = p.cents; if (p.practice) a.practice = true; if (p.state === 'sent') a.sentAt = e.at; if (p.state === 'paid' || p.state === 'no') a.endAt = e.at; }
+  else if (e.type === 'card.now' && a.state !== 'paid' && a.state !== 'no') { a.state = p.state; ['why', 'brand', 'last4', 'ref', 'order'].forEach(function (k) { if (p[k] != null) a[k] = p[k]; }); if (p.cents != null) a.got = p.cents; if (p.practice) a.practice = true; if (p.declined) a.declined = true; if (p.lost) a.lost = true; if (p.state === 'sent') a.sentAt = e.at; if (p.state === 'paid' || p.state === 'no') a.endAt = e.at; }
   s.n++;
 }
-const INC = { init: function () { return { asks: new Map(), readers: [], early: new Map(), n: 0 }; }, step: step, view: function (s) { const all = Array.from(s.asks.values()); return { asks: all, byId: s.asks, readers: s.readers, open: all.filter(open), held: all.filter(onHold), n: s.n }; } };
+const INC = { init: function () { return { asks: new Map(), readers: [], online: '', links: new Map(), early: new Map(), n: 0 }; }, step: step, view: function (s) { const all = Array.from(s.asks.values()); return { asks: all, byId: s.asks, readers: s.readers, online: s.online, links: s.links, open: all.filter(open), held: all.filter(onHold), n: s.n }; } };
 /* @facts @card — whether nobody knows yet how it ended */
 function open(a) { return a.state !== 'paid' && a.state !== 'no'; }
 /* @facts @card — whether a card is good for its check and its money was not taken yet */
@@ -4545,7 +4553,7 @@ const seen = new WeakMap();
 /* @facts @hub @card — the hub's own list of what was asked, with this send's earlier facts on top. The list of all facts is read once, then only what is new */
 function book(held) {
   let b = seen.get(held.master); if (!b || held.master.length < b.n) seen.set(held.master, b = { n: 0, s: INC.init() }); for (; b.n < held.master.length; b.n++) if (held.master[b.n].aggregate === AGG) step(b.s, held.master[b.n]);
-  const mine = held.staged.filter(function (e) { return e.aggregate === AGG; }); if (!mine.length) return b.s; const s = { asks: new Map(Array.from(b.s.asks, function (kv) { return open(kv[1]) || onHold(kv[1]) || mine.some(function (e) { return e.payload.ask === kv[0]; }) ? [kv[0], Object.assign({}, kv[1])] : kv; })), readers: b.s.readers, early: new Map(b.s.early), n: 0 }; mine.forEach(function (e) { step(s, e); }); return s;
+  const mine = held.staged.filter(function (e) { return e.aggregate === AGG; }); if (!mine.length) return b.s; const s = { asks: new Map(Array.from(b.s.asks, function (kv) { return open(kv[1]) || onHold(kv[1]) || mine.some(function (e) { return e.payload.ask === kv[0]; }) ? [kv[0], Object.assign({}, kv[1])] : kv; })), readers: b.s.readers, online: b.s.online, links: new Map(Array.from(b.s.links, function (kv) { return [kv[0], Object.assign({}, kv[1])]; })), early: new Map(b.s.early), n: 0 }; mine.forEach(function (e) { step(s, e); }); return s;
 }
 /* @facts @hub @card @money — why this ask cannot be: taken already, a reader that is not there or busy, or a card on this check nobody knows the end of */
 function askRule(p, who, staff, e, held) {
@@ -4555,6 +4563,8 @@ function askRule(p, who, staff, e, held) {
   if (all.some(function (a) { return a.check === p.check && a.state === 'unknown'; })) return 'nobody knows yet whether the last card on this check was charged. Do not charge another one before that is settled';
   return all.some(function (a) { return a.kind === 'pay' && a.reader === p.reader && a.state !== 'unknown' && Date.now() - (a.sentAt || a.hubAt || a.at) < HELD; }) ? 'that card reader is busy with another check' : null;
 }
+/* @facts @hub @card — whether a card is being charged for a check at this moment, by the hub's own list (facts/modules/checks.js asks before dishes leave a check) */
+function charging(held, check) { return Array.from(book(held).asks.values()).some(function (a) { return a.kind === 'pay' && a.check === check && open(a); }); }
 /* @facts @card — a card that was held and is on its way to being taken: nobody knows yet what came of it */
 function taking(a) { return onHold(a) && (a.took === 'sent' || a.took === 'unknown'); }
 /* @facts @hub @card @refund — why money cannot go back to a card now. How much is left of the payment is checked where the checks are: the hub's card desk (facts/cards/desk.js) */
@@ -4570,12 +4580,15 @@ const CARDS = defineModule({
     'card.back': { authority: 'needs:void', pin: true, validate: on(vBack), rule: backRule, doc: 'Money given back to a card. payload {ask, check, pay, cents, tip, reason, forgive?}.' },
     'card.settle': { authority: 'needs:adjust', pin: true, validate: on(function (p) { return !isId(p.ask) ? 'ask names this one' : typeof p.charged !== 'boolean' ? 'charged is yes or no' : !text(p.note, 200) ? 'say where you looked' : p.cents != null && !(p.charged && isCents(p.cents) && p.cents) ? 'cents is what the card gave' : only(p, ['ask', 'charged', 'cents', 'note']); }), rule: function (p, who, staff, e, held) { const a = book(held).asks.get(p.ask); return !a ? 'there is no such card' : a.took === 'unknown' ? (p.cents > a.tookCents ? 'the card was asked for $' + (a.tookCents / 100).toFixed(2) + ', so it gave no more than that' : null) : a.state !== 'unknown' ? 'how that one ended is known' : p.cents > a.cents + a.tip ? 'the card was asked for $' + ((a.cents + a.tip) / 100).toFixed(2) + ', so it gave no more than that' : p.charged && a.kind === 'back' && !hasPay(held, a.check, a.pay) ? 'that payment is not on the check, so nothing can have gone back from it' : null; }, doc: 'A manager looked up how one ended. payload {ask, charged, cents?, note}.' },
     'card.close': { authority: 'needs:adjust', pin: true, validate: on(function (p) { return !isId(p.close) ? 'close names this closing' : !Array.isArray(p.asks) || !p.asks.length || p.asks.length > 1000 || !p.asks.every(isId) ? 'asks names the cards, up to 1000' : only(p, ['close', 'asks']); }), rule: function (p, who, staff, e) { return e.at - Date.now() > FRESH ? 'the clock of this screen is ahead of the hub\'s. Set it right, then take them' : Date.now() - e.at > FRESH ? 'this closing came too late. Look at the slips and take the cards again' : null; }, doc: 'Take these held cards, with their tips as they stand. payload {close, asks}.' },
+    'card.link': Object.assign({ validate: on(function (p) { return !isLink(p.link) ? 'link is 20 to 60 letters and digits' : !isId(p.check) ? 'check says which one' : only(p, ['link', 'by', 'check']); }), rule: function (p, who, staff, e, held) { return book(held).links.has(p.link) ? 'that link is there already' : null; }, doc: 'A link for a guest to pay one check. payload {link, by, check}.' }, own),
+    'card.unlink': Object.assign({ validate: on(function (p) { return !isLink(p.link) ? 'link names it' : only(p, ['link', 'by']); }), doc: 'That link does not work any more. payload {link, by}.' }, own),
+    'card.web': Object.assign({ validate: on(vWeb), doc: 'A card from a guest\'s own phone. payload {ask, by, check, pay, cents, tip, link or web, hold?, practice?}.' }, hub),
     'card.took': Object.assign({ validate: on(vTook), doc: 'The hub\'s word on taking a card that was held. payload {ask, state, cents?, why?, over?}. over: more was taken than is on the check, so this much is still to go back.' }, hub),
-    'card.now': Object.assign({ validate: on(vNow), doc: 'The hub\'s word on one. payload {ask, state, why?, cents?, brand?, last4?, ref?, order?, practice?}.' }, hub),
-    'card.readers': Object.assign({ validate: on(vReaders), doc: 'The readers there are. payload {list: [{reader, name, practice?}]}.' }, hub)
+    'card.now': Object.assign({ validate: on(vNow), doc: 'The hub\'s word on one. payload {ask, state, why?, cents?, brand?, last4?, ref?, order?, practice?, declined?, lost?}. declined: the card company itself said no. lost: it had not heard of it, so the hub looks again later.' }, hub),
+    'card.readers': Object.assign({ validate: on(vReaders), doc: 'The readers there are. payload {list: [{reader, name, practice?}], online?}. online: cards are taken on guests\' phones, live or for practice.' }, hub)
   }
 });
-module.exports = { CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, FRESH: FRESH };
+module.exports = { CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, FRESH: FRESH };
 
 });
 __def("modules/floor.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
@@ -4743,6 +4756,7 @@ __def("modules/online.js", {"./define":"modules/define.js","../core/incfold":"co
      web.set      when orders are taken: on or off, the hours, how long it takes, a few words for the guests. Needs the "settings" right and a PIN the hub checked
      web.pause    no more for now, until a time; anybody working may say it: the kitchen knows first
      web.order    one order, priced by the hub. Only the hub writes it
+     web.paid     the card that came with an order is good for it. Until then nobody is asked about that order. Only the hub writes it
      web.answer   yes, with how many minutes and the check it goes on; or no, and why. The first answer stands */
 const { defineModule } = require('./define'), incfold = require('../core/incfold'), M = require('./menu');
 const AGG = 'online', text = M.text, only = M.only, DAY = 86400000;
@@ -4751,6 +4765,7 @@ const isId = function (v) { return M.isId(v) && /^[\w-]+$/.test(v); }, minutes =
 /* each part of when orders are taken. hours: Sunday to Saturday, each [from, until] in minutes after midnight where the restaurant is, or null for closed; the same minute twice is the whole day */
 const FIELDS = {
   on: function (v) { return typeof v === 'boolean' ? null : 'on is yes or no'; }, minutes: function (v) { return minutes(v) ? null : 'it takes 1 to 600 minutes'; }, words: function (v) { return text(v, 300, true) ? null : 'the words are up to 300 characters'; },
+  pay: function (v) { return ['here', 'may', 'first'].indexOf(v) >= 0 ? null : 'they pay here, may pay online, or pay first'; },
   hours: function (v) { return Array.isArray(v) && v.length === 7 && v.every(function (h) { return h === null || (Array.isArray(h) && h.length === 2 && h.every(minute)); }) ? null : 'hours are seven days, each from and until, or closed'; }, tz: function (v) { return text(v, 60) && M.clockOf(v) ? null : 'the time zone is one like America/Chicago'; }
 };
 /* @facts @validate — when orders are taken: known parts only */
@@ -4761,17 +4776,17 @@ function vPause(p) { return !isId(p.by) ? 'by names who says so' : p.until !== n
 function vOrder(p) {
   if (!isId(p.order)) return 'order names it'; if (!text(p.name, 60)) return 'a name is needed'; if (!text(p.phone, 30, true)) return 'the phone number is short'; if (!text(p.table, 20, true)) return 'the table is a short name'; if (!text(p.note, 200, true)) return 'the note is up to 200 characters';
   if (typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (typeof p.mark !== 'string' || !/^[0-9a-f]{16}$/.test(p.mark)) return 'mark tells two orders apart';
-  if (!M.isCents(p.total)) return 'the total is whole cents'; if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 60) return 'an order has 1 to 60 dishes';
+  if (!M.isCents(p.total)) return 'the total is whole cents'; if (p.check != null && !isId(p.check)) return 'check names where it goes'; if (p.taxPpm != null && !(Number.isSafeInteger(p.taxPpm) && p.taxPpm >= 0 && p.taxPpm <= 1000000)) return 'the tax is a rate in millionths'; if (p.tip != null && !(M.isCents(p.tip) && p.check != null)) return 'a tip is whole cents, and goes with a card'; if (!Array.isArray(p.lines) || !p.lines.length || p.lines.length > 60) return 'an order has 1 to 60 dishes';
   for (const x of p.lines) if (!x || typeof x !== 'object' || !isId(x.line) || !M.isId(x.item) || !text(x.name, 80) || !M.isCents(x.cents) || !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 99 || !text(x.station, 40, true) || !text(x.note, 200, true) || typeof x.allergy !== 'boolean' || typeof x.taxed !== 'boolean' || !Array.isArray(x.mods) || x.mods.length > 60 || !x.mods.every(function (m) { return m && text(m.name, 60) && M.isCents(m.cents) && !only(m, ['name', 'cents']); }) || only(x, ['line', 'item', 'name', 'cents', 'qty', 'station', 'note', 'allergy', 'taxed', 'mods'])) return 'a dish is not right';
-  return only(p, ['order', 'name', 'phone', 'table', 'note', 'allergy', 'mark', 'total', 'lines']);
+  return only(p, ['order', 'name', 'phone', 'table', 'note', 'allergy', 'mark', 'total', 'lines', 'check', 'tip', 'taxPpm']);
 }
 /* @facts @validate @order — yes with minutes and a check, or no with a reason */
 function vAnswer(p) { if (!isId(p.order)) return 'order names it'; if (!isId(p.by)) return 'by names who says so'; return p.ok === true ? (!minutes(p.minutes) ? 'say in how many minutes' : !isId(p.check) ? 'check names where it goes' : only(p, ['order', 'by', 'ok', 'minutes', 'check'])) : p.ok === false ? (text(p.why, 200) ? only(p, ['order', 'by', 'ok', 'why']) : 'say why not') : 'ok is yes or no'; }
 const INC = {
-  init: function () { return { set: { on: false, minutes: 20, words: '', hours: null, tz: '' }, until: 0, orders: new Map(), n: 0 }; },
+  init: function () { return { set: { on: false, minutes: 20, words: '', hours: null, tz: '', pay: 'here' }, until: 0, orders: new Map(), n: 0 }; },
   /* @facts @fold @order — the latest settings and pause, each order once, and its first answer */
   step: function (s, e) {
-    const p = e.payload; s.n++; if (e.type === 'web.set') s.set = Object.assign({}, s.set, JSON.parse(JSON.stringify(p.set))); else if (e.type === 'web.pause') s.until = p.until || 0; else if (e.type === 'web.order') { if (!s.orders.has(p.order)) s.orders.set(p.order, Object.assign({}, p, { at: e.at, answer: null })); }
+    const p = e.payload; s.n++; if (e.type === 'web.set') s.set = Object.assign({}, s.set, JSON.parse(JSON.stringify(p.set))); else if (e.type === 'web.pause') s.until = p.until || 0; else if (e.type === 'web.order') { if (!s.orders.has(p.order)) s.orders.set(p.order, Object.assign({}, p, { at: e.at, answer: null, paid: false })); } else if (e.type === 'web.paid') { const o = s.orders.get(p.order); if (o) o.paid = true; }
     else { const o = s.orders.get(p.order); if (o && !o.answer) o.answer = { ok: p.ok, by: p.by, at: e.at, id: e.id, minutes: p.minutes || 0, check: p.check || '', why: p.why || '' }; }
   },
   view: function (s) { const l = Array.from(s.orders.values()); return { set: s.set, until: s.until, byId: s.orders, orders: l, n: s.n }; }
@@ -4780,8 +4795,8 @@ const INC = {
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 /* @facts @clock @order — whether orders are taken at a moment: null, or why not in words for a guest */
 function shut(v, at) { const s = v.set; return !s.on ? 'Online orders are switched off.' : v.until > at ? 'The kitchen is very busy. Try again a little later.' : s.hours && !s.hours.some(function (h, d) { return h && M.isOn({ from: h[0], until: h[1], days: [d], tz: s.tz }, at); }) ? 'Orders are not taken at this hour.' : null; }
-/* @facts @order — the orders of the last day that wait for an answer, the oldest first */
-function waiting(v, at) { return v.orders.filter(function (o) { return !o.answer && o.at > at - DAY; }).sort(function (a, b) { return a.at - b.at; }); }
+/* @facts @order — the orders of the last day that wait for an answer, the oldest first. One that is paid with a card waits for the card first */
+function waiting(v, at) { return v.orders.filter(function (o) { return !o.answer && (!o.check || o.paid) && o.at > at - DAY; }).sort(function (a, b) { return a.at - b.at; }); }
 /* @facts @order — orders somebody said yes to whose dishes are not on the check: that screen was switched off between the two. checks: the checks view */
 function stranded(v, checks, at) { return v.orders.filter(function (o) { if (!o.answer || !o.answer.ok || o.answer.at < at - DAY) return false; const c = checks.byId.get(o.answer.check); return !c || !o.lines.every(function (x) { return c.moved.has(x.line) || c.lines.some(function (y) { return y.line === x.line; }); }); }); }
 const seen = new WeakMap();
@@ -4791,10 +4806,11 @@ const ONLINE = defineModule({
   name: 'online', version: 1, layer: 'operations', requires: ['staff', 'menu', 'checks'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'orders from guests\' own phones, and when they are taken' },
   facts: {
-    'web.set': { authority: 'needs:settings', pin: true, validate: vSet, doc: 'When online orders are taken. payload {set: {on?, minutes?, words?, hours?, tz?}}.' },
+    'web.set': { authority: 'needs:settings', pin: true, validate: vSet, doc: 'When online orders are taken. payload {set: {on?, minutes?, words?, hours?, tz?, pay?}}. pay: here (at the restaurant), may (online if they like) or first (always online).' },
     'web.pause': { authority: 'self', self: 'by', validate: vPause, doc: 'No more online orders until a time, or null to go on. payload {by, until}.' },
-    'web.order': { authority: 'hub-only', validate: vOrder, doc: 'An order a guest sent, priced by the hub. payload {order, name, phone, table, note, allergy, mark, total, lines}.' },
-    'web.answer': { authority: 'self', self: 'by', validate: vAnswer, rule: function (p, who, staff, e, held) { const o = known(held).byId.get(p.order); return !o ? 'there is no such order' : o.answer ? 'somebody answered that order already' : null; }, doc: 'Yes or no to an order. payload {order, by, ok: true, minutes, check} or {order, by, ok: false, why}.' }
+    'web.order': { authority: 'hub-only', validate: vOrder, doc: 'An order a guest sent, priced by the hub. payload {order, name, phone, table, note, allergy, mark, total, lines, check?, tip?}. check: it is paid with a card, and goes on this check.' },
+    'web.paid': { authority: 'hub-only', validate: function (p) { return !isId(p.order) ? 'order names it' : only(p, ['order']); }, doc: 'The card of an order is good for it. payload {order}.' },
+    'web.answer': { authority: 'self', self: 'by', validate: vAnswer, rule: function (p, who, staff, e, held) { const o = known(held).byId.get(p.order); return !o ? 'there is no such order' : o.answer ? 'somebody answered that order already' : p.ok && o.check && !o.paid ? 'its card is not approved yet' : p.ok && o.check && p.check !== o.check ? 'that order is paid, so it goes on a check of its own' : null; }, doc: 'Yes or no to an order. payload {order, by, ok: true, minutes, check} or {order, by, ok: false, why}.' }
   }
 });
 module.exports = { ONLINE: ONLINE, fold: fold, INC: INC, AGG: AGG, shut: shut, waiting: waiting, stranded: stranded };

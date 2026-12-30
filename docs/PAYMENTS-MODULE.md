@@ -289,3 +289,29 @@ only the shop's owner fills in:
 Half a setting is refused when the server starts, in words. Before real money, try each of these on a real reader and write down what the terminal
 answers: approved, declined, Cancel, a reader that is switched off in the middle, a connection that is cut, and a refund. The code was only
 tried against a pretend card company so far.
+
+## Cards on the guest's own phone (`facts/pay.js`)
+
+A guest pays a check through a link (a code at the table, or a text), or an order when it is sent. The card is typed into the card company's own field, which stands
+in our page as a frame. The page hears only from that frame, and what it hears is a token. The page sends the token to the hub, the hub charges it, and it writes the
+token down nowhere.
+
+| Setting | What goes there |
+|---|---|
+| `CUSTOMPOS_ONLINE_CARDS` | `on`. With `CUSTOMPOS_READERS=practice` the field is a pretend one and nothing is charged. With a card account it needs the site, the merchant number and the gateway login from the table above. The terminal key is only for readers |
+
+What the hub holds on to:
+
+- The sum comes from the check on the hub, never from the page. If the bill changed meanwhile, the guest sees the new one first.
+- Each press has its own number. The same press sent twice is one payment, and when an answer is lost, the hub asks the card company before anything else.
+- An order's card is only held. A yes takes it, a no lets go of it, and so does nobody answering for three hours.
+- Right before the charge the hub looks at the bill once more. Paid in cash meanwhile, or the link taken back: the card is not charged, and the guest reads that.
+- When the card company never heard of a card, the guest reads that it was not charged. The hub looks again several times in the next hour and once a
+  day later. A charge that turns up late is given back once, and the owner is told.
+- Too many declined cards from one address, or for one link, and the door closes for a while. That is against people who try stolen cards. Many declined orders from many
+  addresses let strangers' cards through one at a time, and after forty in an hour none; a link somebody at the restaurant made keeps working. The restaurant's own Wi-Fi may do more,
+  because all its guests share one address. An outage at the card company counts for none of this.
+- A link shows one bill and nothing else, for 30 days, and can be taken back.
+
+Use it only with HTTPS. Before real money, ask the card company whether this account may take cards online with their field, and on their test side try: approved, declined, a wrong
+code, a wrong ZIP code, a held card taken and let go of, and a connection that is cut. So far it was only tried against a pretend card company.

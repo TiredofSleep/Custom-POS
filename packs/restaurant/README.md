@@ -21,7 +21,8 @@ payments use your own card machine and write down what it said.
 - **Paper:** bills and receipts, and kitchen tickets that print by themselves on a device beside a printer, with a STOP slip when a dish is taken off and a NOW slip when a table moves while it cooks.
 - **One print hub:** one computer every printer hangs on, for all screens. It says on every screen when a printer has no paper: [docs/PRINTING.md](../../docs/PRINTING.md).
 - **Moving:** some dishes to another check, or all of them, when two tables become one. The kitchen's tickets go along.
-- **Online orders:** guests order for pick-up from their own phone, or at a table by scanning its code. The hub prices it. Somebody working says yes before it goes to the kitchen, and the guest's page says when it is ready. They pay at the restaurant.
+- **Online orders:** guests order for pick-up from their own phone, or at a table by scanning its code. The hub prices it. Somebody working says yes before it goes to the kitchen, and the guest's page says when it is ready. They pay at the restaurant, or online with a card when you switch that on: the card is held, charged with your yes, and let go of with your no.
+- **Paying on the guest's phone:** a code to scan at the table, or a link in a text. The guest sees the bill, picks a tip and types the card into the card company's own field. The payment comes onto the check by itself.
 - **Tips:** everybody keeps their own, or a part goes into a pool shared by hours and points for each job. A day is closed, and each person sees their own.
 - **Managers:** taking off what the kitchen has, giving food away and giving money back ask for a manager's PIN and a reason.
 - **Schedule:** a week, people by days. Open shifts, copying the week before, a first draft for the open ones, and a warning when somebody is off, cannot work then, has too little rest or goes over forty hours. The planned labor cost stands beside what a usual week sells. Nobody sees a change before you show it to everybody.
@@ -51,7 +52,7 @@ payments use your own card machine and write down what it said.
 
 ## Next
 
-Trying a real card reader and real printers · paying online, and by a link in a text · keeping only recent checks on each screen.
+Trying a real card reader and real printers · trying cards online with a real card account · keeping only recent checks on each screen.
 
 ## Try it
 
@@ -91,6 +92,7 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Hours for payday, a punch put right | `hours.js` |
 | Opening with no connection | `offline.js` and `sw.js` |
 | Online orders | the guest's page `order.html` and `order.js`; ours `online.js` and `qr.js`; the rules `facts/modules/online.js`; the door `facts/online.js` |
+| Paying on the guest's phone | the guest's page `bill.html` and `bill.js`; the card in both guest pages `cardform.js`; ours `link.js`; the door `facts/pay.js`; the pretend field `practice-card.html` |
 | Discounts, prices for certain hours | `deals.js` |
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
@@ -105,4 +107,4 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-pay.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

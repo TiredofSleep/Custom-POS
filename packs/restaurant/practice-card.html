@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice card</title>
+<!-- @card @demo — stands where the card company's own field stands on a real hub (packs/restaurant/cardform.js). It sends no number anywhere: whatever is typed, the token is a made-up one -->
+<style>
+body{margin:0;color:#5b6478;font:15px system-ui,sans-serif} input{font-size:17px;height:46px;margin:4px 0 10px;padding:0 10px;border:1px solid #c5ccda;border-radius:10px;box-sizing:border-box;color:#1d2433;background:#fff;width:110px} #n{width:100%} button{font:inherit;min-height:44px;padding:0 14px;border:1px solid #c5ccda;border-radius:10px;background:#fff;color:#1d2433} .row{display:flex;gap:14px}
+</style>
+</head>
+<body>
+<label>Practice number<input id="n" inputmode="numeric" autocomplete="off" maxlength="19"></label>
+<div class="row"><label>Month and year<br><input id="d" placeholder="MM/YY" autocomplete="off" maxlength="5"></label><label>Code<br><input id="c" inputmode="numeric" autocomplete="off" maxlength="4"></label></div>
+<button id="fill" type="button">Fill in a practice card</button>
+<script>
+/* @card @demo — says like the real field when a card is complete, and when it is not any more */
+const at = (id) => document.getElementById(id), tell = () => { const m = /^(0[1-9]|1[0-2])\s*\/?\s*(\d\d)$/.exec(at('d').value.trim()), full = at('n').value.replace(/\D/g, '').length >= 12 && at('c').value.trim().length >= 3; parent.postMessage(JSON.stringify(full && m ? { token: '9000000000000000', expiry: '20' + m[2] + m[1], errorCode: '0' } : full && at('d').value.trim().length >= 4 ? { token: '', validationError: 'the date is not right' } : { token: '' }), location.origin); };
+let t = 0; addEventListener('input', () => { clearTimeout(t); t = setTimeout(tell, 300); }); at('fill').onclick = () => { at('n').value = '0000 0000 0000 0000'; at('d').value = '12/' + String(new Date().getFullYear() + 3).slice(2); at('c').value = '000'; tell(); };
+</script>
+</body>
+</html>

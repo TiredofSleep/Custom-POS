@@ -2676,3 +2676,11 @@ rented server and opens nothing in a router. What came out is a fact, so a new c
 pages are rows in `facts/modules/paper.js`, which the browser and the print hub both read. A second round of review was about the hours nobody plans for: a printer that
 hangs up twice, a computer killed in the middle of a page, a station moved while tickets wait, a clock three hours off. The print hub now writes down what it is about to print before it does, and a ticket
 nobody is sure of stays on every screen until somebody looked. Only pretend printers and a pretend card company so far.
+
+**2026-12-30: guests pay on their own phones.** A check has a link now, as a code to scan at the table or in a text the guest said yes to, and an online order can be paid when it is sent. The number is
+typed into the card company's own field; the hub gets a token, uses it once and writes it nowhere. The card of an order is held until somebody says yes to the order. Practice works with no card
+account at all: `CUSTOMPOS_READERS=practice` and `CUSTOMPOS_ONLINE_CARDS=on`. Proofs: `facts/test/pay.test.js` and `tests/restaurant-pay.js`. A reviewer looked for what happens between the press and the
+answer: a card company that is slow, cash at the counter in that very moment, a dish that moves to another table. Each became a proof that failed first. A register page that
+stayed open while the hub was updated now says that it is old, instead of quietly showing less. The last round was about
+the hub that is put back from an older copy: it did start once and then never again, because a restaurant has no file of orders and the mark in their log read as lost ones. It starts every time now, and for
+five minutes it asks a phone that may have sent a card before to wait, because it cannot know yet. Not tried yet with a real card account.

@@ -51,6 +51,8 @@ async function suite(M, loud) {
     t.stopNumbers(['(501) 555-0147', 'not a number']); tw.got.length = 0; say(t.replies().some(x => x.stopped) && (await t.send(ask('ready:Y3', '5015550147'))).status === 'stopped' && !tw.got.length, 'a number the shop stops is not texted');
     // consent, groups, landlines, plain characters
     t = start(); for (const no of [undefined, {}, { at: NOON }, { words: 'x' }]) { r = await t.send(Object.assign(ask('ready:C1'), { agreed: no })); say(r.status === 'failed' && /said yes/.test(r.why) && !tw.got.length, 'no ready text without a recorded yes (' + JSON.stringify(no) + ')'); }
+    // a link to a bill: only with their yes, only such a link, and at any hour
+    const bill = (key, more) => Object.assign(ask(key, null, 'pay'), { body: 'Your bill at Diner: https://hub.example.com/pay/' + 'k'.repeat(24) }, more); t = start(); tw.got.length = 0; r = await t.send(bill('pay:1', { agreed: {} })); say(r.status === 'failed' && !tw.got.length, 'no bill by text without a recorded yes'); r = await t.send(bill('pay:2', { body: 'Buy one, get one free: https://hub.example.com/' })); say(r.status === 'failed' && /no link to a bill/.test(r.why) && !tw.got.length, 'a text for a bill has to hold one'); const day = clock; clock = NOON + 11 * 3600000; r = await t.send(bill('pay:3')); const other = await t.send(ask('ready:N9')); clock = day; say(r.status === 'sent' && other.status === 'held', 'the guest who waits at the table gets it at night too; a ready text waits for morning (' + r.status + ', ' + other.status + ')'); t = start(); tw.got.length = 0;
     const g3 = Object.assign(ask('ready:G3'), { covers: ['ready:G1', 'ready:G2', 'ready:G3'] }); await t.send(g3); const g1 = await t.send(ask('ready:G1')); await t.send(Object.assign(ask('ready:G2'), { covers: g3.covers })); say(tw.got.length === 1 && g1.status === 'sent' && t.status(['ready:G2']).texts['ready:G2'].status === 'sent', 'orders named in one text are not texted again one by one');
     await t.send(ask('ready:L1', '5015550149')); p = { MessageSid: 'SM2', MessageStatus: 'undelivered', ErrorCode: '30006' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)); tw.got.length = 0; r = await t.send(ask('ready:L2', '5015550149')); say(r.status === 'failed' && /landline/.test(r.why) && !tw.got.length, 'a landline is not tried again');
     await t.send(ask('ready:P1', '5015550150')); p = { MessageSid: 'SM1', MessageStatus: 'undelivered', ErrorCode: '30003' }; t.callback('/v2/twilio/status', p, sign('/v2/twilio/status', p)); say((await t.send(ask('ready:P2', '5015550150'))).status === 'sent', 'a phone that was only switched off is');
@@ -102,7 +104,9 @@ const PLANTED = [
   ['one device can use up the alerts of all', "return (t.from || '') === (who || ''); }).length >= ALERTS_A_DAY", 'return true; }).length >= ALERTS_A_DAY'],
   ['an alert goes to anyone', "if (own[kind] && own[kind].indexOf(to) < 0)", 'if (false)'],
   ['a burst is not stopped', 'if (kind !== \'alert\' && burst(who))', 'if (false)'],
-  ['a missing yes is ignored', "if (kind === 'ready' && !(+yes.at > 0 && yes.words))", 'if (false)'],
+  ['a missing yes is ignored', "if ((kind === 'ready' || kind === 'pay') && !(+yes.at > 0 && yes.words))", 'if (false)'],
+  ['a text for a bill may say anything', "if (kind === 'pay' && !/", "if (false && !/"],
+  ['a bill waits for morning', "kind !== 'pay' && quiet()", 'quiet()'],
   ['covered orders are texted again', "(t.covers || []).indexOf(k) >= 0", 'false'],
   ['YES is swallowed', "word === 'YES' || ", ''],
   ['landlines are tried again', 'if (book.landline[to])', 'if (false)'],

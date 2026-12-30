@@ -10,13 +10,14 @@
      · an off switch (CUSTOMPOS_TEXTS=on turns it on) and a daily cap, because a lost tablet could otherwise run up the shop's bill;
      · an alert goes only to the shop's own alert number and a schedule only to the team's numbers, never to a number a device names;
      · one device may ask for so many in an hour; after that it takes an owner's or manager's PIN, and the shop is told;
-     · only ready messages, posted shifts and safety alerts. Marketing needs written consent, so there is no kind for it.
+     · a "pay" text is a link to one bill, asked for by the guest who stands there: it needs their yes like the others, holds such a link, and goes at any hour, because they wait for it;
+     · only these: ready messages, bills, posted shifts and safety alerts. Marketing needs written consent, so there is no kind for it.
    Twilio's two calls back (delivered or not, and what a customer replied) are believed only with Twilio's own signature.
    The account's secret comes from the server's environment and never leaves this file. No dependencies. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), https = require('https'), http = require('http');
 
-const KINDS = Object.assign(Object.create(null), { ready: 1, schedule: 1, alert: 1 });
+const KINDS = Object.assign(Object.create(null), { ready: 1, schedule: 1, alert: 1, pay: 1 });
 const DAY = 24 * 3600 * 1000, KEEP = 60 * DAY, MAX_BODY = 640;
 const STOPS = ['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT', 'REVOKE', 'OPTOUT'], STARTS = ['START', 'UNSTOP', 'YES'];
 /* what Twilio's delivery codes mean, in words a counter can act on */
@@ -120,7 +121,8 @@ function openTexts(opts) {
     if (!body || body.length > MAX_BODY) return { status: 'failed', why: body ? 'the message is too long' : 'the message is empty' };
     if (book.stop[to]) return { status: 'stopped', why: WHY[21610] };
     if (book.landline[to]) return { status: 'failed', why: WHY[30006] };
-    if (kind === 'ready' && !(+yes.at > 0 && yes.words)) return { status: 'failed', why: 'they have not said yes to texts' };
+    if (kind === 'pay' && !/\/pay\/[\w-]{20,60}(\s|$)/.test(body)) return { status: 'failed', why: 'there is no link to a bill in it' };
+    if ((kind === 'ready' || kind === 'pay') && !(+yes.at > 0 && yes.words)) return { status: 'failed', why: 'they have not said yes to texts' };
     if (own[kind] && own[kind].indexOf(to) < 0) { say('a device asked to text a number that is not the shop\'s own as "' + kind + '"'); return { status: 'failed', why: kind === 'alert' ? 'that is not the shop\'s alert number' : 'that number is not on the team' }; }
     if (kind !== 'alert' && burst(who)) { tellOnce('burst:' + who, { kind: 'many-texts', station: who || '', note: 'It asked for ' + (cfg.perHour || 60) + ' texts in an hour. The rest wait for a manager\'s PIN.' }); return { status: 'failed', needsYes: true, why: 'this device sent many texts in an hour, so it needs a manager\'s PIN' }; }
     const alerts = kind === 'alert' ? Object.keys(book.texts).map(function (k) { return book.texts[k]; }).filter(function (t) { return t.kind === 'alert' && t.at > now() - DAY; }) : [];
@@ -131,7 +133,7 @@ function openTexts(opts) {
     /* a text still waiting for morning gives way to a newer one that names its order too */
     (Array.isArray(ask.replaces) ? ask.replaces : []).slice(0, 30).forEach(function (k) { const o = book.texts[String(k)]; if (o && o !== t && o.status === 'held' && o.to === to) { o.status = 'cancelled'; o.why = 'a newer text covers it'; } });
     if (covers.length) t.covers = covers; if (yes.at) t.agreed = { at: +yes.at, how: String(yes.how || '').slice(0, 60), by: String(yes.by || '').slice(0, 80), words: String(yes.words || '').slice(0, 300) };
-    if (kind !== 'alert' && quiet()) { t.why = 'it goes out after 8 in the morning'; try { save(); } catch (e) { delete book.texts[key]; say(e.message); return { status: 'failed', why: 'the server could not write it down, so it was not sent' }; } return view(t); }
+    if (kind !== 'alert' && kind !== 'pay' && quiet()) { t.why = 'it goes out after 8 in the morning'; try { save(); } catch (e) { delete book.texts[key]; say(e.message); return { status: 'failed', why: 'the server could not write it down, so it was not sent' }; } return view(t); }
     return hand(key);
   }
   /* @sms — take back a text that is still waiting for morning (the order was picked up, or marked ready by mistake); one already sent stays sent */

@@ -53,7 +53,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
@@ -134,8 +134,11 @@ function startHubServer(opts) {
   /* @hub @card — the shop's card readers, when it has any (facts/cards/desk.js) */
   const cards = opts.cards || (hub.facts().some(function (e) { return e.aggregate === 'cards'; }) ? NOREADER : null);   /* none in the settings any more: what is open is still settled, and none is offered */
   const desk = cards ? require('./cards/desk').cardDesk(Object.assign({ hub: hub, write: function (l) { const r = voice(l); if (!r.ok) console.error('[cards] not written: ' + r.why); return r.ok; }, tell: hubAlert }, cards)) : null;
+  /* @hub @station — the addresses the restaurant's own screens came from in the last day: its guests on the same Wi-Fi share them. This machine itself is not one */
+  const homes = new Map(), home = function (from) { return homes.get(from) > Date.now() - 86400000; }, near = function (req) { const a = require('./online').addressOf(req); if (/^(127\.|0:0:0:0$)/.test(a) || homes.get(a) > Date.now() - 600000) return; if (homes.size > 200) homes.clear(); homes.set(a, Date.now()); };
   /* @hub @order — guests' own orders, on a hub that runs that part (facts/online.js) */
-  const guests = mods.some(function (m) { return m.name === 'online'; }) ? require('./online') : null, door = guests ? guests.guestDoor({ hub: hub, write: function (l) { const r = voice(l); if (!r.ok) console.error('[online] not written: ' + r.why); return r.ok; } }) : null;
+  const paying = desk ? require('./pay').payDoor({ desk: desk, set: desk.set, tell: hubAlert, home: home, fromCopy: opts.fromCopy }) : null;
+  const guests = mods.some(function (m) { return m.name === 'online'; }) ? require('./online') : null, door = guests ? guests.guestDoor({ hub: hub, pay: paying, home: home, write: function (l) { const r = voice(l); if (!r.ok) console.error('[online] not written: ' + r.why); return r.ok; } }) : null;
   const deviceIn = function (req) { return hub.allowedDevice(String(req.headers['x-custompos-token'] || '')); };
   const operator = function (req) { return sameKey(req.headers['x-custompos-admin'], adminKey); };
 
@@ -191,7 +194,9 @@ function startHubServer(opts) {
     if (opts.office && url.indexOf('/v2/') !== 0) { try { serveOffice(req, res, url); } catch (e) { if (!res.headersSent) send(res, 500, { refused: 'the hub could not read that file' }); else req.socket.destroy(); } return; }
     if (app && req.method === 'GET' && url === '/app/' + code) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Content-Length': app.length }); res.end(app); return; }
     if (door && opts.fallback && req.method === 'GET' && /^\/order(\/[^/]{1,180})?\/?$/.test(url)) { res.writeHead(302, { Location: '/packs/restaurant/order.html' + (url.split('/')[2] ? '?t=' + url.split('/')[2] : ''), 'Content-Length': '0' }); res.end(); return; }
+    if (paying && opts.fallback && req.method === 'GET' && /^\/pay\/[\w-]{20,60}\/?$/.test(url)) { res.writeHead(302, { Location: '/packs/restaurant/bill.html#' + url.split('/')[2], 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow', 'Content-Length': '0' }); res.end(); return; }
     if (opts.fallback && url.indexOf('/v2/') !== 0) {
+      if (/^\/packs\/restaurant\/(order|bill)\.html$/.test(url)) { res.setHeader('Content-Security-Policy', 'frame-ancestors \'none\''); res.setHeader('X-Frame-Options', 'DENY'); }   /* where a guest pays: no other site puts it inside its own page */
       /* the shop's orders and customers are for its own devices: this hub is meant to be reachable from the internet */
       if (/^\/api\//.test(url) && !(req.method === 'GET' && /^\/api\/blob\//.test(url)) && !deviceIn(req)) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
       if (!FALLBACK_OK.test(url)) { refuse(req, res, 404, { refused: 'no such file here' }); return; }
@@ -208,6 +213,8 @@ function startHubServer(opts) {
         const o = opts.wellbeing ? opts.wellbeing() : null, ill = bad || !!(o && !o.ok);   /* the shop's orders are half of it: a server that cannot save them is not well */
         send(res, ill ? 503 : 200, { ok: !ill, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', orders: o ? (o.ok ? 'ok' : o.why) : undefined, app: opts.build ? opts.build.hash : undefined, version: opts.build ? opts.build.version : undefined, modules: mods.map(function (m) { return m.name; }) }); return;
       }
+      /* @hub @card — a guest pays a check by its link: the link is the only key, and tells nothing but that check */
+      if (req.method === 'POST' && (url === '/v2/pay' || url === '/v2/pay-state')) { readJson(req, res, function (j) { try { send(res, 200, !paying ? (url === '/v2/pay' ? { refused: 'Cards cannot be taken here right now. Please pay at the restaurant.' } : { state: 'none' }) : url === '/v2/pay' ? paying.pay(j, require('./online').addressOf(req)) : paying.state(j)); } catch (e) { console.error('[pay] ' + String(e && e.stack || e).slice(0, 600)); send(res, 500, { refused: 'That did not work. Please pay at the restaurant.' }); } }); return; }
       if (door && req.method === 'GET' && url === '/v2/menu') { send(res, 200, door.menu()); return; }
       if (door && req.method === 'POST' && (url === '/v2/order' || url === '/v2/order-state')) { readJson(req, res, function (j) { try { send(res, 200, url === '/v2/order' ? door.order(j, guests.addressOf(req)) : door.state(j.id)); } catch (e) { console.error('[online] ' + String(e && e.stack || e).slice(0, 600)); send(res, 500, { refused: 'That did not work. Please call.' }); } }); return; }
       if (req.method === 'GET' && url === '/v2/admin/watch') { if (!operator(req)) { refuse(req, res, 403, { refused: 'the operator key is needed' }); return; } send(res, 200, hub.watch()); return; }
@@ -249,7 +256,7 @@ function startHubServer(opts) {
           }
           /* the pull carries `at` (the fact the tablet holds at its cursor — how a hub restored from an older copy is caught and takes a
              new identity) and `info` (the tablet's clock, build and scope, for the watch); both go to the hub (pre-push review: dropped) */
-          if (url === '/v2/pull') { send(res, 200, hub.pull(j.token, j.cursor, j.epoch, j.limit, typeof j.at === 'string' ? j.at : undefined, (j.info && typeof j.info === 'object' && !Array.isArray(j.info)) ? j.info : undefined)); return; }
+          if (url === '/v2/pull') { if (paying && hub.allowedDevice(String(j.token || ''))) near(req); send(res, 200, hub.pull(j.token, j.cursor, j.epoch, j.limit, typeof j.at === 'string' ? j.at : undefined, (j.info && typeof j.info === 'object' && !Array.isArray(j.info)) ? j.info : undefined)); return; }
           /* the origin shop's door (its hub/server.js /v2/pin-grant): an enrolled tablet asks for a pass with the PIN just typed ({token, empId,
              pin} — checked against the hub's own staff facts, never kept, never logged), or renews one still good ({token, grant}); the answer
              is {ok, grant} or {ok: false, refused} (facts/hub/pingrant.js) */
@@ -300,7 +307,7 @@ function startHubServer(opts) {
 }
 
 /* what a server without a card reader says of the cards it once asked for */
-const NOREADER = { readers: [], driver: { charge: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); }, stop: function () { return Promise.resolve(); }, look: function () { return Promise.resolve({ state: 'unknown', why: 'no card reader is connected to the hub' }); }, taken: function () { return Promise.resolve({ state: 'unknown', why: 'no card reader is connected to the hub any more. Look in your card account' }); }, take: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub any more' }); }, back: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); } } };
+const NOREADER = { readers: [], driver: { online: function () { return Promise.resolve({ state: 'no', why: 'no card is taken here' }); }, charge: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); }, stop: function () { return Promise.resolve(); }, look: function () { return Promise.resolve({ state: 'unknown', why: 'no card reader is connected to the hub' }); }, taken: function () { return Promise.resolve({ state: 'unknown', why: 'no card reader is connected to the hub any more. Look in your card account' }); }, take: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub any more' }); }, back: function () { return Promise.resolve({ state: 'no', why: 'no card reader is connected to the hub' }); } } };
 /* @facts @hub @identity — the server's own voice: facts it writes itself, all of them or none that matter: true when the hub took every one. list: [{type, key, payload, actor?}] */
 function voiceOf(hub) {
   const ev = require('./core/event'), make = require('./core/hlc').makeClock; let clock = make('hub-services'), token = null, seen = 0;
@@ -322,7 +329,9 @@ function helpDesk(hub, voice) {
     n.push(now); sent.set(from, n); return { ok: true };
   };
 }
-module.exports = { startHubServer: startHubServer, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
+/* @startup @backup @card — whether this hub was started from a copy a moment ago: the mark in the copy (hub.js takes it away), or, when it was started once more within five minutes, the one left here */
+function freshCopy(dir) { const mark = path.join(dir, 'copy-started'); if (fs.existsSync(path.join(dir, 'copy-made.json'))) { fs.writeFileSync(mark, ''); return true; } if (!fs.existsSync(mark)) return false; if (Math.abs(Date.now() - fs.statSync(mark).mtimeMs) < 300000) return true; fs.rmSync(mark); return false; }
+module.exports = { startHubServer: startHubServer, freshCopy: freshCopy, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = function (n, d) { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
@@ -336,6 +345,7 @@ if (require.main === module) {
   if (office && a.indexOf('--with-blob') >= 0) usage('--office is its own hub — run it without --with-blob');
   const stop = function (why) { console.error('the hub did not start: ' + why); process.exit(1); };
   /* --with-blob: the repo's hub.js answers everything outside /v2/ (records as blobs, and the app's files) — one hub for both */
+  const fromCopy = freshCopy(path.dirname(path.resolve(db)));   /* looked at first: hub.js takes the mark away */
   const fallback = a.indexOf('--with-blob') >= 0 ? (function () {
     /* the orders sit beside the database, outside the served folder, unless a shop already keeps them in the old place */
     if (!process.env.DATA && !fs.existsSync(path.join(SERVED_ROOT, 'hub-data', 'db.json'))) process.env.DATA = path.join(path.dirname(path.resolve(db)), 'orders.json');
@@ -350,8 +360,8 @@ if (require.main === module) {
   const modules = office ? [require('./modules/merchants').MERCHANTS]
     : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
-  let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) console.log('card readers: ' + cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ')); } catch (e) { stop(e.message); }
-  startHubServer({ cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
+  let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) { console.log('card readers: ' + (cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ') || 'none')); if (cards.online) console.log('cards on guests\' phones: on' + (cards.online.practice ? ' (practice: no card is charged)' : '')); } } catch (e) { stop(e.message); }
+  startHubServer({ fromCopy: fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
     .then(function (s) { if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = s.hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
       console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });
