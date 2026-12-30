@@ -2684,3 +2684,11 @@ answer: a card company that is slow, cash at the counter in that very moment, a 
 stayed open while the hub was updated now says that it is old, instead of quietly showing less. The last round was about
 the hub that is put back from an older copy: it did start once and then never again, because a restaurant has no file of orders and the mark in their log read as lost ones. It starts every time now, and for
 five minutes it asks a phone that may have sent a card before to wait, because it cannot know yet. Not tried yet with a real card account.
+
+**2026-12-30: a server for the restaurant.** `deploy/server/restaurant.sh` sets up a rented machine or a computer in the building, and looks after it: screens, copies, updates, the way back. It was
+rehearsed on a pretend Ubuntu machine, and the rehearsal found what no proof had: a restaurant put back from a copy started once and then never again. The hub wrote a mark into the log of a shop's
+orders, found no orders beside it at the next start, and took them for lost. A restaurant has no such file. `tests/restaurant-server.js` now starts a copy three times. A computer in the building has
+to have HTTPS too, because browsers do not let a page work with PINs without it; it makes its own certificate, good for its own address and nothing else, and each screen learns to trust it once. A reviewer then
+pulled the plug on it at every step, fed it damaged copies and gave it broken versions, and most of the script was written anew. Two things change places in one step or not at all: the program (`exchange`) and
+the data (`tools/restaurant-data.js`, whose plan the next start finishes). A copy is looked at entry by entry and tried before anything stops. `tests/restaurant-server.js` runs the whole script on a pretend machine
+(`tests/lib/pretend-machine.js`).

@@ -71,7 +71,7 @@ To try the card reader without one, start the server with `CUSTOMPOS_READERS=pra
 that ends in .01 is declined, .02 pays half, .03 loses the answer and finds it, .04 loses it for good. Real readers:
 [docs/PAYMENTS-MODULE.md](../../docs/PAYMENTS-MODULE.md).
 
-For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../docs/HUB-SYNC.md).
+For a real restaurant, put it on a server of its own, rented or in the building. One script does it: [docs/RESTAURANT-SERVER.md](../../docs/RESTAURANT-SERVER.md).
 
 ## Where things are
 
@@ -107,4 +107,4 @@ For phones and tablets put it on a server with HTTPS: [docs/HUB-SYNC.md](../../d
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-pay.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.

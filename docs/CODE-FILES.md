@@ -212,7 +212,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/me.js`](../packs/restaurant/me.js) | a person's own page: on and off the clock, their shifts, shifts to pick up or give away, time off, and when they can work (packs/restaurant/me.js) | `@employee` `@schedule` `@timeclock` `@screen` | 4 |
 | [`packs/restaurant/move.js`](../packs/restaurant/move.js) | dishes that go to another check: some of them onto a check of their own or somebody else's, or all of them when two tables become one (packs/restaurant/move.js) | `@order` `@screen` | 3 |
 | [`packs/restaurant/office.js`](../packs/restaurant/office.js) | the office's parts, the menu, what is sold out, the team, the name and the tax (packs/restaurant/office.js) | `@screen` `@catalog` `@employee` `@settings` | 4 |
-| [`packs/restaurant/offline.js`](../packs/restaurant/offline.js) | asks the browser to keep this page, so that it opens with no connection too (packs/restaurant/offline.js, sw.js) | `@startup` `@station` | 1 |
+| [`packs/restaurant/offline.js`](../packs/restaurant/offline.js) | asks the browser to keep this page, so that it opens with no connection too (packs/restaurant/offline.js, sw.js) | `@startup` `@station` | 2 |
 | [`packs/restaurant/online.js`](../packs/restaurant/online.js) | orders guests sent from their own phones (packs/restaurant/online.js): who waits for an answer, yes or no to it, and the office's page about when orders are taken, with the codes to print | `@order` `@screen` | 9 |
 | [`packs/restaurant/order.html`](../packs/restaurant/order.html) | a guest's own page: the menu, their order, and what became of it (packs/restaurant/order.js) | `@order` `@screen` |  |
 | [`packs/restaurant/order.js`](../packs/restaurant/order.js) | a guest orders from their own phone (packs/restaurant/order.js): the menu, what they picked, their name, and then what became of it | `@order` `@screen` | 20 |
@@ -248,6 +248,14 @@ Used by more than one page.
 | [`packs/shared/submit.js`](../packs/shared/submit.js) | the written registration that stakes a referral: a dated document and a reference, whichever way it is then delivered | `@pipeline` `@docs` | 13 |
 | [`packs/shared/volume.js`](../packs/shared/volume.js) | a site's own past sales turned into a monthly card volume, with every assumption named in the answer | `@pipeline` `@money` | 6 |
 
+## Setting up a server
+
+Run once on a shop's own server, and the page its screens open first.
+
+| File | What it is for | Keywords | Functions |
+|---|---|---|---|
+| [`deploy/server/trust.html`](../deploy/server/trust.html) | the page at http://&lt;the computer on site>: how each screen learns to trust that computer, once (deploy/server/restaurant.sh puts the address in) | `@deploy` `@screen` |  |
+
 ## The public site
 
 The home page and one page per trade.
@@ -278,12 +286,13 @@ Run by a person or by the build, never by a shop.
 | [`tools/check-count.js`](../tools/check-count.js) | loaded into each test by run-tests.js: counts what the test says it checked, and whether it came to its own end | `@proof` `@audit` | 2 |
 | [`tools/check-shop.js`](../tools/check-shop.js) | checks one shop's file before anybody sells with it: does the program in it run, and can the settings be right? | `@validate` `@settings` `@build` | 2 |
 | [`tools/code-index.js`](../tools/code-index.js) | send money back on the tender it came in on; refuses more than was taken *\/ > function refund(order, cents) { … } The keywords come from the closed list below: @card beside @cards would split a search in… | `@money` `@refund` | 15 |
-| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 2 |
+| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 4 |
 | [`tools/gen-landing.js`](../tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 7 |
 | [`tools/import-facts.js`](../tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](../tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
 | [`tools/parts.js`](../tools/parts.js) | the register and the builder in small pieces: src/pos/ joined in order is pos.html, src/builder/ is builder.html | `@build` `@docs` | 12 |
 | [`tools/persona-templates.wf.js`](../tools/persona-templates.wf.js) | an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates | `@template` `@builder` |  |
+| [`tools/restaurant-data.js`](../tools/restaurant-data.js) | THE RESTAURANT'S DATA FOLDER, when a copy goes in, out or away (tools/restaurant-data.js). deploy/server/restaurant.sh calls it | `@backup` `@storage` `@deploy` | 20 |
 | [`tools/sample-shop.js`](../tools/sample-shop.js) | write a made-up shop's file for several computers, to try a server with before a real shop is on it | `@builder` `@proof` `@deploy` | 1 |
 | [`tools/stop-list.js`](../tools/stop-list.js) | load the people who told an old texting system STOP, so this one never texts them | `@sms` `@import` `@permission` | 1 |
 | [`tools/try-flow.js`](../tools/try-flow.js) | try a settings file in the real engine: does it load with no console errors, and can it ring up a sale | `@builder` `@audit` | 1 |
@@ -338,6 +347,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **backup** | [`backup-encrypt.js`](../tests/backup-encrypt.js) | an encrypted backup returns byte-identical; a wrong passphrase or one flipped byte throws instead of handing back a plausible wrong shop |
 |  | [`backup-verify.js`](../tests/backup-verify.js) | a backup is restored and counted: half the customers gone, stale or undecryptable all fail, and one never verified reads as unknown, not good |
 |  | [`backup.js`](../tests/backup.js) | the owner downloads the whole shop as JSON and CSV, merges customers back in from CSV, and restoring a backup replaces the data |
+|  | [`lib/restore-cuts.js`](../tests/lib/restore-cuts.js) | A RESTORE THAT GOES WRONG TWICE: one file operation of put cannot be done, and then the power goes at any later one, also while it is being taken back |
 |  | [`trusted-copies.js`](../tests/trusted-copies.js) | COPIES THAT CAN BE TRUSTED: an older copy put back is noticed and the registers send back what it lost; a copy much smaller than the last is refused and pushes nothing out; a missing orders file stops the… |
 | **booking** | [`booking.js`](../tests/booking.js) | a customer, service, time and provider are booked, and check-in turns the booking into a live order ready to pay at the desk |
 | **build** | [`facts/test/shards.js`](../facts/test/shards.js) | how the origin suite is split into parts that run side by side |
@@ -372,7 +382,9 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`shared-phone.js`](../tests/shared-phone.js) | two people who share one phone number stay two customers: the till asks who it is, each keeps their own account, points and orders, on every computer, through a file, a rename and the route |
 |  | [`winback.js`](../tests/winback.js) | the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited |
 | **demo** | [`repair-trade.js`](../tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
-| **deploy** | [`try-server.js`](../tests/try-server.js) | the try-out that runs beside another site: its checks pass on a good server and fail on a bad one, and its one change to the web server's file comes out exactly |
+| **deploy** | [`lib/pretend-machine.js`](../tests/lib/pretend-machine.js) | A PRETEND MACHINE for deploy/server/restaurant.sh: a folder that looks like the root of an Ubuntu computer, and stand-ins for the commands that would change a real one (systemctl, ufw, apt-get, caddy …) |
+|  | [`restaurant-server.js`](../tests/restaurant-server.js) | THE RESTAURANT'S OWN SERVER, as far as it can be tried without a machine of its own (deploy/server/restaurant.sh, docs/RESTAURANT-SERVER.md): a copy that is put back starts again and again, a new version is… |
+|  | [`try-server.js`](../tests/try-server.js) | the try-out that runs beside another site: its checks pass on a good server and fail on a bad one, and its one change to the web server's file comes out exactly |
 | **detail** | [`detail.js`](../tests/detail.js) | a quick drop holds only a piece count until the detail bench itemizes it; each piece gets its price and tag, then the order moves on to assembly |
 | **docs** | [`code-index.js`](../tests/code-index.js) | THE MAP IS TRUE: every function and file in this repo's own source carries a label from the closed keyword list, and docs/CODE-FILES.md and docs/CODE-INDEX.md are what those labels say today, and… |
 | **employee** | [`facts/test/proofs/995-staff-shared.test.js`](../facts/test/proofs/995-staff-shared.test.js) | the staff rules, with the abilities coming from a list the business writes |

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trust this restaurant's computer</title>
+<!-- @deploy @screen — the page at http://<the computer on site>: how each screen learns to trust that computer, once (deploy/server/restaurant.sh puts the address in) -->
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px;color:#1d2433;background:#eef1f6} a.go{display:block;text-align:center;background:#0b6e5e;color:#fff;border-radius:12px;padding:14px;text-decoration:none;font-weight:600;margin:16px 0} details{background:#fff;border-radius:12px;padding:12px 16px;margin:10px 0} summary{font-weight:600;min-height:28px} p.soft{color:#5b6478}</style>
+</head>
+<body>
+<h1>First, once on each screen</h1>
+<p>The restaurant's server is a computer in this building. It made its own certificate, and this screen has to learn to trust it. Do this only on the restaurant's own screens, on the restaurant's own network.</p>
+<p>The certificate is good for this one computer and for nothing else. Where the screen shows its SHA-256 fingerprint, compare it with what the set-up of the computer wrote down:<br><code style="font-size:13px;overflow-wrap:anywhere">FINGERPRINT</code></p>
+<a class="go" href="/restaurant.crt" download="restaurant.crt">1. Get the certificate</a>
+<h2>2. Trust it</h2>
+<details><summary>iPad or iPhone</summary><ol><li>Open this page in Safari, press the button above, then Allow.</li><li>Settings, General, VPN &amp; Device Management: open the downloaded profile and press Install.</li><li>Settings, General, About, Certificate Trust Settings: switch it on. Without this step it does not work.</li></ol></details>
+<details><summary>Android tablet or phone</summary><ol><li>Press the button above.</li><li>In Settings, search for "CA certificate", choose Install anyway, and pick restaurant.crt.</li><li>Use Chrome. The words "network may be monitored" are about this certificate.</li></ol></details>
+<details><summary>Windows</summary><ol><li>Press the button above and open the file.</li><li>Install Certificate, Local Machine, "Place all certificates in the following store", Trusted Root Certification Authorities.</li><li>Close Chrome or Edge completely and open it again.</li></ol></details>
+<details><summary>Mac</summary><ol><li>Press the button above and open the file: it goes into Keychain Access.</li><li>Find it there, open it, open Trust, and choose Always Trust.</li></ol></details>
+<a class="go" href="https://ADDRESS/">3. Open the restaurant</a>
+<p class="soft">If the last step warns that the connection is not private, step 2 is not finished. Do not press past the warning.</p>
+</body>
+</html>

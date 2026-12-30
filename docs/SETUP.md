@@ -30,6 +30,8 @@ Pick your trade, enter your prices and your team, and at the last question choos
 
 ## 2. Set up the server
 
+*A restaurant has its own steps and its own script: [RESTAURANT-SERVER.md](RESTAURANT-SERVER.md).*
+
 One small rented computer holds the shop's orders so every counter sees the same thing. These steps use DigitalOcean. Any Ubuntu server works.
 
 **You**

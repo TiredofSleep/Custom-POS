@@ -52,6 +52,7 @@ const AREAS = [
   ['The auction pack: libraries', 'Plain rules with no screen, usable from a page or from Node.', /^packs\/auction\/.*\.js$/],
   ['The restaurant', 'Register, handheld, kitchen screen and office, on the shop\'s own hub.', /^packs\/restaurant\//],
   ['Shared libraries', 'Used by more than one page.', /^packs\/shared\//],
+  ['Setting up a server', 'Run once on a shop\'s own server, and the page its screens open first.', /^deploy\//],
   ['The public site', 'The home page and one page per trade.', /^[a-z-]+\.html$/],
   ['Tools', 'Run by a person or by the build, never by a shop.', /^(tools\/|build\.js|run-tests\.js)/]
 ];

@@ -1,5 +1,7 @@
 /* @proof @order @station — what the restaurant's browser proofs share: a real hub, and screens connected to it with their own keys (tests/restaurant.js, tests/restaurant-hard.js) */
 'use strict';
+/* what the proofs make up (a shift that began an hour ago) belongs to one working day only when it is not just after four in the morning: here it is always midday, for the hub and the screens. KIT_TZ=<zone> says otherwise */
+{ const off = 12 - new Date().getUTCHours(); process.env.TZ = process.env.KIT_TZ || 'Etc/GMT' + (off > 0 ? '-' : '+') + Math.abs(off); }
 const { chromium } = require('playwright-core'), { spawn } = require('child_process');
 const net = require('net'), fs = require('fs'), path = require('path'), os = require('os');
 const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', ROOT = path.resolve(__dirname, '../..'), ADMIN = 'test-operator-key-restaurant-0001';
