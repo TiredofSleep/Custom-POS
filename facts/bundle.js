@@ -30,6 +30,9 @@ const EXPOSE = { station: 'core/station.js', sync: 'sync/sync.js', http: 'sync/h
 /* the restaurant's own modules: in its page's engine (packs/restaurant/engine.js), so no other shop's download carries them */
 const RESTAURANT = { files: ['modules/menu.js', 'modules/checks.js', 'modules/refused.js', 'modules/schedule.js', 'modules/stock.js', 'modules/cards.js', 'modules/floor.js', 'modules/till.js', 'modules/tips.js', 'modules/online.js', 'modules/paper.js', 'modules/print.js', 'modules/past.js'], expose: { past: 'modules/past.js', paper: 'modules/paper.js', print: 'modules/print.js', online: 'modules/online.js', tips: 'modules/tips.js', floor: 'modules/floor.js', till: 'modules/till.js', cards: 'modules/cards.js', stock: 'modules/stock.js', schedule: 'modules/schedule.js', menu: 'modules/menu.js', checks: 'modules/checks.js', refused: 'modules/refused.js' } };
 
+/* an auction's own (packs/auction/house/engine.js): its sale day, and the restaurant's modules its cashier stands on: a check for the money that comes in, the card reader, the cash drawer and the printers */
+const AUCTION = { files: ['modules/sale.js'].concat(RESTAURANT.files), expose: Object.assign({ sale: 'modules/sale.js' }, RESTAURANT.expose) }, KINDS = { restaurant: RESTAURANT, auction: AUCTION };
+
 /* @facts @station — each module's requires, resolved: spec → module key; throws on anything the bundle cannot serve */
 function resolveAll(key, src, have) {
   /* pre-push review: a require spelled with a \u escape, reached through arguments, or built by eval / Function got past the scan
@@ -52,7 +55,7 @@ function resolveAll(key, src, have) {
 
 /* @facts @station — the bundle's text (opts.extra: more modules by key, for the proofs) */
 function build(opts) {
-  const extra = (opts && opts.extra) || {}, rest = !!(opts && opts.restaurant), keys = FILES.concat(rest ? RESTAURANT.files : [], Object.keys(extra)), expose = rest ? Object.assign({}, EXPOSE, RESTAURANT.expose) : EXPOSE;
+  const extra = (opts && opts.extra) || {}, own = opts && (opts.auction ? AUCTION : opts.restaurant ? RESTAURANT : null), keys = FILES.concat(own ? own.files : [], Object.keys(extra)), expose = own ? Object.assign({}, EXPOSE, own.expose) : EXPOSE;
   const src = function (k) { return Object.prototype.hasOwnProperty.call(extra, k) ? extra[k] : fs.readFileSync(path.join(ROOT, k), 'utf8').replace(/\r\n/g, '\n'); };   /* LF, as git stores it: the same bundle from any checkout */
   const parts = keys.map(function (k) {
     const s = src(k), table = resolveAll(k, s, keys);
@@ -85,7 +88,7 @@ function assemble(parts, gate, expose) {
 module.exports = { build: build, FILES: FILES, EXPOSE: EXPOSE };
 
 if (require.main === module) {
-  const a = process.argv.slice(2), i = a.indexOf('--out'), rest = a.indexOf('--restaurant') >= 0, text = build({ restaurant: rest });
-  if (i >= 0 && a[i + 1]) { fs.mkdirSync(path.dirname(path.resolve(a[i + 1])), { recursive: true }); fs.writeFileSync(a[i + 1], text); console.log('wrote ' + a[i + 1] + ' (' + (FILES.length + (rest ? RESTAURANT.files.length : 0)) + ' modules, ' + Buffer.byteLength(text) + ' bytes)'); }
+  const a = process.argv.slice(2), i = a.indexOf('--out'), kind = Object.keys(KINDS).find(function (k) { return a.indexOf('--' + k) >= 0; }), text = build(kind ? { [kind]: true } : {});
+  if (i >= 0 && a[i + 1]) { fs.mkdirSync(path.dirname(path.resolve(a[i + 1])), { recursive: true }); fs.writeFileSync(a[i + 1], text); console.log('wrote ' + a[i + 1] + ' (' + (FILES.length + (kind ? KINDS[kind].files.length : 0)) + ' modules, ' + Buffer.byteLength(text) + ' bytes)'); }
   else console.log('the facts bundle: ' + FILES.length + ' modules, ' + Buffer.byteLength(text) + ' bytes (add --out <file> to write it)');
 }

@@ -1,0 +1,13 @@
+/* @demo @website — the practice restaurant (restaurant-demo.html): its four screens, the way of one order from start to finish, and its words, for the page around them (shell.js) */
+window.PracticeKind = { place: 'practice restaurant', sample: 'sample restaurant', things: 'orders', store: 'custompos_restaurant', main: 'Counter', side: 'Kitchen', guest: true, bill: 'packs/restaurant/try-bill.html#',
+  pages: { Counter: 'packs/restaurant/try.html', Kitchen: 'packs/restaurant/try.html', Handheld: 'packs/restaurant/try.html', Guest: 'packs/restaurant/try-order.html' }, label: { Counter: 'Counter', Kitchen: 'Kitchen', Handheld: 'Handheld', Guest: 'Guest\'s phone' }, tab: { Guest: 'Guest' }, who: { Counter: 'rosa', Kitchen: 'nina', Handheld: 'leo' },
+  say: function (l) { return l.toLowerCase(); }, marks: function (e) { return e.type === 'check.send' ? ['Kitchen'] : e.type === 'web.order' ? ['Counter'] : []; }, ready: function (R, me) { if (me === 'Kitchen' && R.cfg.kitchen == null) R.cfg.kitchen = ''; },
+  end: function (R, did) { return did[3] && R.ui.tab === 'office' && (R.ui.office || 'today') === 'today'; }, old: function (day) { return 'These orders are from ' + day + ', so the kitchen shows them as very late. Do you want a fresh day?'; },
+  over: '<p><b>That was an order, start to finish.</b> This is the real program, still being built: no real card reader has been tried with it yet. <a href="contact.html">Ask us about yours</a> or <a href="restaurant.html">read more</a>.</p>',
+  steps: [{ on: 'Counter', head: 'Ring up an order', words: 'On the Counter, press the green Counter button and tap a few dishes.', did: function (e) { return e.type === 'check.item'; } },
+    { on: 'Counter', head: 'Send it to the kitchen', words: 'Press Send. The kitchen has it a moment later.', did: function (e) { return e.type === 'check.send'; } },
+    { on: 'Kitchen', head: 'Cook it', words: 'On the Kitchen screen, press Done on a ticket.', did: function (e) { return e.type === 'check.bump'; } },
+    { on: 'Counter', head: 'Take the money', words: 'Open the check and press Pay: cash, or the practice card reader. No card is charged.', did: function (e) { return e.type === 'check.pay'; } },
+    { on: 'Guest', head: 'Order as a guest', words: 'On the guest\'s phone, pick a dish and send the order.', did: function (e) { return e.type === 'web.order'; } },
+    { on: 'Counter', head: 'Say yes to it', words: 'The Counter shows the guest\'s order at the top. Open it and take it. If it is gone, send another.', did: function (e) { return e.type === 'web.answer' && e.payload.ok === true; } },
+    { on: 'Counter', head: 'See what the day brought', words: 'Press Office. Your orders are in the sales.', did: null }] };

@@ -92,7 +92,7 @@ function vTake(p) { return !isId(p.pay) ? 'pay names the payment' : p.off != nul
 /* @facts @validate @refund — money given back out of one payment */
 function vRefund(p) {
   if (!isId(p.pay)) return 'pay names the payment'; if (!isId(p.refund)) return 'refund names the refund'; if (!isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1) return 'cents and tip are whole cents, and not both nothing';
-  if (p.forgive != null && !(isCents(p.forgive) && p.forgive <= p.cents)) return 'forgive is whole cents, no more than is given back'; return text(p.reason, 200) ? only(p, ['id', 'pay', 'refund', 'cents', 'tip', 'reason', 'forgive']) : 'say why';
+  if (p.forgive != null && !(isCents(p.forgive) && p.forgive <= p.cents)) return 'forgive is whole cents, no more than is given back'; if (p.had != null && !isCents(p.had)) return 'had is whole cents'; return text(p.reason, 200) ? only(p, ['id', 'pay', 'refund', 'cents', 'tip', 'reason', 'forgive', 'had']) : 'say why';
 }
 /* @facts @validate @order — every fact names its check, and one written by a person at a screen names them too */
 function on(shape, byWhom) { return function (p) { return !isId(p.id) ? 'id names the check' : byWhom && !isId(p.by) ? 'by names who did it' : shape(p); }; }
@@ -135,7 +135,7 @@ const RULES = {
   drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
   pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
   tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' && !x.hold ? 'that tip was charged with the card: it cannot be changed here' : x.taken ? 'that card was taken already, so its tip is final' : x.hold && x.backCents >= x.cents ? 'that payment was given back' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
-  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
+  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : p.had != null && p.had !== x.backCents + x.backTip ? 'somebody gave money back on that payment a moment ago. Look at it again' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
@@ -273,7 +273,7 @@ const CHECKS = defineModule({
     'check.party': Object.assign({ validate: on(vParty), rule: RULES.party, doc: 'The gratuity of a large party as a manager wants it on this check, or as the rule says. payload {id, ppm, reason} or {id, off}.' }, boss('adjust')),
     'check.hold': Object.assign({ validate: on(vHold, true), doc: 'Lines that wait for the next course, or not any more. payload {id, by, lines, off?}.' }, by),
     'check.move': Object.assign({ validate: on(vMove, true), rule: RULES.move, doc: 'Lines that go to another check. payload {id, by, to, lines, seats?, guests?}. seats: added to each seat; guests: that come along.' }, by),
-    'check.refund': Object.assign({ validate: on(vRefund), rule: RULES.refund, doc: 'Money given back. payload {id, pay, refund, cents, tip, reason, forgive?}.' }, boss('void'))
+    'check.refund': Object.assign({ validate: on(vRefund), rule: RULES.refund, doc: 'Money given back. payload {id, pay, refund, cents, tip, reason, forgive?, had?}. had: what had gone back before, as whoever gives it saw it, so two registers never hand over the same twice.' }, boss('void'))
   },
   views: { checks: fold }
 });

@@ -2,20 +2,20 @@
    ones the next time it starts, so it opens as fast in its tenth year as in its first week. Who looks at a time that is put away gets it from the hub while they look; nothing of it is kept here again */
 (function () {
 'use strict';
-const R = window.R, C = R.C, F = R.F, DAY = 86400000, MOST = 40000, KEY = function () { return 'custompos_restaurant_past_' + R.cfg.station; };
+const R = window.R, C = R.C, F = R.F, DAY = 86400000, MOST = 40000, OWN = (window.CustomPOSPage || {}).key || 'custompos_restaurant', KEY = function () { return OWN + '_past_' + R.cfg.station; };
 /* @hub @station — asks the hub's door for old checks: its answer, or null when none came in time */
 async function ask(q, token, ms) { try { const r = await fetch(R.cfg.hub.replace(/\/$/, '') + '/v2/past', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-token': token }, body: JSON.stringify(q), signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /* @storage — up to which time of putting away this screen has let go: {epoch: of which hub, cut}, or null when it never did */
 function mark(v) { try { if (v) localStorage.setItem(KEY(), JSON.stringify(v)); else return JSON.parse(localStorage.getItem(KEY()) || 'null'); } catch (e) { /* then it is asked again next time */ } return v || null; }
 let again = 0;   /* when to ask the hub again for what it could not give */
 /* @storage — where it is kept when this screen last heard everything */
-const HEARD = function () { return 'custompos_restaurant_heard_' + R.cfg.station; };
+const HEARD = function () { return OWN + '_heard_' + R.cfg.station; };
 /* @storage @sync — when this screen last had everything the hub has. One that was away while a check was paid and then put away never hears of that payment, so it must let go before anybody works on it */
 function heard(v) { try { if (v) localStorage.setItem(HEARD(), String(v)); else return Number(localStorage.getItem(HEARD())) || 0; } catch (e) { /* asked again at the next start */ } return v || 0; }
 /* @storage — one request of this device's own store, as a promise */
 const done = function (q) { return new Promise(function (ok, no) { q.onsuccess = function () { ok(q.result); }; q.onerror = function () { no(q.error); }; }); };
 /* @storage — this screen's own record, or null when there is none yet: it is never made here (facts/store/browser.js does that) */
-function own() { return new Promise(function (ok) { const q = indexedDB.open('custompos-restaurant-' + R.cfg.station, 1); q.onupgradeneeded = function () { q.transaction.abort(); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function (e) { e.preventDefault(); ok(null); }; q.onblocked = function () { ok(null); }; }); }
+function own() { return new Promise(function (ok) { const q = indexedDB.open(((window.CustomPOSPage || {}).store || 'custompos-restaurant-') + R.cfg.station, 1); q.onupgradeneeded = function () { q.transaction.abort(); }; q.onsuccess = function () { ok(q.result); }; q.onerror = function (e) { e.preventDefault(); ok(null); }; q.onblocked = function () { ok(null); }; }); }
 /* @storage @fact — takes these facts out of the record: every row about one of them, in one go or not at all */
 function drop(db, ids) { return new Promise(function (ok, no) { const t = db.transaction(['journal'], 'readwrite'), q = t.objectStore('journal').openCursor(); q.onsuccess = function () { const c = q.result; if (!c) return; if (ids.has(F.past.idOf(c.value))) c.delete(); c.continue(); }; t.oncomplete = ok; t.onerror = t.onabort = function () { no(t.error); }; }); }
 /* @startup @station @storage — before the record is read: lets go of what the hub has put away since the last time. With another window at work on the record it starts as it is. With no hub too, and lets go when it is back (behind) */

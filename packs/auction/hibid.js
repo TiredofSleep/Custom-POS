@@ -55,12 +55,14 @@
 
   /* @auction @parse — a column title or lot number with case, spaces and punctuation gone, for matching */
   function norm(h) { return String(h == null ? "" : h).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  /* @auction @parse — a lot number for telling two lots apart: 7a is 7A, but 2-1 is not 21 */
+  function lotKey(v) { return clean(v).toLowerCase().replace(/\s+/g, ""); }
   /* @auction @parse — a cell as trimmed text */
   function clean(v) { return String(v == null ? "" : v).trim(); }
   /* @auction @parse @money — an amount out of a cell with symbols in it, or null when there is none */
   function parseMoney(v) { var s = String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""); if (s === "" || s === "-" || s === ".") return null; var n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
-  /* @auction @parse — a whole number out of a cell, or null */
-  function parseIntg(v) { var s = String(v == null ? "" : v).replace(/[^0-9\-]/g, ""); if (s === "" || s === "-") return null; var n = parseInt(s, 10); return isFinite(n) ? n : null; }
+  /* @auction @parse — a whole number out of a cell (1.00 is one, 1,200 is twelve hundred), or null */
+  function parseIntg(v) { var m = /-?\d+(\.\d+)?/.exec(String(v == null ? "" : v).replace(/(\d),(?=\d{3})/g, "$1")); return m ? Math.trunc(parseFloat(m[0])) : null; }
   /* @auction @parse — a cell turned into the kind of value its field needs */
   function coerce(type, raw) { if (type === "money") return parseMoney(raw); if (type === "int") return parseIntg(raw); return clean(raw); }
 
@@ -122,7 +124,7 @@
       });
       var missing = LOT_FIELDS.filter(function (f) { return f.required && (lot[f.key] == null || lot[f.key] === ""); });
       if (missing.length) { skipped++; return; }
-      var key = norm(lot.lotNo);
+      var key = lotKey(lot.lotNo);
       if (key && index[key]) {
         var ex = index[key];
         Object.keys(lot).forEach(function (k) { if (ex[k] == null || ex[k] === "") ex[k] = lot[k]; });
@@ -189,7 +191,7 @@
     sets.forEach(function (set) {
       (set || []).forEach(function (lot) {
         if (!lot || typeof lot !== "object") return;
-        var key = norm(lot.lotNo);
+        var key = lotKey(lot.lotNo);
         if (key && index[key]) {
           var ex = index[key];
           Object.keys(lot).forEach(function (k) { var v = lot[k]; if (v != null && v !== "") ex[k] = v; });

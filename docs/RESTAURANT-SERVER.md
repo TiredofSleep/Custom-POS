@@ -1,6 +1,7 @@
 # The restaurant's server
 
 Every screen of the restaurant talks to one small server. It can be a rented one or a computer in the building. Both are set up by the same script.
+(An auction house uses the same script under another name: [AUCTION-HOUSE.md](AUCTION-HOUSE.md).)
 
 ## Which one
 

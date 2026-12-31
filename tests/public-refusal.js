@@ -21,7 +21,7 @@ const BINARY_EXT = /\.(png|jpe?g|gif|ico|webp|woff2?|ttf|otf|db|sqlite|zip|gz|pd
 const SEP = '[-.\\s/\\u2010-\\u2015]';
 const OK_MAIL = /@(example\.(com|org|net)|[a-z0-9.-]+\.(example|test|invalid|localhost))$/i;
 /* a number shaped like a phone that is not one, by file and count: 2^32, the engine clock's counter ceiling */
-const NUMBER_OK = [['facts/core/event.js', '4294967296', 1], ['facts/core/hlc.js', '4294967296', 1], ['packs/restaurant/engine.js', '4294967296', 2], ['packs/restaurant/practice/server.js', '4294967296', 2]];
+const NUMBER_OK = [['facts/core/event.js', '4294967296', 1], ['facts/core/hlc.js', '4294967296', 1], ['packs/restaurant/engine.js', '4294967296', 2], ['packs/restaurant/practice/server.js', '4294967296', 2], ['packs/auction/house/engine.js', '4294967296', 2], ['packs/auction/practice/server.js', '4294967296', 2]];
 /* a maintainer's private words: one a line, # for a comment; the file never enters git */
 const LOCAL_WORDS_FILE = path.join(__dirname, 'private-words.local.txt');
 const LOCAL_WORDS = fs.existsSync(LOCAL_WORDS_FILE) ? fs.readFileSync(LOCAL_WORDS_FILE, 'utf8').split(/\r?\n/).map(function (w) { return w.trim().toLowerCase(); }).filter(function (w) { return w.length >= 3 && w[0] !== '#'; }) : [];

@@ -17,7 +17,7 @@
 - 👉 **Next: the directory listings (§3).** People searching for a free cleaner POS land on directory pages, and customPOS is on none of
   them. The text there can be pasted.
 - 👉 **Then one post (§2), in your own words.** One place at a time, and stay to answer.
-- 👉 **Search Console → URL Inspection → Request indexing** for `dry-cleaning-software.html` (new), `dry-cleaner.html`, `laundromat.html`, `contact.html`.
+- 👉 **Search Console → URL Inspection → Request indexing** for `auction-software.html` and `auction-demo.html` (new), `restaurant-demo.html`, `dry-cleaning-software.html`, `dry-cleaner.html`, `laundromat.html`, `contact.html`.
 
 ---
 

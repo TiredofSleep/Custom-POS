@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- @website @seo @demo — the practice auction: the real auction program with a made-up house and a sale that is half over, for anybody to try (packs/auction/practice/, facts/practice/) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Auction Software Demo: Try It Free, No Sign-Up | customPOS</title>
+<meta name="description" content="Run a sale day in your browser: check bidders in, clerk the lots, take the money, hand out what is paid and settle with the sellers. No sign-up and no card.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="customPOS">
+<meta name="theme-color" content="#1f4e8c">
+<link rel="canonical" href="https://custompos.org/auction-demo.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Crect x='9' y='9' width='14' height='14' rx='3' fill='white'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="customPOS">
+<meta property="og:url" content="https://custompos.org/auction-demo.html">
+<meta property="og:title" content="Run an auction in your browser">
+<meta property="og:description" content="Front desk, clerk and pick-up, working together in one page. No sign-up, no card.">
+<meta property="og:image" content="https://custompos.org/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--ink:#1d2433;--soft:#5b6478;--line:#d5dbe6;--edge:#8d97a9;--paper:#fff;--ground:#ebe7dc;--go:#1f4e8c;--go-ink:#fff;--warn:#7a4700;--warn-bg:#fff0cf;--pick:#e1eaf6}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--ground);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,.btn{font:inherit;font-weight:600;min-height:40px;padding:0 14px;border:1px solid var(--edge);border-radius:9px;background:var(--paper);color:var(--ink);cursor:pointer}
+button.go{background:var(--go);border-color:var(--go);color:var(--go-ink)}
+button.link{border:0;background:none;color:var(--go);text-decoration:underline;padding:3px 4px;min-height:0}
+a{color:var(--go)}
+:focus-visible{outline:3px solid #7fa6d8;outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;background:var(--paper);border-bottom:1px solid var(--line)}
+header a{font-weight:800;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+h1{font-size:16px;font-weight:600;margin:0;color:var(--soft)}
+.grow{flex:1}
+#state{color:var(--soft);font-size:14.5px}#state.yes{color:var(--go);font-weight:600}
+header button{min-height:36px;padding:0 12px;font-size:15px}
+#guide{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;padding:7px 14px;background:var(--pick);border-bottom:1px solid var(--line)}
+#guide p{margin:0;flex:1 1 300px}
+.count{color:var(--soft);font-variant-numeric:tabular-nums;margin-right:4px}
+#guide ol{flex-basis:100%;margin:2px 0 4px;padding-left:22px;columns:2 260px}#guide .done{color:var(--soft)}
+.say{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 14px;background:var(--warn-bg);border-bottom:1px solid var(--line)}
+.say p{margin:0;flex:1 1 280px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+#tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto}
+#tabs button{position:relative;flex:1 0 auto;white-space:nowrap;padding:0 11px}
+#tabs [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.dot{position:absolute;top:-4px;right:-3px;width:13px;height:13px;border-radius:50%;background:#c4342a;border:2px solid var(--ground)}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper)}
+iframe{flex:1;width:100%;border:0;min-height:0;background:var(--paper)}
+#billbar{flex:none}
+#loading{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:var(--ground);padding:20px;text-align:center}
+dialog{border:0;border-radius:14px;padding:22px;max-width:420px;color:var(--ink);box-shadow:0 20px 60px rgba(20,30,50,.35)}dialog::backdrop{background:rgba(20,28,45,.55)}
+dialog h2{margin:0 0 8px;font-size:21px}dialog .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}dialog .row button{flex:1 0 auto}
+@media (min-width:1080px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);gap:0 12px;padding:0 12px 12px}
+ #tabs{grid-column:2;padding:10px 0}#pane-Desk{grid-column:1;grid-row:1/3;margin-top:10px}.pane:not(#pane-Desk){grid-column:2;grid-row:2}
+ .pane{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+}
+@media (max-width:520px){header{padding:6px 10px}h1,#state:not(.yes){display:none}#guide,.say{padding:6px 10px;font-size:15px}header button{min-height:34px;padding:0 9px;font-size:14px}#tabs{padding:6px 8px;gap:5px}#tabs button{padding:0 9px;font-size:15px}}
+@media (max-width:520px){header{flex-wrap:nowrap;gap:7px}header button{flex:none;white-space:nowrap}#state{font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* a phone held sideways: the page scrolls, and a screen has the whole height */
+@media (max-height:480px) and (max-width:1079px){html,body{height:auto}main{flex:none;height:100dvh;min-height:330px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="auction-software.html">customPOS</a><h1>Practice auction</h1><span class="grow"></span>
+  <span id="state" role="status" tabindex="-1">Not kept</span>
+  <button type="button" id="keep">Keep it here</button><button type="button" id="clear" hidden>Clear</button><button type="button" id="again">Start over</button>
+</header>
+<div id="guide" aria-live="polite"></div>
+<div id="ask" class="say" role="region" aria-label="Keep your sale" hidden><p><b>Keep your sale on this device?</b> Then it is still here when you come back. It stays in this browser: nothing is sent to us, and you can clear it any time.</p><button type="button" class="go" id="askyes">Yes, keep it</button><button type="button" data-shut="ask">No</button></div>
+<div id="note" class="say" role="alert" hidden><p id="notesay"></p><button type="button" data-shut="note">OK</button></div>
+<div id="day" class="say" role="region" aria-label="Another day" hidden><p id="daysay"></p><button type="button" class="go" id="dayyes">Fresh day</button><button type="button" data-shut="day">Not now</button></div>
+<main>
+  <nav id="tabs" aria-label="Screens"></nav>
+  <section class="pane" id="pane-Desk" aria-label="Front desk"></section>
+  <section class="pane" id="pane-Clerk" aria-label="Clerk" hidden></section>
+  <section class="pane" id="pane-Door" aria-label="Pick-up" hidden></section>
+  <div id="loading"><p>Opening the practice auction…</p><noscript><p>It needs JavaScript.</p></noscript></div>
+</main>
+<dialog id="sure" aria-labelledby="surehead"><h2 id="surehead"></h2><p id="surewords"></p><div class="row"><button type="button" id="sureno">Cancel</button><button type="button" id="sureor" hidden></button><button type="button" class="go" id="sureyes"></button></div></dialog>
+<dialog id="stop" aria-labelledby="stophead"><h2 id="stophead">It is open in another window</h2><p>Your practice auction was opened or cleared somewhere else in this browser. One window at a time can use it.</p><div class="row"><button type="button" class="go" id="here">Use it here</button></div></dialog>
+<script src="packs/auction/practice/server.js"></script>
+<script src="packs/auction/practice/kind.js"></script>
+<script src="packs/restaurant/practice/shell.js"></script>
+</body>
+</html>

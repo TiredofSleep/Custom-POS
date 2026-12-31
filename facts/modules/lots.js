@@ -24,7 +24,7 @@ const incfold = require('../core/incfold');
 
 const AGG = 'lots';
 /* the fields a lot carries — the HiBid/Auction Flex lot (packs/auction/hibid.js), lotNo among them (identity is lotId), money as whole cents, plus photos */
-const FIELDS = ['lotNo', 'title', 'description', 'category', 'qty', 'startBidCents', 'estLowCents', 'estHighCents', 'reserveCents', 'consignor', 'photos'];
+const FIELDS = ['lotNo', 'title', 'description', 'category', 'qty', 'startBidCents', 'estLowCents', 'estHighCents', 'reserveCents', 'consignor', 'photos', 'sale', 'seller', 'goods'];   /* the last three: which sale it is in, who sells it and what kind of goods it is for the tax (facts/modules/sale.js) */
 const CENTS = ['startBidCents', 'estLowCents', 'estHighCents', 'reserveCents'];
 
 /* @facts @auction — a lot field's text: non-empty allowed only where said, never longer than max */
@@ -48,6 +48,7 @@ function vSet(p) {
   if (s.qty != null && !(Number.isInteger(s.qty) && s.qty >= 1 && s.qty <= 100000)) return 'qty is a whole count from 1';
   for (let i = 0; i < CENTS.length; i++) if (s[CENTS[i]] != null && !isCents(s[CENTS[i]])) return CENTS[i] + ' is whole cents (an integer, never a dollar decimal)';
   if (s.consignor != null && !isStr(s.consignor, 120, true)) return 'consignor is a short name';
+  if (s.sale != null && s.sale !== '' && !/^[\w-]{1,64}$/.test(s.sale)) return 'sale names a sale'; if (s.seller != null && s.seller !== '' && !/^[\w-]{1,64}$/.test(s.seller)) return 'seller names a person'; if (s.goods != null && ['', 'general', 'farm', 'titled', 'other'].indexOf(s.goods) < 0) return 'goods is general, farm, titled or other';
   if (s.photos != null && !(Array.isArray(s.photos) && s.photos.length <= 40 && s.photos.every(function (u) { return isStr(u, 500); }))) return 'photos is up to 40 links';
   return null;
 }
@@ -72,7 +73,7 @@ function vRestore(p) {
 /* @facts @auction — a fresh value copied in, so a step never keeps a reference into a payload the caller may reuse */
 function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
 /* @facts @auction @fold — one lot's starting shape (no number yet, money zero cents, not withdrawn), before any field is set */
-function blank(lotId, at) { return { lotId: lotId, lotNo: '', title: '', description: '', category: '', qty: 1, startBidCents: 0, estLowCents: 0, estHighCents: 0, reserveCents: 0, consignor: '', photos: [], withdrawn: false, withdrawnReason: null, since: at, changedAt: at }; }
+function blank(lotId, at) { return { lotId: lotId, lotNo: '', title: '', description: '', category: '', qty: 1, startBidCents: 0, estLowCents: 0, estHighCents: 0, reserveCents: 0, consignor: '', photos: [], sale: '', seller: '', goods: '', withdrawn: false, withdrawnReason: null, since: at, changedAt: at }; }
 
 /* @facts @auction @fold — the catalog from the facts: lots by their own id (a Map, never prototype-poisonable), in the order first seen.
    The engine feeds the facts in their one order (the hybrid clock), so for each field the latest fact wins; `withdrawn` is decided only by
@@ -99,9 +100,9 @@ const INC = {
   view: function (s) {
     const lots = s.order.slice(), active = lots.filter(function (x) { return !x.withdrawn; });
     const byNo = new Map();
-    active.forEach(function (x) { if (x.lotNo) { const g = byNo.get(x.lotNo) || []; g.push(x.lotId); byNo.set(x.lotNo, g); } });
+    active.forEach(function (x) { if (x.lotNo) { const k = x.sale + '\n' + x.lotNo, g = byNo.get(k) || []; g.push(x.lotId); byNo.set(k, g); } });   /* each sale counts its lots from one */
     const notes = [];
-    byNo.forEach(function (ids, no) { if (ids.length > 1) notes.push({ kind: 'dup-lotNo', lotNo: no, ids: ids, why: 'two active lots share number ' + no + ' — give one a different number' }); });
+    byNo.forEach(function (ids, k) { const no = k.slice(k.indexOf('\n') + 1); if (ids.length > 1) notes.push({ kind: 'dup-lotNo', lotNo: no, ids: ids, why: 'two active lots share number ' + no + ' — give one a different number' }); });
     return { byId: s.byId, lots: lots, active: active, notes: notes };
   }
 };
@@ -112,7 +113,7 @@ const LOTS = defineModule({
   name: 'lots', version: 1, layer: 'operations',
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'auction lots by their own id; field by field, latest wins per field; lotNo is a field (a clash is shown, never merged); a withdrawn lot is kept, and can be restored' },
   facts: {
-    'lot.set': { authority: 'any', validate: vSet, doc: 'A lot added or changed, field by field. payload {lotId, set: {lotNo?, title?, description?, category?, qty?, startBidCents?, estLowCents?, estHighCents?, reserveCents?, consignor?, photos?}, src?}. Identity is lotId; money is whole cents.' },
+    'lot.set': { authority: 'any', validate: vSet, doc: 'A lot added or changed, field by field. payload {lotId, set: {lotNo?, title?, description?, category?, qty?, startBidCents?, estLowCents?, estHighCents?, reserveCents?, consignor?, photos?, sale?, seller?, goods?}, src?}. Identity is lotId; money is whole cents.' },
     'lot.withdraw': { authority: 'any', validate: vWithdraw, doc: 'A lot taken out of the sale (kept in history, hidden from the active catalog). payload {lotId, reason?, src?}.' },
     'lot.restore': { authority: 'any', validate: vRestore, doc: 'A lot withdrawn by mistake put back in the sale. payload {lotId, src?}.' }
   },

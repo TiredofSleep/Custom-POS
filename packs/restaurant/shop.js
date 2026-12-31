@@ -1,8 +1,9 @@
 /* @station @fact @screen — THE RESTAURANT PAGE'S GROUND: this device on the shop's hub, who is signed in, one door for writing a fact, and drawing (packs/restaurant/shop.js).
-   The rules are not here: what a check comes to is facts/modules/checks.js, and the hub judges every fact again. */
+   The rules are not here: what a check comes to is facts/modules/checks.js, and the hub judges every fact again. Another kind of shop stands on the same ground: window.CustomPOSPage says what is its own
+   (key, store, name, tabs, modules; packs/auction/house/sale.js) */
 (function () {
 'use strict';
-const F = window.CustomPOSFacts, KEY = 'custompos_restaurant', IDLE = 300000, DAY_AT = 4, R = window.R = { F: F, C: F.checks, M: F.menu, st: null, remote: null, cfg: null, who: null, passes: {}, ui: { tab: 'checks', seat: null, side: 'menu' }, screens: {}, acts: {}, online: true, said: '', stale: true, last: '' };
+const F = window.CustomPOSFacts, O = window.CustomPOSPage || {}, KEY = O.key || 'custompos_restaurant', NAME = O.name || 'Restaurant', IDLE = O.idle || 300000, DAY_AT = 4, R = window.R = { F: F, C: F.checks, M: F.menu, st: null, remote: null, cfg: null, who: null, passes: {}, ui: { tab: O.tabs ? O.tabs[0][0] : 'checks', seat: null, side: 'menu' }, screens: {}, acts: {}, online: true, said: '', stale: true, last: '', tipless: !!O.tipless };
 
 /* @render — text made safe for the page: everything a person typed goes through here */
 R.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -10,6 +11,8 @@ R.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fun
 R.money = function (c) { const n = Math.abs(c); return (c < 0 ? '−' : '') + '$' + Math.floor(n / 100).toLocaleString('en-US') + '.' + String(n % 100).padStart(2, '0'); };
 /* @money @parse — typed dollars as whole cents, read as text so no cent is lost; null when it is not an amount */
 R.cents = function (t) { const m = /^\s*\$?\s*(\d{1,6}(?:,\d{3})*|\d{1,7})?(?:\.(\d{1,2}))?\s*$/.exec(String(t)); if (!m || (m[1] == null && m[2] == null)) return null; return +(m[1] || '0').replace(/,/g, '') * 100 + +((m[2] || '') + '00').slice(0, 2); };
+/* @screen @render — what stands over every page: nothing here; the parts that have something to say add to it (online.js, printers.js, past.js, offline.js) */
+R.webBar = function () { return ''; };
 /* @identity — a new id nobody else has */
 R.id = function (p) { return p + Array.from(crypto.getRandomValues(new Uint8Array(9)), function (b) { return b.toString(36).padStart(2, '0'); }).join(''); };
 /* @clock @render — how many minutes ago */
@@ -57,7 +60,7 @@ R.sync = async function () { if (!R.st || R.busy) return; R.busy = true; const w
 /* @employee @permission — a PIN checked by the hub, so that what needs one is taken. True, or why not */
 R.pass = async function (person, pin) { try { const r = await fetch(R.cfg.hub + '/v2/pin-grant', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ token: R.st.accessToken, empId: person.id, pin: pin }) }).then(function (x) { return x.json(); }); if (r.grant) { R.passes[person.id] = r.grant; R.sync(); return true; } return r.refused || 'the hub did not take that PIN'; } catch (e) { return 'the hub cannot be reached, and this needs it'; } };
 /* @employee @permission @sync — why a fact is not sent yet: it needs a PIN the hub checked, and that person has not given theirs since this page opened. Nothing is lost: it goes when they do */
-R.unsure = function (e) { const m = [F.checks.CHECKS, F.menu.MENU, F.schedule.SCHEDULE, F.stock.STOCK, F.cards.CARDS, F.floor.FLOOR, F.till.TILL, F.tips.TIPS, F.online.ONLINE, F.print.PRINT, F.staff.STAFF, F.settings.SETTINGS, F.clock.TIMECLOCK].find(function (x) { return x && x.rules && x.rules[e.type]; }), g = R.passes[e.actor], p = m && m.rules[e.type].pin && e.actor != null && R.view('staff').byId.get(String(e.actor)); return p && p.active !== false && !(g && g.exp > Date.now()) ? 'it goes when ' + p.name + ' types their PIN here again' : null; };
+R.unsure = function (e) { const m = [F.checks.CHECKS, F.menu.MENU, F.schedule.SCHEDULE, F.stock.STOCK, F.cards.CARDS, F.floor.FLOOR, F.till.TILL, F.tips.TIPS, F.online.ONLINE, F.print.PRINT, F.staff.STAFF, F.settings.SETTINGS, F.clock.TIMECLOCK].concat(O.modules || []).find(function (x) { return x && x.rules && x.rules[e.type]; }), g = R.passes[e.actor], p = m && m.rules[e.type].pin && e.actor != null && R.view('staff').byId.get(String(e.actor)); return p && p.active !== false && !(g && g.exp > Date.now()) ? 'it goes when ' + p.name + ' types their PIN here again' : null; };
 /* @employee @permission — asks for the PIN of somebody who may do this, then does it in their name. Nobody else's screen or sign-in changes, and Cancel means no */
 R.boss = function (right, why, then) {
   R.box('<h1>' + R.esc(why) + '</h1><p class="soft">The PIN of somebody who may do this.</p><form data-form="boss"><input id="bossPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN"><p id="bossSay" class="alert" role="alert"></p><div class="row"><button type="button" data-do="shut">Cancel</button><button class="go grow">Go on</button></div></form>');
@@ -88,6 +91,7 @@ function bars() {
   if (x) h += '<div class="say bad" role="alert">' + (pay(x) ? '<b>A payment of ' + R.money(x.fact.payload.cents + x.fact.payload.tip) + ' was not written down.</b> Tell a manager. ' : '') + 'Not done: ' + R.esc(x.why) + '<button data-do="hush" data-id="' + R.esc(x.fact.id) + '">OK' + (no.length > 1 ? ' (' + no.length + ')' : '') + '</button></div>';
   return h + (R.said ? '<div class="say' + (R.saidBad ? ' bad' : '') + '" role="status">' + R.esc(R.said) + '</div>' : '');
 }
+R.bars = bars;
 /* @employee @permission — the person signed in, as the team list has them now. Somebody who has left is signed out, though never in the middle of a card */
 function stillHere() { if (!R.who) return; const p = R.view('staff').byId.get(R.who.id); if (p && p.active !== false) { R.who = p; return; } if (R.busyCard()) return; R.acts.lock(); R.ui.pinSay = R.who_ + ' is not on the team any more.'; }
 /* @card — a card is on the shop's machine right now, and only this screen knows for what */
@@ -98,7 +102,7 @@ R.draw = function () {
   if (a && app.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.value !== a.defaultValue) return;
   const cook = R.who && R.ui.tab === 'kitchen'; document.body.className = cook ? 'cook' : ''; const s = !R.view('staff').byId.size ? R.screens.first : !R.who ? R.screens.lock : R.screens[R.ui.tab];
   const tab = function (t, words) { return '<button data-do="tab" data-tab="' + t + '" class="' + (R.ui.tab === t ? 'on' : '') + '">' + words + '</button>'; };
-  const html = bars() + (R.who ? R.webBar() + '<header><b>' + R.esc(R.set().bizName || 'Restaurant') + '</b>' + tab('checks', 'Checks') + tab('kitchen', 'Kitchen') + tab('me', 'Me') + tab('office', 'Office') + '<button data-do="lock" title="Sign out"><span class="long">' + R.esc(R.who.name) + ' · </span>Lock</button></header>' : '') + '<main>' + s() + '</main>';
+  const html = bars() + (R.who ? R.webBar() + '<header><b>' + R.esc(R.set().bizName || NAME) + '</b>' + (O.tabs || [['checks', 'Checks'], ['kitchen', 'Kitchen'], ['me', 'Me'], ['office', 'Office']]).map(function (x) { return tab(x[0], x[1]); }).join('') + '<button data-do="lock" title="Sign out"><span class="long">' + R.esc(R.who.name) + ' · </span>Lock</button></header>' : '') + '<main>' + s() + '</main>';
   if (html === R.last) return; const keep = Array.from(document.querySelectorAll('main,.menu,.lines,.cats')).map(function (x) { return [x.className || x.tagName, x.scrollTop, x.scrollLeft]; }); R.last = html; app.innerHTML = html;
   document.querySelectorAll('main,.menu,.lines,.cats').forEach(function (x) { const k = keep.find(function (y) { return y[0] === (x.className || x.tagName); }); if (k) { x.scrollTop = k[1]; x.scrollLeft = k[2]; } });
 };
@@ -115,16 +119,16 @@ R.acts.hush = function (d) { R.no.see(d.id); R.draw(); };
 
 /* ---------- signing in ---------- */
 /* @screen @employee — the PIN pad */
-R.screens.lock = function () { const n = (R.ui.pin || '').length; return '<div class="card"><h1>' + R.esc(R.set().bizName || 'Restaurant') + '</h1><p class="soft">Your PIN</p><div class="dots" aria-live="polite">' + '•'.repeat(n) + '</div><p class="alert" role="alert">' + R.esc(R.ui.pinSay || '') + '</p><div class="pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'In'].map(function (k) { return '<button data-do="key" data-k="' + k + '"' + (k === 'In' ? ' class="go"' : '') + '>' + k + '</button>'; }).join('') + '</div></div>'; };
+R.screens.lock = function () { const n = (R.ui.pin || '').length; return '<div class="card"><h1>' + R.esc(R.set().bizName || NAME) + '</h1><p class="soft">Your PIN</p><div class="dots" aria-live="polite">' + '•'.repeat(n) + '</div><p class="alert" role="alert">' + R.esc(R.ui.pinSay || '') + '</p><div class="pad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'In'].map(function (k) { return '<button data-do="key" data-k="' + k + '"' + (k === 'In' ? ' class="go"' : '') + '>' + k + '</button>'; }).join('') + '</div></div>'; };
 /* @employee @permission @input — one key of the pad. Five wrong PINs, and it waits a minute */
 R.acts.key = async function (d) {
   if (R.checking) return; if (d.k === 'Clear') { R.ui.pin = ''; R.ui.pinSay = ''; R.draw(); return; } if (d.k !== 'In') { if ((R.ui.pin || '').length < 8) R.ui.pin = (R.ui.pin || '') + d.k; R.ui.pinSay = ''; R.draw(); return; }
   const pin = R.ui.pin || ''; if (!pin) return; if (R.wait > Date.now()) { R.ui.pin = ''; R.ui.pinSay = 'Too many wrong PINs. Wait a minute.'; R.draw(); return; } R.checking = true; R.ui.pinSay = 'Checking…'; R.draw();
-  try { const p = await F.staff.empByPin(pin, R.team()); R.ui.pin = ''; if (!p) { R.wrong = (R.wrong || 0) + 1; if (R.wrong >= 5) { R.wrong = 0; R.wait = Date.now() + 60000; } R.ui.pinSay = 'That is nobody\'s PIN.'; } else { R.wrong = 0; R.ui.pinSay = ''; R.who = p; R.pinAt = Date.now(); R.ui.tab = R.ui.then || (R.cfg.kitchen != null ? 'kitchen' : 'checks'); R.ui.then = null; R.pass(p, pin); } } finally { R.checking = false; R.draw(); }
+  try { const p = await F.staff.empByPin(pin, R.team()); R.ui.pin = ''; if (!p) { R.wrong = (R.wrong || 0) + 1; if (R.wrong >= 5) { R.wrong = 0; R.wait = Date.now() + 60000; } R.ui.pinSay = 'That is nobody\'s PIN.'; } else { R.wrong = 0; R.ui.pinSay = ''; R.who = p; R.pinAt = Date.now(); R.ui.tab = R.ui.then || (O.tabs ? R.ui.tab : R.cfg.kitchen != null ? 'kitchen' : 'checks'); R.ui.then = null; R.pass(p, pin); } } finally { R.checking = false; R.draw(); }
 };
 document.addEventListener('keydown', function (e) { R.touched = Date.now(); if (R.who || !R.st || !document.querySelector('.pad') || e.target.tagName === 'INPUT') return; if (/^\d$/.test(e.key)) R.acts.key({ k: e.key }); else if (e.key === 'Enter') { e.preventDefault(); R.acts.key({ k: 'In' }); } else if (e.key === 'Backspace') R.acts.key({ k: 'Clear' }); });
-/* @screen @employee @owner — a brand-new restaurant: its owner first */
-R.screens.first = function () { return '<div class="card"><h1>Your restaurant</h1><p class="soft">Nobody is here yet. The owner comes first.</p><form data-form="first"><label>Restaurant\'s name<input name="biz" required maxlength="120"></label><label>Your name<input name="name" required maxlength="60"></label><label>Choose a PIN, 4 to 8 digits<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="new-password"></label><label>Sales tax, in percent<input name="tax" inputmode="decimal" placeholder="8.25" required></label><p class="alert" id="firstSay" role="alert"></p><button class="go" style="width:100%">Start</button></form></div>'; };
+/* @screen @employee @owner — a brand-new shop: its owner first */
+R.screens.first = function () { return '<div class="card"><h1>Your ' + NAME.toLowerCase() + '</h1><p class="soft">Nobody is here yet. The owner comes first.</p><form data-form="first"><label>' + NAME + '\'s name<input name="biz" required maxlength="120"></label><label>Your name<input name="name" required maxlength="60"></label><label>Choose a PIN, 4 to 8 digits<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="new-password"></label><label>Sales tax, in percent<input name="tax" inputmode="decimal" placeholder="8.25" required></label><p class="alert" id="firstSay" role="alert"></p><button class="go" style="width:100%">Start</button></form></div>'; };
 /* @employee @owner @tax — writes the owner, then the name and tax with the owner's own PIN */
 R.forms.first = async function (f) {
   const pin = f.pin.value, tax = Number(f.tax.value), say = document.getElementById('firstSay'); if (!(tax >= 0 && tax <= 25)) { say.textContent = 'The tax is a percentage, like 8.25'; return; } const biz = f.biz.value.trim(), name = f.name.value.trim(); say.textContent = 'One moment…'; f.querySelector('button').disabled = true; f.pin.value = '';
@@ -147,7 +151,7 @@ R.forms.connect = async function (f) {
 R.keep = function () { try { localStorage.setItem(KEY, JSON.stringify(R.cfg)); } catch (e) {} };
 /* @startup @station — opens this device's own record, connects it, and keeps in step every two seconds */
 async function boot(token) {
-  await R.tidy(token); const store = await F.browserStore.openBrowserStore(R.cfg.station, { prefix: 'custompos-restaurant-' }), st = F.station.makeStation({ id: R.cfg.station, persist: store }), NO = KEY + '_no_' + R.cfg.station; if (token) st.setAccess(token);
+  await R.tidy(token); const store = await F.browserStore.openBrowserStore(R.cfg.station, { prefix: O.store || 'custompos-restaurant-' }), st = F.station.makeStation({ id: R.cfg.station, persist: store }), NO = KEY + '_no_' + R.cfg.station; if (token) st.setAccess(token);
   if (!st.accessToken) { st.close(); connectPage(); return; } R.remote = F.http.httpHub(R.cfg.hub, { timeoutMs: 8000, onAnswer: R.heard }); let was = null; try { was = localStorage.getItem(NO); } catch (e) {} R.no = F.refused.list(was, function (t) { try { localStorage.setItem(NO, t); } catch (e) {} }); st.setTransport(F.refused.once(function (b) { b.grants = R.passes; return R.remote.receive(b); }, R.no, function (id) { return st.log.everWitnessed(st.log.get(id)); }, R.unsure)); R.st = st; await R.sync(); R.draw(); setInterval(R.sync, 2000);
   setInterval(function () { if (R.who && R.ui.tab !== 'kitchen' && Date.now() - (R.touched || 0) > IDLE && !R.busyCard()) { const p = R.pay && R.pay.asked && !R.pay.done ? R.pay : null; R.acts.lock(); if (p) { R.ui.pinSay = 'Nobody said what the card machine answered for ' + R.money(p.cents + p.tip) + '. Look at the machine, then at the check.'; R.draw(); } } else if (R.who) R.draw(); }, 10000);
 }

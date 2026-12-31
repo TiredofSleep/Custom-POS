@@ -2,7 +2,8 @@
 /* @facts @hub @storage @money — WHERE OLD CHECKS GO (facts/past.js). Once a week, when nobody works, the hub takes every check that ended more than five weeks ago out of what it and every screen hold at
    hand (facts.db) and puts it in past.db, beside it. Nothing is changed or thrown away: each check lies there with every fact it was made of, its cards, its orders from a phone and its tickets.
 
-   A check that is still open, owed on, or has a card nobody knows the end of stays, however old it is. Who needs an old one gets it: a report reads a time out of past.db (between), and a refund, or a word
+   A check that is still open, owed on, or has a card nobody knows the end of stays, however old it is. So does one a buyer paid on at an auction (facts/modules/sale.js): the books of a sale are worked out from it.
+   Who needs an old one gets it: a report reads a time out of past.db (between), and a refund, or a word
    about it from a screen that was away for long, brings the whole check back first (meet), so the hub judges it with all there is to know.
 
    The move is one step in both files or none. Between the hub's word on it (past.cut) and the move the power may go: the next start does the move (finish). */
@@ -29,7 +30,7 @@ function ended(facts, at) {
   with1.forEach(function (x) { const k = top(x[1]); let s = sets.get(k); if (!s) sets.set(k, s = { facts: [], late: 0 }); s.facts.push(x[0]); s.late = Math.max(s.late, heard(x[0]), x[0].type === 'guest.set' ? x[0].payload.set.at || 0 : 0); });
   const groups = [], stays = new Set(); sets.forEach(function (s) {
     const of = function (a) { return s.facts.filter(function (e) { return e.aggregate === a; }); }, checks = s.late < at ? C.fold(of(C.AGG)).checks : [], cards = s.late < at ? CARD.fold(of(CARD.AGG)).asks : [];
-    const over = s.late < at && checks.every(function (c) { return c.sums.state !== 'open' && !c.sums.over; }) && cards.every(function (a) { return !CARD.open(a) && !CARD.onHold(a); });
+    const over = s.late < at && checks.every(function (c) { return c.sums.state !== 'open' && !c.sums.over && !/^sale_/.test(c.id); }) && cards.every(function (a) { return !CARD.open(a) && !CARD.onHold(a); });
     if (over) groups.push({ facts: s.facts, keys: Array.from(new Set([].concat.apply([], s.facts.map(keysOf)))), checks: checks }); else s.facts.forEach(function (e) { if (e.payload.ask) stays.add(e.payload.ask); });
   });
   closes.forEach(function (e) { if (heard(e) < at && !e.payload.asks.some(function (a) { return stays.has(a); })) loose.push(e); }); return { groups: groups, loose: loose };

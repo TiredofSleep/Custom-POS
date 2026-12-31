@@ -1,11 +1,10 @@
 'use strict';
 /* @demo @catalog — THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it. No name, dish or price here is a
    real restaurant's. It is written as facts, like everything else (facts/practice/hub.js) */
-const ev = require('../core/event'), { makeClock } = require('../core/hlc'), registry = require('../core/registry'), S = require('../core/staff'), CH = require('../modules/checks');
+const CH = require('../modules/checks'), { write, dice, team, lock } = require('./write');
 const NAME = 'Sample Street Kitchen', MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, TAX = 82500, PARTY = { steps: [{ guests: 6, ppm: 180000 }, { guests: 10, ppm: 200000 }], taxed: false };
 /* the team. Their PINs stand on the sign-in page of the practice restaurant, and are for nothing else */
-const PEOPLE = [['maya', 'Maya', 'owner', '1111', '', 0], ['rosa', 'Rosa', 'manager', '2222', 'manager', 24], ['leo', 'Leo', 'staff', '3333', 'server', 9], ['sam', 'Sam', 'staff', '4444', 'server', 9], ['nina', 'Nina', 'staff', '5555', 'cook', 18.5], ['theo', 'Theo', 'staff', '6666', 'cook', 17]]
-  .map(function (p, i) { return { id: p[0], name: p[1], role: p[2], pin: p[3], dept: p[4], rate: p[5], salt: ('0' + (i + 1)).repeat(16) }; });
+const PEOPLE = team([['maya', 'Maya', 'owner', '1111', '', 0], ['rosa', 'Rosa', 'manager', '2222', 'manager', 24], ['leo', 'Leo', 'staff', '3333', 'server', 9], ['sam', 'Sam', 'staff', '4444', 'server', 9], ['nina', 'Nina', 'staff', '5555', 'cook', 18.5], ['theo', 'Theo', 'staff', '6666', 'cook', 17]]);
 /* @demo @catalog — a group of choices: its options with their prices in cents */
 const pick = function (name, min, max, o) { return { name: name, min: min, max: max, options: Object.keys(o).map(function (k) { return { name: k, cents: o[k] }; }) }; };
 const COOK = pick('Cooked', 1, 1, { Rare: 0, Medium: 0, 'Well done': 0 }), CHEESE = pick('Cheese', 0, 1, { Cheddar: 100, Swiss: 100, 'Blue cheese': 150 }), SIDE = pick('Side', 1, 1, { Fries: 0, 'Side salad': 0, 'Onion rings': 200 }), LEAVE = pick('Leave out', 0, 3, { 'No onion': 0, 'No tomato': 0, 'No sauce': 0 }), EXTRA = pick('Extras', 0, 3, { Bacon: 200, 'Fried egg': 150, 'Extra patty': 400 }), ADD = pick('Add', 0, 1, { Chicken: 400, Shrimp: 600 });
@@ -21,15 +20,13 @@ const RECIPES = [['burger', '', { patty: 1, bun: 1 }], ['burger', 'Extra patty',
 const TABLES = [['1', 2, 'square', 1, 1], ['2', 2, 'square', 6, 1], ['3', 4, 'square', 11, 1], ['4', 4, 'round', 16, 1], ['5', 6, 'long', 1, 6], ['6', 6, 'long', 8, 6], ['7', 4, 'round', 15, 6], ['8', 8, 'long', 1, 10], ['B1', 1, 'bar', 21, 2], ['B2', 1, 'bar', 21, 5], ['B3', 1, 'bar', 21, 8]];
 /* @demo @inventory — so much, in millionths as the shelf counts */
 const micro = function (n) { return Math.round(n * 1000000); };
-/* @demo — numbers that look like chance and are the same every time, so the sample week always adds up the same */
-function dice(seed) { let s = seed; return function (n) { s = (s * 48271) % (2 ** 31 - 1); return s % n; }; }
 /* @demo @hub @fact — writes the sample restaurant onto an empty hub, as it stands at `now` */
 async function fill(hub, now) {
   const list = [], roll = dice(20011), nos = {}, tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; let n = 0;
   const add = function (at, type, p, who, station) { const x = { at: Math.round(at), type: type, p: p, who: who || 'maya', station: station || 'Counter', id: null }; list.push(x); return x; }, id = function (k) { return 'sample-' + k + '-' + (++n); };
   const day = function (back) { const d = new Date(now - 4 * HOUR); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime(); }, clock = function (back, h) { const d = new Date(day(back)); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(h), Math.round(h % 1 * 60)).getTime(); }, first = clock(9, 8);
   /* the place */
-  for (const p of PEOPLE) add(first, 'employee.set', { empId: p.id, set: { name: p.name, role: p.role, dept: p.dept, pin: { salt: p.salt, hash: await S.pinHash(p.pin, p.salt) } } });
+  for (const p of PEOPLE) add(first, 'employee.set', { empId: p.id, set: { name: p.name, role: p.role, dept: p.dept, pin: await lock(p) } });
   PEOPLE.forEach(function (p) { if (p.rate) add(first, 'pay.rate', { empId: p.id, cents: Math.round(p.rate * 100), from: first }); });
   add(first, 'settings.set', { set: { bizName: NAME, receiptTop: 'A practice restaurant', taxRate: TAX / 1000000, tipPresets: [15, 18, 20], partyTips: PARTY } }); add(first, 'tips.rule', { give: 20, points: [{ job: 'cook', n: 1 }] });
   add(first, 'web.set', { set: { on: true, minutes: 20, words: 'This is a practice restaurant. Nothing you order here is real.', hours: [0, 1, 2, 3, 4, 5, 6].map(function () { return [0, 0]; }), tz: tz, pay: 'may' } });
@@ -63,10 +60,6 @@ async function fill(hub, now) {
   order({ at: ago(3), who: 'rosa', station: 'Counter', kind: 'togo', name: 'Jordan', dishes: [['chicken', ['Cheddar', 'No onion', 'Fries']], ['knots']] });
   order({ at: clock(1, 18.5), who: 'sam', station: 'Handheld', kind: 'dinein', table: '8', guests: 8, dishes: eat(8), made: 16, paid: 80 });   /* a birthday last night: the gratuity of a large party is on it */
   add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Kim', guests: 3, at: now + 10 * MIN, state: 'waiting' } }, 'rosa'); const eve = clock(0, 19); add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Alvarez', guests: 5, at: eve > now + HOUR ? eve : eve + DAY, state: 'booked', note: 'Birthday' } }, 'rosa');
-  /* in the order it happened, each by its own screen's clock */
-  const keys = {}, clocks = {}, by = {}, late = now - 1000; list.forEach(function (x, i) { x.i = i; if (x.at > late) x.at = late; }); list.sort(function (a, b) { return a.at - b.at || a.i - b.i; });
-  list.forEach(function (x) { const st = x.station, def = registry.typeDef(x.type), p = typeof x.p === 'function' ? x.p() : x.p, bad = def.validate(p); if (bad) throw new Error('the sample ' + x.type + ': ' + bad); clocks[st] = clocks[st] || { at: 0, c: null }; clocks[st].at = x.at; clocks[st].c = clocks[st].c || makeClock(st, { now: function () { return clocks[st].at; } });
-    const e = ev.makeEvent({ type: x.type, aggregate: def.aggregate, key: p.id || p.item || p.empId || 'shop', payload: p, hlc: clocks[st].c.now(), station: st, actor: x.who, at: x.at }); x.id = e.id; (by[st] = by[st] || []).push(e); });
-  Object.keys(by).forEach(function (st) { keys[st] = hub.enroll(st, { by: 'the sample' }); const r = hub.receive({ token: keys[st], station: st, events: by[st] }), no = (r.eventAcks || []).find(function (a) { return !a.ok; }); if (r.refused || no) throw new Error('the sample was not taken: ' + (r.refused || no.reason)); });
+  write(hub, list, now);
 }
 module.exports = { fill: fill, PEOPLE: PEOPLE, NAME: NAME };

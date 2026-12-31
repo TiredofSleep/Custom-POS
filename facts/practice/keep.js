@@ -1,7 +1,9 @@
 'use strict';
-/* @demo @storage @permission — THE PRACTICE RESTAURANT ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there. Before a yes nothing
+/* @demo @storage @permission — A PRACTICE SHOP ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there. Before a yes nothing
    is written at all, and `clear` leaves nothing. One window at a time writes: whoever opens it last. A window that was open before finds a name on the record that is not its own, and stops */
-const NAME = 'custompos-practice', MARK = 'custompos_practice';
+let NAME = 'custompos-practice', MARK = 'custompos_practice';
+/* @storage — other names than the restaurant's, for another practice shop: said once, before anything else */
+function as(name, mark) { NAME = name; MARK = mark; }
 let db = null, mine = '', written = null, next = null, busy = null, extra = null, lost = null;
 /* @storage — whether a yes was given here before */
 function has() { try { return localStorage.getItem(MARK) === 'yes'; } catch (e) { return false; } }
@@ -47,4 +49,4 @@ async function clear() {
 }
 /* @storage — whether another window has it now */
 async function taken() { if (!mine || !has()) return !has(); const tx = (await base()).transaction('meta', 'readonly'); return await wait(tx.objectStore('meta').get('window')) !== mine; }
-module.exports = { has: has, load: load, save: save, more: more, start: start, clear: clear, taken: taken };
+module.exports = { as: as, has: has, load: load, save: save, more: more, start: start, clear: clear, taken: taken };

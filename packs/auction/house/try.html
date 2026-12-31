@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- built by facts/practice/build.js from index.html for auction-demo.html. Do not edit, rebuild (npm run ready) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Auction house</title>
+<!-- @auction @screen — a sale day from start to finish on one page: check-in, clerk, cashier, pick-up and the office. It needs the house's own hub (facts/server.js); packs/auction/README.md says how. What it shares with
+     the restaurant's register (signing in, cards, drawers, printers) is loaded from there -->
+<style>
+:root{--ink:#1b2230;--soft:#5c6475;--line:#dcd9d0;--paper:#fff;--ground:#f5f3ec;--go:#1f4e8c;--go-ink:#fff;--warn:#9a5b00;--warn-bg:#fff3d9;--bad:#a8281e;--bad-bg:#fdeae8;--pick:#e1eaf6;--r:6px}
+*{box-sizing:border-box} html,body{height:100%;margin:0} body{overflow-wrap:anywhere;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--ground);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit} button{min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)} button:disabled{opacity:.45;cursor:default} button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7fa6d8;outline-offset:1px}
+.go{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:650} .bad{color:var(--bad);border-color:#e3b2ad} .on{background:var(--pick);border-color:var(--go);font-weight:650} .quiet{background:transparent;border-color:transparent}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);font-size:16px} label{display:block;margin:10px 0 0;font-size:14px;color:var(--soft)} label input,label select{margin-top:4px;font-size:16px;color:var(--ink)} label.tick{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink)} label.tick input{width:22px;min-height:22px;margin:0}
+#app{height:100%;display:flex;flex-direction:column} header{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--paper);border-bottom:1px solid var(--line)} header b{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;min-height:0;overflow:auto;padding:14px} .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .grow{flex:1;min-width:0} .row>button.grow{min-width:max-content} .soft{color:var(--soft);font-size:14px} .num{font-variant-numeric:tabular-nums;white-space:nowrap} h1{font-size:22px;margin:0 0 10px} h2{font-size:17px;margin:18px 0 8px}
+.say{padding:10px 14px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid #f0dcae} .say.bad{background:var(--bad-bg);color:var(--bad)} .say button{min-height:36px;padding:4px 12px;margin-left:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px} .tile{text-align:left;padding:12px 14px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between} .tile b{font-size:18px} .tile .late{color:var(--bad);font-weight:650}
+.card{max-width:460px;margin:5vh auto;padding:22px;background:var(--paper);border:1px solid var(--line);border-radius:14px} .card.wide{max-width:760px;margin-top:0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px} .pad button{min-height:62px;font-size:22px} .dots{height:36px;text-align:center;font-size:30px;letter-spacing:8px}
+#app.calm main button,.sheet.fresh button{pointer-events:none} #box{position:fixed;inset:0;background:rgba(20,26,40,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:5} #box.up{display:flex} .sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--paper);border-radius:16px;padding:20px} .opts,.tips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+header button{overflow-wrap:normal;white-space:nowrap}
+.line{display:flex;gap:12px;width:100%;text-align:left;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:50px;padding:8px 4px} button.line:hover{background:var(--pick)} .line button{min-height:40px;padding:4px 12px;flex:none} .alert{color:var(--bad);font-weight:650} .off{text-decoration:line-through;color:var(--soft)}
+label.line{margin:0;font-size:16px;color:var(--ink)} .line b.no,b.no{min-width:3.4em;font-variant-numeric:tabular-nums;font-size:17px} .sum{display:flex;justify-content:space-between;gap:12px;padding:4px 0} .sum.big{font-size:19px;font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 36px;align-items:start} #box .two{gap:0 16px;grid-template-columns:1fr 1fr} main h1 span{font-weight:400} main>.two,main>form,main>.parts,main>.card.wide{max-width:1240px} .parts{margin-bottom:6px}
+.parts+.salebar{margin-top:16px} main>form.row{margin-bottom:18px;align-items:flex-end} main>form.row input{margin-bottom:0} .salebar{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:-4px 0 14px;padding-bottom:10px;border-bottom:3px solid var(--go)} .salebar b{font-size:18px} .salebar button{min-height:36px;padding:2px 12px;color:var(--go);text-decoration:underline}
+.paper{background:var(--paper);border:1px solid var(--line);padding:16px 18px;position:sticky;top:0} .paper .opts{margin-top:12px} .owes{margin:14px 0;padding:12px 14px;font-size:20px;background:var(--warn-bg);color:var(--warn)} .owes b{font-size:26px} .owes.over{background:var(--bad-bg);color:var(--bad)} .owes.paid{background:#e4f1e6;color:#22622f;font-weight:700} .big{min-height:62px;font-size:19px} .paper .go.big{width:100%}
+.fall{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:12px} .fall.small{grid-template-columns:repeat(3,1fr);margin-bottom:6px} #box .fall.small{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))} input.huge{font-size:34px;font-weight:700;min-height:76px;font-variant-numeric:tabular-nums} .lotnow{min-height:92px;margin:12px 0;padding:4px 14px;background:var(--paper);border-left:5px solid var(--go)} .lotnow p{margin:8px 0} .number{font-size:112px;line-height:1.1;font-weight:800;text-align:center;margin:10px 0;font-variant-numeric:tabular-nums} fieldset{border:0;padding:0;margin:14px 0 0} legend{font-size:14px;color:var(--soft);padding:0} summary{padding:12px 0;cursor:pointer;color:var(--go)} .opts button{overflow-wrap:normal} label .huge{margin-top:4px}
+@media (max-width:900px){ .two{grid-template-columns:minmax(0,1fr)} .paper{position:static;margin-top:16px} header{padding:6px 8px} header b,header .long{display:none} header button{flex:1;padding:6px 8px;font-size:15px} main{padding:10px} }
+@media (max-width:560px){ .fall{grid-template-columns:1fr 1fr} .fall label:first-child{grid-column:1/-1} input.huge{font-size:28px;min-height:60px} header{gap:3px} header button{padding:6px 4px;font-size:14px} .card{padding:16px} }
+#sheet{display:none} @media print{ .sheetup #app,.sheetup #box,.sheetup #paper{display:none!important} .sheetup #sheet{display:block} html,body{height:auto;background:#fff} }
+#sheet{color:#000;font:11pt/1.4 system-ui,sans-serif} #sheet section{break-after:page} #sheet section:last-child{break-after:auto} #sheet header{display:flex;justify-content:space-between;background:none;border:0;border-bottom:2px solid #000;padding:0 0 8px;margin-bottom:14px} #sheet header b{font-size:14pt;white-space:normal;display:inline} #sheet .r{text-align:right} #sheet table{width:100%;border-collapse:collapse;margin:12px 0} #sheet th{text-align:left;border-bottom:1px solid #000;font-size:9.5pt;padding:4px 6px} #sheet td{border-bottom:1px solid #ccc;padding:5px 6px;vertical-align:top} #sheet tr{break-inside:avoid} #sheet .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap} #sheet .sums{width:62%;margin-left:auto} #sheet .sums.wide{width:100%} #sheet .s{display:flex;justify-content:space-between;gap:14px;padding:3px 0;font-variant-numeric:tabular-nums} #sheet .s.big{font-weight:700;font-size:13pt;border-top:1px solid #000;margin-top:3px} #sheet .words{margin-top:22px;font-size:10pt} #sheet .bid{text-align:center;padding-top:20mm;font-size:16pt} #sheet .bid div{font-weight:800;line-height:1.05} #sheet .small{font-size:11pt}
+#paper{position:fixed;left:-200mm;top:0;width:72mm;color:#000;background:#fff;font:13px/1.35 system-ui,sans-serif} #paper h1{font-size:19px;margin:0 0 4px;text-align:center} #paper p{margin:4px 0} #paper .mid{text-align:center} #paper hr{border:0;border-top:1px dashed #000;margin:6px 0} #paper .r{display:flex;justify-content:space-between;gap:8px} #paper .r span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums} #paper .big{font-size:17px;font-weight:700} #paper .in{padding-left:14px} #paper .dish{font-size:19px;font-weight:700;margin-top:6px} #paper .box{border:2px solid #000;padding:4px;font-weight:700;font-size:16px;margin:3px 0}
+@media print{ #paper{display:none} .slip #app,.slip #box{display:none!important} .slip #paper{display:block;position:static} }
+@media (prefers-reduced-motion:reduce){ button:active{transform:none} }
+</style>
+</head>
+<body>
+<div id="app"><main><p>Starting…</p></main></div>
+<div id="paper" aria-hidden="true"></div>
+<div id="sheet" aria-hidden="true"></div>
+<div id="box" role="dialog" aria-modal="true"></div>
+<script src="../../restaurant/practice/screen.js" data-home="../../../auction-demo.html"></script>
+<script src="engine.js"></script>
+<script src="kind.js"></script>
+<script src="../feemath.js"></script>
+<script src="../hibid.js"></script>
+<script src="books.js"></script>
+<script src="../../restaurant/shop.js"></script>
+<script src="../../restaurant/register.js"></script>
+<script src="../../restaurant/pay.js"></script>
+<script src="../../restaurant/reader.js"></script>
+<script src="../../restaurant/me.js"></script>
+<script src="../../restaurant/party.js"></script>
+<script src="../../restaurant/slips.js"></script>
+<script src="../../restaurant/office.js"></script>
+<script src="../../restaurant/day.js"></script>
+<script src="../../restaurant/paper.js"></script>
+<script src="../../restaurant/printers.js"></script>
+<script src="../../restaurant/qr.js"></script>
+<script src="../../restaurant/link.js"></script>
+<script src="../../restaurant/cardform.js"></script>
+<script src="../../restaurant/typed.js"></script>
+<script src="../../restaurant/past.js"></script>
+<script src="ground.js"></script>
+<script src="checkin.js"></script>
+<script src="clerk.js"></script>
+<script src="cashier.js"></script>
+<script src="door.js"></script>
+<script src="sheets.js"></script>
+<script src="sellers.js"></script>
+<script src="lots.js"></script>
+<script src="office.js"></script>
+<script src="../../restaurant/offline.js"></script>
+<script>Practice.start();</script>
+</body>
+</html>

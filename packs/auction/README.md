@@ -1,5 +1,7 @@
 # The auction pack — an open auction network on an open processing hub
 
+**Looking for the system a house runs on sale day?** That is [`house/`](house/README.md): check-in, clerk, cashier, pick-up and the sellers' money. What follows is the network around it.
+
 This pack is two things stacked. On top: a **free, self-hosted way for auctioneers to list items, be found across
 many independent sites, and settle a sale** — with no marketplace in the middle. Underneath: the **open processing
 hub** that pays for it — the real asset is card processing, and the open software + discovery are how a merchant

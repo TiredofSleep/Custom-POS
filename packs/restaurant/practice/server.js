@@ -1,9 +1,9 @@
-/* the practice restaurant's server: the real hub in a web page, built by facts/practice/build.js. Do not edit, rebuild (npm run ready) */
+/* a practice shop's server: the real hub in a web page, built by facts/practice/build.js. Do not edit, rebuild (npm run ready) */
 (function (G) {
 'use strict';
 const mods = {}, had = {}; let node = null;
 function def(k, table, fn) { mods[k] = { table: table, fn: fn }; }
-function load(k) { if (had[k]) return had[k].exports; const m = mods[k]; if (!m) throw new Error(k + ' is not part of the practice restaurant'); const mod = had[k] = { exports: {} }, need = function (s) { const t = m.table[s]; if (!t) throw new Error(k + ': no ' + s); return t[0] === '=' ? node[t.slice(1)] : t[0] === '-' ? {} : load(t); }, n = node || {}; m.fn(mod, mod.exports, need, n.process, n.Buffer, n.later, '/'); return mod.exports; }
+function load(k) { if (had[k]) return had[k].exports; const m = mods[k]; if (!m) throw new Error(k + ' is not part of the practice shop'); const mod = had[k] = { exports: {} }, need = function (s) { const t = m.table[s]; if (!t) throw new Error(k + ': no ' + s); return t[0] === '=' ? node[t.slice(1)] : t[0] === '-' ? {} : load(t); }, n = node || {}; m.fn(mod, mod.exports, need, n.process, n.Buffer, n.later, '/'); return mod.exports; }
 def("aggregates/staff.js", {"../core/registry":"core/registry.js","../core/hlc":"core/hlc.js","../core/incfold":"core/incfold.js","../core/staff":"core/staff.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* ============================================================================
@@ -2879,7 +2879,7 @@ function vTake(p) { return !isId(p.pay) ? 'pay names the payment' : p.off != nul
 /* @facts @validate @refund — money given back out of one payment */
 function vRefund(p) {
   if (!isId(p.pay)) return 'pay names the payment'; if (!isId(p.refund)) return 'refund names the refund'; if (!isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1) return 'cents and tip are whole cents, and not both nothing';
-  if (p.forgive != null && !(isCents(p.forgive) && p.forgive <= p.cents)) return 'forgive is whole cents, no more than is given back'; return text(p.reason, 200) ? only(p, ['id', 'pay', 'refund', 'cents', 'tip', 'reason', 'forgive']) : 'say why';
+  if (p.forgive != null && !(isCents(p.forgive) && p.forgive <= p.cents)) return 'forgive is whole cents, no more than is given back'; if (p.had != null && !isCents(p.had)) return 'had is whole cents'; return text(p.reason, 200) ? only(p, ['id', 'pay', 'refund', 'cents', 'tip', 'reason', 'forgive', 'had']) : 'say why';
 }
 /* @facts @validate @order — every fact names its check, and one written by a person at a screen names them too */
 function on(shape, byWhom) { return function (p) { return !isId(p.id) ? 'id names the check' : byWhom && !isId(p.by) ? 'by names who did it' : shape(p); }; }
@@ -2922,7 +2922,7 @@ const RULES = {
   drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
   pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
   tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' && !x.hold ? 'that tip was charged with the card: it cannot be changed here' : x.taken ? 'that card was taken already, so its tip is final' : x.hold && x.backCents >= x.cents ? 'that payment was given back' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
-  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
+  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : p.had != null && p.had !== x.backCents + x.backTip ? 'somebody gave money back on that payment a moment ago. Look at it again' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; }
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
@@ -3060,7 +3060,7 @@ const CHECKS = defineModule({
     'check.party': Object.assign({ validate: on(vParty), rule: RULES.party, doc: 'The gratuity of a large party as a manager wants it on this check, or as the rule says. payload {id, ppm, reason} or {id, off}.' }, boss('adjust')),
     'check.hold': Object.assign({ validate: on(vHold, true), doc: 'Lines that wait for the next course, or not any more. payload {id, by, lines, off?}.' }, by),
     'check.move': Object.assign({ validate: on(vMove, true), rule: RULES.move, doc: 'Lines that go to another check. payload {id, by, to, lines, seats?, guests?}. seats: added to each seat; guests: that come along.' }, by),
-    'check.refund': Object.assign({ validate: on(vRefund), rule: RULES.refund, doc: 'Money given back. payload {id, pay, refund, cents, tip, reason, forgive?}.' }, boss('void'))
+    'check.refund': Object.assign({ validate: on(vRefund), rule: RULES.refund, doc: 'Money given back. payload {id, pay, refund, cents, tip, reason, forgive?, had?}. had: what had gone back before, as whoever gives it saw it, so two registers never hand over the same twice.' }, boss('void'))
   },
   views: { checks: fold }
 });
@@ -4567,49 +4567,27 @@ function payDoor(opts) {
   /* @hub @card @money — see above */
   function state(j) {
     const f = find(j.id), set = opts.set(), a = isTry(j.try) ? desk.view().byId.get(j.try) : null; const mine = a && a.link === j.id ? { try: said(a) } : {}; if (!f.c) return Object.assign({ epoch: opts.epoch(), state: f.state }, f.state === 'over' ? mine : {}); const c = f.c, o = offer(), paid = c.pays.reduce(function (n, p) { return n + p.cents + p.tip; }, 0) - c.refunds.reduce(function (n, r) { return n + r.cents + r.tip; }, 0);
-    return Object.assign({ epoch: opts.epoch(), state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && c.sums.grat ? { tips: [] } : {});
+    return Object.assign({ epoch: opts.epoch(), state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Restaurant', top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && /^sale_/.test(c.id) ? { tips: null } : o && c.sums.grat ? { tips: [] } : {});   /* nobody tips an auction's cashier */
   }
   return { offer: offer, card: card, begin: begin, pay: pay, state: state, said: said, ask: function (id) { return desk ? desk.view().byId.get(id) || null : null; } };
 }
 module.exports = { payDoor: payDoor };
 
 });
-def("practice/hub.js", {"../server":"server.js","../hub/hub":"hub/hub.js","./node":"practice/node.js","../cards/practice":"cards/practice.js","./shop":"practice/shop.js","./keep":"practice/keep.js","../modules/staff":"modules/staff.js","../modules/timeclock":"modules/timeclock.js","../modules/settings":"modules/settings.js","../modules/menu":"modules/menu.js","../modules/checks":"modules/checks.js","../modules/cards":"modules/cards.js","../modules/schedule":"modules/schedule.js","../modules/stock":"modules/stock.js","../modules/floor":"modules/floor.js","../modules/till":"modules/till.js","../modules/tips":"modules/tips.js","../modules/online":"modules/online.js","../modules/print":"modules/print.js","../modules/past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("practice/hub.js", {"./open":"practice/open.js","./shop":"practice/shop.js","../modules/staff":"modules/staff.js","../modules/timeclock":"modules/timeclock.js","../modules/settings":"modules/settings.js","../modules/menu":"modules/menu.js","../modules/checks":"modules/checks.js","../modules/cards":"modules/cards.js","../modules/schedule":"modules/schedule.js","../modules/stock":"modules/stock.js","../modules/floor":"modules/floor.js","../modules/till":"modules/till.js","../modules/tips":"modules/tips.js","../modules/online":"modules/online.js","../modules/print":"modules/print.js","../modules/past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
-/* @demo @hub — THE PRACTICE RESTAURANT'S HUB: facts/server.js as every restaurant runs it, inside the page (facts/practice/build.js). Its record is in this page's memory, and on this device only when
-   whoever tries it said yes (facts/practice/keep.js). Cards are the practice reader's, texts go to the pretend phone beside the counter: nothing here leaves the browser */
-const { startHubServer } = require('../server'), { makeHub } = require('../hub/hub'), { crypto } = require('./node'), { practice } = require('../cards/practice'), shop = require('./shop'), keep = require('./keep');
-/* the modules a restaurant's hub runs */
-const MODULES = [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT, require('../modules/past').PAST];
-/* @demo — letters nobody can guess */
-const secret = function () { return crypto.randomBytes(24).toString('hex'); };
-/* @demo @sms — texts that go nowhere: each is handed to `got`, which shows it on the pretend phone */
-function pretendTexts(got) {
-  const all = {}, off = function () { return { status: 'off', why: 'this is a practice restaurant' }; };
-  return { status: function (keys) { const o = {}; (keys || []).forEach(function (k) { if (all[k]) o[k] = all[k]; }); return { on: true, texts: o }; }, replies: function () { return []; }, callback: function () { return 403; }, stopNumbers: off, allow: off, cancel: off, close: function () { return undefined; },
-    send: function (j) { if (!all[j.key]) { all[j.key] = { status: 'sent', at: Date.now() }; got({ body: String(j.body || '') }); } return Promise.resolve({ status: 'sent' }); } };
-}
-/* @demo @hub @startup — opens it. saved: what keep.load gave, or null for a new one with its sample days. o: {save(snapshot), text(one)}. Gives {ask, facts, tokens, from, close} */
-async function open(saved, o) {
-  let last = null; const store = { load: function () { return saved ? saved.shop : last && JSON.parse(JSON.stringify(last)); }, save: function (s) { last = s; o.save(s); return true; } };
-  /* the sample days are written before anybody is asked who they are: they lie in the past, and no PIN of today is good for then. After this every entry is judged as in a real restaurant */
-  let from = saved ? saved.from : 0; if (!saved) { const first = makeHub({ persist: store, authority: null, notify: function () { return undefined; } }); await shop.fill(first, Date.now()); from = first.head; }
-  const door = secret(), s = await startHubServer({ store: store, modules: MODULES, adminKey: door, grantSecret: secret(), texts: pretendTexts(o.text), notify: function (a) { console.warn('[practice] ' + (a && a.kind)); },
-    cards: { readers: [{ reader: 'practice', name: 'Practice reader', practice: true }], driver: practice({ kind: true }), online: { field: 'practice-card.html', practice: true } } });
-  /* @demo @hub — one request of one screen */
-  const ask = function (screen, method, url, headers, body) { return s.server.answer({ method: method, url: url, headers: headers, body: body, from: screen }); };
-  return { ask: ask, facts: function () { return s.hub.facts(); }, from: from, close: s.close, last: function () { return last; },
-    /* @demo @station — a key for one of the four screens. The one it had before stops working, as with a tablet that is replaced */
-    key: async function (screen) { const r = JSON.parse((await ask('office', 'POST', '/v2/admin/enroll', { 'x-custompos-admin': door }, JSON.stringify({ station: screen, by: 'practice' }))).text); if (!r.token) throw new Error(r.refused || 'no key'); return r.token; } };
-}
-module.exports = { open: open, keep: keep, people: shop.PEOPLE, name: shop.NAME };
+/* @demo @hub — THE PRACTICE RESTAURANT'S HUB: the modules a restaurant's hub runs, with a sample restaurant on it (facts/practice/open.js, shop.js) */
+const { practiceShop } = require('./open');
+module.exports = practiceShop({ shop: require('./shop'), online: true, modules: [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT, require('../modules/past').PAST] });
 
 });
 def("practice/keep.js", {}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
-/* @demo @storage @permission — THE PRACTICE RESTAURANT ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there. Before a yes nothing
+/* @demo @storage @permission — A PRACTICE SHOP ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there. Before a yes nothing
    is written at all, and `clear` leaves nothing. One window at a time writes: whoever opens it last. A window that was open before finds a name on the record that is not its own, and stops */
-const NAME = 'custompos-practice', MARK = 'custompos_practice';
+let NAME = 'custompos-practice', MARK = 'custompos_practice';
+/* @storage — other names than the restaurant's, for another practice shop: said once, before anything else */
+function as(name, mark) { NAME = name; MARK = mark; }
 let db = null, mine = '', written = null, next = null, busy = null, extra = null, lost = null;
 /* @storage — whether a yes was given here before */
 function has() { try { return localStorage.getItem(MARK) === 'yes'; } catch (e) { return false; } }
@@ -4655,7 +4633,7 @@ async function clear() {
 }
 /* @storage — whether another window has it now */
 async function taken() { if (!mine || !has()) return !has(); const tx = (await base()).transaction('meta', 'readonly'); return await wait(tx.objectStore('meta').get('window')) !== mine; }
-module.exports = { has: has, load: load, save: save, more: more, start: start, clear: clear, taken: taken };
+module.exports = { as: as, has: has, load: load, save: save, more: more, start: start, clear: clear, taken: taken };
 
 });
 def("practice/node.js", {"../station/crypto-shim":"station/crypto-shim.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
@@ -4702,15 +4680,47 @@ const fs = { existsSync: function () { return false; }, mkdirSync: noDisk, readF
 module.exports = { Buffer: Buf, crypto: { createHash: createHash, createHmac: createHmac, timingSafeEqual: timingSafeEqual, randomBytes: randomBytes }, http: { createServer: createServer }, path: path, fs: fs, process: { env: {} }, later: function (f) { return setTimeout(f, 0); } };
 
 });
-def("practice/shop.js", {"../core/event":"core/event.js","../core/hlc":"core/hlc.js","../core/registry":"core/registry.js","../core/staff":"core/staff.js","../modules/checks":"modules/checks.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("practice/open.js", {"../server":"server.js","../hub/hub":"hub/hub.js","./node":"practice/node.js","../cards/practice":"cards/practice.js","./keep":"practice/keep.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+'use strict';
+/* @demo @hub — THE HUB OF A PRACTICE SHOP: facts/server.js as every shop runs it, inside the page (facts/practice/build.js). Its record is in this page's memory, and on this device only when whoever tries it
+   said yes (facts/practice/keep.js). Cards are the practice reader's, texts go to the pretend phone: nothing here leaves the browser. Which shop it is: hub.js (a restaurant) and auction.js */
+const { startHubServer } = require('../server'), { makeHub } = require('../hub/hub'), { crypto } = require('./node'), { practice } = require('../cards/practice'), keep = require('./keep');
+/* @demo — letters nobody can guess */
+const secret = function () { return crypto.randomBytes(24).toString('hex'); };
+/* @demo @sms — texts that go nowhere: each is handed to `got`, which shows it on the pretend phone */
+function pretendTexts(got) {
+  const all = {}, off = function () { return { status: 'off', why: 'this is only for practice' }; };
+  return { status: function (keys) { const o = {}; (keys || []).forEach(function (k) { if (all[k]) o[k] = all[k]; }); return { on: true, texts: o }; }, replies: function () { return []; }, callback: function () { return 403; }, stopNumbers: off, allow: off, cancel: off, close: function () { return undefined; },
+    send: function (j) { if (!all[j.key]) { all[j.key] = { status: 'sent', at: Date.now() }; got({ body: String(j.body || '') }); } return Promise.resolve({ status: 'sent' }); } };
+}
+/* @demo @hub @startup — the hub of one practice shop. kind: {modules, shop: {fill, PEOPLE, NAME}, online: whether cards are taken on a guest's phone}. Gives what its page needs: {open, keep, people, name} */
+function practiceShop(kind) {
+/* @demo @hub @startup — opens it. saved: what keep.load gave, or null for a new one with its sample days. o: {save(snapshot), text(one)}. Gives {ask, facts, tokens, from, close} */
+async function open(saved, o) {
+  let last = null; const store = { load: function () { return saved ? saved.shop : last && JSON.parse(JSON.stringify(last)); }, save: function (s) { last = s; o.save(s); return true; } };
+  /* the sample days are written before anybody is asked who they are: they lie in the past, and no PIN of today is good for then. After this every entry is judged as in a real one */
+  let from = saved ? saved.from : 0; if (!saved) { const first = makeHub({ persist: store, authority: null, notify: function () { return undefined; } }); await kind.shop.fill(first, Date.now()); from = first.head; }
+  const door = secret(), s = await startHubServer({ store: store, modules: kind.modules, adminKey: door, grantSecret: secret(), texts: pretendTexts(o.text), notify: function (a) { console.warn('[practice] ' + (a && a.kind)); },
+    cards: { readers: [{ reader: 'practice', name: 'Practice reader', practice: true }], driver: practice({ kind: true }), online: kind.online ? { field: 'practice-card.html', practice: true } : null } });
+  /* @demo @hub — one request of one screen */
+  const ask = function (screen, method, url, headers, body) { return s.server.answer({ method: method, url: url, headers: headers, body: body, from: screen }); };
+  return { ask: ask, facts: function () { return s.hub.facts(); }, from: from, close: s.close, last: function () { return last; },
+    /* @demo @station — a key for one of the screens. The one it had before stops working, as with a tablet that is replaced */
+    key: async function (screen) { const r = JSON.parse((await ask('office', 'POST', '/v2/admin/enroll', { 'x-custompos-admin': door }, JSON.stringify({ station: screen, by: 'practice' }))).text); if (!r.token) throw new Error(r.refused || 'no key'); return r.token; } };
+}
+return { open: open, keep: keep, people: kind.shop.PEOPLE, name: kind.shop.NAME };
+}
+module.exports = { practiceShop: practiceShop };
+
+});
+def("practice/shop.js", {"../modules/checks":"modules/checks.js","./write":"practice/write.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @demo @catalog — THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it. No name, dish or price here is a
    real restaurant's. It is written as facts, like everything else (facts/practice/hub.js) */
-const ev = require('../core/event'), { makeClock } = require('../core/hlc'), registry = require('../core/registry'), S = require('../core/staff'), CH = require('../modules/checks');
+const CH = require('../modules/checks'), { write, dice, team, lock } = require('./write');
 const NAME = 'Sample Street Kitchen', MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, TAX = 82500, PARTY = { steps: [{ guests: 6, ppm: 180000 }, { guests: 10, ppm: 200000 }], taxed: false };
 /* the team. Their PINs stand on the sign-in page of the practice restaurant, and are for nothing else */
-const PEOPLE = [['maya', 'Maya', 'owner', '1111', '', 0], ['rosa', 'Rosa', 'manager', '2222', 'manager', 24], ['leo', 'Leo', 'staff', '3333', 'server', 9], ['sam', 'Sam', 'staff', '4444', 'server', 9], ['nina', 'Nina', 'staff', '5555', 'cook', 18.5], ['theo', 'Theo', 'staff', '6666', 'cook', 17]]
-  .map(function (p, i) { return { id: p[0], name: p[1], role: p[2], pin: p[3], dept: p[4], rate: p[5], salt: ('0' + (i + 1)).repeat(16) }; });
+const PEOPLE = team([['maya', 'Maya', 'owner', '1111', '', 0], ['rosa', 'Rosa', 'manager', '2222', 'manager', 24], ['leo', 'Leo', 'staff', '3333', 'server', 9], ['sam', 'Sam', 'staff', '4444', 'server', 9], ['nina', 'Nina', 'staff', '5555', 'cook', 18.5], ['theo', 'Theo', 'staff', '6666', 'cook', 17]]);
 /* @demo @catalog — a group of choices: its options with their prices in cents */
 const pick = function (name, min, max, o) { return { name: name, min: min, max: max, options: Object.keys(o).map(function (k) { return { name: k, cents: o[k] }; }) }; };
 const COOK = pick('Cooked', 1, 1, { Rare: 0, Medium: 0, 'Well done': 0 }), CHEESE = pick('Cheese', 0, 1, { Cheddar: 100, Swiss: 100, 'Blue cheese': 150 }), SIDE = pick('Side', 1, 1, { Fries: 0, 'Side salad': 0, 'Onion rings': 200 }), LEAVE = pick('Leave out', 0, 3, { 'No onion': 0, 'No tomato': 0, 'No sauce': 0 }), EXTRA = pick('Extras', 0, 3, { Bacon: 200, 'Fried egg': 150, 'Extra patty': 400 }), ADD = pick('Add', 0, 1, { Chicken: 400, Shrimp: 600 });
@@ -4726,15 +4736,13 @@ const RECIPES = [['burger', '', { patty: 1, bun: 1 }], ['burger', 'Extra patty',
 const TABLES = [['1', 2, 'square', 1, 1], ['2', 2, 'square', 6, 1], ['3', 4, 'square', 11, 1], ['4', 4, 'round', 16, 1], ['5', 6, 'long', 1, 6], ['6', 6, 'long', 8, 6], ['7', 4, 'round', 15, 6], ['8', 8, 'long', 1, 10], ['B1', 1, 'bar', 21, 2], ['B2', 1, 'bar', 21, 5], ['B3', 1, 'bar', 21, 8]];
 /* @demo @inventory — so much, in millionths as the shelf counts */
 const micro = function (n) { return Math.round(n * 1000000); };
-/* @demo — numbers that look like chance and are the same every time, so the sample week always adds up the same */
-function dice(seed) { let s = seed; return function (n) { s = (s * 48271) % (2 ** 31 - 1); return s % n; }; }
 /* @demo @hub @fact — writes the sample restaurant onto an empty hub, as it stands at `now` */
 async function fill(hub, now) {
   const list = [], roll = dice(20011), nos = {}, tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; let n = 0;
   const add = function (at, type, p, who, station) { const x = { at: Math.round(at), type: type, p: p, who: who || 'maya', station: station || 'Counter', id: null }; list.push(x); return x; }, id = function (k) { return 'sample-' + k + '-' + (++n); };
   const day = function (back) { const d = new Date(now - 4 * HOUR); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime(); }, clock = function (back, h) { const d = new Date(day(back)); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(h), Math.round(h % 1 * 60)).getTime(); }, first = clock(9, 8);
   /* the place */
-  for (const p of PEOPLE) add(first, 'employee.set', { empId: p.id, set: { name: p.name, role: p.role, dept: p.dept, pin: { salt: p.salt, hash: await S.pinHash(p.pin, p.salt) } } });
+  for (const p of PEOPLE) add(first, 'employee.set', { empId: p.id, set: { name: p.name, role: p.role, dept: p.dept, pin: await lock(p) } });
   PEOPLE.forEach(function (p) { if (p.rate) add(first, 'pay.rate', { empId: p.id, cents: Math.round(p.rate * 100), from: first }); });
   add(first, 'settings.set', { set: { bizName: NAME, receiptTop: 'A practice restaurant', taxRate: TAX / 1000000, tipPresets: [15, 18, 20], partyTips: PARTY } }); add(first, 'tips.rule', { give: 20, points: [{ job: 'cook', n: 1 }] });
   add(first, 'web.set', { set: { on: true, minutes: 20, words: 'This is a practice restaurant. Nothing you order here is real.', hours: [0, 1, 2, 3, 4, 5, 6].map(function () { return [0, 0]; }), tz: tz, pay: 'may' } });
@@ -4768,16 +4776,32 @@ async function fill(hub, now) {
   order({ at: ago(3), who: 'rosa', station: 'Counter', kind: 'togo', name: 'Jordan', dishes: [['chicken', ['Cheddar', 'No onion', 'Fries']], ['knots']] });
   order({ at: clock(1, 18.5), who: 'sam', station: 'Handheld', kind: 'dinein', table: '8', guests: 8, dishes: eat(8), made: 16, paid: 80 });   /* a birthday last night: the gratuity of a large party is on it */
   add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Kim', guests: 3, at: now + 10 * MIN, state: 'waiting' } }, 'rosa'); const eve = clock(0, 19); add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Alvarez', guests: 5, at: eve > now + HOUR ? eve : eve + DAY, state: 'booked', note: 'Birthday' } }, 'rosa');
-  /* in the order it happened, each by its own screen's clock */
+  write(hub, list, now);
+}
+module.exports = { fill: fill, PEOPLE: PEOPLE, NAME: NAME };
+
+});
+def("practice/write.js", {"../core/event":"core/event.js","../core/hlc":"core/hlc.js","../core/registry":"core/registry.js","../core/staff":"core/staff.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+'use strict';
+/* @demo @hub @fact — what the sample shops share: a team with PINs, numbers that look like chance, and the way their days get onto an empty hub (facts/practice/shop.js, sale.js) */
+const ev = require('../core/event'), { makeClock } = require('../core/hlc'), registry = require('../core/registry'), S = require('../core/staff');
+/* @demo @employee — people from [id, name, role, PIN, job, rate]. Their PINs stand on the sign-in page of the practice shop, and are for nothing else */
+function team(l) { return l.map(function (p, i) { return { id: p[0], name: p[1], role: p[2], pin: p[3], dept: p[4], rate: p[5], salt: ('0' + (i + 1)).repeat(16) }; }); }
+/* @demo @employee — the PIN of one of them as it is kept */
+async function lock(p) { return { salt: p.salt, hash: await S.pinHash(p.pin, p.salt) }; }
+/* @demo — numbers that look like chance and are the same every time, so the sample always adds up the same */
+function dice(seed) { let s = seed; return function (n) { s = (s * 48271) % (2 ** 31 - 1); return s % n; }; }
+/* @demo @hub @fact — writes what happened, [{at, type, p, who, station}], in the order it happened, each by its own screen's clock. p may be a function, asked when it is its turn; id is there after */
+function write(hub, list, now) {
   const keys = {}, clocks = {}, by = {}, late = now - 1000; list.forEach(function (x, i) { x.i = i; if (x.at > late) x.at = late; }); list.sort(function (a, b) { return a.at - b.at || a.i - b.i; });
   list.forEach(function (x) { const st = x.station, def = registry.typeDef(x.type), p = typeof x.p === 'function' ? x.p() : x.p, bad = def.validate(p); if (bad) throw new Error('the sample ' + x.type + ': ' + bad); clocks[st] = clocks[st] || { at: 0, c: null }; clocks[st].at = x.at; clocks[st].c = clocks[st].c || makeClock(st, { now: function () { return clocks[st].at; } });
     const e = ev.makeEvent({ type: x.type, aggregate: def.aggregate, key: p.id || p.item || p.empId || 'shop', payload: p, hlc: clocks[st].c.now(), station: st, actor: x.who, at: x.at }); x.id = e.id; (by[st] = by[st] || []).push(e); });
   Object.keys(by).forEach(function (st) { keys[st] = hub.enroll(st, { by: 'the sample' }); const r = hub.receive({ token: keys[st], station: st, events: by[st] }), no = (r.eventAcks || []).find(function (a) { return !a.ok; }); if (r.refused || no) throw new Error('the sample was not taken: ' + (r.refused || no.reason)); });
 }
-module.exports = { fill: fill, PEOPLE: PEOPLE, NAME: NAME };
+module.exports = { write: write, dice: dice, team: team, lock: lock };
 
 });
-def("server.js", {"http":"=http","crypto":"=crypto","./hub/hub":"hub/hub.js","./hub/sqlite-store":"-hub/sqlite-store.js","path":"=path","fs":"=fs","./modules/define":"modules/define.js","../texts/texts":"-../texts/texts.js","./hub/pingrant":"hub/pingrant.js","./core/staff":"core/staff.js","./aggregates/timeclock":"aggregates/timeclock.js","./core/registry":"core/registry.js","../tools/check-shop":"-../tools/check-shop.js","./past":"-past.js","./cards/desk":"cards/desk.js","./online":"online.js","./pay":"pay.js","../tools/copy-shop":"-../tools/copy-shop.js","./core/event":"core/event.js","./core/hlc":"core/hlc.js","../hub.js":"-../hub.js","./modules/merchants":"-modules/merchants.js","./modules/staff":"modules/staff.js","./modules/timeclock":"modules/timeclock.js","./modules/settings":"modules/settings.js","./modules/lots":"-modules/lots.js","./modules/board":"-modules/board.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/cards":"modules/cards.js","./modules/schedule":"modules/schedule.js","./modules/stock":"modules/stock.js","./modules/floor":"modules/floor.js","./modules/till":"modules/till.js","./modules/tips":"modules/tips.js","./modules/online":"modules/online.js","./modules/print":"modules/print.js","./modules/past":"modules/past.js","./cards/cardpointe":"-cards/cardpointe.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("server.js", {"http":"=http","crypto":"=crypto","./hub/hub":"hub/hub.js","./hub/sqlite-store":"-hub/sqlite-store.js","path":"=path","fs":"=fs","./modules/define":"modules/define.js","../texts/texts":"-../texts/texts.js","./hub/pingrant":"hub/pingrant.js","./core/staff":"core/staff.js","./aggregates/timeclock":"aggregates/timeclock.js","./core/registry":"core/registry.js","../tools/check-shop":"-../tools/check-shop.js","./past":"-past.js","./cards/desk":"cards/desk.js","./online":"online.js","./pay":"pay.js","../tools/copy-shop":"-../tools/copy-shop.js","./core/event":"core/event.js","./core/hlc":"core/hlc.js","../hub.js":"-../hub.js","./modules/merchants":"-modules/merchants.js","./modules/staff":"modules/staff.js","./modules/timeclock":"modules/timeclock.js","./modules/settings":"modules/settings.js","./modules/lots":"-modules/lots.js","./modules/board":"-modules/board.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/cards":"modules/cards.js","./modules/schedule":"modules/schedule.js","./modules/stock":"modules/stock.js","./modules/floor":"modules/floor.js","./modules/till":"modules/till.js","./modules/tips":"modules/tips.js","./modules/online":"modules/online.js","./modules/print":"modules/print.js","./modules/past":"modules/past.js","./modules/sale":"-modules/sale.js","./cards/cardpointe":"-cards/cardpointe.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 
 /* @facts @hub — THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive. Nothing else.
    This repo's own file (not imported). The origin shop's hub server is ~134 KB with its cards, texts and e-mail behind it; that is
@@ -4833,7 +4857,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past)\.js)|packs\/auction\/(?:feemath|hibid)\.js|packs\/auction\/house\/(?:index\.html|(?:engine|kind|ground|books|checkin|clerk|cashier|door|sheets|sellers|lots|office|sw)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
@@ -5173,7 +5197,7 @@ if (require.main === module) {
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT, require('./modules/past').PAST];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT, require('./modules/past').PAST, require('./modules/sale').SALE];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
   let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) { console.log('card readers: ' + (cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ') || 'none')); if (cards.online) console.log('cards on guests\' phones: on' + (cards.online.practice ? ' (practice: no card is charged)' : '')); } } catch (e) { stop(e.message); }
   runHub(function (first) { return { fromCopy: first && fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts && Object.assign({}, texts, { close: function () { return undefined; } }) }; })   /* the texts go on while the hub closes and opens again (runHub) */

@@ -2738,3 +2738,16 @@ check was paid and put away, so it catches up before it shows anything, and says
 the copy, and the later word on a number stands. Old checks are found by both clocks, the tablet's and the order things happened in. Proofs: the same, and `tests/restaurant-away.js`.
 A third reading found that a tablet the hub had put checks away from twice did not catch up, that a missing file was answered with "nothing to let go of", and that a card for one of today's checks waited while the
 file was damaged. Now the hub says that it cannot, words about old checks wait whatever is wrong with the file, a card goes by its check, and the file is tried for writing before a cut is announced.
+
+**2026-12-31: an auction house, from check-in to the sellers' money.** `packs/auction/house/` is a second kind of shop on the same hub and in the same shell as the restaurant: somebody gets a number, the clerk sells a lot by
+keyboard, and it is on the bill before the buyer reaches the cashier. Pick-up runs on a phone, and each seller has a statement. Two decisions carry it. Nothing added up is ever written down: bills, statements and the
+sums of the sale are worked out from what happened, each time, and the page proves that they agree to the cent or says where they do not. And cash and cards go through the restaurant's payment box, onto checks named after the sale and the
+number, so what guards a restaurant against a lost answer or a second press guards an auction as well. What the first proofs found: a lot sold in pieces could not be passed for the rest, a seller who bought back their own lot stopped the
+whole sale's sums, a clerk's screen that was reloaded went back to an old lot, and a question to somebody who was typing was asked where they could not see it. Each has a proof that failed first. Two clerks who sell the same lot while the
+internet is down are told, by lot and number, when it is back. The practice auction (`auction-demo.html`) has a sale half way through; the practice shops are now made from one kit (`facts/practice/`), a shop is a list of modules, a page and a made-up day.
+Not tried yet: a real sale, a real reader, and the winning bids of a real bidding site. Proofs: `facts/test/sale-module.test.js`, `tests/auction-day.js`, `tests/auction-hard.js`, `tests/auction-demo.js`, `tests/auction-server.js`.
+
+A second reader broke it before it was published. The bills held through eight hundred random sales, and what was around them did not. A closed sale vanished from the screens that had never picked it, so now a screen stays in the sale it
+first showed, and says when another one is on. A slip in a correction locked a bill and with it the sums, so a bill may go below nothing now, and the form refuses the slip. Who sells a lot is settled when it goes, and put right under Clerk,
+where it moves the money too. Lots sold on a screen without a connection count when it comes back after the closing. A list that says 1.00 meant a hundred, and a bidding site's user names became other people's numbers. Two desks could hand the same
+money back. Each of them is in `tests/auction-mistakes.js` or in the module's own proofs.

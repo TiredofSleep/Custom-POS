@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The restaurant's own server, on a rented machine or on a computer in the building. One script for all of it.
-# The machine must be a fresh Ubuntu 24.04 (or newer) that is used for nothing else.
+# The machine must be a fresh Ubuntu 24.04 (or newer) that is used for nothing else. An auction house uses auction.sh beside this one, with the same words after it.
 #
 #   git clone https://github.com/TiredofSleep/Custom-POS /opt/custompos && cd /opt/custompos
 #   bash deploy/server/restaurant.sh look                        changes nothing: says whether this machine will do
@@ -24,6 +24,9 @@ export NODE_NO_WARNINGS=1 DEBIAN_FRONTEND=noninteractive
 P=${CUSTOMPOS_TRY_ROOT:-}   # only tests/restaurant-server.js sets it: then everything happens in a folder of its own
 N=custompos; APP=$P/opt/$N; DATA=$P/var/lib/$N; ENVF=$P/etc/$N.env; UNITS=$P/etc/systemd/system; CF=$P/etc/caddy/Caddyfile; ND=$P/usr/local/lib/$N-node; NODE=$ND/bin/node; PORT=${CUSTOMPOS_TRY_PORT:-8790}; WEB=$P/var/www/$N; AWAY=$P/etc/$N-away; PRINT=$P/var/lib/$N-print
 CA=$P/etc/caddy/restaurant-root; HERE=http://127.0.0.1:$PORT; TOOL=$APP/tools/restaurant-data.js; DOWN=; SWAPPED=; ZONE=; WORD=; MARK='# Written by restaurant.sh'
+# what kind of shop it is: as the settings say, or before there are any, as asked (auction.sh)
+WANT=${CUSTOMPOS_KIND:-restaurant}; KIND=$WANT; if [ -r "$ENVF" ]; then KIND=$(sed -n 's/^CUSTOMPOS_KIND=//p' "$ENVF" | tail -1); fi
+case $KIND in auction) PAGE=/packs/auction/house/index.html; ME=auction.sh; SHOP='auction house';; *) PAGE=/packs/restaurant/index.html; ME=restaurant.sh; SHOP=restaurant;; esac
 say() { echo "$*" || true; }   # a terminal that is gone must not stop the work in the middle
 die() { echo "STOPPED: $*" >&2 || true; exit 1; }
 settings() { [ -r "$ENVF" ] || die "this machine is not set up yet"; set -a; . "$ENVF"; set +a; }
@@ -48,7 +51,7 @@ halt() { DOWN=1; trap '' HUP INT TERM; again set; systemctl stop $N || return 1;
 go() { units; systemctl reset-failed $N 2>/dev/null || true; systemctl restart $N || true; if printing; then systemctl reset-failed $N-print 2>/dev/null || true; systemctl restart $N-print || true; fi; wait_up || return 1; DOWN=; again off; trap - HUP INT TERM; }
 trap '[ -z "$DOWN" ] || { systemctl reset-failed $N 2>/dev/null; systemctl start $N; } || true' EXIT
 # the program does its work: it answers, hands out the page, and gives nothing to a stranger
-works() { health >/dev/null && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' $HERE/packs/restaurant/index.html)" = 200 ] && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' $HERE/api/db)" = 401 ]; }
+works() { health >/dev/null && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' $HERE$PAGE)" = 200 ] && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' $HERE/api/db)" = 401 ]; }
 ours_at_the_door() { [ -e "$CF" ] && { grep -qF "$MARK" "$CF" || grep -q '^:80 {' "$CF"; }; }   # Caddy with our file, or just installed by a set-up that was cut off
 trouble() {   # one line for each thing that is in the way of a set-up
   . "$P/etc/os-release"; [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID%%.*}" -ge 24 ] || echo "this is not Ubuntu 24.04 or newer"
@@ -75,7 +78,7 @@ units() {
 own_root() {   # $1 = the address
   [ -s "$CA.crt" ] && [ -s "$CA.key" ] && openssl x509 -in "$CA.crt" -noout -text | grep -qF "IP:$1/255.255.255.255" && return 0
   rm -f "$CA.key" "$CA.crt"; (umask 077; openssl ecparam -name prime256v1 -genkey -noout -out "$CA.key")
-  openssl req -x509 -new -key "$CA.key" -sha256 -days 3650 -subj "/CN=This restaurant's computer $1" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -addext "nameConstraints=critical,permitted;IP:$1/255.255.255.255,permitted;DNS:nothing.invalid" -out "$CA.crt" 2>/dev/null || return 1
+  openssl req -x509 -new -key "$CA.key" -sha256 -days 3650 -subj "/CN=This $SHOP's computer $1" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -addext "nameConstraints=critical,permitted;IP:$1/255.255.255.255,permitted;DNS:nothing.invalid" -out "$CA.crt" 2>/dev/null || return 1
   chown caddy:caddy "$CA.key"; chmod 600 "$CA.key"; chmod 644 "$CA.crt"
 }
 # what Caddy made with an older root goes, or it would go on handing out certificates that no screen trusts
@@ -83,9 +86,9 @@ fresh_door() { local d=$P/var/lib/caddy/.local/share/caddy; [ -d "$d/pki/authori
 fingerprint() { openssl x509 -in "$CA.crt" -noout -fingerprint -sha256 | cut -d= -f2; }
 front_door() {   # $1 = rented or onsite, $2 = the address. Written beside the old file, and in its place only when Caddy accepts it
   mkdir -p "${CF%/*}" "$WEB"; local new=$CF.new
-  if [ "$1" = rented ]; then printf '%s. Caddy gets and renews the https certificate by itself\n%s {\n\tredir / /packs/restaurant/index.html\n\treverse_proxy 127.0.0.1:%s\n}\n' "$MARK" "$2" $PORT > "$new"
-  else own_root "$2" || die "the certificate could not be made"; install -m 644 "$CA.crt" "$WEB/restaurant.crt"; sed "s#ADDRESS#$2#g; s#FINGERPRINT#$(fingerprint)#g" "$APP/deploy/server/trust.html" > "$WEB/index.html"
-    printf '%s. This computer makes its own certificate; each screen learns to trust it once, from the page at http://%s\n{\n\tdefault_sni %s\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert %s.crt\n\t\t\t\tkey %s.key\n\t\t\t}\n\t\t}\n\t}\n}\nhttps://%s {\n\ttls internal\n\tredir / /packs/restaurant/index.html\n\treverse_proxy 127.0.0.1:%s\n}\nhttp://%s {\n\troot * %s\n\theader /restaurant.crt Content-Type application/x-x509-ca-cert\n\t@page path / /restaurant.crt\n\thandle @page {\n\t\tfile_server\n\t}\n\thandle {\n\t\tredir https://%s{uri}\n\t}\n}\n' "$MARK" "$2" "$2" "$CA" "$CA" "$2" $PORT "$2" "$WEB" "$2" > "$new"; fi
+  if [ "$1" = rented ]; then printf '%s. Caddy gets and renews the https certificate by itself\n%s {\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\n' "$MARK" "$2" $PAGE $PORT > "$new"
+  else own_root "$2" || die "the certificate could not be made"; install -m 644 "$CA.crt" "$WEB/restaurant.crt"; sed "s#ADDRESS#$2#g; s#FINGERPRINT#$(fingerprint)#g; s#restaurant\([' <]\)#$SHOP\1#g" "$APP/deploy/server/trust.html" > "$WEB/index.html"
+    printf '%s. This computer makes its own certificate; each screen learns to trust it once, from the page at http://%s\n{\n\tdefault_sni %s\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert %s.crt\n\t\t\t\tkey %s.key\n\t\t\t}\n\t\t}\n\t}\n}\nhttps://%s {\n\ttls internal\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\nhttp://%s {\n\troot * %s\n\theader /restaurant.crt Content-Type application/x-x509-ca-cert\n\t@page path / /restaurant.crt\n\thandle @page {\n\t\tfile_server\n\t}\n\thandle {\n\t\tredir https://%s{uri}\n\t}\n}\n' "$MARK" "$2" "$2" "$CA" "$CA" "$2" $PAGE $PORT "$2" "$WEB" "$2" > "$new"; fi
   caddy validate --adapter caddyfile --config "$new" >/dev/null 2>"$new.log" || { cat "$new.log" >&2; die "Caddy does not accept its file. Nothing at the front door was changed"; }
   [ ! -e "$CF" ] || cp "$CF" "$CF.was"; mv "$new" "$CF"; rm -f "$new.log"; [ "$1" = rented ] || fresh_door; systemctl enable -q caddy; systemctl restart caddy
   [ "$1" = rented ] || { local i; for i in $(seq 30); do curl -sf -m 5 --cacert "$WEB/restaurant.crt" "https://$2/v2/health" >/dev/null && return 0; sleep 1; done; die "https://$2 does not open with its new certificate: journalctl -u caddy says why"; }
@@ -94,9 +97,9 @@ front_door() {   # $1 = rented or onsite, $2 = the address. Written beside the o
 set_in_env() { local t=$ENVF.new; (umask 077; awk -v k="$1" -v v="$2" 'BEGIN { FS = "=" } $1 == k { print k "=" v; d = 1; next } { print } END { if (!d) print k "=" v }' "$ENVF" > "$t"); chmod 600 "$t"; mv "$t" "$ENVF"; }
 set_up() {   # $1 = rented or onsite, $2 = the address
   local t i was='' z; [ "$(cd "$(dirname "$0")/../.." && pwd)" = "$APP" ] || die "the code must be in $APP (see the top of this file)"; mkdir -p "$UNITS"
-  [ ! -e "$ENVF" ] || grep -qx "CUSTOMPOS_KIND=restaurant" "$ENVF" || die "this machine already runs a shop of another kind"
+  [ ! -e "$ENVF" ] || [ "$KIND" = "$WANT" ] || die "this machine already runs a shop of another kind"
   t=$(trouble); [ -z "$t" ] || die "$t"; z=${ZONE:-$([ ! -e "$ENVF" ] || sed -n 's/^CUSTOMPOS_TZ=//p' "$ENVF")}; z=${z:-$(timedatectl show -p Timezone --value 2>/dev/null || true)}
-  [ -n "$ZONE" ] || [ -e "$ENVF" ] || [[ ! ${z:-UTC} =~ ^(Etc/.*|UTC|GMT)$ ]] || die "this machine's clock runs on UTC, and tickets, bills and the hours for texts go by it. Say the restaurant's time zone at the end, for example America/Chicago (or UTC when that is right)"
+  [ -n "$ZONE" ] || [ -e "$ENVF" ] || [[ ! ${z:-UTC} =~ ^(Etc/.*|UTC|GMT)$ ]] || die "this machine's clock runs on UTC, and tickets, bills and the hours for texts go by it. Say the $SHOP's time zone at the end, for example America/Chicago (or UTC when that is right)"
   if [ -e "$ENVF" ]; then was=$(sed -n 's#^CUSTOMPOS_PUBLIC_URL=https://##p' "$ENVF"); if [ -n "$was" ] && [ "$was" != "$2" ] && [ "$WORD" != --move ]; then die "this server answers at $was, and you gave another address, $2. Every screen is tied to the address it was opened at:
   what a screen has not sent yet stays behind at the old one, and each screen has to be connected again with a new link.
   So first open every screen at the old address, see that it says nothing is waiting to be sent, and only then run this again with --move at the end.
@@ -109,7 +112,7 @@ set_up() {   # $1 = rented or onsite, $2 = the address
     curl -fsS -m 30 https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg; curl -fsS -m 30 https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt -o /etc/apt/sources.list.d/caddy-stable.list; chmod 644 /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list; apt-get update -q >/dev/null; apt-get install -yq caddy >/dev/null
   fi
   say "3 of 6: a user of its own, and its settings"; id $N >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin $N; chown -R root:root "$APP"; chmod -R go-w "$APP"
-  if [ ! -e "$ENVF" ]; then (umask 077; { sed -e "s#^CUSTOMPOS_ADMIN_KEY=.*#CUSTOMPOS_ADMIN_KEY=$(openssl rand -hex 32)#; s#^CUSTOMPOS_PUBLIC_URL=.*#CUSTOMPOS_PUBLIC_URL=https://$2#" "$APP/deploy/server/custompos.env.example"; cat "$APP/deploy/server/restaurant.env.example"; echo "CUSTOMPOS_PLACE=$1"; } > "$ENVF.first"); chmod 600 "$ENVF.first"; mv "$ENVF.first" "$ENVF"; else cp -p "$ENVF" "$ENVF.was"; fi
+  if [ ! -e "$ENVF" ]; then (umask 077; { sed -e "s#^CUSTOMPOS_ADMIN_KEY=.*#CUSTOMPOS_ADMIN_KEY=$(openssl rand -hex 32)#; s#^CUSTOMPOS_PUBLIC_URL=.*#CUSTOMPOS_PUBLIC_URL=https://$2#" "$APP/deploy/server/custompos.env.example"; sed "s/^CUSTOMPOS_KIND=.*/CUSTOMPOS_KIND=$KIND/; s/The restaurant/The $SHOP/" "$APP/deploy/server/restaurant.env.example"; echo "CUSTOMPOS_PLACE=$1"; } > "$ENVF.first"); chmod 600 "$ENVF.first"; mv "$ENVF.first" "$ENVF"; else cp -p "$ENVF" "$ENVF.was"; fi
   set_in_env CUSTOMPOS_PUBLIC_URL "https://$2"; set_in_env CUSTOMPOS_PLACE "$1"; set_in_env CUSTOMPOS_TZ "$z"; set_in_env CUSTOMPOS_LOCAL_URL $HERE
   say "4 of 6: the server, which starts with the machine"; units; systemctl enable -q $N; systemctl restart $N; wait_up || { journalctl -u $N -n 20 --no-pager >&2; die "the server did not start"; }
   say "5 of 6: the front door"; front_door "$1" "$2"
@@ -119,14 +122,14 @@ set_up() {   # $1 = rented or onsite, $2 = the address
   rm -f "$CF.was" "$ENVF.was"
   say "6 of 6: a copy each night"; systemctl enable -q --now $N-copy.timer; systemctl start $N-copy || say "   NO COPY WAS MADE: journalctl -u $N-copy says why"
   check || say "The server is set up and works, but look at the lines with NOT."; works || die "the server does not answer as it should: journalctl -u $N"
-  say ""; say "The restaurant's server runs at https://$2"; if [ "$1" != rented ]; then say "First open http://$2 on each screen: it shows how to trust this computer."; say "Its certificate has this fingerprint. The screen shows it too, and they must be the same:"; say "  $(fingerprint)"; fi; say "Next, for each screen, in your own terminal:  bash $APP/deploy/server/restaurant.sh device \"Front counter\""
+  say ""; say "The $SHOP's server runs at https://$2"; if [ "$1" != rented ]; then say "First open http://$2 on each screen: it shows how to trust this computer."; say "Its certificate has this fingerprint. The screen shows it too, and they must be the same:"; say "  $(fingerprint)"; fi; say "Next, for each screen, in your own terminal:  bash $APP/deploy/server/$ME device \"Front counter\""
 }
 key_ok() { [ -s "$PRINT/key.json" ] && "$NODE" "$TOOL" key-ok "$PRINT/key.json" $HERE >/dev/null 2>&1; }
 check() {
   settings; local bad=0 a=${CUSTOMPOS_PUBLIC_URL#https://} c="curl -s -m 10" new ahead kept; ok() { if eval "$2" 2>/dev/null; then say "  ok    $1"; else say "  NOT   $1"; bad=1; fi; }; [ "${CUSTOMPOS_PLACE:-}" = rented ] || c="$c --cacert $WEB/restaurant.crt"
   new=$(newest 2>/dev/null || true); ahead=$(data newest 2>&1 >/dev/null | grep 'still to come' || true)
   ok "the server runs, and starts with the machine" "health >/dev/null && systemctl is-enabled -q $N && systemctl is-enabled -q caddy"
-  ok "https://$a opens the restaurant's page" "[ \"\$($c -o /dev/null -w '%{http_code}' https://$a/packs/restaurant/index.html)\" = 200 ]"
+  ok "https://$a opens the $SHOP's page" "[ \"\$($c -o /dev/null -w '%{http_code}' https://$a$PAGE)\" = 200 ]"
   ok "nobody without a key reads anything" "[ \"\$($c -o /dev/null -w '%{http_code}' https://$a/api/db)\" = 401 ]"
   ok "the program itself is not reachable from outside" "ss -Hltn 'sport = :$PORT' | awk '{print \$4}' | grep -qx '127.0.0.1:$PORT'"
   ok "the firewall is on" "ufw status | grep -q '^Status: active'"
@@ -134,10 +137,10 @@ check() {
   ok "a copy is made each night" "systemctl is-active -q $N-copy.timer"
   ok "the newest copy is less than a day and a half old, and whole" "[ -n '$new' ] && [ -n \"\$(find '$new' -maxdepth 0 -mmin -2160)\" ] && '$NODE' '$TOOL' look '$new' >/dev/null"
   [ -z "$ahead" ] || { say "  NOT   $ahead"; bad=1; }
-  if [ -s "$AWAY" ]; then ok "and it is at the other place too ($(cat "$AWAY")), which is another disk" "systemctl is-active -q $N-away.timer && [ -e \"\$(cat '$AWAY')/\$(basename '$new')/copy-made.json\" ] && '$NODE' '$TOOL' other-disk '$DATA' \"\$(cat '$AWAY')\""; elif [ "${CUSTOMPOS_PLACE:-}" = rented ]; then say "  note  copies are only on this machine. Switch on the backups of whoever rents it out to you"; else say "  note  copies are only on this machine. Put a USB stick in and run: restaurant.sh away /media/... (docs/RESTAURANT-SERVER.md says how to get it there)"; fi
+  if [ -s "$AWAY" ]; then ok "and it is at the other place too ($(cat "$AWAY")), which is another disk" "systemctl is-active -q $N-away.timer && [ -e \"\$(cat '$AWAY')/\$(basename '$new')/copy-made.json\" ] && '$NODE' '$TOOL' other-disk '$DATA' \"\$(cat '$AWAY')\""; elif [ "${CUSTOMPOS_PLACE:-}" = rented ]; then say "  note  copies are only on this machine. Switch on the backups of whoever rents it out to you"; else say "  note  copies are only on this machine. Put a USB stick in and run: $ME away /media/... (docs/RESTAURANT-SERVER.md says how to get it there)"; fi
   ok "there is room on the disk" "[ \"\$(df -m --output=avail '$DATA' | tail -1)\" -ge 1000 ]"
-  if printing; then ok "the print hub runs" "systemctl is-active -q $N-print"; ok "and the server knows its key (if not: restaurant.sh print-hub)" "key_ok"; fi
-  kept=$(ls "$DATA" 2>/dev/null | grep '^before-' | tr '\n' ' ' || true); [ -z "$kept" ] || say "  note  what was there before a restore is still kept, guests' names and all: $kept When nobody needs it: restaurant.sh forget <its name>"
+  if printing; then ok "the print hub runs" "systemctl is-active -q $N-print"; ok "and the server knows its key (if not: $ME print-hub)" "key_ok"; fi
+  kept=$(ls "$DATA" 2>/dev/null | grep '^before-' | tr '\n' ' ' || true); [ -z "$kept" ] || say "  note  what was there before a restore is still kept, guests' names and all: $kept When nobody needs it: $ME forget <its name>"
   return $bad
 }
 away_now() { [ -s "$AWAY" ] || return 0; local c; c=$(newest) || return 1; "$NODE" "$TOOL" away "$c" "$(cat "$AWAY")"; }
@@ -164,8 +167,8 @@ restore() {
   D=before-$(date +%Y%m%d-%H%M%S); say "It holds $B entries; the server holds ${A:-none that can be counted} now. What is there now goes to $DATA/$D"
   halt || { rm -rf "$S"; die "the server could not be stopped. Nothing was changed"; }; M=$(as_shop "$NODE" "$TOOL" carry "$S" --data "$DATA") && as_shop "$NODE" "$TOOL" put "$S" "$D" --data "$DATA" || { ! data swapped 2>/dev/null || die "the change is half done, and nothing was deleted: what was there is in $DATA and $DATA/$D. The next start of the server puts it right"; rm -rf "$S"; go || die "the copy was not put in place, and the server does not start: journalctl -u $N"; die "the copy was not put in place. The server goes on with what it had"; }
   if ! go || ! works || [ "$(head_now)" -lt "$B" ]; then say "It does not run on that copy. Putting back what was there."; halt; as_shop "$NODE" "$TOOL" put "$DATA/$D" "before-failed-${D#before-}" --data "$DATA" || die "what was there is in $DATA/$D"; go || die "what was there is back, but the server does not start: journalctl -u $N"; die "what was there before is back, and the server runs on it. The copy is in $DATA/before-failed-${D#before-}"; fi
-  say "The copy is in place, and the server runs on it. What was there before is in $DATA/$D."; [ -z "$M" ] || say "$M"; if printing; then print_key && systemctl restart $N-print || say "The print hub has no key the server knows: run restaurant.sh print-hub"; fi
-  as_shop "$NODE" "$APP/tools/copy-shop.js" --anyway >/dev/null || say "note: no copy of it could be made yet. Run: restaurant.sh copy"   # it may hold less than the copy of last night, and then no nightly copy would be made any more
+  say "The copy is in place, and the server runs on it. What was there before is in $DATA/$D."; [ -z "$M" ] || say "$M"; if printing; then print_key && systemctl restart $N-print || say "The print hub has no key the server knows: run $ME print-hub"; fi
+  as_shop "$NODE" "$APP/tools/copy-shop.js" --anyway >/dev/null || say "note: no copy of it could be made yet. Run: $ME copy"   # it may hold less than the copy of last night, and then no nightly copy would be made any more
   say "The screens send what they still have from after it. A screen that was added after that copy needs a new link."
 }
 update() {
@@ -173,12 +176,12 @@ update() {
   git clone -q --depth 1 "$F" "$X" || die "the newest version could not be fetched. Nothing was changed"; V=$(git -C "$X" rev-parse HEAD); [ "$V" != "$W" ] || { rm -rf "$X"; say "This is the newest version already."; return 0; }
   chown -R root:root "$X"; chmod -R go-w "$X"; copy_now || die "no copy could be made, so nothing was changed"; away_now || say "note: the copy did not go to the other place. Look at that after the update."; C=$(newest) || die "there is no copy"; get_node "$ND"
   try_on "$X" "$C" || { rm -rf "$X"; die "the new version did not take the copy. Nothing was changed"; }
-  rm -rf "$B-older"; [ ! -e "$B" ] || mv "$B" "$B-older"; mv "$X" "$B"; if change_to "$B"; then rm -rf "$B-older"; say "Updated. Screens take the new version when they are opened again. To go back:  restaurant.sh back"; check || say "The new version works. The lines with NOT are about something else: look at them."; return 0; fi
+  rm -rf "$B-older"; [ ! -e "$B" ] || mv "$B" "$B-older"; mv "$X" "$B"; if change_to "$B"; then rm -rf "$B-older"; say "Updated. Screens take the new version when they are opened again. To go back:  $ME back"; check || say "The new version works. The lines with NOT are about something else: look at them."; return 0; fi
   say "The new version did not work here. Putting the old one back."; as_before "$B" "$W" || die "it does not answer as it should: journalctl -u $N. No version was deleted: the other one is in $B"; rm -rf "$B"; [ ! -e "$B-older" ] || mv "$B-older" "$B"; die "the new version did not work here. The old one is back and holds everything it held"
 }
 back() {
   settings; local B=$APP-before C W; [ -d "$B" ] || die "there is no version before this one"; W=$(git -C "$APP" rev-parse HEAD); [ -e "$B/tools/restaurant-data.js" ] && [ -e "$B/deploy/server/restaurant.sh" ] || die "the version before is too old for this set-up. Nothing was changed"; copy_now || die "no copy could be made, so nothing was changed"; C=$(newest) || die "there is no copy"
-  try_on "$B" "$C" || die "the version before does not take what the restaurant has now, so it stays as it is. Nothing was changed"
+  try_on "$B" "$C" || die "the version before does not take what the $SHOP has now, so it stays as it is. Nothing was changed"
   if change_to "$B"; then say "The version before is back. The one from the update is kept: the same command brings it again."; check || say "The server works. The lines with NOT are about something else: look at them."; return 0; fi
   say "The version before did not work here. Going on with the one that was there."; as_before "$B" "$W" || die "it does not answer as it should: journalctl -u $N"; die "the version before did not work. The server goes on with the one it had"
 }

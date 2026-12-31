@@ -52,7 +52,14 @@ jobs:
           cp packs/restaurant/try.html packs/restaurant/try-order.html packs/restaurant/try-bill.html packs/restaurant/practice-card.html _site/packs/restaurant/
           cp packs/restaurant/engine.js packs/restaurant/shop.js packs/restaurant/register.js packs/restaurant/pay.js packs/restaurant/reader.js packs/restaurant/kitchen.js packs/restaurant/floor.js packs/restaurant/day.js packs/restaurant/deals.js packs/restaurant/paper.js packs/restaurant/move.js packs/restaurant/party.js packs/restaurant/tips.js packs/restaurant/hours.js _site/packs/restaurant/
           cp packs/restaurant/qr.js packs/restaurant/online.js packs/restaurant/office.js packs/restaurant/me.js packs/restaurant/week.js packs/restaurant/amounts.js packs/restaurant/shelf.js packs/restaurant/intake.js packs/restaurant/recipes.js packs/restaurant/slips.js packs/restaurant/printers.js packs/restaurant/link.js packs/restaurant/typed.js packs/restaurant/past.js packs/restaurant/offline.js packs/restaurant/cardform.js packs/restaurant/order.js packs/restaurant/bill.js _site/packs/restaurant/
-          cp packs/restaurant/practice/server.js packs/restaurant/practice/screen.js packs/restaurant/practice/shell.js _site/packs/restaurant/practice/
+          cp packs/restaurant/practice/server.js packs/restaurant/practice/screen.js packs/restaurant/practice/kind.js packs/restaurant/practice/shell.js _site/packs/restaurant/practice/
+          # the practice auction, and the page about it: the same way
+          cp auction-software.html auction-demo.html _site/
+          mkdir -p _site/packs/auction/house _site/packs/auction/practice
+          cp packs/auction/house/try.html packs/auction/house/engine.js packs/auction/house/kind.js packs/auction/house/books.js packs/auction/house/ground.js packs/auction/house/checkin.js packs/auction/house/clerk.js packs/auction/house/cashier.js packs/auction/house/door.js packs/auction/house/sheets.js packs/auction/house/sellers.js packs/auction/house/lots.js packs/auction/house/office.js _site/packs/auction/house/
+          cp packs/auction/feemath.js packs/auction/hibid.js _site/packs/auction/
+          cp packs/auction/practice/server.js packs/auction/practice/kind.js _site/packs/auction/practice/
+          cp press/15-auction.png _site/press/
           # the Claude spotlight: how the origin shop changes its live POS by asking (a page not on this list 404s live)
           cp built-with-claude.html _site/
           cp contact.html _site/
