@@ -2751,3 +2751,6 @@ A second reader broke it before it was published. The bills held through eight h
 first showed, and says when another one is on. A slip in a correction locked a bill and with it the sums, so a bill may go below nothing now, and the form refuses the slip. Who sells a lot is settled when it goes, and put right under Clerk,
 where it moves the money too. Lots sold on a screen without a connection count when it comes back after the closing. A list that says 1.00 meant a hundred, and a bidding site's user names became other people's numbers. Two desks could hand the same
 money back. Each of them is in `tests/auction-mistakes.js` or in the module's own proofs.
+
+The first publishing of it stopped at a folder that was made too late, so `tests/publish-gate.js` now runs the workflow's own lines on a copy and follows every link of the sitemap's pages. That found the builder's import step, which had never been
+on the site (`packs/shared/import.js`), and it is now.
