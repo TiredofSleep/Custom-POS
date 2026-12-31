@@ -3,10 +3,12 @@
    (key, store, name, tabs, modules; packs/auction/house/sale.js) */
 (function () {
 'use strict';
-const F = window.CustomPOSFacts, O = window.CustomPOSPage || {}, KEY = O.key || 'custompos_restaurant', NAME = O.name || 'Restaurant', IDLE = O.idle || 300000, DAY_AT = 4, R = window.R = { F: F, C: F.checks, M: F.menu, st: null, remote: null, cfg: null, who: null, passes: {}, ui: { tab: O.tabs ? O.tabs[0][0] : 'checks', seat: null, side: 'menu' }, screens: {}, acts: {}, online: true, said: '', stale: true, last: '', tipless: !!O.tipless };
+const F = window.CustomPOSFacts, O = window.CustomPOSPage || {}, KEY = O.key || 'custompos_restaurant', NAME = O.name || 'Restaurant', IDLE = O.idle || 300000, DAY_AT = 4, R = window.R = { F: F, C: F.checks, M: F.menu, st: null, remote: null, cfg: null, who: null, passes: {}, ui: { tab: O.tabs ? O.tabs[0][0] : 'checks', seat: null, side: 'menu' }, screens: {}, acts: {}, online: true, said: '', stale: true, last: '', tipless: !!O.tipless, n: Object.assign({ check: 'check', guest: 'guest' }, O.nouns) };   /* n: what a check and a guest are called here */
 
 /* @render — text made safe for the page: everything a person typed goes through here */
 R.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+/* @render — the shared pages' words as this kind of shop says them: CustomPOSPage.words, from the restaurant's word to its own */
+R.w = function (t) { return (O.words && O.words[t]) || t; };
 /* @money @render — whole cents as dollars */
 R.money = function (c) { const n = Math.abs(c); return (c < 0 ? '−' : '') + '$' + Math.floor(n / 100).toLocaleString('en-US') + '.' + String(n % 100).padStart(2, '0'); };
 /* @money @parse — typed dollars as whole cents, read as text so no cent is lost; null when it is not an amount */
@@ -69,8 +71,8 @@ R.boss = function (right, why, then) {
     try { const p = await F.staff.empByPin(pin, R.team()); if (!p) { say('That is nobody\'s PIN.'); return; } if (!R.can(p, right)) { say(p.name + ' may not do this.'); return; } const ok = await R.pass(p, pin); if (R.boxNo !== mine) { R.forget(); return; } if (ok !== true) { say(ok); return; } R.shut(); then(p); R.forget(); } finally { asking = false; } };
 };
 
-/* @employee @permission — lets go of every PIN pass but the signed-in person's, once nothing of theirs still waits to be sent */
-R.forget = async function () { await R.settle(); const waits = new Set(R.st.outbox().events.map(function (e) { return String(e.actor); })); Object.keys(R.passes).forEach(function (id) { if (!(R.who && R.who.id === id) && !waits.has(id)) delete R.passes[id]; }); };
+/* @employee @permission — lets go of every PIN pass but the signed-in person's, once nothing of theirs still waits to be sent. R.holding: whose pass is still needed for the next step of one thing (packs/store/back.js) */
+R.forget = async function () { await R.settle(); const waits = new Set(R.st.outbox().events.map(function (e) { return String(e.actor); })); Object.keys(R.passes).forEach(function (id) { if (!(R.who && R.who.id === id) && !waits.has(id) && R.holding !== id) delete R.passes[id]; }); };
 
 /* ---------- drawing ---------- */
 /* @screen @input — for half a second after the screen changed under a finger, its buttons do nothing: the second tap of a double tap was meant for what was there before */
@@ -133,7 +135,7 @@ R.screens.first = function () { return '<div class="card"><h1>Your ' + NAME.toLo
 R.forms.first = async function (f) {
   const pin = f.pin.value, tax = Number(f.tax.value), say = document.getElementById('firstSay'); if (!(tax >= 0 && tax <= 25)) { say.textContent = 'The tax is a percentage, like 8.25'; return; } const biz = f.biz.value.trim(), name = f.name.value.trim(); say.textContent = 'One moment…'; f.querySelector('button').disabled = true; f.pin.value = '';
   const id = R.id('p'), rec = await F.staff.pinRecord(pin); if (!R.put('employee.set', { empId: id, set: { name: name, role: 'owner', pin: rec } }, { id: null })) return; await R.settle(); R.who = R.team()[0] || null; R.pinAt = Date.now(); if (!R.who) return; const ok = await R.pass(R.who, pin);
-  if (ok !== true) { R.tell('Your PIN is saved. The name and tax were not: ' + ok + '. Set them in Office.', true); return; } R.put('settings.set', { set: { bizName: biz, taxRate: Math.round(tax * 10000) / 1000000, tipPresets: [15, 18, 20] } }); R.ui.tab = 'office'; R.draw();
+  if (ok !== true) { R.tell('Your PIN is saved. The name and tax were not: ' + ok + '. Set them in Office.', true); return; } R.put('settings.set', { set: { bizName: biz, taxRate: Math.round(tax * 10000) / 1000000, tipPresets: O.tipless ? [] : [15, 18, 20] } }); R.ui.tab = 'office'; R.draw();
 };
 /* @sync — waits for a send that is on its way, eight seconds at most */
 R.settle = async function () { for (let i = 0; i < 160 && R.st.inFlight; i++) await new Promise(function (r) { setTimeout(r, 50); }); };

@@ -2754,3 +2754,12 @@ money back. Each of them is in `tests/auction-mistakes.js` or in the module's ow
 
 The first publishing of it stopped at a folder that was made too late, so `tests/publish-gate.js` now runs the workflow's own lines on a copy and follows every link of the sitemap's pages. That found the builder's import step, which had never been
 on the site (`packs/shared/import.js`), and it is now.
+
+**2026-12-31: a store, with its website on the same shelf.** `packs/store/` is a third kind of shop on the same hub and in the same shell: a counter that scans, and public pages where customers order and pick up. Everything hangs on one
+decision: how many are left is never stored. It is what somebody counted, with what came in and back, less what was sold and what waits for a customer, worked out by the hub, the counter and the website from the same facts. The hub looks before it
+takes an order, one after another, so two shoppers cannot have the last one, and the counter asks before it sells what waits for somebody. A card typed on the website is held, taken when the order is ready, and let go of when the store says
+no. What is brought back is its own fact: the sale stays what it was on its day, the return counts on its own, and its money with the tax is worked out so that several returns add up to the whole, never a cent beside it. Every page has its name,
+price and picture written into it by the hub, so search engines read it without running anything. Lists from other store programs come in by the names of their columns, and what was not understood is said by line.
+What the first proofs found: Back after a search left the store, the card's field did not open on a practice hub, and for a second a paid order read "to pay". Not there yet: shipping, e-mail, gift cards. Not tried yet: a real store, a real card online,
+and a list from a real store. A second reader tried to break it. The money held; the count did not always: an order put aside, counted around and never fetched was gone for good, and more sold than counted made the next delivery too small. Scans at the wrong moment were
+lost, a paid order was let go of overnight, and two of the three kinds of lists lost sizes or counts. All of it is mended, each with a test that failed first (`tests/store-weak.js`). Proofs: `facts/test/store-module.test.js`, `tests/store-counter.js`, `tests/store-online.js`, `tests/store-goods.js`, `tests/store-demo.js`, `tests/store-server.js`.

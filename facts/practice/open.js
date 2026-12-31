@@ -7,17 +7,17 @@ const secret = function () { return crypto.randomBytes(24).toString('hex'); };
 /* @demo @sms — texts that go nowhere: each is handed to `got`, which shows it on the pretend phone */
 function pretendTexts(got) {
   const all = {}, off = function () { return { status: 'off', why: 'this is only for practice' }; };
-  return { status: function (keys) { const o = {}; (keys || []).forEach(function (k) { if (all[k]) o[k] = all[k]; }); return { on: true, texts: o }; }, replies: function () { return []; }, callback: function () { return 403; }, stopNumbers: off, allow: off, cancel: off, close: function () { return undefined; },
+  return { on: true, status: function (keys) { const o = {}; (keys || []).forEach(function (k) { if (all[k]) o[k] = all[k]; }); return { on: true, texts: o }; }, replies: function () { return []; }, callback: function () { return 403; }, stopNumbers: off, allow: off, cancel: off, close: function () { return undefined; },
     send: function (j) { if (!all[j.key]) { all[j.key] = { status: 'sent', at: Date.now() }; got({ body: String(j.body || '') }); } return Promise.resolve({ status: 'sent' }); } };
 }
-/* @demo @hub @startup — the hub of one practice shop. kind: {modules, shop: {fill, PEOPLE, NAME}, online: whether cards are taken on a guest's phone}. Gives what its page needs: {open, keep, people, name} */
+/* @demo @hub @startup — the hub of one practice shop. kind: {kind: store or nothing, modules, shop: {fill, PEOPLE, NAME}, online: whether cards are taken on a guest's phone}. Gives what its page needs: {open, keep, people, name} */
 function practiceShop(kind) {
 /* @demo @hub @startup — opens it. saved: what keep.load gave, or null for a new one with its sample days. o: {save(snapshot), text(one)}. Gives {ask, facts, tokens, from, close} */
 async function open(saved, o) {
   let last = null; const store = { load: function () { return saved ? saved.shop : last && JSON.parse(JSON.stringify(last)); }, save: function (s) { last = s; o.save(s); return true; } };
   /* the sample days are written before anybody is asked who they are: they lie in the past, and no PIN of today is good for then. After this every entry is judged as in a real one */
   let from = saved ? saved.from : 0; if (!saved) { const first = makeHub({ persist: store, authority: null, notify: function () { return undefined; } }); await kind.shop.fill(first, Date.now()); from = first.head; }
-  const door = secret(), s = await startHubServer({ store: store, modules: kind.modules, adminKey: door, grantSecret: secret(), texts: pretendTexts(o.text), notify: function (a) { console.warn('[practice] ' + (a && a.kind)); },
+  const door = secret(), s = await startHubServer({ kind: kind.kind, store: store, modules: kind.modules, adminKey: door, grantSecret: secret(), texts: pretendTexts(o.text), notify: function (a) { console.warn('[practice] ' + (a && a.kind)); },
     cards: { readers: [{ reader: 'practice', name: 'Practice reader', practice: true }], driver: practice({ kind: true }), online: kind.online ? { field: 'practice-card.html', practice: true } : null } });
   /* @demo @hub — one request of one screen */
   const ask = function (screen, method, url, headers, body) { return s.server.answer({ method: method, url: url, headers: headers, body: body, from: screen }); };

@@ -1,0 +1,5 @@
+/* @catalog @station — what is a store's own on the page ground it shares with the restaurant (packs/restaurant/shop.js): its key on this device, its store, its name, its parts and its words (packs/store/kind.js). Loaded before shop.js */
+window.CustomPOSPage = { key: 'custompos_store', store: 'custompos-store-', name: 'Store', idle: 900000, tipless: true, modules: [], nouns: { check: 'sale', guest: 'customer' },
+  tabs: [['counter', 'Counter'], ['orders', 'Online orders'], ['sales', 'Sales'], ['goods', 'Goods'], ['me', 'My hours'], ['office', 'Office']],
+  words: { 'Food and drink': 'Goods', 'Checks': 'Sales', ' check is': ' sale is', ' checks are': ' sales are', 'A check, on average': 'A sale, on average', 'Taken off after the kitchen had it': 'Taken off a sale', 'Owed back to guests': 'Owed back to customers', 'By part of the menu': 'By part of the store', 'To go': 'Website',
+    'None. A happy hour goes here.': 'None. A weekend sale goes here: so much off one part of the store, on these days.', 'Happy hour': 'Weekend sale', 'grill': 'counter' } };

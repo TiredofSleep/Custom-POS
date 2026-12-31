@@ -89,6 +89,11 @@ from the builder here. What it does and what it cannot do: [custompos.org/dry-cl
 Bidder check-in, clerk, cashier, pick-up and the sellers' statements, on one shared record: [`packs/auction/house/`](packs/auction/house). Try it with a made-up sale at
 [custompos.org/auction-demo.html](https://custompos.org/auction-demo.html), then see [docs/AUCTION-HOUSE.md](docs/AUCTION-HOUSE.md) to set it up. No auction house has run a sale on it yet.
 
+## Run a store? The counter and the website share one stock count
+
+Scan it at the counter, or let customers order on their phone and pick it up: [`packs/store/`](packs/store). Try it with made-up goods at
+[custompos.org/store-demo.html](https://custompos.org/store-demo.html), then see [docs/ONLINE-STORE.md](docs/ONLINE-STORE.md) to set it up. No store has sold with it yet.
+
 ## The Single-PC Edition — the real one, in one file
 
 customPOS was generalized from a real point of sale that ran a two-store wet cleaner from June to September 2026.
@@ -207,6 +212,7 @@ The whole build story is in [JOURNAL.md](JOURNAL.md).
 - **Builder + engine over http:** `python3 -m http.server 8000` → visit `http://localhost:8000/builder.html`.
 - **The practice restaurant:** <https://custompos.org/restaurant-demo.html>, the restaurant system with a made-up place in it. Made by [`facts/practice/`](facts/practice).
 - **The practice auction:** <https://custompos.org/auction-demo.html>, the auction house with a sale half way through.
+- **The practice store:** <https://custompos.org/store-demo.html>, a store's counter and its website.
 - **The demo engine:** open [`pos.html`](pos.html) directly to play with the demo trades.
 - **The switch wizard:** open [`migrate.html`](migrate.html) directly — paste a CSV export from your old POS and
   download a clean customPOS bundle (all in-browser, nothing uploaded).

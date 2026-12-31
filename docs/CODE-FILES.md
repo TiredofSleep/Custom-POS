@@ -111,13 +111,14 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/hub/sqlite-store.js`](../facts/hub/sqlite-store.js) *(imported)* | the hub's facts, enrolments, cursors and alerts in one SQLite file, each save one all-or-nothing transaction | `@hub` `@storage` `@fact` | 27 |
 | [`facts/modules/board.js`](../facts/modules/board.js) | WHAT THE WHOLE SHOP MUST SEE: safety reports and appointments, as facts every computer reads | `@fact` `@module` `@booking` `@employee` | 9 |
 | [`facts/modules/cards.js`](../facts/modules/cards.js) | CARD READERS: a screen asks for a card, and the hub, which alone talks to the reader, writes down every step of what came of it | `@fact` `@module` `@card` `@money` | 19 |
-| [`facts/modules/checks.js`](../facts/modules/checks.js) | A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every register and kitchen screen shares | `@fact` `@module` `@order` `@money` | 42 |
+| [`facts/modules/checks.js`](../facts/modules/checks.js) | A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every register and kitchen screen shares | `@fact` `@module` `@order` `@money` | 47 |
 | [`facts/modules/define.js`](../facts/modules/define.js) | THE MODULE CONTRACT (docs/V2-MODULAR-IMPORT.md, Part 3): defineModule() checks one module's manifest and registers its fact types; assemble() puts a set of modules together and hands the hub ONE judge of… | `@fact` `@module` | 7 |
 | [`facts/modules/floor.js`](../facts/modules/floor.js) | THE FLOOR: where the tables stand, and who is coming or waiting for one (facts/modules/floor.js) | `@fact` `@module` `@floor` | 5 |
+| [`facts/modules/goods.js`](../facts/modules/goods.js) | A STORE'S GOODS, read off the menu (facts/modules/menu.js): the sizes of a thing together, the one behind a barcode and words that find it | `@fact` `@catalog` `@inventory` | 6 |
 | [`facts/modules/lots.js`](../facts/modules/lots.js) | THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts | `@fact` `@module` `@auction` | 10 |
-| [`facts/modules/menu.js`](../facts/modules/menu.js) | THE RESTAURANT'S MENU: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and kitchen screen reads | `@fact` `@module` `@catalog` | 14 |
+| [`facts/modules/menu.js`](../facts/modules/menu.js) | THE RESTAURANT'S MENU, AND A STORE'S GOODS: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and kitchen screen reads | `@fact` `@module` `@catalog` | 16 |
 | [`facts/modules/merchants.js`](../facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
-| [`facts/modules/online.js`](../facts/modules/online.js) | ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js) | `@fact` `@module` `@order` | 11 |
+| [`facts/modules/online.js`](../facts/modules/online.js) | ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js) | `@fact` `@module` `@order` | 12 |
 | [`facts/modules/paper.js`](../facts/modules/paper.js) | WHAT STANDS ON PAPER (facts/modules/paper.js): the kitchen's tickets, the bill, the slip to sign, and which tickets are still to print | `@fact` `@print` `@receipt` `@station` | 10 |
 | [`facts/modules/past.js`](../facts/modules/past.js) | OLD CHECKS (facts/modules/past.js) | `@fact` `@module` `@order` `@money` `@station` | 5 |
 | [`facts/modules/print.js`](../facts/modules/print.js) | THE PRINTERS (facts/modules/print.js) | `@fact` `@module` `@print` `@station` | 12 |
@@ -130,25 +131,28 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/till.js`](../facts/modules/till.js) | THE CASH DRAWERS: what was put in at the start, what went in or out for another reason, and what was counted at the end (facts/modules/till.js) | `@fact` `@module` `@money` | 9 |
 | [`facts/modules/timeclock.js`](../facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 20 |
 | [`facts/modules/tips.js`](../facts/modules/tips.js) | SHARING TIPS: which part of the tips a restaurant puts together, who gets how much of it, and each day's split once somebody closed it (facts/modules/tips.js) | `@fact` `@module` `@money` `@payroll` | 8 |
-| [`facts/online.js`](../facts/online.js) | THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub | `@hub` `@order` | 10 |
+| [`facts/online.js`](../facts/online.js) | THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub | `@hub` `@order` | 13 |
 | [`facts/past.js`](../facts/past.js) | WHERE OLD CHECKS GO (facts/past.js) | `@fact` `@hub` `@storage` `@money` | 21 |
 | [`facts/pay.js`](../facts/pay.js) | THE DOOR FOR A GUEST WHO PAYS (facts/pay.js): a link to one check, or a card with an order | `@hub` `@card` `@money` | 12 |
 | [`facts/practice/auction.js`](../facts/practice/auction.js) | THE PRACTICE AUCTION'S HUB: the modules an auction house's hub runs, with a sample sale on it (facts/practice/open.js, sale.js) | `@demo` `@hub` `@auction` |  |
-| [`facts/practice/build.js`](../facts/practice/build.js) | BUILDS THE PRACTICE RESTAURANT (restaurant-demo.html) AND THE PRACTICE AUCTION (auction-demo.html): the real hub server, whole and unchanged, as one file a web page can run, and the shop's own pages with… | `@demo` `@hub` | 5 |
+| [`facts/practice/build.js`](../facts/practice/build.js) | BUILDS THE PRACTICE RESTAURANT (restaurant-demo.html) THE PRACTICE AUCTION (auction-demo.html) AND THE PRACTICE STORE (store-demo.html): the real hub server, whole and unchanged, as one file a web page can… | `@demo` `@hub` | 5 |
 | [`facts/practice/hub.js`](../facts/practice/hub.js) | THE PRACTICE RESTAURANT'S HUB: the modules a restaurant's hub runs, with a sample restaurant on it (facts/practice/open.js, shop.js) | `@demo` `@hub` |  |
 | [`facts/practice/keep.js`](../facts/practice/keep.js) | A PRACTICE SHOP ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there | `@demo` `@storage` `@permission` | 13 |
 | [`facts/practice/node.js`](../facts/practice/node.js) | what Node gives the hub's server, for a server that runs inside a web page (facts/practice/build.js): bytes, hashes, a web server that is only a function, and a disk that is not there | `@demo` `@hub` | 10 |
 | [`facts/practice/open.js`](../facts/practice/open.js) | THE HUB OF A PRACTICE SHOP: facts/server.js as every shop runs it, inside the page (facts/practice/build.js) | `@demo` `@hub` | 4 |
 | [`facts/practice/sale.js`](../facts/practice/sale.js) | THE SAMPLE AUCTION HOUSE: a made-up house, last week's sale that is all settled, and today's, half of it sold: some buyers have paid, some have not, and the rest of the lots wait for whoever tries it | `@demo` `@auction` `@catalog` | 1 |
+| [`facts/practice/shelf.js`](../facts/practice/shelf.js) | THE SAMPLE STORE: a made-up shop with goods in several sizes and colors, a team, a week behind it and orders from its website, so every page has something on it | `@demo` `@catalog` | 1 |
 | [`facts/practice/shop.js`](../facts/practice/shop.js) | THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it | `@demo` `@catalog` | 3 |
+| [`facts/practice/store.js`](../facts/practice/store.js) | THE PRACTICE STORE'S HUB: the modules a store's hub runs, with a sample store on it (facts/practice/open.js, shelf.js) | `@demo` `@hub` `@catalog` |  |
 | [`facts/practice/write.js`](../facts/practice/write.js) | what the sample shops share: a team with PINs, numbers that look like chance, and the way their days get onto an empty hub (facts/practice/shop.js, sale.js) | `@demo` `@hub` `@fact` | 4 |
 | [`facts/print/escpos.js`](../facts/print/escpos.js) | THE LANGUAGE OF RECEIPT PRINTERS (facts/print/escpos.js): a page (facts/modules/paper.js) as the bytes nearly every kitchen and receipt printer knows, ESC/POS | `@print` `@station` | 5 |
 | [`facts/print/hub.js`](../facts/print/hub.js) | THE PRINT HUB (facts/print/hub.js): one computer in the restaurant that every printer hangs on | `@print` `@station` `@startup` | 13 |
 | [`facts/print/send.js`](../facts/print/send.js) | GETTING IT ONTO PAPER (facts/print/send.js) | `@print` `@station` | 4 |
-| [`facts/server.js`](../facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 16 |
+| [`facts/server.js`](../facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 18 |
 | [`facts/station/crypto-shim.js`](../facts/station/crypto-shim.js) *(imported)* | the two things the engine asks of Node's crypto, for a browser; its SHA-256 must equal Node's byte for byte | `@fact` `@chrome` | 4 |
 | [`facts/station/record.js`](../facts/station/record.js) *(imported)* | a fact recorded under the person who authorised it, a refusal said and never thrown; a kit's facts recorded, then sent | `@fact` `@employee` `@station` | 2 |
 | [`facts/station/views.js`](../facts/station/views.js) *(imported)* | each aggregate's answer over the whole log, worked out once per new fact through its follower; the screen check; fresh top-level lists | `@fold` `@render` `@station` | 10 |
+| [`facts/store.js`](../facts/store.js) | WHAT A STORE'S HUB HAS MORE THAN ANOTHER: it keeps the pictures of the goods, and it hands out the public shop's pages with the words a search engine and a shared link need already in them… | `@fact` `@hub` `@catalog` `@media` | 5 |
 | [`facts/store/browser.js`](../facts/store/browser.js) *(imported)* | a tablet's journal in IndexedDB behind the station's synchronous store: one ordered write queue, a tab lease that fails closed, nothing written out of order | `@storage` `@sync` `@station` | 11 |
 | [`facts/sync/http.js`](../facts/sync/http.js) *(imported)* | a station talks to the hub over HTTP(S): the device token rides in the body and a header, never the URL, and a network failure loses nothing | `@sync` `@hub` | 5 |
 | [`facts/sync/sync.js`](../facts/sync/sync.js) *(imported)* | a station's log replicated through the hub: commit what I owe, pull what I lack in order, re-offer what a new or forgetful hub lost; a failure loses nothing attach(station, hub) wire commit to the hub… | `@sync` `@hub` `@fact` | 10 |
@@ -187,7 +191,7 @@ Check-in, clerk, cashier, pick-up and office on sale day, on the house's own hub
 | [`packs/auction/house/checkin.js`](../packs/auction/house/checkin.js) | CHECK-IN (packs/auction/house/checkin.js): a person gets a number for this sale | `@auction` `@customer` `@screen` | 1 |
 | [`packs/auction/house/clerk.js`](../packs/auction/house/clerk.js) | THE CLERK (packs/auction/house/clerk.js): lot, price, number, Enter | `@auction` `@screen` `@money` | 12 |
 | [`packs/auction/house/door.js`](../packs/auction/house/door.js) | PICK-UP (packs/auction/house/door.js): what a buyer may carry away | `@auction` `@screen` `@order` | 1 |
-| [`packs/auction/house/ground.js`](../packs/auction/house/ground.js) | THE AUCTION'S GROUND (packs/auction/house/ground.js): which sale this device works on, the sale's books kept at hand, and typing that a redraw never takes away | `@auction` `@screen` `@station` | 3 |
+| [`packs/auction/house/ground.js`](../packs/auction/house/ground.js) | THE AUCTION'S GROUND (packs/auction/house/ground.js): which sale this device works on, and the sale's books kept at hand | `@auction` `@screen` `@station` | 2 |
 | [`packs/auction/house/index.html`](../packs/auction/house/index.html) | a sale day from start to finish on one page: check-in, clerk, cashier, pick-up and the office | `@auction` `@screen` |  |
 | [`packs/auction/house/kind.js`](../packs/auction/house/kind.js) | what is the auction's own on the page ground it shares with the restaurant (packs/restaurant/shop.js): its key on this device, its store, its name and its parts (packs/auction/house/kind.js) | `@auction` `@station` |  |
 | [`packs/auction/house/lots.js`](../packs/auction/house/lots.js) | THE LOTS OF A SALE (packs/auction/house/lots.js): added one by one or brought in from a list, with who sells each | `@auction` `@catalog` `@import` `@screen` | 4 |
@@ -196,6 +200,25 @@ Check-in, clerk, cashier, pick-up and office on sale day, on the house's own hub
 | [`packs/auction/house/sheets.js`](../packs/auction/house/sheets.js) | PAPER FOR AN AUCTION (packs/auction/house/sheets.js): the bid card, a buyer's bill, a seller's statement and the sums of the sale, on letter paper through the browser, so any printer this computer knows will do | `@auction` `@print` `@receipt` | 3 |
 | [`packs/auction/house/sw.js`](../packs/auction/house/sw.js) | the auction's page without a connection: the same small program as the restaurant's (packs/restaurant/sw.js), with a copy of its own | `@startup` `@storage` `@station` |  |
 | [`packs/auction/practice/kind.js`](../packs/auction/practice/kind.js) | the practice auction (auction-demo.html): its three screens, a sale day from the first bidder to the last seller, and its words, for the page around them (packs/restaurant/practice/shell.js) | `@demo` `@website` `@auction` |  |
+
+## The store
+
+Counter, website, online orders, returns, goods and office, on the store's own hub, with the restaurant's shell and money boxes.
+
+| File | What it is for | Keywords | Functions |
+|---|---|---|---|
+| [`packs/store/back.js`](../packs/store/back.js) | PAST SALES, AND WHAT IS BROUGHT BACK (packs/store/back.js): a sale is found by its number, its name, or a thing on it; the receipt again; and returns: which things, whether they can be sold again, a… | `@order` `@refund` `@screen` | 4 |
+| [`packs/store/counter.js`](../packs/store/counter.js) | THE COUNTER OF A STORE (packs/store/counter.js): scan a thing or tap it, see what it comes to, take the money | `@order` `@screen` | 9 |
+| [`packs/store/goods.js`](../packs/store/goods.js) | THE GOODS OF A STORE (packs/store/goods.js): what there is, how many, pictures, sizes and colors, what came in and what the shelf really holds | `@catalog` `@inventory` `@media` `@screen` | 7 |
+| [`packs/store/import.js`](../packs/store/import.js) | A LIST OF GOODS BROUGHT IN (packs/store/import.js): a spreadsheet saved as CSV, or the list another store program gives out (Shopify, Square, WooCommerce and others) | `@import` `@catalog` `@screen` | 9 |
+| [`packs/store/index.html`](../packs/store/index.html) | a store on one page: the counter, orders from the website, past sales and returns, the goods and the office | `@catalog` `@screen` |  |
+| [`packs/store/kind.js`](../packs/store/kind.js) | what is a store's own on the page ground it shares with the restaurant (packs/restaurant/shop.js): its key on this device, its store, its name, its parts and its words (packs/store/kind.js) | `@catalog` `@station` |  |
+| [`packs/store/office.js`](../packs/store/office.js) | THE OFFICE OF A STORE (packs/store/office.js): the sums of the day, the website, prices for certain days, who works when, the team, printers and the store's own name and tax | `@screen` `@settings` `@report` | 1 |
+| [`packs/store/orders.js`](../packs/store/orders.js) | ORDERS FROM THE WEBSITE (packs/store/orders.js): who waits, what to take off the shelf for them, word to them that it is ready, and handing it over | `@order` `@screen` | 13 |
+| [`packs/store/practice/kind.js`](../packs/store/practice/kind.js) | the practice store (store-demo.html): its counter, the screen where online orders are got ready, and a customer's phone; the way of one order from start to finish, and its words, for the page around them… | `@demo` `@website` `@catalog` |  |
+| [`packs/store/shop.html`](../packs/store/shop.html) | the store's public page: what there is, one thing by itself, the basket, and what became of an order (packs/store/shop.js) | `@catalog` `@order` `@screen` |  |
+| [`packs/store/shop.js`](../packs/store/shop.js) | the store's public page (packs/store/shop.js): look around, look at one thing, fill a basket, order it, and see what became of it | `@catalog` `@order` `@screen` | 31 |
+| [`packs/store/sw.js`](../packs/store/sw.js) | the store's page without a connection: the same small program as the restaurant's (packs/restaurant/sw.js), with a copy of its own | `@startup` `@storage` `@station` |  |
 
 ## The auction pack: pages
 
@@ -256,7 +279,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/practice-card.html`](../packs/restaurant/practice-card.html) | stands where the card company's own field stands on a real hub (packs/restaurant/cardform.js) | `@card` `@demo` | 1 |
 | [`packs/restaurant/practice/kind.js`](../packs/restaurant/practice/kind.js) | the practice restaurant (restaurant-demo.html): its four screens, the way of one order from start to finish, and its words, for the page around them (shell.js) | `@demo` `@website` |  |
 | [`packs/restaurant/practice/screen.js`](../packs/restaurant/practice/screen.js) | FIRST ON EVERY PAGE OF A PRACTICE SHOP (try.html, try-order.html, try-bill.html, packs/auction/house/try.html): it gives the shop's own program what it finds in a real one | `@demo` `@screen` | 4 |
-| [`packs/restaurant/practice/shell.js`](../packs/restaurant/practice/shell.js) | THE PAGE AROUND A PRACTICE SHOP (restaurant-demo.html, auction-demo.html): pretend screens around one real hub, all in this page | `@demo` `@website` `@screen` | 21 |
+| [`packs/restaurant/practice/shell.js`](../packs/restaurant/practice/shell.js) | THE PAGE AROUND A PRACTICE SHOP (restaurant-demo.html, auction-demo.html, store-demo.html): pretend screens around one real hub, all in this page | `@demo` `@website` `@screen` | 21 |
 | [`packs/restaurant/printers.js`](../packs/restaurant/printers.js) | THE PRINTERS OF THE HOUSE (packs/restaurant/printers.js): every one hangs on the print hub (facts/print/), and any screen can use any of them | `@print` `@station` `@screen` | 7 |
 | [`packs/restaurant/qr.js`](../packs/restaurant/qr.js) | a square code a phone's camera reads (a QR code), drawn here so that no picture service hears of it (packs/restaurant/qr.js): up to 106 bytes, and it still reads with some of it scratched off | `@print` `@render` | 6 |
 | [`packs/restaurant/reader.js`](../packs/restaurant/reader.js) | a card on a reader the hub talks to: the guest picks the tip, the hub wakes the reader, and this screen only shows what the hub says became of it (packs/restaurant/reader.js) | `@card` `@money` `@screen` | 6 |
@@ -268,6 +291,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/sw.js`](../packs/restaurant/sw.js) | THE PAGE WITHOUT A CONNECTION (packs/restaurant/sw.js): a small program the browser keeps beside the register's page | `@startup` `@storage` `@station` | 4 |
 | [`packs/restaurant/tips.js`](../packs/restaurant/tips.js) | tips by person: what each took, what goes into the pool and out of it, a day closed for good, and what each person sees of their own (packs/restaurant/tips.js) | `@money` `@payroll` `@screen` | 6 |
 | [`packs/restaurant/typed.js`](../packs/restaurant/typed.js) | a card somebody working types in at the register, for a guest whose card cannot be tapped or put in a reader, or who is on the phone (packs/restaurant/typed.js) | `@card` `@money` `@screen` | 13 |
+| [`packs/restaurant/typing.js`](../packs/restaurant/typing.js) | TYPING THAT A REDRAW NEVER TAKES AWAY (packs/restaurant/typing.js), for the shops whose pages have fields in them all day: an auction and a store | `@screen` `@input` |  |
 | [`packs/restaurant/week.js`](../packs/restaurant/week.js) | the planner's week: who works when, what it costs beside what is usually sold, what people ask for, and publishing (packs/restaurant/week.js) | `@schedule` `@employee` `@screen` `@payroll` | 4 |
 
 ## Shared libraries
@@ -310,11 +334,13 @@ The home page and one page per trade.
 | [`index.html`](../index.html) | the public home page: what the project is, the trades it covers, and links into the builder and demo | `@website` `@seo` | 2 |
 | [`jewelry.html`](../jewelry.html) | the public page for one trade (Jewelry Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`laundromat.html`](../laundromat.html) | the public page for one trade (Laundromat), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
+| [`online-store.html`](../online-store.html) | the page about the online store and its counter (packs/store/) | `@website` `@seo` |  |
 | [`repair-shop.html`](../repair-shop.html) | the public page for one trade (Repair Shop), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`restaurant-demo.html`](../restaurant-demo.html) | the practice restaurant: the real restaurant program with a made-up restaurant, for anybody to try (packs/restaurant/practice/, facts/practice/) | `@website` `@seo` `@demo` |  |
 | [`restaurant.html`](../restaurant.html) | the public page for one trade (Restaurant), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`retail.html`](../retail.html) | the public page for one trade (Retail Store), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
 | [`salon.html`](../salon.html) | the public page for one trade (Salon & Spa), opening the builder with that trade loaded; written by tools/gen-landing.js, so edit it there | `@website` `@seo` |  |
+| [`store-demo.html`](../store-demo.html) | the practice store: the real store program with made-up goods, for anybody to try (packs/store/practice/, facts/practice/) | `@website` `@seo` `@demo` |  |
 
 ## Tools
 
@@ -328,7 +354,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/check-count.js`](../tools/check-count.js) | loaded into each test by run-tests.js: counts what the test says it checked, and whether it came to its own end | `@proof` `@audit` | 2 |
 | [`tools/check-shop.js`](../tools/check-shop.js) | checks one shop's file before anybody sells with it: does the program in it run, and can the settings be right? | `@validate` `@settings` `@build` | 2 |
 | [`tools/code-index.js`](../tools/code-index.js) | send money back on the tender it came in on; refuses more than was taken *\/ > function refund(order, cents) { … } The keywords come from the closed list below: @card beside @cards would split a search in… | `@money` `@refund` | 15 |
-| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 6 |
+| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 7 |
 | [`tools/gen-landing.js`](../tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 8 |
 | [`tools/import-facts.js`](../tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](../tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
@@ -347,7 +373,7 @@ Run by a person or by the build, never by a shop.
 
 | Server | Addresses |
 |---|---|
-| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/help` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/past` · `/v2/pay` · `/v2/pay-state` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
+| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/good/…` · `/v2/health` · `/v2/help` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/past` · `/v2/pay` · `/v2/pay-state` · `/v2/photo` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
 | [`hub.js`](../hub.js) | `/api/attention` · `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/log` · `/api/numbers` · `/api/verify` |
 | [`payments/pay-server.js`](../payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 
@@ -419,6 +445,8 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`restaurant-restored.js`](../tests/restaurant-restored.js) | A CARD ON ITS WAY WHEN SOMETHING GOES WRONG AROUND IT: the hub is put back from an older copy, once and twice, before the screen heard how the card ended; a clock that is wrong; and a guest's own page,… |
 |  | [`restaurant-slips.js`](../tests/restaurant-slips.js) | THE CARD FIRST, THE TIP AFTERWARDS (packs/restaurant/slips.js, facts/cards/desk.js), on real screens with the practice reader: the card is held, the slip is printed, tips are typed in from it, a manager… |
 |  | [`restaurant-typed.js`](../tests/restaurant-typed.js) | A CARD TYPED IN AT THE REGISTER, ON REAL SCREENS (packs/restaurant/typed.js), with the practice card: the card company's own field stands in the register's box, declined and then paid, an answer that is… |
+| **catalog** | [`lib/store-kit.js`](../tests/lib/store-kit.js) | A STORE TO SELL IN, on real screens (for tests/store-*.js): a hub, the counter of owner Ola (4821) with staff Sam (6147), five things on the shelf (one in two sizes, one nobody counts), 10% tax, and a… |
+|  | [`store-goods.js`](../tests/store-goods.js) | THE GOODS OF A STORE, ON REAL SCREENS (packs/store/goods.js, import.js): a thing with sizes and a picture is on the website a moment later, a delivery and a count change what is there, staff cannot change a… |
 | **checklist** | [`checklist-capacity.js`](../tests/checklist-capacity.js) | a station's work cannot be marked done until every checklist step is ticked, and a counter at its queue limit refuses to send another order |
 | **clock** | [`facts/test/harness.js`](../facts/test/harness.js) | the test runner the imported proofs use, with one fixed time zone for every run |
 |  | [`engine-clock.js`](../tests/engine-clock.js) | the app and the hub rank the same stamps the same way, and the sync clock never runs backward even when the computer's clock freezes or does |
@@ -432,9 +460,11 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **demo** | [`auction-demo.js`](../tests/auction-demo.js) | the practice auction (auction-demo.html) as somebody finds it on the site: plain files, no server behind them |
 |  | [`repair-trade.js`](../tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
 |  | [`restaurant-demo.js`](../tests/restaurant-demo.js) | the practice restaurant (restaurant-demo.html) as somebody finds it on the site: plain files, no server behind them |
+|  | [`store-demo.js`](../tests/store-demo.js) | the practice store (store-demo.html) as somebody finds it on the site: plain files, no server behind them |
 | **deploy** | [`auction-server.js`](../tests/auction-server.js) | THE AUCTION HOUSE'S OWN SERVER (deploy/server/auction.sh): the restaurant's set-up, on a pretend machine, opens the auction's page and says so |
 |  | [`lib/pretend-machine.js`](../tests/lib/pretend-machine.js) | A PRETEND MACHINE for deploy/server/restaurant.sh: a folder that looks like the root of an Ubuntu computer, and stand-ins for the commands that would change a real one (systemctl, ufw, apt-get, caddy …) |
 |  | [`restaurant-server.js`](../tests/restaurant-server.js) | THE RESTAURANT'S OWN SERVER, as far as it can be tried without a machine of its own (deploy/server/restaurant.sh, docs/RESTAURANT-SERVER.md): a copy that is put back starts again and again, a new version is… |
+|  | [`store-server.js`](../tests/store-server.js) | THE STORE'S OWN SERVER (deploy/server/store.sh): the restaurant's set-up, on a pretend machine, opens the shop for customers at the bare address, and the staff's page for a screen's own link |
 |  | [`try-server.js`](../tests/try-server.js) | the try-out that runs beside another site: its checks pass on a good server and fail on a bad one, and its one change to the web server's file comes out exactly |
 | **detail** | [`detail.js`](../tests/detail.js) | a quick drop holds only a piece count until the detail bench itemizes it; each piece gets its price and tag, then the order moves on to assembly |
 | **docs** | [`code-index.js`](../tests/code-index.js) | THE MAP IS TRUE: every function and file in this repo's own source carries a label from the closed keyword list, and docs/CODE-FILES.md and docs/CODE-INDEX.md are what those labels say today, and… |
@@ -463,6 +493,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts/test/settings-module.test.js`](../facts/test/settings-module.test.js) | THE SETTINGS MODULE (facts/modules/settings.js), over real HTTP against facts/server.js: a tax rate set on one computer is on the others; two people who change different settings both keep their change;… |
 |  | [`facts/test/staff.test.js`](../facts/test/staff.test.js) | THE STAFF MODULE AND THE PIN THE HUB CHECKS (facts/modules/staff.js over the origin shop's aggregates/staff.js, core/staff.js and hub/pingrant.js), over real HTTP against facts/server.js |
 |  | [`facts/test/stock-module.test.js`](../facts/test/stock-module.test.js) | THE KITCHEN'S STOCK (facts/modules/stock.js) beside real checks (checks.js): the rules over real HTTP against facts/server.js, then the sums alone |
+|  | [`facts/test/store-module.test.js`](../facts/test/store-module.test.js) | A STORE'S GOODS (facts/modules/menu.js, goods.js) AND ITS ORDERS FROM THE WEBSITE (facts/online.js) over real HTTP against facts/server.js: one count of what is on the shelf, for the counter and the website… |
 |  | [`facts/test/timeclock-module.test.js`](../facts/test/timeclock-module.test.js) | THE TIME CLOCK MODULE (facts/modules/timeclock.js), over real HTTP against facts/server.js with the staff module: a clock-in on one tablet is on every tablet (the gap Custom POS's DB.punches has today: it… |
 |  | [`facts/test/tips-module.test.js`](../facts/test/tips-module.test.js) | SHARING TIPS (facts/modules/tips.js): the split to the cent, then who may close a day and what the hub refuses, over real HTTP against facts/server.js |
 |  | [`facts/test/wire.test.js`](../facts/test/wire.test.js) | THE WIRE: the facts engine over HTTP, against this repo's own small hub (facts/server.js) |
@@ -523,6 +554,9 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`restaurant-online.js`](../tests/restaurant-online.js) | A GUEST ORDERS FROM THEIR OWN PHONE, ON REAL SCREENS (packs/restaurant/order.js, online.js, qr.js): the owner opens it, a guest picks and sends, somebody says yes, the kitchen cooks it and the guest sees it… |
 |  | [`restaurant.js`](../tests/restaurant.js) | THE RESTAURANT PAGE (packs/restaurant/) on a real hub: a shop set up from nothing, then one service across a counter screen, a phone as the handheld and a kitchen screen: choices, seats, an allergy,… |
 |  | [`right-order.js`](../tests/right-order.js) | THE RIGHT ORDER TO THE RIGHT PERSON, SAFELY MADE: the name is on every work screen, an allergy is seen and answered at each station before work moves on, a kitchen cannot skip a checklist, and an order… |
+|  | [`store-counter.js`](../tests/store-counter.js) | THE COUNTER OF A STORE, ON REAL SCREENS (packs/store/counter.js, back.js): scanning, sizes, a sale put aside and found on the other counter, cash and card, part now and part later, and what comes back: its… |
+|  | [`store-online.js`](../tests/store-online.js) | THE WEBSITE OF A STORE AND ITS COUNTER, ON REAL SCREENS (packs/store/shop.js, orders.js): one count for both |
+|  | [`store-weak.js`](../tests/store-weak.js) | WHAT GOES WRONG ON AN ORDINARY DAY IN A STORE, ON REAL SCREENS: an order that was put aside, counted around and never fetched; more sold than was counted; a scan at the wrong moment or of an unknown code;… |
 |  | [`ticket-numbers.js`](../tests/ticket-numbers.js) | no two devices of one shop ever give the same ticket number: at the same moment, offline, after the hub restarts, and after it is restored from an older copy |
 |  | [`timer.js`](../tests/timer.js) | a waiting ticket turns from green to red as it ages, and an order past its promised time shows overdue |
 |  | [`unfinished-work.js`](../tests/unfinished-work.js) | UNFINISHED WORK COMES BACK, PROMISES ARE KEPT: an order being rung survives a reload and a closed page, and is never on two screens; a promise never lands on a day the shop is closed; nobody is booked twice… |
@@ -608,4 +642,5 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`cleaning-software.js`](../tests/cleaning-software.js) | the page for dry-cleaner-pos can be found and reached, says what it costs and what it cannot do, and fits a phone; no page still says the multi-computer version is to come |
 |  | [`contact.js`](../tests/contact.js) | the contact page writes the visitor's own email correctly, promises no rate and names no processor, and every public page leads to it |
 |  | [`landing.js`](../tests/landing.js) | the home page states the pitch, the cost and the trust answers, its buttons lead to the builder and the demo, and it fits a phone |
+|  | [`online-store.js`](../tests/online-store.js) | the page for the online store can be found and reached, says what it costs, that it is new and what it cannot do, names no processor and no rate, and fits a phone |
 |  | [`trade-pages.js`](../tests/trade-pages.js) | every trade page can be found, opens the right starter, fits a phone, and promises nothing the download cannot do |

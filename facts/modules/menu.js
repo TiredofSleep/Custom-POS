@@ -1,10 +1,12 @@
-/* @facts @module @catalog — THE RESTAURANT'S MENU: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and
+/* @facts @module @catalog — THE RESTAURANT'S MENU, AND A STORE'S GOODS: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and
    kitchen screen reads. This repo's own file.
 
      menu.set   an item added or changed, FIELD BY FIELD, latest wins per field. Taken off the menu is `gone: true`, kept in history. It needs the "prices" right and a
                 PIN the hub checked: one tablet must not be able to change what every customer pays.
      menu.out   sold out, or so many left (`left`: 0 is sold out, a number counts down as they are ordered, null is plenty again). Anybody working may say it:
                 the cook knows first.
+     menu.add   more of it came in, or some broke or was brought back (`n`, less than nothing takes away). It counts on from what menu.out said; where nobody counts it changes nothing.
+                Two people who add at once both count, which two who each say how many there are would not.
 
      menu.deal  a price for certain hours: so much off some parts of the menu, on these days, from and until. It needs the "prices" right too.
 
@@ -44,8 +46,15 @@ const FIELDS = {
   sort: function (v) { return Number.isInteger(v) && Math.abs(v) <= 100000 ? null : 'sort is a whole number'; },
   about: function (v) { return text(v, 200, true) ? null : 'what it is, in up to 200 characters'; },
   online: function (v) { return typeof v === 'boolean' ? null : 'online is yes or no: whether guests may order it from their own phone'; },
+  /* what a store says of its goods besides: pictures (one the hub keeps, by its own content, or a link), the barcode, the long words, when it is low. A thing in several sizes or colors is an item for each: of names the
+     first of them, title what they are together, kind which one this is; name says both, for a check and a report */
+  photos: function (v) { return Array.isArray(v) && v.length <= 8 && v.every(isPhoto) ? null : 'photos are up to 8 pictures: kept by the hub, or links that begin with https'; },
+  code: function (v) { return text(v, 40, true) ? null : 'the code is up to 40 characters'; }, long: function (v) { return text(v, 4000, true) ? null : 'the long words are up to 4000 characters'; }, low: function (v) { return Number.isInteger(v) && v >= 0 && v <= 100000 ? null : 'low is a whole number'; },
+  of: function (v) { return v === '' || isId(v) ? null : 'of names the first of its sizes'; }, title: function (v) { return text(v, 80, true) ? null : 'the title is up to 80 characters'; }, kind: function (v) { return text(v, 40, true) ? null : 'the size or color is up to 40 characters'; },
   gone: function (v) { return typeof v === 'boolean' ? null : 'gone is yes or no'; }
 };
+/* @facts @validate @media — a picture: a file the hub keeps, named by its own content, or a link with a lock and nothing in it that could end the attribute it is written into */
+function isPhoto(v) { return typeof v === 'string' && (/^[0-9a-f]{64}\.(jpg|png|webp)$/.test(v) || (v.length <= 500 && /^https:\/\/[^\s"'<>\\`]+$/.test(v))); }
 /* @facts @validate @catalog — a menu.set's shape: the item, and known parts only, each well formed */
 function vSet(p) {
   if (!isId(p.item)) return 'item names the item'; const s = p.set;
@@ -69,15 +78,18 @@ function vOut(p) {
   if (!isId(p.item)) return 'item names the item'; if (!isId(p.by)) return 'by names who says so';
   return p.left === null || (Number.isInteger(p.left) && p.left >= 0 && p.left <= 100000) ? only(p, ['item', 'left', 'by']) : 'left is how many there are, or null for plenty';
 }
+/* @facts @validate @inventory — a menu.add's shape: the item, how many more or less, who says so, and why */
+function vAdd(p) { return !isId(p.item) ? 'item names the item' : !isId(p.by) ? 'by names who says so' : !Number.isInteger(p.n) || !p.n || Math.abs(p.n) > 100000 ? 'n is how many more or less' : p.why !== undefined && !text(p.why, 80, true) ? 'why is up to 80 characters' : only(p, ['item', 'n', 'by', 'why']); }
 
 const INC = {
   init: function () { return { items: new Map(), deals: new Map() }; },
   /* @fact @fold @catalog — one fact onto the menu */
   step: function (s, e) {
     const p = e.payload; if (e.type === 'menu.deal') { s.deals.set(p.deal, Object.assign({ deal: p.deal, name: '', ppm: 0, cents: 0, categories: [], days: [], from: 0, until: 0, tz: '', gone: false }, s.deals.get(p.deal), JSON.parse(JSON.stringify(p.set)))); return; } let x = s.items.get(p.item);
-    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, about: '', online: true, gone: false, left: null, leftAt: 0 });
+    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, about: '', online: true, gone: false, left: null, leftAt: 0, got: 0, photos: [], code: '', long: '', low: 0, of: '', title: '', kind: '' });   /* got: how many came in since somebody said how many there are; they are in left already */
     if (e.type === 'menu.set') Object.keys(FIELDS).forEach(function (k) { if (p.set[k] !== undefined) x[k] = JSON.parse(JSON.stringify(p.set[k])); });
-    else if (e.type === 'menu.out') { x.left = p.left; x.leftAt = e.at; }
+    else if (e.type === 'menu.out') { x.left = p.left; x.leftAt = e.at; x.got = 0; }
+    else if (e.type === 'menu.add' && x.left !== null) { x.left += p.n; x.got += p.n; }
   },
   /* @facts @fold @catalog — byId (every item ever), items (on the menu now, in the order they are shown) and categories */
   view: function (s) {
@@ -97,11 +109,12 @@ const MENU = defineModule({
   name: 'menu', version: 1, layer: 'operations', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the menu, field by field, latest wins per field; sold out or how many are left' },
   facts: {
-    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, about?, online?, gone?}}.' },
+    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, about?, online?, photos?, code?, long?, low?, of?, title?, kind?, gone?}}.' },
     'menu.deal': { authority: 'needs:prices', pin: true, validate: vDeal, doc: 'A price for certain hours. payload {deal, set: {name?, ppm?, cents?, categories?, days?, from?, until?, tz?, gone?}}.' },
-    'menu.out': { authority: 'self', self: 'by', validate: vOut, doc: 'Sold out, or how many are left. payload {item, left, by}.' }
+    'menu.out': { authority: 'self', self: 'by', validate: vOut, doc: 'Sold out, or how many are left. payload {item, left, by}.' },
+    'menu.add': { authority: 'self', self: 'by', validate: vAdd, doc: 'More of it came in, or less. payload {item, n, by, why?}.' }
   },
   views: { menu: fold }
 });
 
-module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };
+module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), isPhoto: isPhoto, text: text, isId: isId, isCents: isCents, only: only };

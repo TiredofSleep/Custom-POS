@@ -35,7 +35,7 @@ const PORT = Number(process.env.PORT || 8090);
 const ROOT = __dirname;
 const DATA = path.resolve(process.env.DATA || path.join(ROOT, 'hub-data', 'db.json'));
 if (path.dirname(DATA) === path.resolve(ROOT)) { console.error('The orders file cannot lie in the program folder itself (' + DATA + '): that folder is what the hub hands out. Put it in a folder of its own, such as hub-data.'); if (require.main === module) process.exit(1); throw new Error('the orders file lies in the served folder'); }
-const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdown', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.ico':'image/x-icon' };
+const TYPES = { '.html':'text/html', '.js':'text/javascript', '.md':'text/markdown', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.ico':'image/x-icon' };
 
 /* @hub @storage — the shared data from disk; a missing or unreadable file starts an empty shop rather than stopping the hub */
 function load(){ if (!fs.existsSync(DATA)) { const sign = [DATA + '.numbers', path.join(path.dirname(DATA), 'delta-log.jsonl')].find(f => fs.existsSync(f));   // there was a shop here: an empty one in its place would look fine and be copied over the good copies

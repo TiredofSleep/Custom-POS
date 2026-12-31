@@ -35,11 +35,13 @@ function ended(facts, at) {
   });
   closes.forEach(function (e) { if (heard(e) < at && !e.payload.asks.some(function (a) { return stays.has(a); })) loose.push(e); }); return { groups: groups, loose: loose };
 }
-/* @facts @inventory @catalog — what a cut says: how much there should be of everything in the kitchen at that time, and how many of the dishes that are counted. before: the cut before it, or null */
-function words(facts, at, before) {
+/* @facts @inventory @catalog — what a cut says: how much there should be of everything in the kitchen at that time, and how many of the dishes that are counted. before: the cut before it, or null. store: see moves in facts/modules/checks.js */
+function words(facts, at, before, store) {
   const of = function (a) { return facts.filter(function (e) { return e.aggregate === a; }); }, checks = C.fold(of(C.AGG)).checks, stock = K.fold(of(K.AGG)), menu = M.fold(of(M.AGG)), shelf = [], left = [];
   K.story(stock, checks, null, null, { cut: before, end: at }).forEach(function (s, thing) { if (s.on !== null || s.counted || s.cost) shelf.push(Object.assign({ thing: thing, on: s.on, counted: s.counted }, s.cost ? { cents: s.cost.cents, micro: s.cost.micro } : {})); });
-  menu.items.forEach(function (x) { if (x.left == null || x.leftAt >= at) return; const b = P.since(before, x); let n = b.left; checks.forEach(function (c) { c.lines.forEach(function (y) { if (y.item === x.item && !y.off && y.at > b.at && y.at < at) n -= y.qty; }); }); left.push({ item: x.item, left: Math.max(0, n) }); });
+  const on = new Map(); checks.forEach(function (c) { C.moves(c, 0, at, store, function (i, q, t) { const l = on.get(i); if (l) l.push([q, t]); else on.set(i, [[q, t]]); }); });   /* once through the checks, however many goods there are */
+  /* what nothing was sold of since it was counted needs no word here: the count itself still says it. A fact has room for some seven thousand others */
+  menu.items.forEach(function (x) { if (x.left == null || x.leftAt >= at) return; const b = P.since(before, x); let n = b.left; const l = (on.get(x.item) || []).filter(function (m) { return m[1] > b.at; }), said = before && before.left.has(x.item) && x.leftAt < before.at; if (!l.length && !said) return; l.forEach(function (m) { n += m[0]; }); left.push(Object.assign({ item: x.item, left: n }, x.got ? { got: x.got } : {})); });
   return { shelf: shelf, left: left };
 }
 /* @storage — the facts of one check as they lie in the file: small, and back again */
@@ -134,7 +136,7 @@ function openPast(dbFile) {
 function due(facts, now, o) {
   const x = Object.assign({ keep: KEEP, every: EVERY, quiet: QUIET }, o), cuts = P.fold(facts.filter(function (e) { return e.aggregate === P.AGG; })), last = cuts.last, at = Math.floor((now - x.keep) / 60000) * 60000, since = last ? last.at : facts.length ? heard(facts[0]) : now, newest = facts.length ? heard(facts[facts.length - 1]) : now;
   if (last && at < last.at + x.every) return null; const wait = at > since + 2 * x.every ? Math.min(600000, x.quiet) : x.quiet; if (now - newest < wait || newest > now) return null;
-  const e = ended(facts, at); if (!e.groups.length) return null; return Object.assign({ cut: last ? last.cut + 1 : 1, at: at }, words(facts, at, last));
+  const e = ended(facts, at); if (!e.groups.length) return null; return Object.assign({ cut: last ? last.cut + 1 : 1, at: at }, words(facts, at, last, x.store));
 }
 /* @backup @storage — a past.db looked through without a hub, as the tools do that make and check copies: {cut, n: how many facts lie in it}. each: gets every one of them. An error when it is damaged */
 function read(file, each) {

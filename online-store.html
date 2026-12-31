@@ -1,0 +1,168 @@
+<!doctype html>
+<!-- @website @seo — the page about the online store and its counter (packs/store/). The practice store is store-demo.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Online Store and POS With One Stock Count | customPOS</title>
+<meta name="description" content="Free, open-source store software: a counter and a website that share one stock count. Order online, pick up in the store. Try it in your browser.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="author" content="customPOS">
+<link rel="canonical" href="https://custompos.org/online-store.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6feb'/%3E%3Crect x='9' y='9' width='14' height='14' rx='3' fill='white'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="customPOS">
+<meta property="og:url" content="https://custompos.org/online-store.html">
+<meta property="og:title" content="Free Online Store and POS With One Stock Count | customPOS">
+<meta property="og:description" content="Free, open-source store software: a counter and a website that share one stock count. Order online, pick up in the store. Try it in your browser.">
+<meta property="og:image" content="https://custompos.org/press/16-store.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="832">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free Online Store and POS With One Stock Count | customPOS">
+<meta name="twitter:description" content="Free, open-source store software: a counter and a website that share one stock count. Order online, pick up in the store. Try it in your browser.">
+<meta name="twitter:image" content="https://custompos.org/press/16-store.png">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "customPOS for stores", "alternateName": "Free open-source online store and point of sale", "applicationCategory": "BusinessApplication", "applicationSubCategory": "Online store and point of sale", "operatingSystem": "Chrome on any tablet, phone or computer; a small Linux server", "url": "https://custompos.org/online-store.html", "downloadUrl": "https://github.com/TiredofSleep/Custom-POS/archive/refs/heads/main.zip", "screenshot": "https://custompos.org/press/16-store.png", "datePublished": "2026-12-31", "description": "Free, open-source store software: a counter and a website that share one stock count. Order online, pick up in the store. Try it in your browser.", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "sameAs": "https://github.com/TiredofSleep/Custom-POS", "featureList": ["One stock count for the counter and the website", "Order online, pick up in the store", "Sizes and colors with their own price, count and barcode", "Product pages that search engines can read", "Returns with the tax worked out", "Import of product lists from Shopify, Square and WooCommerce files", "Deliveries and shelf counts", "The counter works when the internet is down"], "publisher": {"@type": "Organization", "name": "customPOS", "url": "https://custompos.org/"}}, {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "customPOS", "item": "https://custompos.org/"}, {"@type": "ListItem", "position": 2, "name": "Online store", "item": "https://custompos.org/online-store.html"}]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is it really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The code is open source under the MIT license: use it, change it, even sell your own version. There is no subscription and no fee per order. You pay for your own small server, a few dollars a month, or use a computer you have. Taking cards costs what your own card account charges."}}, {"@type": "Question", "name": "Has a store used it?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. It is new, and it was tested with made-up goods and orders, down to the last cent. Try the practice store, then run it beside your present way before you trust it with money."}}, {"@type": "Question", "name": "Can somebody buy the last one online while I sell it at the counter?", "acceptedAnswer": {"@type": "Answer", "text": "An online order keeps its goods off the shelf from the moment it is sent. If somebody scans the last one at the counter, the register says who it waits for and asks first. Two shoppers cannot both order it. If a sale at the counter and an order come in at the very same moment, the order shows that there may not be enough, and you decide."}}, {"@type": "Question", "name": "Does it ship?", "acceptedAnswer": {"@type": "Answer", "text": "Not yet. Customers order online and pick up in the store. Shipping is the next thing we want to build."}}, {"@type": "Question", "name": "Can I bring in my goods from Shopify, Square or WooCommerce?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, from the product list those programs export as a CSV file: names, sizes and colors, prices, counts, barcodes, descriptions and links to pictures. It was tried with files made in their format, not with every shop's own. Nothing is written before you have seen what was found."}}, {"@type": "Question", "name": "How do people pay online?", "acceptedAnswer": {"@type": "Answer", "text": "Either when they pick up, or by card with an account you have yourself. The card is typed into the card company's own field: neither your store nor customPOS sees the number. It is charged when you say that the order is ready. This has been built and tested in practice, and not with a real card yet."}}, {"@type": "Question", "name": "Does it work when the internet goes out?", "acceptedAnswer": {"@type": "Answer", "text": "The counter goes on selling on a screen that was connected before, and everything is sent when the connection is back. Online orders, connected card readers and money back need the internet."}}]}]</script>
+<style>*{box-sizing:border-box}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+:root{--brand:#2b6cc4;--bg:#0f1115;--card:#1b1f28;--line:#272b33;--ink:#e6e9ef;--dim:#9aa4b2;--good:#2ea043;--warn:#e3893c}
+@media(prefers-color-scheme:light){:root{--bg:#f6f8fb;--card:#fff;--line:#e3e8ef;--ink:#12161d;--dim:#5b6675}}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+header.nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--line)}
+header.nav .wrap{display:flex;align-items:center;gap:14px;height:56px}
+.brand{font-weight:800;letter-spacing:-.02em;font-size:18px}.brand .dot{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--brand);margin-right:8px}
+.spacer{flex:1}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;border:1px solid var(--line);font-weight:600;cursor:pointer;background:var(--card);color:var(--ink)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.big{padding:15px 26px;font-size:17px}
+.hero{padding:64px 0 30px;text-align:center}
+.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.06;letter-spacing:-.03em;margin:0 0 16px}
+.hero h1 .g{background:linear-gradient(90deg,var(--brand),#7aa2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{font-size:clamp(17px,2.5vw,20px);color:var(--dim);max-width:680px;margin:0 auto 26px}
+.hero .small{font-size:14px;color:var(--dim);margin:16px auto 0;max-width:680px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--good);margin-bottom:14px}
+.shot{margin:10px auto 44px;max-width:900px;text-align:center}
+.shot img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;display:block}
+.shot figcaption{font-size:13.5px;color:var(--dim);margin-top:8px}
+section{padding:46px 0;border-top:1px solid var(--line)}
+section h2{font-size:clamp(23px,4vw,31px);letter-spacing:-.02em;margin:0 0 10px;text-align:center}
+section .lede{color:var(--dim);max-width:700px;margin:0 auto 26px;text-align:center}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:16.5px}.card p{margin:0;color:var(--dim);font-size:14.5px}
+.steps{counter-reset:s;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.step::before{counter-increment:s;content:counter(s);display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--brand);color:#fff;font-weight:800;margin-bottom:12px}
+.step h3{margin:0 0 6px;font-size:16.5px}.step p{margin:0;color:var(--dim);font-size:14.5px}
+.pins{display:inline-block;margin-top:8px;font-size:14px;color:var(--ink);background:color-mix(in srgb,var(--brand) 12%,transparent);border-radius:8px;padding:6px 10px}
+.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:18px 20px;max-width:760px;margin:0 auto}
+.note p{margin:0 0 10px;color:var(--dim);font-size:15px}.note p:last-child{margin:0}.note b{color:var(--ink)}
+.limits{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:820px;margin:0 auto}
+.pill{display:inline-block;font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:5px 13px;margin:4px}
+.faq{max-width:780px;margin:0 auto}
+.faq details{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:2px 18px;margin-bottom:10px}
+.faq summary{cursor:pointer;font-weight:600;padding:14px 0;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";float:right;color:var(--dim);font-weight:700}
+.faq details[open] summary::after{content:"–"}
+.faq p{margin:0 0 14px;color:var(--dim);font-size:14.5px}
+.free{text-align:center;color:var(--dim);max-width:680px;margin:0 auto}
+footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:14px;text-align:center}
+footer nav{margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:600}.scroll{overflow-x:auto}
+.list{max-width:760px;margin:0 auto;padding-left:22px}.list li{margin:0 0 10px}</style>
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="/"><span class="dot"></span>customPOS</a>
+  <span class="spacer"></span>
+  <a class="btn primary" href="store-demo.html">Try it now</a>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="tag">Free · open source · yours to keep</div>
+    <h1>A store and its website <span class="g">with one stock count</span></h1>
+    <p>Sell at the counter and online from the same shelf. Customers order on their phone and pick up in the store, and the last one is kept for whoever ordered it.</p>
+    <div class="cta">
+      <a class="btn primary big" href="store-demo.html">Try the practice store</a>
+      <a class="btn big" href="https://github.com/TiredofSleep/Custom-POS">Get it on GitHub</a>
+    </div>
+    <p class="small">The practice store runs in your browser with made-up goods. No sign-up and no card.</p>
+  </div>
+  <figure class="shot">
+    <img src="press/16-store.png" width="1280" height="832" loading="lazy" alt="The counter of a made-up shop, Sample Street Goods: tiles with pictures, prices and how many are left, and the sale with its tax and total on the right">
+    <figcaption>The counter of a made-up shop.</figcaption>
+  </figure>
+</div>
+
+<section><div class="wrap">
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><h3>The counter</h3><p>Scan it or tap its picture, take cash or a card, print a receipt. Put a sale aside and finish it on another register.</p></div>
+    <div class="card"><h3>The website</h3><p>A page for everything you sell, with pictures, sizes, a search and a basket. Search engines can read the names and prices.</p></div>
+    <div class="card"><h3>Order online, pick up</h3><p>The order rings in the store. Take it off the shelf, press <b>It is ready</b>, and the customer sees it on their page. With texting set up, they get a text.</p></div>
+    <div class="card"><h3>One count</h3><p>A sale, an online order, a delivery and a return all change the same number. What is running low is a list of its own.</p></div>
+    <div class="card"><h3>Sizes and colors</h3><p>Each has its own price, count, barcode and pictures, and the customer sees one thing with buttons to pick from.</p></div>
+    <div class="card"><h3>Something comes back</h3><p>Find the sale by its number or by scanning the thing. It works out the money with its tax, and a manager's PIN sends it back the way it was paid.</p></div>
+    <div class="card"><h3>Your list, brought in</h3><p>A spreadsheet, or the product list that Shopify, Square or WooCommerce gives out. You see what was found before anything is saved.</p></div>
+    <div class="card"><h3>Special prices</h3><p>Percent off for a part of the store on the days and hours you say, at the counter and on the website.</p></div>
+    <div class="card"><h3>The people</h3><p>PINs, a time clock, a schedule, and what each day brought.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>How to start</h2>
+  <div class="steps">
+    <div class="step"><h3>Run the practice store</h3><p>Sell something, order from a customer's phone, hand it over and take a return. It takes a few minutes. <a href="store-demo.html">Open it</a>.</p></div>
+    <div class="step"><h3>Set up your own</h3><p>Rent a small server and have a web address. An AI coding helper does the rest: say to Claude Code <b>"set up my store by following docs/ONLINE-STORE.md in TiredofSleep/Custom-POS"</b>. You make the accounts and keep the passwords.</p></div>
+    <div class="step"><h3>Run it beside the old way</h3><p>Start with the counter for a few days and compare the totals before you trust it with money. Then bring in all your goods and switch the website on.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What it does not do</h2>
+  <ul class="list">
+    <li><b>No store has sold with it yet.</b> It is new. Run it beside your present way first.</li>
+    <li><b>Shipping.</b> Customers pick up in the store. There are no shipping prices and no labels yet.</li>
+    <li><b>E-mail.</b> Nobody gets an e-mail about their order. They see it on the order's page, and by text if you set that up.</li>
+    <li><b>A real card online.</b> Paying online is built and tested in practice, and has not charged a real card yet. Paying at pick-up needs nothing.</li>
+    <li><b>Gift cards, store credit and customer accounts.</b> Not there yet.</li>
+    <li><b>Help.</b> There is no support line. To connect a card reader, <a href="contact.html">write to us</a> and we will guide you.</li>
+    <li><b>Only the United States:</b> dollars, one sales tax rate for the store, and dates as written there. Ask your accountant which of your goods are taxed.</li>
+  </ul>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Questions people ask</h2>
+  <div class="faq">
+    <details><summary>Is it really free?</summary><p>Yes. The code is open source under the MIT license: use it, change it, even sell your own version. There is no subscription and no fee per order. You pay for your own small server, a few dollars a month, or use a computer you have. Taking cards costs what your own card account charges.</p></details>
+    <details><summary>Has a store used it?</summary><p>Not yet. It is new, and it was tested with made-up goods and orders, down to the last cent. Try the practice store, then run it beside your present way before you trust it with money.</p></details>
+    <details><summary>Can somebody buy the last one online while I sell it at the counter?</summary><p>An online order keeps its goods off the shelf from the moment it is sent. If somebody scans the last one at the counter, the register says who it waits for and asks first. Two shoppers cannot both order it. If a sale at the counter and an order come in at the very same moment, the order shows that there may not be enough, and you decide.</p></details>
+    <details><summary>Does it ship?</summary><p>Not yet. Customers order online and pick up in the store. Shipping is the next thing we want to build.</p></details>
+    <details><summary>Can I bring in my goods from Shopify, Square or WooCommerce?</summary><p>Yes, from the product list those programs export as a CSV file: names, sizes and colors, prices, counts, barcodes, descriptions and links to pictures. It was tried with files made in their format, not with every shop's own. Nothing is written before you have seen what was found.</p></details>
+    <details><summary>How do people pay online?</summary><p>Either when they pick up, or by card with an account you have yourself. The card is typed into the card company's own field: neither your store nor customPOS sees the number. It is charged when you say that the order is ready. This has been built and tested in practice, and not with a real card yet.</p></details>
+    <details><summary>Does it work when the internet goes out?</summary><p>The counter goes on selling on a screen that was connected before, and everything is sent when the connection is back. Online orders, connected card readers and money back need the internet.</p></details>
+  </div>
+</div></section>
+<section><div class="wrap">
+  <h2>Why it is free</h2>
+  <p class="free">A small business built its own register and is giving the work away. The one way we earn: if you ask us to introduce you to our card-processing partner and you sign up with them, they pay us a share of what they earn. That is optional. <a href="contact.html">Ask us anything →</a></p>
+  <div class="cta" style="margin-top:22px"><a class="btn primary big" href="store-demo.html">Try the practice store</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>customPOS: free, open-source point of sale software. MIT-licensed.</p>
+  <nav>
+    <a href="/">Home</a>
+    <a href="restaurant.html">Restaurant POS</a>
+    <a href="dry-cleaning-software.html">Dry cleaning software</a>
+    <a href="auction-software.html">Auction software</a>
+    <a href="retail.html">Retail POS</a>
+    <a href="built-with-claude.html">Built with Claude</a>
+    <a href="contact.html">Contact</a>
+    <a href="https://github.com/TiredofSleep/Custom-POS">Source on GitHub</a>
+  </nav>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- built by facts/practice/build.js from index.html for store-demo.html. Do not edit, rebuild (npm run ready) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Store</title>
+<!-- @catalog @screen — a store on one page: the counter, orders from the website, past sales and returns, the goods and the office. It needs the store's own hub (facts/server.js); packs/store/README.md says how. What it
+     shares with the restaurant's register (signing in, cards, drawers, printers, schedule) is loaded from there -->
+<style>
+:root{--ink:#1d1b22;--soft:#625e6d;--line:#e2dfe8;--paper:#fff;--ground:#f7f6f9;--go:#5b3a8c;--go-ink:#fff;--warn:#8a5200;--warn-bg:#fff3d9;--bad:#a8281e;--bad-bg:#fdeae8;--pick:#eee8f7;--r:8px}
+*{box-sizing:border-box} html,body{height:100%;margin:0} body{overflow-wrap:anywhere;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--ground);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit} button{min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)} button:disabled{opacity:.45;cursor:default} button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a88bd0;outline-offset:1px}
+.go{background:var(--go);border-color:var(--go);color:var(--go-ink);font-weight:650} .bad{color:var(--bad);border-color:#e3b2ad} .on{background:var(--pick);border-color:var(--go);font-weight:650} .quiet{background:transparent;border-color:transparent}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--paper);font-size:16px} label{display:block;margin:10px 0 0;font-size:14px;color:var(--soft)} label input,label select{margin-top:4px;font-size:16px;color:var(--ink)} label.tick{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink)} label.tick input{width:22px;min-height:22px;margin:0}
+#app{height:100%;display:flex;flex-direction:column} header{display:flex;gap:6px;align-items:center;padding:8px 12px;background:var(--paper);border-bottom:1px solid var(--line)} header b{margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{flex:1;min-height:0;overflow:auto;padding:14px} .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap} .grow{flex:1;min-width:0} .row>button.grow{min-width:max-content} .soft{color:var(--soft);font-size:14px} .num{font-variant-numeric:tabular-nums;white-space:nowrap} h1{font-size:22px;margin:0 0 10px} h2{font-size:17px;margin:18px 0 8px}
+.say{padding:10px 14px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid #f0dcae} .say.bad{background:var(--bad-bg);color:var(--bad)} .say button{min-height:36px;padding:4px 12px;margin-left:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px} .tile{text-align:left;padding:12px 14px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between} .tile b{font-size:18px} .tile .late{color:var(--bad);font-weight:650}
+.card{max-width:460px;margin:5vh auto;padding:22px;background:var(--paper);border:1px solid var(--line);border-radius:14px} .card.wide{max-width:760px;margin-top:0}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px} .pad button{min-height:62px;font-size:22px} .dots{height:36px;text-align:center;font-size:30px;letter-spacing:8px}
+#app.calm main button,.sheet.fresh button{pointer-events:none} #box{position:fixed;inset:0;background:rgba(20,26,40,.5);display:none;align-items:center;justify-content:center;padding:14px;z-index:5} #box.up{display:flex} .sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--paper);border-radius:16px;padding:20px} .opts,.tips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+header button{overflow-wrap:normal;white-space:nowrap}
+.line{display:flex;gap:12px;width:100%;text-align:left;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;min-height:50px;padding:8px 4px} button.line:hover{background:var(--pick)} .line button{min-height:40px;padding:4px 12px;flex:none} .alert{color:var(--bad);font-weight:650} .off{text-decoration:line-through;color:var(--soft)}
+label.line{margin:0;font-size:16px;color:var(--ink)} .line b.no,b.no{min-width:3.4em;font-variant-numeric:tabular-nums;font-size:17px} .sum{display:flex;justify-content:space-between;gap:12px;padding:4px 0} .sum.big{font-size:19px;font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 36px;align-items:start} #box .two{gap:0 16px;grid-template-columns:1fr 1fr} main h1 span{font-weight:400} main>.two,main>form,main>.parts,main>.card.wide{max-width:1240px} .parts{margin-bottom:6px}
+.paper{background:var(--paper);border:1px solid var(--line);padding:16px 18px;position:sticky;top:0} .paper .opts{margin-top:12px} .owes{margin:14px 0;padding:12px 14px;font-size:20px;background:var(--warn-bg);color:var(--warn)} .owes b{font-size:26px} .owes.over{background:var(--bad-bg);color:var(--bad)} .owes.paid{background:#e4f1e6;color:#22622f;font-weight:700} .big{min-height:62px;font-size:19px} .paper .go.big{width:100%}
+@media print{ header,.say,.noprint{display:none!important} body,main{background:#fff;overflow:visible;height:auto} #app{height:auto;display:block} }
+fieldset{border:0;padding:0;margin:14px 0 0} legend{font-size:14px;color:var(--soft);padding:0} summary{padding:12px 0;cursor:pointer;color:var(--go)} .wrap{margin:12px 0} .look{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px} .look label{flex:1;margin:0} textarea{line-height:1.4}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:thin} .cats button{flex:none;min-height:42px;padding:6px 14px;border-radius:99px} .part>.card{margin:8px 0;max-width:1240px} .part>.card.full{max-width:none}
+.sell{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:calc(100% + 28px);margin:-14px} .shelf{padding:14px;overflow:auto;min-height:0} .bill{display:flex;flex-direction:column;min-height:0;background:var(--paper);border-left:1px solid var(--line)} .bill .top{padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:nowrap} .bill .lines{flex:1;min-height:0;overflow:auto} .bill .lines .line{padding:8px 12px} .foot{padding:12px 14px;border-top:1px solid var(--line);max-height:60%;overflow:auto} .foot h2{margin-top:0} .foot .row{margin:8px 0} .foot .row button{flex:1} .foot .go.big{width:100%}
+.things{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:4px} .thing{display:flex;flex-direction:column;gap:4px;padding:8px;text-align:left;min-height:0;align-items:stretch} .thing b{font-weight:600;line-height:1.25;flex:1} .thing .row{font-size:14px;gap:6px;justify-content:space-between}
+.pic{display:block;width:52px;height:52px;flex:none;border-radius:6px;overflow:hidden;background:var(--pick);position:relative} .pic img{width:100%;height:100%;object-fit:cover;display:block} .pic i{display:flex;height:100%;align-items:center;justify-content:center;font:600 22px system-ui;color:var(--go)} .thing .pic{width:100%;height:auto;aspect-ratio:4/3} .thing .pic i{font-size:34px}
+.step{display:inline-flex;align-items:center;flex:none} .step button,.line .step button{min-height:44px;min-width:44px;padding:0;font-size:20px} .step b,.step input{min-width:36px;text-align:center} .step input{width:52px;padding:4px} .short{width:92px;flex:none;margin:0!important;text-align:center} .line.back{align-items:flex-start} .line.back .tick{margin:4px 0 0;font-size:14px}
+fieldset.kind{border:1px solid var(--line);border-radius:var(--r);padding:4px 12px 12px} .four{display:grid;grid-template-columns:repeat(3,1fr) 1.6fr;gap:8px} .photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .photos .pic{width:76px;height:76px} .photos .pic button{position:absolute;right:0;top:0;min-height:30px;width:30px;padding:0;border-radius:0 6px 0 8px} .newpic{display:flex;align-items:center;justify-content:center;width:76px;height:76px;margin:0;border:1px dashed var(--soft);border-radius:6px;cursor:pointer;color:var(--go)} .newpic input{position:absolute;opacity:0;width:1px;min-height:0;height:1px;padding:0} .newpic:focus-within{outline:3px solid #a88bd0}
+.gridbox{overflow-x:auto;margin:0 -8px} .grid{border-collapse:collapse;width:100%;min-width:900px} .grid th,.grid td{border:1px solid var(--line);padding:4px;vertical-align:top;font-size:14px;width:12%} .grid thead th{font-weight:650;padding:6px} .grid tbody th{text-align:left;position:sticky;left:0;background:var(--paper);min-width:96px;padding:8px} .grid td.away{background:var(--ground)} .shift{display:block;width:100%;min-height:44px;padding:4px 6px;margin-bottom:4px;text-align:left;font-size:14px;background:var(--pick);border-color:var(--go);line-height:1.25} .shift.draft{border-style:dashed;background:var(--paper)} .shift.off2{border-color:var(--bad)} .plus{width:100%;min-height:36px;padding:0;border-color:transparent;background:transparent;color:var(--soft)} .card.full{max-width:1200px;margin-top:0}
+.hour{display:grid;grid-template-columns:54px 1fr 90px;gap:8px;align-items:center;padding:2px 0} .hour i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--go);min-width:2px} .hour .num{text-align:right} .new{color:var(--go);font-size:13px;font-weight:650}
+.narrow,.gobill{display:none} main a,#box a{color:var(--go)} .full .week,.full{overflow-x:auto} .tick input[type=radio]{accent-color:var(--go)}
+@media (max-width:900px){ .sell{grid-template-columns:minmax(0,1fr);height:calc(100% + 20px);margin:-10px} .billside .shelf,.menuside .bill{display:none} .narrow{display:block;padding:8px 0 0} .narrow button{width:100%} .gobill{display:block;order:9;border-radius:0;min-height:56px;width:100%;font-size:18px} .foot{max-height:none} }
+@media (max-width:560px){ header{gap:3px;flex-wrap:wrap} header button{padding:6px 4px;font-size:14px} .card{padding:16px} .four{grid-template-columns:repeat(3,1fr)} .four label:last-child{grid-column:1/-1} .things{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:900px){ .two{grid-template-columns:minmax(0,1fr)} .paper{position:static;margin-top:16px} header{padding:6px 8px} header b,header .long{display:none} header button{flex:1;padding:6px 8px;font-size:15px} main{padding:10px} }
+#sheet{display:none} @media print{ .sheetup #app,.sheetup #box,.sheetup #paper{display:none!important} .sheetup #sheet{display:block} html,body{height:auto;background:#fff} }
+#paper{position:fixed;left:-200mm;top:0;width:72mm;color:#000;background:#fff;font:13px/1.35 system-ui,sans-serif} #paper h1{font-size:19px;margin:0 0 4px;text-align:center} #paper p{margin:4px 0} #paper .mid{text-align:center} #paper hr{border:0;border-top:1px dashed #000;margin:6px 0} #paper .r{display:flex;justify-content:space-between;gap:8px} #paper .r span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums} #paper .big{font-size:17px;font-weight:700} #paper .in{padding-left:14px} #paper .dish{font-size:19px;font-weight:700;margin-top:6px} #paper .box{border:2px solid #000;padding:4px;font-weight:700;font-size:16px;margin:3px 0}
+@media print{ #paper{display:none} .slip #app,.slip #box{display:none!important} .slip #paper{display:block;position:static} }
+@media (prefers-reduced-motion:reduce){ button:active{transform:none} }
+</style></head>
+<body>
+<div id="app"><main><p>Starting…</p></main></div>
+<div id="paper" aria-hidden="true"></div>
+<div id="box" role="dialog" aria-modal="true"></div>
+<script>window.SHOP = { base: '', photo: 'practice/photos/' };</script>
+<script src="../restaurant/practice/screen.js" data-home="../../store-demo.html"></script>
+<script src="engine.js"></script>
+<script src="kind.js"></script>
+<script src="../auction/hibid.js"></script>
+<script src="../restaurant/shop.js"></script>
+<script src="../restaurant/register.js"></script>
+<script src="../restaurant/pay.js"></script>
+<script src="../restaurant/reader.js"></script>
+<script src="../restaurant/day.js"></script>
+<script src="../restaurant/deals.js"></script>
+<script src="../restaurant/paper.js"></script>
+<script src="../restaurant/party.js"></script>
+<script src="../restaurant/tips.js"></script>
+<script src="../restaurant/hours.js"></script>
+<script src="../restaurant/qr.js"></script>
+<script src="../restaurant/office.js"></script>
+<script src="../restaurant/me.js"></script>
+<script src="../restaurant/week.js"></script>
+<script src="../restaurant/slips.js"></script>
+<script src="../restaurant/printers.js"></script>
+<script src="../restaurant/link.js"></script>
+<script src="../restaurant/cardform.js"></script>
+<script src="../restaurant/typed.js"></script>
+<script src="../restaurant/past.js"></script>
+<script src="../restaurant/typing.js"></script>
+<script src="goods.js"></script>
+<script src="counter.js"></script>
+<script src="back.js"></script>
+<script src="orders.js"></script>
+<script src="import.js"></script>
+<script src="office.js"></script>
+<script src="../restaurant/offline.js"></script>
+<script>Practice.start();</script>
+</body>
+</html>

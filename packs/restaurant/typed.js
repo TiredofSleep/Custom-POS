@@ -6,7 +6,7 @@
 'use strict';
 const R = window.R, LONG = 900000, QUIET = 45000; let on = null;   /* the box on this screen: {no, id, p, link, ask: the number of this press, sent, at, shut} */
 /* @card @render — its part of the payment box: only for the whole of what is due, like a link */
-R.typedPart = function (p) { return R.onlineCards() && R.checks().byId.get(p.id).sums.due === p.cents ? '<h2>No reader, or the guest is on the phone</h2><button style="width:100%;min-height:52px" data-do="typed">Type the card in</button><p class="soft">This usually costs more than a card that is tapped or put in a reader.</p>' : ''; };
+R.typedPart = function (p) { return R.onlineCards() && R.checks().byId.get(p.id).sums.due === p.cents ? '<h2>No reader, or the ' + R.n.guest + ' is on the phone</h2><button style="width:100%;min-height:52px" data-do="typed">Type the card in</button><p class="soft">This usually costs more than a card that is tapped or put in a reader.</p>' : ''; };
 /* @hub @card — asks the hub's door for cards: its answer, or null when none came */
 async function ask(door, body) { try { const r = await fetch(R.cfg.hub.replace(/\/$/, '') + door, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 /* @card — a number nobody guesses, of so many bytes */
@@ -63,7 +63,7 @@ const before = R.watch; R.watch = function () {
   if (a && a.state === 'paid') { if (!c.pays.some(function (x) { return x.pay === a.pay; })) return; const got = a.got == null ? a.cents + a.tip : a.got; p.done = true; R.even = null; end((got < a.cents + a.tip ? 'The card had only ' + R.money(got) + '. ' : 'Paid ' + R.money(got) + '. ') + R.leftWords(c), R.payNext(c)); return; }
   if (a && a.state === 'no') { const say = on.say; on.ask = ''; on.sent = false; on.busyAt = 0; say('Not paid: ' + plain(a.why || 'declined') + (/[.!]$/.test(a.why) ? '' : '.') + ' Try again, or another card.'); return; }
   if (a && a.state === 'unknown') { end('Nobody knows yet whether the card was charged. The hub keeps asking the card company. Do not charge it again.', close, true); return; }
-  if (on.busyAt && Date.now() - on.busyAt > QUIET) end('The hub has not said yet what became of the card. Do not charge it again. Look at the check when the connection is back.', close, true);
+  if (on.busyAt && Date.now() - on.busyAt > QUIET) end('The hub has not said yet what became of the card. Do not charge it again. Look at the ' + R.n.check + ' when the connection is back.', close, true);
 };
 /* @card @screen @permission — the keys that go into the card company's field are not seen here, so for a quarter of an hour this screen counts as used */
 const was = R.busyCard; R.busyCard = function () { return was() || !!(on && on.no === R.boxNo && Date.now() - on.at < LONG); };

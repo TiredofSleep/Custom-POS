@@ -1,4 +1,4 @@
-/* @demo @website @screen — THE PAGE AROUND A PRACTICE SHOP (restaurant-demo.html, auction-demo.html): pretend screens around one real hub, all in this page. Which screens, what there is to try and the words for it
+/* @demo @website @screen — THE PAGE AROUND A PRACTICE SHOP (restaurant-demo.html, auction-demo.html, store-demo.html): pretend screens around one real hub, all in this page. Which screens, what there is to try and the words for it
    are in window.PracticeKind (kind.js beside it, packs/auction/practice/kind.js). It is kept on this device only after a yes, and Clear takes it all away again (facts/practice/keep.js) */
 (function () {
 'use strict';
@@ -25,7 +25,7 @@ window.Practice = { kind: K, people: S.people, home: location.href.split('#')[0]
 /* @demo — looks at what is new on the hub: ticks steps off, marks the screens where something waits, and asks once whether to keep it */
 function look() {
   const l = hub.facts(); let mine = false;
-  for (; seen < l.length; seen++) { const e = l[seen]; if (seen < from) continue; if (e.actor != null || e.type === 'web.order') mine = true; K.marks(e).forEach(mark); STEPS.forEach(function (s, i) { if (s.did && !did[i] && s.did(e)) did[i] = true; }); if (e.type === 'card.link' && K.guest) phone(e.payload.link, 'The guest has the bill on their phone.'); }
+  for (; seen < l.length; seen++) { const e = l[seen]; if (seen < from) continue; if (e.actor != null || e.type === 'web.order') mine = true; K.marks(e).forEach(mark); STEPS.forEach(function (s, i) { if (s.did && !did[i] && s.did(e)) did[i] = true; }); if (e.type === 'card.link' && K.guest) phone(e.payload.link, 'The ' + (K.tab.Guest || 'Guest').toLowerCase() + ' has the bill on their phone.'); }
   const f = frame(MAIN), R = f && f.contentWindow && f.contentWindow.R; if (!did[END] && R && R.who && K.end(R, did)) did[END] = true;
   if (mine && !kept && !asked) { asked = true; $('ask').hidden = false; } guide();
 }
@@ -81,7 +81,7 @@ function old() { if (!hub || stopped || !began || day(began) === day(Date.now())
 /* @demo @startup — opens the hub: new, or as it was kept */
 async function open(fresh) {
   let saved = null; if (!fresh && keep.has()) { try { saved = await keep.load(); kept = true; if (!saved) note('What was kept here is gone: the browser took it away. This is a new ' + K.place + ', and it is kept again.'); } catch (e) { broken = true; note('What was kept here cannot be read. This is a new ' + K.place + ', and it is not kept. Clear takes the old one away.'); } } mem = saved ? saved.more : {};
-  hub = await S.open(saved, { save: function (s) { last = s; if (kept) store(); }, text: function (t) { const m = /\/pay\/([\w-]+)/.exec(t.body); if (m) phone(m[1], 'New text: “' + t.body.split(': ')[0] + '”'); } }); from = hub.from; seen = 0; began = hub.facts().slice(0, from).reduce(function (m, e) { return Math.max(m, e.hlc.t); }, 0); keep.more(mem); if (kept) { last = hub.last(); await store(); } look(); if (saved) $('ask').hidden = true; old();
+  hub = await S.open(saved, { save: function (s) { last = s; if (kept) store(); }, text: function (t) { const m = /\/pay\/([\w-]+)/.exec(t.body); if (m) phone(m[1], 'New text: “' + t.body.split(': ')[0] + '”'); else if (K.guest) { $('billsay').textContent = 'New text: “' + t.body + '”'; $('billgo').hidden = true; $('billbar').hidden = false; mark('Guest'); } } }); from = hub.from; seen = 0; began = hub.facts().slice(0, from).reduce(function (m, e) { return Math.max(m, e.hlc.t); }, 0); keep.more(mem); if (kept) { last = hub.last(); await store(); } look(); if (saved) $('ask').hidden = true; old();
 }
 /* @demo @hub — begins again with the sample, in new screens. A window that keeps nothing touches nothing that is kept */
 async function again() {
@@ -97,7 +97,7 @@ $('askyes').onclick = $('keep').onclick = yes; $('here').onclick = function () {
 $('stop').addEventListener('cancel', function (e) { e.preventDefault(); }); $('stop').addEventListener('close', function () { if (stopped) $('stop').showModal(); }); window.addEventListener('storage', bar);
 $('dayyes').onclick = $('again').onclick = function () { sure('Start over?', 'Your practice ' + K.things + ' go, and the ' + K.sample + ' comes back as it was.' + (kept ? ' It stays kept on this device.' : ''), 'Start over', again); };
 $('clear').onclick = function () { sure('Clear this device?', 'Everything this ' + K.place + ' kept in this browser is deleted, your yes too. You begin again with the ' + K.sample + '.', 'Clear it', async function () { kept = false; last = null; if (storing) await storing; await keep.clear(); mem = {}; await again(); }); };
-if (K.guest) { $('billgo').onclick = function () { go('Guest'); const f = frame('Guest'); f.src = 'about:blank'; setTimeout(function () { f.src = K.bill + bill; }, 0); $('billsay').textContent = 'The guest\'s bill'; $('billgo').hidden = true; $('menugo').hidden = false; };
+if (K.guest) { $('billgo').onclick = function () { go('Guest'); const f = frame('Guest'); f.src = 'about:blank'; setTimeout(function () { f.src = K.bill + bill; }, 0); $('billsay').textContent = 'The ' + (K.tab.Guest || 'Guest').toLowerCase() + '\'s bill'; $('billgo').hidden = true; $('menugo').hidden = false; };
 $('menugo').onclick = function () { frame('Guest').src = PAGES.Guest; $('billbar').hidden = $('menugo').hidden = true; }; }
 wide.addEventListener('change', layout); document.addEventListener('visibilitychange', async function () { if (document.hidden || !kept || stopped) return; try { if (await keep.taken()) stop(); } catch (e) { /* the next order says it */ } }); document.addEventListener('visibilitychange', function () { if (!document.hidden) old(); });
 /* somebody scanned a practice code with another phone: that order is on the device where it was made */

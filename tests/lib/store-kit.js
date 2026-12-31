@@ -1,0 +1,18 @@
+/* @proof @catalog @order — A STORE TO SELL IN, on real screens (for tests/store-*.js): a hub, the counter of owner Ola (4821) with staff Sam (6147), five things on the shelf (one in two sizes, one nobody counts), 10% tax,
+   and a website that takes orders and, in practice, cards */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+/* @proof @catalog — sets it up and hands over the kit of restaurant-kit.js with what a store needs: tab, shopper, order, left, sent, file */
+module.exports = function (name, fn) { require('./restaurant-kit').run(name, async (x) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-store-')); x.file = (n, t) => { const p = path.join(tmp, n); fs.writeFileSync(p, t); return p; }; x.sent = async (p) => { for (let i = 0; i < 100 && await p.evaluate(() => R.st.outbox().events.length); i++) await x.sleep(60); };
+  const A = x.A = await x.screen('counter', 1280, 860); await A.fill('[name=biz]', 'Test Goods'); await A.fill('[name=name]', 'Ola'); await A.fill('[name=pin]', '4821'); await A.fill('[name=tax]', '10'); await A.click('button.go'); await x.see(A, 'header', 'Office');
+  const salt = 'ab'.repeat(16), sam = { salt: salt, hash: await require('../../facts/core/staff').pinHash('6147', salt) };
+  await A.evaluate((pin) => {
+    const put = (t, p) => { if (!R.put(t, p)) throw new Error(t); }; put('employee.set', { empId: 'sam', set: { name: 'Sam', role: 'staff', pin: pin } }); put('web.set', { set: { on: true, days: 2, pay: 'may', words: 'Pick up from 9 to 5.' } });
+    [['mug', 'Blue mug', '', 1600, 'Kitchen', '20001', 3], ['shirts', 'T-shirt', 'Small', 2000, 'Clothes', '20002', 2], ['shirtl', 'T-shirt', 'Large', 2200, 'Clothes', '20003', 5], ['card', 'Greeting card <b>red</b>', '', 450, 'Paper', '', null], ['pot', 'Clay pot', '', 3200, 'Home', '20005', 1]].forEach((g, k) => {
+      put('menu.set', { item: g[0], set: { name: g[1] + (g[2] ? ', ' + g[2] : ''), title: g[1], kind: g[2], of: g[2] ? 'shirts' : '', cents: g[3], category: g[4], code: g[5], online: true, taxed: true, station: '', choices: [], sort: k + 1, low: 1 } }); if (g[6] !== null) put('menu.out', { item: g[0], left: g[6], by: R.who.id }); }); }, sam); await x.sent(A);
+  x.tab = (p, t) => p.click('[data-do=tab][data-tab=' + t + ']'); x.left = (p, item) => p.evaluate((i) => { const s = R.shelfNow(); return [s.on.get(i), s.free.get(i)].join(); }, item); x.ring = async (p, t) => { await p.fill('[name=scan]', t); await p.press('[name=scan]', 'Enter'); };
+  x.shopper = async (w, where) => { const p = await (await A.context().browser().newContext({ viewport: { width: w || 390, height: 800 } })).newPage(); p.setDefaultTimeout(9000); p.on('console', (m) => { if (m.type() === 'error' && !(x.cut && /ERR_|Failed to load/.test(m.text()))) x.errors.push('shopper: ' + m.text()); }); p.on('pageerror', (e) => x.errors.push('shopper: ' + e.message)); await p.goto(x.url + (where || '/shop')); await p.waitForSelector('#page h1'); return p; };
+  x.wants = async (p, item, n) => { await p.goto(x.url + '/shop/' + item); await p.waitForSelector('[data-do=add]'); for (let i = 1; i < (n || 1); i++) await p.click('[data-do=more1]'); await p.click('[data-do=add]'); await x.see(p, '#said', 'basket'); }; x.sends = async (p, who, by) => { await p.click('.basket'); await p.fill('[name=who]', who); await p.fill('[name=phone]', '555 010 0100'); await p.click(by === 'card' ? '#send button[value=card]' : '#send button:not([value])'); };
+  await x.tab(A, 'counter'); await fn(x); fs.rmSync(tmp, { recursive: true, force: true });
+}, { CUSTOMPOS_KIND: 'store', CUSTOMPOS_READERS: 'practice', CUSTOMPOS_ONLINE_CARDS: 'on' }); };

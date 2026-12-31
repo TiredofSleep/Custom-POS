@@ -1,4 +1,4 @@
-/* @auction @screen @station — THE AUCTION'S GROUND (packs/auction/house/ground.js): which sale this device works on, the sale's books kept at hand, and typing that a redraw never takes away.
+/* @auction @screen @station — THE AUCTION'S GROUND (packs/auction/house/ground.js): which sale this device works on, and the sale's books kept at hand.
    Everything a sale comes to is packs/auction/house/books.js; the page only shows it */
 (function () {
 'use strict';
@@ -42,22 +42,8 @@ R.page_ = function (fn) { const x = R.sale(); return R.saleBar() + (x ? fn(x) : 
 R.leftWords = function (c) { const m = /^sale_(.+)_([^_]+)_[^_]+$/.exec(c.id), b = m && m[1] === (R.sale() || {}).sale ? R.bill(m[2]) : null; return !b || b.why ? '' : b.balanceCents > 0 ? 'Number ' + b.no + ' still owes ' + R.money(b.balanceCents) + '.' : b.balanceCents < 0 ? 'That is ' + R.money(-b.balanceCents) + ' more than number ' + b.no + ' owes.' : 'Number ' + b.no + ' has paid everything.'; };
 R.gratIn = function () { return ''; }; R.slipsOn = function () { return false; }; R.counted = function () { return true; };
 
-/* ---------- typing ---------- */
-/* @screen @input — a redraw never takes away what somebody is typing: a form marked data-keep stays as it is while anything is typed in it (its live part is drawn by itself: R.live), and the field somebody stands in is found again */
-const draw = R.draw; R.draw = function () {
-  const app = document.getElementById('app'), a = document.activeElement, typed = R.who && Array.from(app.querySelectorAll('form[data-keep]')).some(function (f) { return f.dataset.for === tabNow() && (!f.dataset.sale || f.dataset.sale === R.saleNow()) && Array.from(f.elements).some(function (x) { return x.name && x.type !== 'hidden' && (x.type === 'radio' || x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.tagName !== 'SELECT' && x.value !== x.defaultValue); }); });
-  if (typed) { tops(app); if (R.watch) R.watch(); return; } const name = a && a.name && app.contains(a) ? a.name : ''; draw(); if (name && !app.contains(document.activeElement)) { const n = app.querySelector('main [name="' + name + '"]'); if (n) n.focus(); }
-};
-/* @screen @render — what stands over the page (a word to whoever types, no connection, something that was not written down) changes also while somebody types under it */
-let top = ''; function tops(app) { const h = app.querySelector('header'), t = R.bars() + R.webBar(); if (!h || t === top && R.last === '') return; top = t; R.last = ''; while (h.previousSibling) h.previousSibling.remove(); h.insertAdjacentHTML('beforebegin', t); }
-/* @screen @input — forgets what was typed in the page's forms, for it was used */
-R.clear = function () { document.querySelectorAll('#app form[data-keep]').forEach(function (f) { f.reset(); }); };
-/* @auction @input — a form that is only good for this sale while it is open names it so */
+/* ---------- typing (packs/restaurant/typing.js) ---------- */
+/* @auction @input — a form that is only good for this sale while it is open names it so, and a live part of a page is for a sale */
 R.saleNow = function () { const x = R.sale(); return x ? x.sale + ' ' + x.state : ''; };
-/* @nav — what is on the page now, so that a form is kept only on its own page */
-function tabNow() { return R.ui.tab; }
-/* @screen — the part of a page that changes while somebody types beside it: an element data-live="name", filled by R.live[name]() */
-R.live = {}; const was = R.watch; R.watch = function () { if (was) was(); document.querySelectorAll('#app [data-live]').forEach(function (el) { const h = R.sale() ? R.live[el.dataset.live]() : ''; if (el.dataset.had !== String(h.length) || el.had !== h) { el.had = h; el.dataset.had = h.length; el.innerHTML = h; } }); };
-/* @nav @startup — each part of the page puts the cursor where the work begins */
-const tab = R.acts.tab; R.acts.tab = function (d) { tab(d); R.focus(); }; R.focus = function () { const n = document.querySelector('#app main [data-first]'); if (n) n.focus(); if (R.watch) R.watch(); };
+R.formFits = function (f) { return !f.dataset.sale || f.dataset.sale === R.saleNow(); }; R.liveOn = function () { return !!R.sale(); };
 })();

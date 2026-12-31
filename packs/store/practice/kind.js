@@ -1,0 +1,14 @@
+/* @demo @website @catalog — the practice store (store-demo.html): its counter, the screen where online orders are got ready, and a customer's phone; the way of one order from start to finish, and its words, for the page around them
+   (packs/restaurant/practice/shell.js) */
+window.PracticeKind = { place: 'practice store', sample: 'sample store', things: 'sales', store: 'custompos_store', main: 'Counter', side: 'Guest', guest: true, bill: 'packs/restaurant/try-bill.html#',
+  pages: { Counter: 'packs/store/try.html', Orders: 'packs/store/try.html', Guest: 'packs/store/try-shop.html' }, label: { Counter: 'Counter', Orders: 'Back room', Guest: 'Customer\'s phone' }, tab: { Guest: 'Customer' }, who: { Counter: 'ivy', Orders: 'omar' },
+  say: function (l) { return l.toLowerCase(); }, marks: function (e) { return e.type === 'web.order' ? ['Orders'] : e.type === 'web.answer' ? ['Guest'] : []; }, ready: function (R) { R.cfg.quiet = true; R.sendPhoto = async function () { throw new Error('this practice store keeps no pictures of its own'); }; },
+  open: function (R, me) { R.ui.tab = me === 'Orders' ? 'orders' : 'counter'; R.draw(); }, end: function (R, did) { return did[5] && R.ui.tab === 'office' && (R.ui.office || 'day') === 'day'; }, old: function (day) { return 'These sales are from ' + day + '. Do you want a fresh day?'; },
+  over: '<p><b>That was a day in the store, start to finish.</b> This is the real program, still being built: no store has sold with it yet. <a href="contact.html">Ask us about yours</a> or <a href="online-store.html">read more</a>.</p>',
+  steps: [{ on: 'Counter', head: 'Sell something', words: 'On the Counter, tap a few things. One that comes in sizes asks which.', did: function (e) { return e.type === 'check.item'; } },
+    { on: 'Counter', head: 'Take the money', words: 'Press Pay: cash, or the practice card reader. No card is charged.', did: function (e) { return e.type === 'check.pay'; } },
+    { on: 'Guest', head: 'Order from a phone', words: 'On the customer\'s phone, put something in the basket and order it.', did: function (e) { return e.type === 'web.order'; } },
+    { on: 'Orders', head: 'Get it ready', words: 'In the Back room, open that order and press It is ready.', did: function (e) { return e.type === 'web.answer' && e.payload.ok === true; } },
+    { on: 'Orders', head: 'Hand it over', words: 'Open it again under Ready. Take the money if it is not paid, then Handed over.', did: function (e) { return e.type === 'web.out'; } },
+    { on: 'Counter', head: 'Take something back', words: 'On the Counter press Sales, open one, and press Something comes back.', did: function (e) { return e.type === 'check.return'; } },
+    { on: 'Counter', head: 'See what the day brought', words: 'Press Office. Your sales are there, and what came back.', did: null }] };

@@ -1,0 +1,22 @@
+# The store
+
+A counter and a website over one stock count: order online, pick up in the store. Setting it up and using it: [docs/ONLINE-STORE.md](../../docs/ONLINE-STORE.md). To try it: `store-demo.html`.
+
+**New. No store has sold with it yet**, no real card was charged online, and lists from other store programs were tried with files made in their format.
+
+| | |
+|---|---|
+| `counter.js` `orders.js` `back.js` `goods.js` `import.js` `office.js` | the staff's screens: selling, orders from the website, past sales and returns, the goods, a list brought in, the office |
+| `kind.js` | what makes the restaurant's page ([`shop.js`](../restaurant/shop.js)) this one. PINs, the clock, the drawer, the ways to pay and the printers are the restaurant's own |
+| `shop.html` `shop.js` | the public pages. [`facts/store.js`](../../facts/store.js) writes each one's name, price and picture into it first, for search engines and shared links |
+| [`facts/modules/goods.js`](../../facts/modules/goods.js) | sizes, search and barcodes |
+| [`facts/modules/checks.js`](../../facts/modules/checks.js) | a sale, what is left, and what is brought back |
+| [`facts/modules/online.js`](../../facts/modules/online.js) | an order, and how long it keeps its goods off the shelf |
+
+**The count is never stored.** It is what somebody counted, plus what came in and back, less what was sold and less what waits for a customer. What is taken off a sale is on the shelf again from that moment, also when somebody counted in between. The hub looks at it before it takes an order, one after another, so two shoppers cannot
+have the last one.
+
+`engine.js`, `try.html` and `try-shop.html` are built: change the parts, then `npm run ready`.
+
+Proofs: [`store-module`](../../facts/test/store-module.test.js), [`store-counter`](../../tests/store-counter.js), [`store-online`](../../tests/store-online.js), [`store-goods`](../../tests/store-goods.js),
+[`store-weak`](../../tests/store-weak.js) (what goes wrong on an ordinary day) and [`store-demo`](../../tests/store-demo.js).

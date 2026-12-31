@@ -1,0 +1,4 @@
+'use strict';
+/* @demo @hub @catalog — THE PRACTICE STORE'S HUB: the modules a store's hub runs, with a sample store on it (facts/practice/open.js, shelf.js). It keeps to a place of its own on the device */
+const { practiceShop } = require('./open'); require('./keep').as('custompos-practice-store', 'custompos_practice_store');
+module.exports = practiceShop({ kind: 'store', shop: require('./shelf'), online: true, modules: [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT, require('../modules/past').PAST] });

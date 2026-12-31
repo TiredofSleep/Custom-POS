@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The restaurant's own server, on a rented machine or on a computer in the building. One script for all of it.
-# The machine must be a fresh Ubuntu 24.04 (or newer) that is used for nothing else. An auction house uses auction.sh beside this one, with the same words after it.
+# The machine must be a fresh Ubuntu 24.04 (or newer) that is used for nothing else. An auction house uses auction.sh beside this one and a store store.sh, with the same words after it.
 #
 #   git clone https://github.com/TiredofSleep/Custom-POS /opt/custompos && cd /opt/custompos
 #   bash deploy/server/restaurant.sh look                        changes nothing: says whether this machine will do
@@ -23,10 +23,10 @@ umask 022
 export NODE_NO_WARNINGS=1 DEBIAN_FRONTEND=noninteractive
 P=${CUSTOMPOS_TRY_ROOT:-}   # only tests/restaurant-server.js sets it: then everything happens in a folder of its own
 N=custompos; APP=$P/opt/$N; DATA=$P/var/lib/$N; ENVF=$P/etc/$N.env; UNITS=$P/etc/systemd/system; CF=$P/etc/caddy/Caddyfile; ND=$P/usr/local/lib/$N-node; NODE=$ND/bin/node; PORT=${CUSTOMPOS_TRY_PORT:-8790}; WEB=$P/var/www/$N; AWAY=$P/etc/$N-away; PRINT=$P/var/lib/$N-print
-CA=$P/etc/caddy/restaurant-root; HERE=http://127.0.0.1:$PORT; TOOL=$APP/tools/restaurant-data.js; DOWN=; SWAPPED=; ZONE=; WORD=; MARK='# Written by restaurant.sh'
-# what kind of shop it is: as the settings say, or before there are any, as asked (auction.sh)
+CA=$P/etc/caddy/restaurant-root; HERE=http://127.0.0.1:$PORT; TOOL=$APP/tools/restaurant-data.js; DOWN=; SWAPPED=; ZONE=; WORD=; FRONT=; MARK='# Written by restaurant.sh'
+# what kind of shop it is: as the settings say, or before there are any, as asked (auction.sh, store.sh)
 WANT=${CUSTOMPOS_KIND:-restaurant}; KIND=$WANT; if [ -r "$ENVF" ]; then KIND=$(sed -n 's/^CUSTOMPOS_KIND=//p' "$ENVF" | tail -1); fi
-case $KIND in auction) PAGE=/packs/auction/house/index.html; ME=auction.sh; SHOP='auction house';; *) PAGE=/packs/restaurant/index.html; ME=restaurant.sh; SHOP=restaurant;; esac
+case $KIND in auction) PAGE=/packs/auction/house/index.html; ME=auction.sh; SHOP='auction house';; store) PAGE=/packs/store/index.html; ME=store.sh; SHOP=store; FRONT=/shop;; *) PAGE=/packs/restaurant/index.html; ME=restaurant.sh; SHOP=restaurant;; esac; FRONT=${FRONT:-$PAGE}   # FRONT: what the bare address opens. A store's is for its customers
 say() { echo "$*" || true; }   # a terminal that is gone must not stop the work in the middle
 die() { echo "STOPPED: $*" >&2 || true; exit 1; }
 settings() { [ -r "$ENVF" ] || die "this machine is not set up yet"; set -a; . "$ENVF"; set +a; }
@@ -86,9 +86,9 @@ fresh_door() { local d=$P/var/lib/caddy/.local/share/caddy; [ -d "$d/pki/authori
 fingerprint() { openssl x509 -in "$CA.crt" -noout -fingerprint -sha256 | cut -d= -f2; }
 front_door() {   # $1 = rented or onsite, $2 = the address. Written beside the old file, and in its place only when Caddy accepts it
   mkdir -p "${CF%/*}" "$WEB"; local new=$CF.new
-  if [ "$1" = rented ]; then printf '%s. Caddy gets and renews the https certificate by itself\n%s {\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\n' "$MARK" "$2" $PAGE $PORT > "$new"
+  if [ "$1" = rented ]; then printf '%s. Caddy gets and renews the https certificate by itself\n%s {\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\n' "$MARK" "$2" $FRONT $PORT > "$new"
   else own_root "$2" || die "the certificate could not be made"; install -m 644 "$CA.crt" "$WEB/restaurant.crt"; sed "s#ADDRESS#$2#g; s#FINGERPRINT#$(fingerprint)#g; s#restaurant\([' <]\)#$SHOP\1#g" "$APP/deploy/server/trust.html" > "$WEB/index.html"
-    printf '%s. This computer makes its own certificate; each screen learns to trust it once, from the page at http://%s\n{\n\tdefault_sni %s\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert %s.crt\n\t\t\t\tkey %s.key\n\t\t\t}\n\t\t}\n\t}\n}\nhttps://%s {\n\ttls internal\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\nhttp://%s {\n\troot * %s\n\theader /restaurant.crt Content-Type application/x-x509-ca-cert\n\t@page path / /restaurant.crt\n\thandle @page {\n\t\tfile_server\n\t}\n\thandle {\n\t\tredir https://%s{uri}\n\t}\n}\n' "$MARK" "$2" "$2" "$CA" "$CA" "$2" $PAGE $PORT "$2" "$WEB" "$2" > "$new"; fi
+    printf '%s. This computer makes its own certificate; each screen learns to trust it once, from the page at http://%s\n{\n\tdefault_sni %s\n\tskip_install_trust\n\tpki {\n\t\tca local {\n\t\t\troot {\n\t\t\t\tcert %s.crt\n\t\t\t\tkey %s.key\n\t\t\t}\n\t\t}\n\t}\n}\nhttps://%s {\n\ttls internal\n\tredir / %s\n\treverse_proxy 127.0.0.1:%s\n}\nhttp://%s {\n\troot * %s\n\theader /restaurant.crt Content-Type application/x-x509-ca-cert\n\t@page path / /restaurant.crt\n\thandle @page {\n\t\tfile_server\n\t}\n\thandle {\n\t\tredir https://%s{uri}\n\t}\n}\n' "$MARK" "$2" "$2" "$CA" "$CA" "$2" $FRONT $PORT "$2" "$WEB" "$2" > "$new"; fi
   caddy validate --adapter caddyfile --config "$new" >/dev/null 2>"$new.log" || { cat "$new.log" >&2; die "Caddy does not accept its file. Nothing at the front door was changed"; }
   [ ! -e "$CF" ] || cp "$CF" "$CF.was"; mv "$new" "$CF"; rm -f "$new.log"; [ "$1" = rented ] || fresh_door; systemctl enable -q caddy; systemctl restart caddy
   [ "$1" = rented ] || { local i; for i in $(seq 30); do curl -sf -m 5 --cacert "$WEB/restaurant.crt" "https://$2/v2/health" >/dev/null && return 0; sleep 1; done; die "https://$2 does not open with its new certificate: journalctl -u caddy says why"; }

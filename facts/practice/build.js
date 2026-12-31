@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 'use strict';
-/* @demo @hub — BUILDS THE PRACTICE RESTAURANT (restaurant-demo.html) AND THE PRACTICE AUCTION (auction-demo.html): the real hub server, whole and unchanged, as one file a web page can run, and the shop's own pages
+/* @demo @hub — BUILDS THE PRACTICE RESTAURANT (restaurant-demo.html) THE PRACTICE AUCTION (auction-demo.html) AND THE PRACTICE STORE (store-demo.html): the real hub server, whole and unchanged, as one file a web page can run, and the shop's own pages
    with one script put before theirs. So what somebody tries on the site is the program a shop gets, never a copy of it that goes its own way. `npm run ready` runs it; tests/restaurant-demo.js and auction-demo.js hold that nothing here is old.
      node facts/practice/build.js              says what it would write
-     node facts/practice/build.js --out        writes packs/restaurant/practice/server.js, try.html, try-order.html and try-bill.html, packs/auction/practice/server.js and packs/auction/house/try.html */
+     node facts/practice/build.js --out        writes packs/restaurant/practice/server.js, try.html, try-order.html and try-bill.html, packs/auction/practice/server.js, packs/auction/house/try.html, and packs/store/practice/server.js, try.html and try-shop.html */
 const fs = require('fs'), path = require('path');
 const FACTS = path.resolve(__dirname, '..'), ROOT = path.resolve(FACTS, '..');
 /* what Node gives, from facts/practice/node.js */
 const NODE = { crypto: 'crypto', http: 'http', path: 'path', fs: 'fs' };
 /* what a hub on a real computer has and this one must not: another card company, a disk, texts that really go out. It finds an empty box in their place, so using one is an error */
 const NOT = ['hub/sqlite-store.js', '../texts/texts.js', '../tools/check-shop.js', '../tools/copy-shop.js', '../hub.js', 'modules/merchants.js', 'modules/board.js', 'cards/cardpointe.js', 'past.js'];
-/* the two shops: the module each begins with, its pages, and what more it goes without */
+/* the shops: the module each begins with, its pages, and what more it goes without */
 const SHOPS = [{ start: 'practice/hub.js', dir: 'packs/restaurant/', server: 'packs/restaurant/practice/server.js', first: '<script src="practice/screen.js" data-home="../../restaurant-demo.html"></script>\n', demo: 'restaurant-demo.html', not: ['modules/lots.js', 'modules/sale.js'], pages: { 'try.html': ['index.html', '<script>R.start();</script>'], 'try-order.html': ['order.html'], 'try-bill.html': ['bill.html'] } },
-  { start: 'practice/auction.js', dir: 'packs/auction/house/', server: 'packs/auction/practice/server.js', first: '<script src="../../restaurant/practice/screen.js" data-home="../../../auction-demo.html"></script>\n', demo: 'auction-demo.html', not: [], pages: { 'try.html': ['index.html', '<script>R.start();</script>'] } }];
+  { start: 'practice/auction.js', dir: 'packs/auction/house/', server: 'packs/auction/practice/server.js', first: '<script src="../../restaurant/practice/screen.js" data-home="../../../auction-demo.html"></script>\n', demo: 'auction-demo.html', not: [], pages: { 'try.html': ['index.html', '<script>R.start();</script>'] } },
+  { start: 'practice/store.js', dir: 'packs/store/', server: 'packs/store/practice/server.js', first: '<script>window.SHOP = { base: \'\', photo: \'practice/photos/\' };</script>\n<script src="../restaurant/practice/screen.js" data-home="../../store-demo.html"></script>\n', demo: 'store-demo.html', not: ['modules/lots.js', 'modules/sale.js'], pages: { 'try.html': ['index.html', '<script>R.start();</script>'], 'try-shop.html': ['shop.html'] } }];
 /* @demo — reads a file as git stores it */
 const read = function (f) { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); };
 /* @demo @hub — every module from the first one on, each with where its requires land. A require that is none of these stops the build */

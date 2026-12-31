@@ -49,6 +49,7 @@ const AREAS = [
   ['The first hub, its backups and payments', 'The original sync hub (whole records) and the programs around it.', /^(hub|hub-replay|backup|backup-verify|check-invariants|hub-guard|hub-notices)\.js$|^payments\//],
   ['Texts to customers', 'The shop\'s texts, sent by its server through its own Twilio account.', /^texts\//],
   ['The auction house', 'Check-in, clerk, cashier, pick-up and office on sale day, on the house\'s own hub, with the restaurant\'s shell and money boxes.', /^packs\/auction\/(house|practice)\//],
+  ['The store', 'Counter, website, online orders, returns, goods and office, on the store\'s own hub, with the restaurant\'s shell and money boxes.', /^packs\/store\//],
   ['The auction pack: pages', 'Open one in a browser; each works on its own.', /^packs\/auction\/.*\.html$/],
   ['The auction pack: libraries', 'Plain rules with no screen, usable from a page or from Node.', /^packs\/auction\/.*\.js$/],
   ['The restaurant', 'Register, handheld, kitchen screen and office, on the shop\'s own hub.', /^packs\/restaurant\//],
@@ -57,7 +58,7 @@ const AREAS = [
   ['The public site', 'The home page and one page per trade.', /^[a-z-]+\.html$/],
   ['Tools', 'Run by a person or by the build, never by a shop.', /^(tools\/|build\.js|run-tests\.js)/]
 ];
-const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$|^packs\/restaurant\/(engine\.js|practice\/server\.js|try(-order|-bill)?\.html)$|^packs\/auction\/(house\/(engine\.js|try\.html)|practice\/server\.js)$|^(pos|builder)\.html$|^src\/[a-z]+\/\d\d-end\.html$/;   // built from what is listed
+const SKIP = /^(reference|single-pc|press|node_modules|dist)\/|^single-pc\.html$|^facts\.bundle\.js$|^packs\/restaurant\/(engine\.js|practice\/server\.js|try(-order|-bill)?\.html)$|^packs\/auction\/(house\/(engine\.js|try\.html)|practice\/server\.js)$|^packs\/store\/(engine\.js|try(-shop)?\.html|practice\/server\.js)$|^(pos|builder)\.html$|^src\/[a-z]+\/\d\d-end\.html$/;   // built from what is listed
 const IS_PROOF = /^tests\/|^facts\/test\//;
 /* What an imported file is for when it does not say so itself (nobody here may edit it to add a label). */
 const NOTES = {

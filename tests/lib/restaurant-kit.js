@@ -16,13 +16,13 @@ async function run(name, fn, env, seed) {
     const key = async (station) => (await (await fetch(url + '/v2/admin/enroll', { method: 'POST', headers: { 'content-type': 'application/json', 'x-custompos-admin': ADMIN }, body: JSON.stringify({ station }) })).json()).token;
     b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--disable-component-update', '--disable-background-networking'] });
     x.screen = async (name, w, h, before) => { const ctx = await b.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage(); p.on('console', (m) => { if (m.type() === 'error' && !(x.cut && /ERR_|Failed to load/.test(m.text()))) errors.push(name + ': ' + m.text()); }); p.on('pageerror', (e) => errors.push(name + ': ' + e.message)); p.on('dialog', (d) => { errors.push(name + ': a dialog said ' + d.message()); d.dismiss(); });
-      p.setDefaultTimeout(9000); if (before) await before(p); await p.goto(url + ((env || {}).CUSTOMPOS_KIND === 'auction' ? '/packs/auction/house/index.html' : '/packs/restaurant/index.html')); await p.fill('[name=station]', name); await p.fill('[name=token]', await key(name)); await p.click('button.go'); return p; };
+      p.setDefaultTimeout(9000); if (before) await before(p); await p.goto(url + ({ auction: '/packs/auction/house/index.html', store: '/packs/store/index.html' }[(env || {}).CUSTOMPOS_KIND] || '/packs/restaurant/index.html')); await p.fill('[name=station]', name); await p.fill('[name=token]', await key(name)); await p.click('button.go'); return p; };
     x.pin = async (p, digits) => { await p.waitForSelector('.pad'); for (const d of digits) await p.click(`.pad [data-k="${d}"]`); await p.click('.pad [data-k="In"]'); await p.waitForSelector('header'); };
     x.shot = async (p, n) => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); }; x.text = (p, s) => p.locator(s).innerText(); x.tap = (p, t, s) => p.locator(s || 'button').filter({ hasText: t }).first().click();
     x.see = async (p, s, t) => { try { await p.waitForFunction(([q, w]) => Array.from(document.querySelectorAll(q)).some((e) => e.innerText.includes(w)), [s, t], { timeout: 9000 }); return true; } catch (e) { return false; } };
     x.boss = async (p, digits) => { await p.fill('#bossPin', digits); await p.press('#bossPin', 'Enter'); };
     await fn(x); say('0 console errors', !errors.length, errors);
-  } catch (e) { say('it ran to its end', false, String(e.stack || e).slice(0, 900) + ' ' + errors.join(' | ')); }
+  } catch (e) { say('it ran to its end', false, String(e.stack || e).slice(0, 900) + ' ' + errors.join(' | ')); if (process.env.SHOTS && b) { let n = 0; for (const c of b.contexts()) for (const p of c.pages()) await p.screenshot({ path: path.join(process.env.SHOTS, 'stopped-' + name.replace(/\W+/g, '-') + '-' + (++n) + '.png') }).catch(() => null); } }
   finally { if (b) await b.close(); hub.kill('SIGKILL'); fs.rmSync(dir, { recursive: true, force: true }); }
   console.log(bad ? '\n' + bad + ' FAILED' : '\nALL ' + name + ' CHECKS PASSED'); process.exit(bad ? 1 : 0);
 }

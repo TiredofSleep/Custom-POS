@@ -1,0 +1,75 @@
+# The online store
+
+A counter and a website that share one stock count. Customers order online and pick up in the store. Try it first, with made-up goods: <https://custompos.org/store-demo.html>. No store has sold with it yet, so run it
+beside your present way for some days and compare the totals.
+
+## What you do yourself
+
+The website has to be reachable from people's homes, so rent a small server and have a web address, like `shop.` in front of the one you own. [RESTAURANT-SERVER.md](RESTAURANT-SERVER.md) says how to rent it and what to watch at
+your web address: add one record, and change nothing about your e-mail. A computer in the building is enough for the counter alone.
+
+Then say to Claude Code:
+
+> Set up my store by following docs/ONLINE-STORE.md in https://github.com/TiredofSleep/Custom-POS. The server is rented, its number is ___, the address is ___ and our time zone is ___.
+
+Never paste a key or a password into the chat.
+
+## For Claude Code
+
+As in [RESTAURANT-SERVER.md](RESTAURANT-SERVER.md), with `store.sh` in the place of `restaurant.sh`. Every command there works the same way:
+
+```
+apt-get update && apt-get install -y git
+git clone https://github.com/TiredofSleep/Custom-POS /opt/custompos && cd /opt/custompos
+bash deploy/server/store.sh look
+bash deploy/server/store.sh rented shop.example.com America/Chicago     # or:  onsite America/Chicago
+```
+
+The owner runs `bash deploy/server/store.sh device "Counter"` in their own terminal for each screen, and opens the link on it. The first one asks for the store's name, its owner's name and PIN, and the sales tax.
+
+To look at it on this computer first, without a server: `CUSTOMPOS_ADMIN_KEY=<a long made-up key> CUSTOMPOS_KIND=store node facts/server.js --db /tmp/try/facts.db --with-blob`, then, with the same two settings,
+`CUSTOMPOS_PUBLIC_URL=http://127.0.0.1:8790 node tools/add-device.js "Counter"`. The public pages are at `/shop`. `--with-blob` is what keeps pictures.
+
+## Your goods
+
+- **Bring in a list** under Goods: a spreadsheet saved as CSV with Name, Price, and if you have them Quantity, Barcode, Category, Size, Color, Description, Image URL. The product lists of Shopify, Square and WooCommerce are read as
+  they are. You see what was found, which column the counts are from, and which lines were not understood, before anything is saved. It was tried with files made in those formats, not with a real store's own: look at the counts
+  and a few prices. Some lists have no counts in them (Shopify keeps them in a second file); it says so, and then you count the shelf.
+- **Pictures from a list are links** to where your old store keeps them. Press *Keep the pictures here* before you switch that store off. Some old stores refuse this; then save those pictures and add them by hand.
+- **Add goods** one at a time. Sizes and colors are one thing with several rows: each has its own price, count, barcode and pictures.
+- **On the shelf** left empty means nobody counts it: it can always be ordered. Words, prices and what is on the website need a manager's PIN; anybody may count.
+
+## The website
+
+*Office, Website*: switch it on, say how people pay and how many days an order may wait for you, with the days you are closed. Link to `/shop` from the website you have, or print the code for the window.
+
+Your address, phone and hours at the foot of the page are the words printed on top of your receipts (*Office, Printers*).
+
+| How people pay | |
+|---|---|
+| In the store | Works from the first day. An order is a promise, not money |
+| By card, or in the store | Needs a card account that takes cards online: [PAYMENTS-MODULE.md](PAYMENTS-MODULE.md). The card is held when they order, charged when you press *It is ready*, and let go of when you say no |
+| Always by card | The same, and nobody can order without |
+
+Paying online is built and tested in practice, and has not charged a real card for a store yet.
+
+## Every day
+
+1. An order rings on every screen that is not told to be quiet. **Online orders** shows what to take off the shelf.
+2. Put it aside with the name on it and press **It is ready**. The customer sees it on their page. With texting set up, whoever asked for a text gets one; the others are called.
+3. They come: take the money if it is not paid, and it is handed over. **Not coming** puts it back on the shelf.
+
+**One count.** What is ordered online is off the shelf from that moment. When somebody brings the last one to the counter while it waits for an order, the register says for whom and asks. The counter goes on without internet, so a sale
+there and an order can still meet; the order then says that there may not be enough, and you decide.
+
+**Orders nobody means.** An order that is not paid keeps things off the shelf, so there is an end to it: sixty things in one order, three orders a day waiting for one phone number, five from one address, and forty an hour from everybody together. Who pays by card is never turned away for it.
+*Online orders*, *Say no to several* answers a pile of them at once.
+
+**Something comes back.** *Sales*, find it by the number on the receipt or by scanning the thing, *Something comes back*. Say whether it can be sold again. A manager's PIN, and the money goes back the way it came, with its tax. For another
+size: bring the one back, sell the other one. A day that is over keeps its sums: what came back counts on the day it came back.
+
+**Deliveries and counts.** *A delivery came* adds; *Count the shelf* says what is there and shows what is missing.
+
+## What it does not do
+
+It does not ship and works out no shipping prices. It sends no e-mail. It has no gift cards, no store credit and no customer accounts. It has one sales tax rate for the store, and files no taxes.
