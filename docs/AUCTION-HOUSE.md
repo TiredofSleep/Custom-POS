@@ -16,6 +16,8 @@ Never paste a key or a password into the chat.
 
 ## For Claude Code
 
+A person who knows Linux can follow the same steps by hand. The program needs no AI to run.
+
 As in [RESTAURANT-SERVER.md](RESTAURANT-SERVER.md), with `auction.sh` in the place of `restaurant.sh`. Every command there works the same way:
 
 ```

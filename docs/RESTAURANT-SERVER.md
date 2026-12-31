@@ -36,6 +36,8 @@ Never paste a key or a password into the chat.
 
 ## For Claude Code
 
+A person who knows Linux can follow the same steps by hand. The program needs no AI to run.
+
 On the machine, as root:
 
 ```

@@ -43,11 +43,11 @@ function due() { const l = R.st && R.view('past').last, m = l && mark(); if (!l 
 setInterval(function () { const AT = 'custompos_restaurant_tidied'; if (!R.st || !R.online || !due() || R.who || !document.querySelector('.pad') || R.ui.pin || R.st.outbox().events.length) return; try { if (Date.now() - Number(localStorage.getItem(AT) || 0) < 86400000) return; localStorage.setItem(AT, String(Date.now())); } catch (e) { return; } location.reload(); }, 5000);
 
 /* ---------- a time that is put away ---------- */
-let got = new Map(), spans = [];   /* the old checks that were fetched, by id; and the times: {from, to, state: 'on its way', 'here' or 'no', at, wait} */
+let got = new Map(), webs = new Map(), spans = [];   /* the old checks that were fetched, by id; their orders from the website; and the times: {from, to, state: 'on its way', 'here' or 'no', at, wait} */
 /* @hub @report — fetches the checks of a time, a part at a time */
 async function fetchOld(s) {
-  let after = 0; const l = []; do { const a = await ask({ from: Math.max(0, Math.floor(s.from)), to: Math.ceil(s.to), after: after }, R.st.accessToken, 30000); if (!a || !Array.isArray(a.facts)) { s.state = 'no'; s.at = Date.now(); R.draw(); return false; } l.push.apply(l, C.fold(a.facts.filter(function (e) { return e.aggregate === C.AGG; })).checks); after = a.next; } while (after);
-  if (got.size > MOST) { got = new Map(); spans = [s]; } l.forEach(function (c) { got.set(c.id, c); }); s.state = 'here'; s.n = l.length; R.draw(); return true;
+  let after = 0; const l = [], w = []; do { const a = await ask({ from: Math.max(0, Math.floor(s.from)), to: Math.ceil(s.to), after: after }, R.st.accessToken, 30000); if (!a || !Array.isArray(a.facts)) { s.state = 'no'; s.at = Date.now(); R.draw(); return false; } l.push.apply(l, C.fold(a.facts.filter(function (e) { return e.aggregate === C.AGG; })).checks); F.online.fold(a.facts.filter(function (e) { return e.aggregate === F.online.AGG; })).orders.forEach(function (o) { w.push(o); }); after = a.next; } while (after);
+  if (got.size > MOST) { got = new Map(); webs = new Map(); spans = [s]; } l.forEach(function (c) { got.set(c.id, c); }); w.forEach(function (o) { webs.set(o.order, o); }); s.state = 'here'; s.n = l.length; R.draw(); return true;
 }
 /* @report — the time that covers another one, asked for when there is none. null: nothing of it is put away */
 function span(from, to) {
@@ -60,6 +60,8 @@ function much(c) { return c.lines.length + c.pays.length + c.refunds.length + c.
 R.between = function (from, to) {
   const s = span(from, to), here = R.checks(); if (!s) return here.checks; const l = here.checks.slice(); if (s.state !== 'here') { l.wait = s.state; return l; } const at = new Map(); l.forEach(function (c, i) { at.set(c.id, i); }); got.forEach(function (c, id) { if (!at.has(id)) l.push(c); else if (much(c) > much(l[at.get(id)])) l[at.get(id)] = c; }); return l;
 };
+/* @report @order — the orders from the website: those at hand, and those that came back with old checks (between) */
+R.webOrders = function () { const v = R.view('online'); return v.orders.concat(Array.from(webs.values()).filter(function (o) { return !v.byId.has(o.order); })); };
 /* @report — the same, waited for: the list, or null when the hub does not answer */
 R.betweenNow = async function (from, to) { const s = span(from, to); if (s && !(await s.wait)) return null; const l = R.between(from, to); return l.wait ? null : l; };
 /* @report @render — said in place of sums that would be wrong */

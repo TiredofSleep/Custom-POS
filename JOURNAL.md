@@ -2763,3 +2763,16 @@ price and picture written into it by the hub, so search engines read it without 
 What the first proofs found: Back after a search left the store, the card's field did not open on a practice hub, and for a second a paid order read "to pay". Not there yet: shipping, e-mail, gift cards. Not tried yet: a real store, a real card online,
 and a list from a real store. A second reader tried to break it. The money held; the count did not always: an order put aside, counted around and never fetched was gone for good, and more sold than counted made the next delivery too small. Scans at the wrong moment were
 lost, a paid order was let go of overnight, and two of the three kinds of lists lost sizes or counts. All of it is mended, each with a test that failed first (`tests/store-weak.js`). Proofs: `facts/test/store-module.test.js`, `tests/store-counter.js`, `tests/store-online.js`, `tests/store-goods.js`, `tests/store-demo.js`, `tests/store-server.js`.
+
+**2026-12-31: the store sends its orders.** Shipping is an ordinary line on the order, and that is what keeps it small: the card's hold and charge, the receipt, the day's sums and money back needed nothing new. The hub works out the price and the tax of
+the place it goes to again, and takes no order that says otherwise; the page has the same few lines of arithmetic, and a proof holds the two together over four hundred baskets. The program knows no tax rates: a store types in those of the states it
+collects in, and by ZIP code where a town has its own. A ZIP code has to lie in its state, so that nobody picks the state next door for its tax; that list was compared with 42,555 published codes. What is sent is paid by card first, always. The
+address is on the staff's screens and on the slip, and the customer's page, whose link may travel, is told the town alone. *Office, Sales tax* has each month by place. What the first proofs found: leaving the ZIP code by pressing Pay drew the button
+anew under the finger and lost the press. Not there: buying postage, prices by weight, sending abroad. Not tried: a real parcel. Proofs: `facts/test/ship.test.js`, `tests/store-ship.js`.
+
+A second reader tried to break it. The arithmetic held over hundreds of random orders; what was around it did not. A month whose sales were put away had lost its states, so every parcel counted as sold in the store. A card that was refused when the parcel
+was packed still read as paid; now it says so, the hub takes no "sent" for it, and one press asks the card again. Two people at two screens could wipe a tracking number. The slip listed what was not in the parcel. A customer who closed the page had no way back
+to the number. A tick under one sentence became a yes to another. Each has a test that failed first: `tests/store-parcel.js`, `tests/store-tax.js`.
+
+**2026-12-31: said plainly: built with AI, runs without it.** The home page, the product pages, the read-me and the guides say it now: Claude helped write the program, there is no AI in it, and it needs no AI account. It was looked up before it was written:
+nothing in the code calls one.

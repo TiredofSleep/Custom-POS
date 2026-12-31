@@ -56,6 +56,7 @@ function cardDesk(opts) {
   /* @hub @card @money — takes a card that was held, once it is time: a manager closed the slips, or the shop's own hour of closing went by. What the card company has is looked at before anything is sent, also the first time */
   function take(a, all) {
     if (busy.has(a.ask) || all.some(function (y) { return y.kind === 'back' && y.check === a.check && y.pay === a.pay && K.open(y); })) return; const o = owes(a), now = Date.now(); if (!o) return;
+    if (a.took === 'no' && a.word && a.word.charged) { ended(a, o, word(a, o)); return; }   /* a manager took it in the card account: it is not asked again, that might charge it twice */
     if (a.took === '' || a.took === 'no') {
       if (!a.close && !(a.web && a.took === '' && mode !== null) && !((a.tookAt || a.endAt) < (slips ? lastClose(now, slips.at, slips.tz) : now - DAY))) return; if (o.cents <= 0) { took(a, 'paid', { cents: 0 }, [final(a, o)]); return; }
       if (mode === null && !a.practice) { took(a, 'no', { why: 'no card reader is connected to the hub. Take it in your card account, or connect one' }); return; } if (a.practice !== !!mode) { if (a.practice) took(a, 'paid', { cents: o.cents }, [final(a, o)]); else took(a, 'no', { why: 'this card was held on another set-up of the hub. Take it in your card account' }); return; }

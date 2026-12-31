@@ -15,7 +15,7 @@ const DAY = 86400000, KEEP = 35 * DAY, EVERY = 7 * DAY, QUIET = 1800000, MOST = 
 function keysOf(e) {
   const p = e.payload || {}, l = [], put = function (k, v) { if (v != null && v !== '') l.push(k + ':' + v); };
   if (e.aggregate === C.AGG) { put('c', p.id); put('c', p.to); } else if (e.aggregate === CARD.AGG && e.type !== 'card.readers' && e.type !== 'card.close') { put('a', p.ask); put('c', p.check); put('l', p.link); put('o', p.web); }
-  else if (e.type === 'web.order' || e.type === 'web.paid' || e.type === 'web.answer') { put('o', p.order); put('c', p.check); } else if (e.type === 'guest.set') put('g', p.guest);
+  else if (/^web\.(order|paid|answer|out|sent)$/.test(e.type)) { put('o', p.order); put('c', p.check); } else if (e.type === 'guest.set') put('g', p.guest);
   return l.length ? l : null;
 }
 /* @facts @clock — when a fact was written, or when the hub heard it, whichever is later */

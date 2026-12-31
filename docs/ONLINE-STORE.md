@@ -1,6 +1,6 @@
 # The online store
 
-A counter and a website that share one stock count. Customers order online and pick up in the store. Try it first, with made-up goods: <https://custompos.org/store-demo.html>. No store has sold with it yet, so run it
+A counter and a website that share one stock count. Customers order online, and pick up in the store or have it sent. Try it first, with made-up goods: <https://custompos.org/store-demo.html>. No store has sold with it yet, so run it
 beside your present way for some days and compare the totals.
 
 ## What you do yourself
@@ -15,6 +15,8 @@ Then say to Claude Code:
 Never paste a key or a password into the chat.
 
 ## For Claude Code
+
+A person who knows Linux can follow the same steps by hand. The program needs no AI to run.
 
 As in [RESTAURANT-SERVER.md](RESTAURANT-SERVER.md), with `store.sh` in the place of `restaurant.sh`. Every command there works the same way:
 
@@ -53,6 +55,23 @@ Your address, phone and hours at the foot of the page are the words printed on t
 
 Paying online is built and tested in practice, and has not charged a real card for a store yet.
 
+## Shipping
+
+*Office, Shipping*. It is off until you switch it on, and it needs a card account that takes cards online: what is sent is always paid first.
+
+- **What it costs:** one price an order, free from an amount if you like. For a heavy thing, say under *Goods* what it costs more to send, each; that is paid also when shipping is free. What breaks or is too large: take the tick
+  off *It can be sent*, and it is only picked up.
+- **Where to:** the states you pick, with the sales tax you collect there. **This program knows no tax rates.** You collect it in your own state, and in others once you sell enough there. Most states go by where the parcel is going, some by where it
+  comes from if both are in the state; then your own store's rate is the one for all of it. Some tax shipping too, and in some a town has a rate of its own, which you enter by ZIP code. Ask your accountant for the list, and where you have to register.
+- **What it owed:** *Office, Sales tax* adds up each month by place, less what came back. It files nothing.
+- **In your card account**, have the check of the address and of the code on the card's back switched on. Nobody stands in front of you with a parcel, and a payment that its owner disputes is your loss.
+
+An order to send shows its town in **Online orders**. *Print the slip* prints the address large, and what is in the parcel without prices. Press **It is packed**: now the card is charged. Buy the postage where you do now (*Copy the
+address* saves typing), then **It is sent** with the tracking number: the customer finds it on the order's page, with a link for USPS, UPS, FedEx and DHL. *Change the number* puts a wrong one right. If the list says that
+**the card was not charged**, send nothing: try the card again, or call them. If you took it in your card account yourself, *I looked it up* says so. Somebody who comes to fetch it after all owes your own store's tax; the screen says so and what to do.
+
+The address is seen by your staff's screens alone. The customer's own page shows the town, so somebody who gets hold of the link does not learn where they live.
+
 ## Every day
 
 1. An order rings on every screen that is not told to be quiet. **Online orders** shows what to take off the shelf.
@@ -72,4 +91,4 @@ size: bring the one back, sell the other one. A day that is over keeps its sums:
 
 ## What it does not do
 
-It does not ship and works out no shipping prices. It sends no e-mail. It has no gift cards, no store credit and no customer accounts. It has one sales tax rate for the store, and files no taxes.
+It buys no postage and does not work out shipping by weight, and it sends nothing abroad. It sends no e-mail. It has no gift cards, no store credit and no customer accounts. It knows no tax rates but those you type in, and files no taxes.

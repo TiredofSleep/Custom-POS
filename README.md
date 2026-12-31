@@ -3,7 +3,8 @@
 <p align="center">
   <strong>Build your own point-of-sale. Download it. Own the code.</strong><br>
   A free, config-driven POS builder — then customize it locally with <a href="https://claude.com/claude-code">Claude Code</a>.<br>
-  <em>No subscription. No lock-in. Your software, your machine, your data.</em>
+  <em>No subscription. No lock-in. Your software, your machine, your data.</em><br>
+  <strong>Built with AI. Runs without it.</strong>
 </p>
 
 <p align="center">
@@ -28,6 +29,8 @@
 > record-only card payments are all live and tested (**184 test suites, zero console errors**). Star/watch to follow along.
 > Looking for something in the code? [**CODEMAP.md**](CODEMAP.md) says where everything lives.
 > The register is kept in about 45 small pieces that join into one file, so changing one thing means reading one piece, not half a megabyte.
+>
+> **Built with AI, runs without it.** Claude helped write this code. The program itself has no AI in it: it needs no AI account and no key, and sends nothing to one. An AI helper is one way to set it up or change it; a person who can code is another.
 >
 > New here? [**The road here**](docs/HISTORY.md) is the honest history + a whole-platform snapshot.
 > How the origin shop still changes its live POS by asking Claude: [**Built with Claude**](#built-with-claude--a-live-shop-changed-by-asking).
@@ -91,7 +94,7 @@ Bidder check-in, clerk, cashier, pick-up and the sellers' statements, on one sha
 
 ## Run a store? The counter and the website share one stock count
 
-Scan it at the counter, or let customers order on their phone and pick it up: [`packs/store/`](packs/store). Try it with made-up goods at
+Scan it at the counter, or let customers order on their phone, and pick it up or have it sent: [`packs/store/`](packs/store). Try it with made-up goods at
 [custompos.org/store-demo.html](https://custompos.org/store-demo.html), then see [docs/ONLINE-STORE.md](docs/ONLINE-STORE.md) to set it up. No store has sold with it yet.
 
 ## The Single-PC Edition — the real one, in one file
