@@ -3879,7 +3879,7 @@ const MENU = defineModule({
 module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), text: text, isId: isId, isCents: isCents, only: only };
 
 });
-__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./settings":"modules/settings.js","./cards":"modules/cards.js"}, function (module, exports, require) {
+__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./settings":"modules/settings.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require) {
 /* @facts @module @order @money — A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every
    register and kitchen screen shares. This repo's own file. Two people may work on one check at once, on two screens, and both keep what they did.
 
@@ -4118,8 +4118,8 @@ function kitchen(view, station) {
   }); });
   return Array.from(out.values()).sort(function (a, b) { return a.at - b.at || (a.send < b.send ? -1 : 1); });
 }
-/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty) */
-function left(item, view) { if (!item || item.left == null) return null; let n = item.left; view.checks.forEach(function (c) { if (c.rung > item.leftAt) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > item.leftAt) n -= x.qty; }); }); return Math.max(0, n); }
+/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty). cut: the last one (facts/modules/past.js), when what was rung before it is put away */
+function left(item, view, cut) { if (!item || item.left == null) return null; const b = require('./past').since(cut, item); let n = b.left; view.checks.forEach(function (c) { if (c.rung > b.at) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > b.at) n -= x.qty; }); }); return Math.max(0, n); }
 
 /* @facts @fold @station — the checks kept up as facts come: a check hangs on its own facts alone, so a new one, a late one or one the hub refused has only its own check read
    again. Checks that lines went between are read together from then on (first: the one that stands for all of them). drop(fact) lets go of a refused one */
@@ -4481,14 +4481,15 @@ function used(view, c) {
   c.lines.forEach(function (x) { if (!x.sentAt) return; uses(view, x.item, x.mods.map(function (m) { return m.name; }), x.sentAt).forEach(function (n, thing) { l.push({ thing: thing, at: x.sentAt, micro: n * x.qty }); }); }); kept.set(c, { n: view.edition, r: view.recipes, l: l }); return l;
 }
 /* @inventory @report @money — every thing's story, move by move. Map thing → {on: what there should be (null: not known), counted, cost: {cents, micro} or null, and for the time asked:
-   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once */
-function story(view, checks, from, to) {
-  const moves = new Map(), add = function (thing, m) { if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
+   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once.
+   o1.cut: a cut (facts/modules/past.js) to begin from, for the sales before it are put away; o1.end: nothing from then on */
+function story(view, checks, from, to, o1) {
+  const cut = o1 && o1.cut || null, end = o1 && o1.end || Infinity, moves = new Map(), price = new Map(), add = function (thing, m) { if (m.k === 'got' && m.cents) { const p = price.get(thing); if (!p || m.at < p.at) price.set(thing, m); } if (m.at >= end || (cut && m.at < cut.at)) return; if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
   view.slips.forEach(function (s) { s.lines.forEach(function (l) { add(l.thing, { at: l.at || s.at, k: s.what, micro: l.micro, cents: l.cents }); }); }); checks.forEach(function (c) { used(view, c).forEach(function (u) { add(u.thing, { at: u.at, k: 'use', micro: u.micro }); }); });
-  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
+  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.concat(cut ? Array.from(cut.shelf.keys(), function (k) { return { thing: k }; }) : []).forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
   moves.forEach(function (l, thing) {
     const o = { on: null, counted: 0, cost: null, got: 0, gotCents: 0, used: 0, usedCents: 0, waste: 0, wasteCents: 0, off: 0, offCents: 0 }; l.sort(function (a, b) { return a.at - b.at || rank[a.k] - rank[b.k]; });
-    const first = l.find(function (m) { return m.k === 'got' && m.cents; }); if (first) o.cost = { cents: first.cents, micro: first.micro };
+    const first = price.get(thing); if (first) o.cost = { cents: first.cents, micro: first.micro }; const b = cut && cut.shelf.get(thing); if (b) { o.on = b.on; o.counted = b.counted; if (b.cost) o.cost = b.cost; }
     l.forEach(function (m) {
       const now = m.at >= (from == null ? -Infinity : from) && m.at < (to == null ? Infinity : to); if (m.k === 'got' && m.cents) o.cost = { cents: m.cents, micro: m.micro }; const worth = function (n) { return o.cost ? n * o.cost.cents / o.cost.micro : 0; };
       if (m.k === 'count') { if (now && o.counted) { o.off += m.micro - o.on; o.offCents += worth(m.micro - o.on); } o.on = m.micro; o.counted = m.at; return; }
@@ -4930,7 +4931,7 @@ __def("modules/print.js", {"./define":"modules/define.js","../core/incfold":"cor
 
    What was printed is here and not only on that computer: another one can take its place in the middle of a night and prints nothing twice. */
 const { defineModule } = require('./define'), incfold = require('../core/incfold'), W = require('./paper');
-const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
+const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, WEEK = 7 * 86400000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
 /* @facts @validate — the small checks every fact here needs */
 const isId = function (v) { return typeof v === 'string' && /^[\w-]{1,64}$/.test(v) && !Object.prototype.hasOwnProperty.call(Object.prototype, v); }, text = function (v, max, empty) { return typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0); }, plain = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); }, yes = function (v) { return typeof v === 'boolean' ? null : 'that is yes or no'; };
 /* @facts @validate — a printer's own address in the restaurant's network, and nowhere else: the print hub sends whatever a printer is said to be at */
@@ -4981,11 +4982,12 @@ const INC = {
 /* @facts @fold @print — the same from a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 /* @facts @print @station @order — what one printer still has to print, oldest first (facts/modules/paper.js), each with old: too long ago to be cooked. What was sent before a printer had that station counts
-   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP */
+   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP.
+   A dish sent more than a week ago is none, whenever the hub heard of it: an old check that is brought back (facts/past.js) is not cooked again */
 function waits(v, p, checks, x, maybe) {
   if (!p.tickets) return []; const own = v.had.get(p.id) || new Map(), all = Array.from(v.had.values()), at = function (m, y) { return m[y.station] != null ? m[y.station] : m['']; }, before = function (y) { return earlier(p, y); }, any = function (k) { const h = all.find(function (m) { return m.has(k); }); return h && h.get(k); };
   const done = { get: function (k, y) { return own.get(k) || (before(y) && any(k)) || (y.off && maybe && maybe.get(k)) || undefined; }, has: function (k, y) { return own.has(k) || !!(before(y) && any(k)); } };
-  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
+  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && y.sentAt >= x.now - WEEK && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
 }
 const seen = new WeakMap();
 /* @facts @hub @print — the printers the hub knows, with this send's own facts on top. What was read once is not read again */
@@ -5004,5 +5006,42 @@ const PRINT = defineModule({
 module.exports = { PRINT: PRINT, fold: fold, AGG: AGG, INC: INC, inside: inside, waits: waits, earlier: earlier };
 
 });
-G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), board: __load("modules/board.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js"), paper: __load("modules/paper.js"), print: __load("modules/print.js"), online: __load("modules/online.js"), tips: __load("modules/tips.js"), floor: __load("modules/floor.js"), till: __load("modules/till.js"), cards: __load("modules/cards.js"), stock: __load("modules/stock.js"), schedule: __load("modules/schedule.js"), menu: __load("modules/menu.js"), checks: __load("modules/checks.js"), refused: __load("modules/refused.js") };
+__def("modules/past.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
+'use strict';
+/* @facts @module @order @money @station — OLD CHECKS (facts/modules/past.js). A restaurant has few checks open at once and thousands that ended long ago. The hub puts the ones that ended more than five
+   weeks ago in a file of their own (facts/past.js), so that every screen starts and works as fast in its tenth year as in its first week. They are not gone: a report, a refund or a search brings them back.
+
+     past.cut     the hub: everything that ended before `at` is put away. shelf: how much of each thing there should be in the kitchen at that moment, and what it cost, since the sales it is worked
+                  out from are put away. left: how many of a counted dish were left then */
+const { defineModule } = require('./define'), incfold = require('../core/incfold');
+const AGG = 'past';
+/* @facts @validate — an id, as free as the menu's and the kitchen's own; a whole number; a thing with only these fields */
+const isId = function (v) { return typeof v === 'string' && v.length >= 1 && v.length <= 64; }, whole = function (v) { return Number.isSafeInteger(v); }, has = function (o, l) { return !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every(function (k) { return l.indexOf(k) >= 0; }); };
+/* @facts @validate — one cut */
+function vCut(p) {
+  if (!has(p, ['cut', 'at', 'shelf', 'left'])) return 'the payload is cut, at, shelf and left'; if (!whole(p.cut) || p.cut < 1) return 'cut is a number from 1 up'; if (!whole(p.at) || p.at <= 0) return 'at is a time';
+  if (!Array.isArray(p.shelf) || p.shelf.length > 5000 || !p.shelf.every(function (x) { return has(x, ['thing', 'on', 'counted', 'cents', 'micro']) && isId(x.thing) && (x.on === null || whole(x.on)) && whole(x.counted) && (x.cents == null) === (x.micro == null) && (x.cents == null || (whole(x.cents) && whole(x.micro) && x.micro > 0)); })) return 'shelf says what there should be of each thing';
+  return Array.isArray(p.left) && p.left.length <= 5000 && p.left.every(function (x) { return has(x, ['item', 'left']) && isId(x.item) && whole(x.left) && x.left >= 0; }) ? null : 'left says how many of a dish there were';
+}
+const INC = {
+  init: function () { return { cuts: new Map() }; },
+  /* @facts @fold — the latest word on a cut stands: a hub that was put back from a copy counts on from there, and a screen may know a cut that was lost with it */
+  step: function (s, e) { const p = e.payload, was = s.cuts.get(p.cut); if (!was || p.at > was.at) s.cuts.set(p.cut, { cut: p.cut, at: p.at, shelf: new Map(p.shelf.map(function (x) { return [x.thing, { on: x.on, counted: x.counted, cost: x.cents == null ? null : { cents: x.cents, micro: x.micro } }]; })), left: new Map(p.left.map(function (x) { return [x.item, x.left]; })) }); },
+  view: function (s) { const all = Array.from(s.cuts.values()), l = all.filter(function (x) { return !all.some(function (y) { return y.cut < x.cut && y.at > x.at; }); }).sort(function (a, b) { return a.cut - b.cut; }); return { cuts: l, last: l.length ? l[l.length - 1] : null }; }
+};
+/* @facts @fold — the cuts from their facts */
+function fold(events) { return incfold.foldVia(INC, events, AGG); }
+/* @facts @inventory @catalog — how many of a dish were left and when that was said: by a person, or at the last cut when what was sold since is partly put away */
+function since(cut, item) { return cut && item.leftAt < cut.at && cut.left.has(item.item) ? { left: cut.left.get(item.item), at: cut.at - 1 } : { left: item.left, at: item.leftAt }; }
+/* @facts @station @storage — a screen's own record without what the hub has put away. rows: one thing each, {ev}, {ack}, {unack} or {adopt}; ids: a set of them. What was not sent yet is in none of them */
+function idOf(row) { const x = row && (row.ev || row.ack || row.unack || row.adopt); return x ? x.id : null; }
+const PAST = defineModule({
+  name: 'past', version: 1, layer: 'operations', requires: ['staff', 'checks'],
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'when old checks were put away, and what the kitchen\'s stock was then' },
+  facts: { 'past.cut': { authority: 'hub-only', validate: vCut, doc: 'Checks that ended before a time are put away. payload {cut, at, shelf: [{thing, on, counted, cents?, micro?}], left: [{item, left}]}.' } }
+});
+module.exports = { PAST: PAST, AGG: AGG, INC: INC, fold: fold, since: since, idOf: idOf };
+
+});
+G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), board: __load("modules/board.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js"), past: __load("modules/past.js"), paper: __load("modules/paper.js"), print: __load("modules/print.js"), online: __load("modules/online.js"), tips: __load("modules/tips.js"), floor: __load("modules/floor.js"), till: __load("modules/till.js"), cards: __load("modules/cards.js"), stock: __load("modules/stock.js"), schedule: __load("modules/schedule.js"), menu: __load("modules/menu.js"), checks: __load("modules/checks.js"), refused: __load("modules/refused.js") };
 })(typeof globalThis !== "undefined" ? globalThis : this);

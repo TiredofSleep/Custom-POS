@@ -119,6 +119,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/merchants.js`](../facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
 | [`facts/modules/online.js`](../facts/modules/online.js) | ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js) | `@fact` `@module` `@order` | 11 |
 | [`facts/modules/paper.js`](../facts/modules/paper.js) | WHAT STANDS ON PAPER (facts/modules/paper.js): the kitchen's tickets, the bill, the slip to sign, and which tickets are still to print | `@fact` `@print` `@receipt` `@station` | 10 |
+| [`facts/modules/past.js`](../facts/modules/past.js) | OLD CHECKS (facts/modules/past.js) | `@fact` `@module` `@order` `@money` `@station` | 5 |
 | [`facts/modules/print.js`](../facts/modules/print.js) | THE PRINTERS (facts/modules/print.js) | `@fact` `@module` `@print` `@station` | 12 |
 | [`facts/modules/refused.js`](../facts/modules/refused.js) | NO IS NO: a station keeps offering the hub what the hub refused, so something a person was told did not happen could happen by itself an hour later, after they had done it over | `@fact` `@station` `@sync` `@error` | 2 |
 | [`facts/modules/schedule.js`](../facts/modules/schedule.js) | WHO WORKS WHEN: the schedule, shifts nobody has yet, shifts given away and picked up, days off and the times a person can work, as facts every screen reads | `@fact` `@module` `@schedule` `@employee` | 25 |
@@ -129,6 +130,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/timeclock.js`](../facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 20 |
 | [`facts/modules/tips.js`](../facts/modules/tips.js) | SHARING TIPS: which part of the tips a restaurant puts together, who gets how much of it, and each day's split once somebody closed it (facts/modules/tips.js) | `@fact` `@module` `@money` `@payroll` | 8 |
 | [`facts/online.js`](../facts/online.js) | THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub | `@hub` `@order` | 10 |
+| [`facts/past.js`](../facts/past.js) | WHERE OLD CHECKS GO (facts/past.js) | `@fact` `@hub` `@storage` `@money` | 21 |
 | [`facts/pay.js`](../facts/pay.js) | THE DOOR FOR A GUEST WHO PAYS (facts/pay.js): a link to one check, or a card with an order | `@hub` `@card` `@money` | 12 |
 | [`facts/practice/build.js`](../facts/practice/build.js) | BUILDS THE PRACTICE RESTAURANT (restaurant-demo.html): the real hub server, whole and unchanged, as one file a web page can run, and the restaurant's own pages with one script put before theirs | `@demo` `@hub` | 5 |
 | [`facts/practice/hub.js`](../facts/practice/hub.js) | THE PRACTICE RESTAURANT'S HUB: facts/server.js as every restaurant runs it, inside the page (facts/practice/build.js) | `@demo` `@hub` | 3 |
@@ -136,9 +138,9 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/practice/node.js`](../facts/practice/node.js) | what Node gives the hub's server, for a server that runs inside a web page (facts/practice/build.js): bytes, hashes, a web server that is only a function, and a disk that is not there | `@demo` `@hub` | 10 |
 | [`facts/practice/shop.js`](../facts/practice/shop.js) | THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it | `@demo` `@catalog` | 4 |
 | [`facts/print/escpos.js`](../facts/print/escpos.js) | THE LANGUAGE OF RECEIPT PRINTERS (facts/print/escpos.js): a page (facts/modules/paper.js) as the bytes nearly every kitchen and receipt printer knows, ESC/POS | `@print` `@station` | 5 |
-| [`facts/print/hub.js`](../facts/print/hub.js) | THE PRINT HUB (facts/print/hub.js): one computer in the restaurant that every printer hangs on | `@print` `@station` `@startup` | 12 |
+| [`facts/print/hub.js`](../facts/print/hub.js) | THE PRINT HUB (facts/print/hub.js): one computer in the restaurant that every printer hangs on | `@print` `@station` `@startup` | 13 |
 | [`facts/print/send.js`](../facts/print/send.js) | GETTING IT ONTO PAPER (facts/print/send.js) | `@print` `@station` | 4 |
-| [`facts/server.js`](../facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 14 |
+| [`facts/server.js`](../facts/server.js) | THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive | `@fact` `@hub` | 16 |
 | [`facts/station/crypto-shim.js`](../facts/station/crypto-shim.js) *(imported)* | the two things the engine asks of Node's crypto, for a browser; its SHA-256 must equal Node's byte for byte | `@fact` `@chrome` | 4 |
 | [`facts/station/record.js`](../facts/station/record.js) *(imported)* | a fact recorded under the person who authorised it, a refusal said and never thrown; a kit's facts recorded, then sent | `@fact` `@employee` `@station` | 2 |
 | [`facts/station/views.js`](../facts/station/views.js) *(imported)* | each aggregate's answer over the whole log, worked out once per new fact through its follower; the screen check; fresh top-level lists | `@fold` `@render` `@station` | 10 |
@@ -223,6 +225,7 @@ Register, handheld, kitchen screen and office, on the shop's own hub.
 | [`packs/restaurant/order.js`](../packs/restaurant/order.js) | a guest orders from their own phone (packs/restaurant/order.js): the menu, what they picked, their name, and then what became of it | `@order` `@screen` | 20 |
 | [`packs/restaurant/paper.js`](../packs/restaurant/paper.js) | what goes on paper: the bill, the receipt, and the kitchen's tickets on a device that stands beside a printer (packs/restaurant/paper.js) | `@print` `@receipt` `@station` | 5 |
 | [`packs/restaurant/party.js`](../packs/restaurant/party.js) | large parties: a gratuity that is on the bill from so many guests on, set up in the office, changed on one check by a manager with a reason (packs/restaurant/party.js) | `@money` `@order` `@screen` |  |
+| [`packs/restaurant/past.js`](../packs/restaurant/past.js) | old checks on a screen (packs/restaurant/past.js) | `@station` `@storage` `@report` | 12 |
 | [`packs/restaurant/pay.js`](../packs/restaurant/pay.js) | taking money for a check, tips from the paper slips, and giving money back (packs/restaurant/pay.js) | `@money` `@card` `@screen` | 7 |
 | [`packs/restaurant/practice-card.html`](../packs/restaurant/practice-card.html) | stands where the card company's own field stands on a real hub (packs/restaurant/cardform.js) | `@card` `@demo` | 1 |
 | [`packs/restaurant/practice/screen.js`](../packs/restaurant/practice/screen.js) | FIRST ON EVERY PAGE OF THE PRACTICE RESTAURANT (try.html, try-order.html, try-bill.html): it gives the restaurant's own program what it finds in a real one | `@demo` `@screen` | 4 |
@@ -296,7 +299,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/check-count.js`](../tools/check-count.js) | loaded into each test by run-tests.js: counts what the test says it checked, and whether it came to its own end | `@proof` `@audit` | 2 |
 | [`tools/check-shop.js`](../tools/check-shop.js) | checks one shop's file before anybody sells with it: does the program in it run, and can the settings be right? | `@validate` `@settings` `@build` | 2 |
 | [`tools/code-index.js`](../tools/code-index.js) | send money back on the tender it came in on; refuses more than was taken *\/ > function refund(order, cents) { … } The keywords come from the closed list below: @card beside @cards would split a search in… | `@money` `@refund` | 15 |
-| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 4 |
+| [`tools/copy-shop.js`](../tools/copy-shop.js) | one complete, checked copy of a shop's data while the server keeps running: the facts database, the orders, the pictures and the texts | `@backup` `@storage` | 6 |
 | [`tools/gen-landing.js`](../tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 8 |
 | [`tools/import-facts.js`](../tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](../tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
@@ -307,7 +310,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/stop-list.js`](../tools/stop-list.js) | load the people who told an old texting system STOP, so this one never texts them | `@sms` `@import` `@permission` | 1 |
 | [`tools/try-flow.js`](../tools/try-flow.js) | try a settings file in the real engine: does it load with no console errors, and can it ring up a sale | `@builder` `@audit` | 1 |
 | [`tools/try-shop.js`](../tools/try-shop.js) | try a running server the way a shop would use it, with made-up orders: strangers refused, two devices sharing, their own ticket numbers, a lost tablet shut off | `@hub` `@proof` `@deploy` | 3 |
-| [`tools/try-version.js`](../tools/try-version.js) | start this version of the server on a throwaway copy of the shop's newest copy, and check that every order, payment and customer comes through, before it touches the real data | `@deploy` `@backup` `@proof` | 7 |
+| [`tools/try-version.js`](../tools/try-version.js) | start this version of the server on a throwaway copy of the shop's newest copy, and check that every order, payment and customer comes through, before it touches the real data | `@deploy` `@backup` `@proof` | 8 |
 | [`tools/validate-cardconnect.js`](../tools/validate-cardconnect.js) | run the processor's whole validation list against the TEST system and print every reference number their form asks for | `@card` `@install` | 14 |
 | [`tools/version.js`](../tools/version.js) | the register's version number goes up whenever pos.html changes, so two files that differ never say the same number | `@build` `@audit` | 2 |
 
@@ -315,7 +318,7 @@ Run by a person or by the build, never by a shop.
 
 | Server | Addresses |
 |---|---|
-| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/help` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/pay` · `/v2/pay-state` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
+| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/health` · `/v2/help` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/past` · `/v2/pay` · `/v2/pay-state` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
 | [`hub.js`](../hub.js) | `/api/attention` · `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/log` · `/api/numbers` · `/api/verify` |
 | [`payments/pay-server.js`](../payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 
@@ -417,6 +420,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts/test/merchants-module.test.js`](../facts/test/merchants-module.test.js) | THE MERCHANTS MODULE (facts/modules/merchants.js), over real HTTP against facts/server.js: two office computers keep one merchant book |
 |  | [`facts/test/modules.test.js`](../facts/test/modules.test.js) | THE MODULE CONTRACT (facts/modules/define.js): a manifest that breaks a law is refused when it is defined; a set of modules that does not close is refused when it is assembled; and the one judge the hub… |
 |  | [`facts/test/online-module.test.js`](../facts/test/online-module.test.js) | ORDERS FROM GUESTS' OWN PHONES (facts/online.js, facts/modules/online.js) over real HTTP against facts/server.js: a phone without a key reads the menu, orders, and asks what became of it |
+|  | [`facts/test/past.test.js`](../facts/test/past.test.js) | OLD CHECKS PUT AWAY (facts/past.js, facts/modules/past.js), over real HTTP against facts/server.js and real files: nothing is lost, counted twice or changed, also when the power goes in the middle, and an… |
 |  | [`facts/test/pay.test.js`](../facts/test/pay.test.js) | A CARD ON THE GUEST'S OWN PHONE (facts/pay.js, facts/cards/desk.js), over real HTTP against facts/server.js, with a card company made of paper: a link to pay a check, an order paid when it is sent, and… |
 |  | [`facts/test/print.test.js`](../facts/test/print.test.js) | THE PRINT HUB (facts/print/, facts/modules/print.js, facts/modules/paper.js): a real hub over HTTP, a real print hub with its record on disk, and a pretend printer that listens as a real one does, and can… |
 |  | [`facts/test/schedule-module.test.js`](../facts/test/schedule-module.test.js) | WHO WORKS WHEN (facts/modules/schedule.js), over real HTTP against facts/server.js: a manager and three people on two screens |
@@ -430,6 +434,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts-clock-kit.js`](../tests/facts-clock-kit.js) | THE TIME CLOCK AS A KIT (rollout step 5, docs/V2-MODULAR-IMPORT.md Part 3b §4), in a real browser against a real hub |
 |  | [`facts-clock.js`](../tests/facts-clock.js) | THE TIME CLOCK IN FACTS MODE, in a real browser (Unit 2.4) |
 |  | [`facts-engine.js`](../tests/facts-engine.js) | THE FACTS ENGINE: its proofs, run from the standard suite |
+|  | [`lib/restaurant-book.js`](../tests/lib/restaurant-book.js) | a restaurant's record of many weeks, written as a hub would have it, for the proofs about old checks (facts/test/past.test.js, tests/restaurant-past.js) |
 |  | [`public-refusal.js`](../tests/public-refusal.js) | THE PUBLIC REFUSAL SUITE. Pure Node, no browser. Every module this repo carries — the facts engine in facts/ and each trade pack in packs/ — is scanned for what must never be published: phone numbers (the… |
 | **floor** | [`floor.js`](../tests/floor.js) | a table moves through its service states or jumps to any of them, sections filter the plan, and table state is still there after a redraw |
 |  | [`restaurant-floor.js`](../tests/restaurant-floor.js) | THE FLOOR, THE DAY AND THE DRAWERS, AS PEOPLE USE THEM (packs/restaurant/floor.js, day.js): the owner draws the map, a phone seats people from the waiting list, the map says who owes what, a drawer is… |
@@ -532,7 +537,9 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 | **station** | [`facts/test/proofs/994-shared-station.test.js`](../facts/test/proofs/994-shared-station.test.js) | the tablet's one door for a fact, and the folds every screen reads |
 |  | [`coursing.js`](../tests/coursing.js) | the kitchen sees only the fired course; later courses wait as held on the display until someone fires them |
 |  | [`kds.js`](../tests/kds.js) | the kitchen display shows live tickets with a running prep timer, and bumping one clears it and makes the order ready to pay |
+|  | [`restaurant-away.js`](../tests/restaurant-away.js) | A TABLET THAT WAS IN A DRAWER (packs/restaurant/past.js): it knows a check as open; the check was paid on another screen and then put away |
 |  | [`restaurant-offline.js`](../tests/restaurant-offline.js) | THE REGISTER OPENED WITH NO CONNECTION (packs/restaurant/sw.js, offline.js): the page is loaded again while the hub cannot be reached, somebody signs in, takes an order and cash, loads it once more, and all… |
+|  | [`restaurant-past.js`](../tests/restaurant-past.js) | OLD CHECKS ON REAL SCREENS (packs/restaurant/past.js): a screen lets go of what the hub has put away, by itself, where nobody is signed in; every report of an old day, an old week, the kitchen and the… |
 |  | [`rules-and-fanout.js`](../tests/rules-and-fanout.js) | a required choice blocks adding until made, a sold-out item disables itself, and makers see the choices but never the prices |
 | **storage** | [`facts/test/fake-idb.js`](../facts/test/fake-idb.js) | a small in-memory IndexedDB, so the browser store can be proven in Node; it can be told to fail |
 |  | [`full-computer.js`](../tests/full-computer.js) | A FAILED SAVE IS LOUD: on a computer with no room left an order stays on the screen under a red bar, money already taken is not forgotten, a warning comes well before, and old orders can be moved to a file |

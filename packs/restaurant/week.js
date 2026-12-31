@@ -4,7 +4,7 @@
 const R = window.R, W = R.F.schedule, esc = R.esc;
 /* @report @schedule — what is usually sold on each day of the week: the four weeks before this moment (when a working day begins), a day with no sales left out. Whole cents, Sunday first; null: not known yet */
 R.usual = function (before) {
-  const days = new Map(), from = R.addDays(before, -28); R.checks().checks.forEach(function (c) { if (c.openedAt < from || c.openedAt >= before || !c.sums.goods) return; const k = R.dayField(c.openedAt - 4 * 3600000); days.set(k, (days.get(k) || 0) + c.sums.goods); });
+  const days = new Map(), from = R.addDays(before, -28); const l = R.between(from, before); if (!l.wait) l.forEach(function (c) { if (c.openedAt < from || c.openedAt >= before || !c.sums.goods) return; const k = R.dayField(c.openedAt - 4 * 3600000); days.set(k, (days.get(k) || 0) + c.sums.goods); });
   const sum = [0, 0, 0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0, 0, 0]; days.forEach(function (cents, k) { const d = new Date(R.dayFrom(k)).getDay(); sum[d] += cents; n[d]++; }); return sum.map(function (s, d) { return n[d] ? Math.round(s / n[d]) : null; });
 };
 /* @schedule — the week on the screen: its shifts as planned (near: and those of the day before and after), and the changes nobody else sees yet */

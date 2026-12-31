@@ -94,14 +94,15 @@ function used(view, c) {
   c.lines.forEach(function (x) { if (!x.sentAt) return; uses(view, x.item, x.mods.map(function (m) { return m.name; }), x.sentAt).forEach(function (n, thing) { l.push({ thing: thing, at: x.sentAt, micro: n * x.qty }); }); }); kept.set(c, { n: view.edition, r: view.recipes, l: l }); return l;
 }
 /* @inventory @report @money — every thing's story, move by move. Map thing → {on: what there should be (null: not known), counted, cost: {cents, micro} or null, and for the time asked:
-   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once */
-function story(view, checks, from, to) {
-  const moves = new Map(), add = function (thing, m) { if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
+   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once.
+   o1.cut: a cut (facts/modules/past.js) to begin from, for the sales before it are put away; o1.end: nothing from then on */
+function story(view, checks, from, to, o1) {
+  const cut = o1 && o1.cut || null, end = o1 && o1.end || Infinity, moves = new Map(), price = new Map(), add = function (thing, m) { if (m.k === 'got' && m.cents) { const p = price.get(thing); if (!p || m.at < p.at) price.set(thing, m); } if (m.at >= end || (cut && m.at < cut.at)) return; if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
   view.slips.forEach(function (s) { s.lines.forEach(function (l) { add(l.thing, { at: l.at || s.at, k: s.what, micro: l.micro, cents: l.cents }); }); }); checks.forEach(function (c) { used(view, c).forEach(function (u) { add(u.thing, { at: u.at, k: 'use', micro: u.micro }); }); });
-  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
+  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.concat(cut ? Array.from(cut.shelf.keys(), function (k) { return { thing: k }; }) : []).forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
   moves.forEach(function (l, thing) {
     const o = { on: null, counted: 0, cost: null, got: 0, gotCents: 0, used: 0, usedCents: 0, waste: 0, wasteCents: 0, off: 0, offCents: 0 }; l.sort(function (a, b) { return a.at - b.at || rank[a.k] - rank[b.k]; });
-    const first = l.find(function (m) { return m.k === 'got' && m.cents; }); if (first) o.cost = { cents: first.cents, micro: first.micro };
+    const first = price.get(thing); if (first) o.cost = { cents: first.cents, micro: first.micro }; const b = cut && cut.shelf.get(thing); if (b) { o.on = b.on; o.counted = b.counted; if (b.cost) o.cost = b.cost; }
     l.forEach(function (m) {
       const now = m.at >= (from == null ? -Infinity : from) && m.at < (to == null ? Infinity : to); if (m.k === 'got' && m.cents) o.cost = { cents: m.cents, micro: m.micro }; const worth = function (n) { return o.cost ? n * o.cost.cents / o.cost.micro : 0; };
       if (m.k === 'count') { if (now && o.counted) { o.off += m.micro - o.on; o.offCents += worth(m.micro - o.on); } o.on = m.micro; o.counted = m.at; return; }

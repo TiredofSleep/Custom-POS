@@ -72,6 +72,15 @@ follow the three steps. The set-up writes down the certificate's fingerprint; wh
 **Copies.** The nightly ones are in `/var/lib/custompos/copies` (14 are kept). One copy has to live somewhere else: the backups of whoever rents out the machine, or `away`. They hold guests'
 names and phone numbers, so keep them safe. Try `restore` once before you need it.
 
+**Old checks** live in a file of their own, `past.db`, beside `facts.db`. The hub moves them there once a week, at a quiet moment, and is away for some seconds while it does. The two belong together, and each copy has
+both. When the hub says that `past.db` is not there, or is an older one: the last five weeks are all there and work goes on. Stop the server, put `past.db` from the newest copy beside `facts.db`, with the same owner, and start it again.
+It says the same of a `past.db` that is damaged, or that it may read but not write (`past` in `/v2/health`), every day until it is put right. Today's checks and cards go on; only a change to an old check waits on
+its screen, reports of that time say that they cannot be had, and a screen that was off for more than five weeks says that a check which looks open there may be paid.
+
+What to know: the very first time takes longest, about 20 seconds for a year of a busy place, and the screens keep what they write until the hub is back. A place that is never quiet for half an hour is done at the
+first ten quiet minutes once a week has gone by. A screen that was off for more than five weeks catches up before it shows anything. What such a screen still had to send counts in every report, but not in how much is
+left on the shelf: the next count puts that right. **Going back to a version from before there was a `past.db`** shows no old checks until the newer version runs again; nothing of them is lost.
+
 **A USB stick for the copies.** Ubuntu Server does not open a stick by itself, and a folder on a stick that is not open is a folder on the computer's own disk. For Claude Code: find it with `lsblk -f`, make sure with
 the owner that it is the right one and that nothing on it is lost, `mkdir -p /media/copies`, add one line to `/etc/fstab` with its UUID (`UUID=… /media/copies auto nofail,x-systemd.device-timeout=5 0 2`), then
 `systemctl daemon-reload && mount /media/copies`, and `restaurant.sh away /media/copies`. `check` says NOT when the other place is the same disk or the stick is out.

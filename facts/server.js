@@ -53,7 +53,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
@@ -111,23 +111,26 @@ function startHubServer(opts) {
     const rel = path.relative(SERVED_ROOT, path.resolve(opts.db));   /* outside means a real parent step: a folder NAMED '..x' is inside (skeptic pass) */
     if (!(rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel))) return Promise.reject(new Error('with --with-blob the hub serves the app\'s folder, so its data must live outside it — for example --db ../custompos-hub-data/facts.db'));
   }
-  let store = null;
+  let store = null, old = null, gap = null;   /* old: the checks that were put away (facts/past.js), on a hub that runs that part */
   try {
+    if (opts.db && !opts.store && (opts.modules || []).some(function (m) { return m.name === 'past'; })) { old = require('./past').openPast(opts.db); try { gap = old.finish(); } catch (e) { if (!/locked|busy/i.test(e.message)) console.error('[old checks] ' + (e && e.stack || e)); } }   /* another hub has it open: said below. Anything else: the checks stay at hand, and it is tried again at the next start */
     if (opts.db && !opts.store) fs.mkdirSync(path.dirname(path.resolve(opts.db)), { recursive: true });   /* a fresh checkout has no data folder yet */
     store = opts.store || (opts.db ? openSqliteStore(opts.db) : null);
-  } catch (e) { return Promise.reject(e); }
+  } catch (e) { if (old) old.close(); return Promise.reject(e); }
   /* Stage 2: the modules this hub runs (opts.modules, each from defineModule). With them, ONE judge decides who may write what, and the
      hub checks PINs itself for the facts that need it (facts/modules/define.js, facts/hub/pingrant.js — the origin shop's). Without them, it
      admits any registered type. */
   const mods = opts.modules || [];
   /* @facts @hub — what the hub tells its operator (five wrong PINs for one person on one tablet, among others) */
-  const said = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); }, hubAlert = function (a) { if (opts.fromCopy && a && a.kind === 'store-rewound' && a.station === 'hub-services') return; said(a); };   /* it renews itself on a copy (renewed): who started it is told that once already, in words with a date (hub.js) */
+  const said = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); }, hubAlert = function (a) { if (a && ((a.kind === 'reseeded' && /^the old checks /.test(a.note)) || (opts.fromCopy && a.kind === 'store-rewound' && a.station === 'hub-services'))) return; said(a); };   /* nothing to tell: an old check that is wanted again, and that it renews itself on a copy (renewed), for who started it is told that once already, in words with a date (hub.js) */
   let grants = null, A = null;
   try {
     if (mods.length) { grants = grantsFor({ secret: opts.grantSecret, dataDir: opts.dataDir || (opts.db ? path.dirname(path.resolve(opts.db)) : null), now: opts.now, alert: function (a) { hubAlert(a); } }); A = assemble(mods, { grantCheck: grants.verify }); }
-  } catch (e) { if (store && !opts.store) store.close(); return Promise.reject(e); }
+  } catch (e) { if (store && !opts.store) store.close(); if (old) old.close(); return Promise.reject(e); }
   const staffSource = mods.filter(function (m) { return typeof m.provides.staff === 'function'; })[0] || null;
   const hub = makeHub({ persist: store, authority: A ? A.judge : null, notify: hubAlert, now: opts.now, build: opts.build ? function () { return opts.build.hash; } : undefined });
+  /* @hub @storage @error — tells whoever looks after the server that the old checks are gone or damaged: at the start, when it is noticed, and every day until it is put right (runHub) */
+  let told = 0; const tellOld = function () { const t = old ? old.trouble() : ''; if (!t) { told = 0; return; } if (Date.now() - told < 86400000) return; told = Date.now(); hubAlert({ kind: 'old-checks-' + t, key: 'old-checks-' + t, note: 'the file with the old checks (past.db) ' + (t === 'missing' ? 'is not there, or it is an older one' : 'cannot be read or written') + '. Everything from the last five weeks is here, and work goes on. Until it is put right no more checks are put away. Put past.db back from the newest copy (docs/RESTAURANT-SERVER.md, Old checks)' }); }; tellOld();
   const texts = opts.texts || null, app = opts.app || null, code = appCode(adminKey);
   /* @facts @hub @permission — the enrolled device behind a request's x-custompos-token header, or null */
   const voice = voiceOf(hub), help = helpDesk(hub, voice);
@@ -175,6 +178,15 @@ function startHubServer(opts) {
     });
   }
 
+  /* @facts @hub @report @station — answers one question about the checks that were put away */
+  function pastDoor(req, res, j) {
+    const n = function (v) { return Number.isSafeInteger(v) && v >= 0; }; let a = null; if (old && old.trouble()) { tellOld(); send(res, 503, { refused: 'the old checks cannot be read now' }); return; }   /* never 'there is nothing': a screen that was away would take a check for open that was paid */
+    if (typeof j.find === 'string') a = { found: old && j.find.trim() ? old.find(j.find.trim().slice(0, 40)) : [] }; else if (typeof j.back === 'string') a = !old || old.meet(hub, j.back) ? { ok: true } : { refused: 'that did not work. Try again' };
+    else if (j.newest === true) a = { epoch: hub.epoch, cut: old ? old.done() : 0 }; else if (n(j.gone)) a = Object.assign({ epoch: hub.epoch }, old ? old.gone(j.epoch === hub.epoch ? j.gone : 0, function (id) { return hub.get([id]).length > 0; }) : { cut: 0, last: 0, ids: [] }); else if (n(j.from) && n(j.to)) a = old ? old.between(j.from, j.to, n(j.after) ? j.after : 0) : { facts: [], next: 0 };
+    if (!a) { send(res, 400, { refused: 'nobody knows what that asks for' }); return; }
+    const s = Buffer.from(JSON.stringify(a)); if (s.length < 20000 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { send(res, 200, a); return; } const z = require('./past').zip(s); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': z.length }); res.end(z);
+  }
+
   /* @facts @hub @sms — a small web form (how Twilio calls back), as plain names and values */
   function readForm(req, res, then) {
     req.setTimeout(PREAUTH_MS, function () { req.destroy(); }); let t = '', over = false;
@@ -214,7 +226,7 @@ function startHubServer(opts) {
         let bad = !!(hub.persistError || hub.storeUnreadable);
         if (bad && typeof hub.retrySave === 'function') { try { hub.retrySave(); } catch (e) {} bad = !!(hub.persistError || hub.storeUnreadable); }
         const o = opts.wellbeing ? opts.wellbeing() : null, ill = bad || !!(o && !o.ok);   /* the shop's orders are half of it: a server that cannot save them is not well */
-        send(res, ill ? 503 : 200, { ok: !ill, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', orders: o ? (o.ok ? 'ok' : o.why) : undefined, app: opts.build ? opts.build.hash : undefined, version: opts.build ? opts.build.version : undefined, modules: mods.map(function (m) { return m.name; }) }); return;
+        send(res, ill ? 503 : 200, { ok: !ill, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', orders: o ? (o.ok ? 'ok' : o.why) : undefined, app: opts.build ? opts.build.hash : undefined, version: opts.build ? opts.build.version : undefined, past: old ? old.trouble() || undefined : undefined, modules: mods.map(function (m) { return m.name; }) }); return;
       }
       /* @hub @card — a guest pays a check by its link: the link is the only key, and tells nothing but that check */
       if (req.method === 'POST' && (url === '/v2/pay' || url === '/v2/pay-state')) { readJson(req, res, function (j) { try { send(res, 200, !paying ? (url === '/v2/pay' ? { refused: 'Cards cannot be taken here right now. Please pay at the restaurant.' } : { state: 'none' }) : url === '/v2/pay' ? paying.pay(j, require('./online').addressOf(req)) : paying.state(j)); } catch (e) { console.error('[pay] ' + String(e && e.stack || e).slice(0, 600)); send(res, 500, { refused: 'That did not work. Please pay at the restaurant.' }); } }); return; }
@@ -239,6 +251,11 @@ function startHubServer(opts) {
         });
         return;
       }
+      /* the checks that were put away: those of a time, one that is looked for, one that is wanted back, and what a screen may let go of */
+      if (req.method === 'POST' && url === '/v2/past') {
+        if (!deviceIn(req)) { refuse(req, res, 401, { refused: 'this device is not connected to the restaurant' }); return; }
+        readJson(req, res, function (j) { try { pastDoor(req, res, j); } catch (e) { console.error('[old checks] ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, { refused: 'the hub could not read the old checks' }); } }); return;
+      }
       /* a call for help is written by the server under its own clock: a phone whose clock is wrong is still heard. Sent twice it is one (the first under an id stands) */
       if (req.method === 'POST' && url === '/v2/help') {
         const dev = deviceIn(req); if (!dev) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
@@ -255,6 +272,8 @@ function startHubServer(opts) {
                whole bundle is refused, and an empty send is how a tablet checks its name and token at Connect (pos.html factsConnect) */
             const dev = hub.allowedDevice(String((j && j.token) || ''));
             if (dev && j && typeof j.station === 'string' && j.station !== dev.station) { send(res, 200, { refused: 'this setup token belongs to a different device name — check the name the hub gave this device' }); return; }
+            let wait = null; if (old && dev && Array.isArray(j.events) && j.events.length <= 1000) { let met = true; try { met = old.meet(hub, j.events); } catch (e) { console.error('[old checks] ' + e.message); wait = old.waits(hub, j.events); tellOld(); } if (met && !wait && old.trouble()) wait = old.waits(hub, j.events); if (!met) { send(res, 200, { refused: 'storage: an old check could not be brought back. Retry' }); return; } }   /* a word about a check that was put away is judged with the whole check at hand */
+            if (wait && wait.size) { const r = hub.receive(Object.assign({}, j, { events: j.events.filter(function (e) { return !(e && wait.has(e.id)); }) })); if (r.eventAcks) wait.forEach(function (id) { r.eventAcks.push({ id: id, ok: false, reason: 'storage: the old checks cannot be read now, and this is about one of them. Retry' }); }); send(res, 200, r); if (desk) setImmediate(desk.tick); return; }   /* today goes on, whatever became of the old checks */
             send(res, 200, hub.receive(j)); if (desk) setImmediate(desk.tick); return;
           }
           /* the pull carries `at` (the fact the tablet holds at its cursor — how a hub restored from an older copy is caught and takes a
@@ -276,7 +295,7 @@ function startHubServer(opts) {
           if (url === '/v2/admin/stop') { if (!texts) { send(res, 503, { refused: 'this hub does not keep texts' }); return; } send(res, 200, texts.stopNumbers(Array.isArray(j.numbers) ? j.numbers : [])); return; }
           if (url === '/v2/admin/copy') {   /* only this program can copy its database: it holds the file locked */
             if (!store || !opts.db) { send(res, 503, { refused: 'there is no database to copy' }); return; }
-            try { const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14, null, j.anyway === true, opts.orders ? opts.orders() : null); if (opts.copied) opts.copied(c); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { hubAlert({ key: 'copy-failed', kind: e.kind || 'copy-failed', note: String(e.message) }); send(res, 500, { refused: String(e.message) }); }
+            try { if (old) old.done(); const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14, null, j.anyway === true, opts.orders ? opts.orders() : null); if (opts.copied) opts.copied(c); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { hubAlert({ key: 'copy-failed', kind: e.kind || 'copy-failed', note: String(e.message) }); send(res, 500, { refused: String(e.message) }); }
             return;
           }
           if (url === '/v2/admin/enroll') {
@@ -299,14 +318,27 @@ function startHubServer(opts) {
   server.headersTimeout = 10000;
   server.requestTimeout = 60000;
   return new Promise(function (resolve, reject) {
-    server.once('error', function (e) { if (store && !opts.store) store.close(); reject(e); });
+    server.once('error', function (e) { if (store && !opts.store) store.close(); if (old) old.close(); reject(e); });
     server.listen(opts.port || 0, opts.host || '127.0.0.1', function () {
       const host = opts.host || '127.0.0.1', port = server.address().port;
-      resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server,
+      resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server, old: old,
+        /* @hub @clock — when it is time, says that everything that ended before a day is put away. True: it is written down, and the move is done when this hub is closed and opened again (runHub) */
+        putAway: function (o) { tellOld(); const c = old && !old.trouble() && !hub.persistError ? require('./past').due(hub.facts(), Date.now(), o) : null; if (!c) return false; if (!old.ready()) { tellOld(); return false; } const r = voice([{ type: 'past.cut', key: 'past', payload: c }]); if (!r.ok) console.error('[old checks] not put away: ' + r.why); return r.ok; },
         /* @hub @shell — stop answering, and close the database only if this server opened it */
-        close: function () { if (renewing) clearInterval(renewing); return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (texts) texts.close(); if (desk) desk.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
+        close: function () { if (renewing) clearInterval(renewing); return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); if (old) old.close(); ok(); }); if (texts) texts.close(); if (desk) desk.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
     });
   });
+}
+
+/* @facts @hub @clock @storage — a hub that puts its old checks away by itself: once a week, at a quiet moment, it closes, the checks are moved, and it opens again on the same address, a second or two later. What a
+   screen sends in between waits on that screen, as with any lost connection. make(first): the options for startHubServer. o: {look: how often to see whether it is time, in ms, and what facts/past.js due() takes}.
+   Gives {now: the server that runs, close} */
+async function runHub(make, o) {
+  const x = Object.assign({ look: 300000 }, o); let s = await startHubServer(make(true)), busy = null, closed = false;
+  /* @hub — closes and opens. An address that is still taken for a moment is asked for again; when it stays so, this program ends, and whatever watches it starts it afresh */
+  const again = async function () { const port = s.port; await s.close(); for (let i = 0; ; i++) { try { s = await startHubServer(Object.assign(make(false), { port: port })); return; } catch (e) { console.error('[old checks] the hub is not open again yet: ' + e.message); if (i > 20) { (x.stop || function () { process.exit(1); })(); return; } await new Promise(function (r) { setTimeout(r, 500); }); } } };
+  const see = function () { if (busy || closed) return; let go = false; try { go = s.putAway(x); } catch (e) { console.error('[old checks] ' + (e && e.stack || e)); } if (go) busy = again().then(function () { busy = null; console.log('old checks are put away · head ' + s.hub.head); }); };
+  const timer = setInterval(see, x.look); if (timer.unref) timer.unref(); return { now: function () { return s; }, see: function () { see(); return busy || Promise.resolve(); }, close: async function () { closed = true; clearInterval(timer); if (busy) await busy; await s.close(); } };
 }
 
 /* what a server without a card reader says of the cards it once asked for */
@@ -334,7 +366,7 @@ function helpDesk(hub, voice) {
 }
 /* @startup @backup @card — whether this hub was started from a copy a moment ago: the mark in the copy (hub.js takes it away), or, when it was started once more within five minutes, the one left here */
 function freshCopy(dir) { const mark = path.join(dir, 'copy-started'); if (fs.existsSync(path.join(dir, 'copy-made.json'))) { fs.writeFileSync(mark, ''); return true; } if (!fs.existsSync(mark)) return false; if (Math.abs(Date.now() - fs.statSync(mark).mtimeMs) < 300000) return true; fs.rmSync(mark); return false; }
-module.exports = { startHubServer: startHubServer, freshCopy: freshCopy, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
+module.exports = { runHub: runHub, startHubServer: startHubServer, freshCopy: freshCopy, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = function (n, d) { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
@@ -361,11 +393,11 @@ if (require.main === module) {
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT, require('./modules/past').PAST];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
   let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) { console.log('card readers: ' + (cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ') || 'none')); if (cards.online) console.log('cards on guests\' phones: on' + (cards.online.practice ? ' (practice: no card is charged)' : '')); } } catch (e) { stop(e.message); }
-  startHubServer({ fromCopy: fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
-    .then(function (s) { if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = s.hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
+  runHub(function (first) { return { fromCopy: first && fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts && Object.assign({}, texts, { close: function () { return undefined; } }) }; })   /* the texts go on while the hub closes and opens again (runHub) */
+    .then(function (h) { const s = h.now(); if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = h.now().hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
       console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });
 }

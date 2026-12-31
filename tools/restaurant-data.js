@@ -16,7 +16,7 @@
      key-ok <file> <hub>            ends well when the hub knows the key in that file */
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const NAME = /^shop-[0-9TZ-]+$/, STAY = /^(copies|lost\+found|before-.*|incoming-.*|restore-plan\.json(\.new)?)$/, OURS = ['facts.db', 'facts.db-journal', 'orders.json', 'texts.json', 'attention.json', 'set-aside.jsonl', 'gaps.json', 'blobs', 'activity', 'copy-made.json'], KEPT = 14, PLAN = 'restore-plan.json';
+const NAME = /^shop-[0-9TZ-]+$/, STAY = /^(copies|lost\+found|before-.*|incoming-.*|restore-plan\.json(\.new)?)$/, OURS = ['facts.db', 'facts.db-journal', 'past.db', 'past.db-journal', 'orders.json', 'texts.json', 'attention.json', 'set-aside.jsonl', 'gaps.json', 'blobs', 'activity', 'copy-made.json'], KEPT = 14, PLAN = 'restore-plan.json';
 /* @error — ends with words for a person */
 function no(why) { const e = new Error(why); e.plain = true; throw e; }
 /* @storage — runs fn on an open facts database */
@@ -25,8 +25,8 @@ function withDb(file, fn, write) { const { DatabaseSync } = require('node:sqlite
 function settle(p) { const f = fs.openSync(p, 'r'); try { fs.fsyncSync(f); } finally { fs.closeSync(f); } }
 /* @storage — every file under a folder; anything that is not a plain file or folder is refused, such as a link that points out of it */
 function files(dir) { const out = []; for (const n of fs.readdirSync(dir)) { const p = path.join(dir, n), s = fs.lstatSync(p); if (s.isDirectory()) out.push(...files(p)); else if (s.isFile()) out.push([p, s.size]); else no(p + ' is not a plain file, so this is no copy of ours'); } return out; }
-/* @storage — how many entries a folder's database holds */
-function entries(dir) { return withDb(path.join(dir, 'facts.db'), (d) => d.prepare('SELECT COUNT(*) n FROM events').get().n); }
+/* @storage — how many entries a folder holds, with the old checks (facts/past.js) */
+function entries(dir) { return withDb(path.join(dir, 'facts.db'), (d) => d.prepare('SELECT COUNT(*) n FROM events').get().n) + require('../facts/past').read(path.join(dir, 'past.db')).n; }
 /* @backup @settings — how many entries missing in the middle were accepted when this data was put in place */
 function accepted(dir) { try { return Number(JSON.parse(fs.readFileSync(path.join(dir, 'gaps.json'), 'utf8')).entries) || 0; } catch (e) { return 0; } }
 /* @backup @audit — the whole of a copy looked at: it opens, no page is damaged, every entry is exactly what was written once, none is missing, its devices can be read, and each file is the one that was copied
@@ -37,7 +37,7 @@ function look(dir, gaps) {
   if (fs.existsSync(man)) { const now = require('./copy-shop').list(dir); let was; try { was = JSON.parse(fs.readFileSync(man, 'utf8')); } catch (e) { no('its list of files cannot be read'); } const odd = Object.keys(was).filter((f) => !now[f] || now[f][1] !== was[f][1]); if (odd.length) no(odd.length + ' of its files are missing or damaged, such as ' + odd[0]); }
   try { return withDb(db, (d) => { const sound = d.prepare('PRAGMA integrity_check').get().integrity_check; if (sound !== 'ok') no('the copy is damaged: ' + String(sound).slice(0, 120)); let n = 0, bad = 0, top = 0; for (const r of d.prepare('SELECT pos, body FROM events ORDER BY pos').iterate()) { n++; top = r.pos; let e = null; try { e = JSON.parse(r.body); } catch (x) { /* counted below */ } if (!e || !ev.verify(e)) bad++; } if (bad) no(bad + ' of its ' + n + ' entries are damaged');
     const say = (k) => { const h = d.prepare('SELECT v FROM meta WHERE k = ?').get(k); try { return h ? JSON.parse(h.v) : null; } catch (e) { return null; } }; if (Number(say('head') === null ? NaN : say('head')) !== top) no('entries are missing at its end'); if (say('devices') !== null ? !Array.isArray(say('devices')) : d.prepare("SELECT 1 FROM meta WHERE k = 'devices'").get()) no('its list of screens is damaged');
-    const aside = d.prepare('SELECT COUNT(DISTINCT pos) n FROM quarantine').get().n, away = top - n - aside; if (away > 0) { if (!gaps && away > accepted(dir)) no(away + (away === 1 ? ' entry is' : ' entries are') + ' missing in its middle. To use it all the same, put --anyway at the end'); if (typeof gaps === 'function') gaps(away); } return n; }); }
+    const past = say('past'), old = require('../facts/past').read(path.join(dir, 'past.db'), (e) => { if (!ev.verify(e)) bad++; }); if (bad) no(bad + ' of its old checks\' entries are damaged'); if (past && old.cut < past.cut) no('its old checks (past.db) are not there, or they are older than the rest'); const aside = d.prepare('SELECT COUNT(DISTINCT pos) n FROM quarantine').get().n, away = top - n - aside - (past ? past.facts : 0); if (away > 0) { if (!gaps && away > accepted(dir)) no(away + (away === 1 ? ' entry is' : ' entries are') + ' missing in its middle. To use it all the same, put --anyway at the end'); if (typeof gaps === 'function') gaps(away); } return n + old.n; }); }
   catch (e) { if (e.plain) throw e; return no('the copy cannot be read: ' + e.message); }
 }
 /* @backup @clock — whether the date in a copy's name is still to come */

@@ -3,7 +3,7 @@
    whoever tries it said yes (facts/practice/keep.js). Cards are the practice reader's, texts go to the pretend phone beside the counter: nothing here leaves the browser */
 const { startHubServer } = require('../server'), { makeHub } = require('../hub/hub'), { crypto } = require('./node'), { practice } = require('../cards/practice'), shop = require('./shop'), keep = require('./keep');
 /* the modules a restaurant's hub runs */
-const MODULES = [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT];
+const MODULES = [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT, require('../modules/past').PAST];
 /* @demo — letters nobody can guess */
 const secret = function () { return crypto.randomBytes(24).toString('hex'); };
 /* @demo @sms — texts that go nowhere: each is handed to `got`, which shows it on the pretend phone */

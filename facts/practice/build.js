@@ -9,7 +9,7 @@ const FACTS = path.resolve(__dirname, '..'), ROOT = path.resolve(FACTS, '..'), P
 /* what Node gives, from facts/practice/node.js */
 const NODE = { crypto: 'crypto', http: 'http', path: 'path', fs: 'fs' };
 /* what a hub on a real computer has and this one must not: another card company, a disk, texts that really go out. It finds an empty box in their place, so using one is an error */
-const NOT = ['hub/sqlite-store.js', '../texts/texts.js', '../tools/check-shop.js', '../tools/copy-shop.js', '../hub.js', 'modules/merchants.js', 'modules/lots.js', 'modules/board.js', 'cards/cardpointe.js'];
+const NOT = ['hub/sqlite-store.js', '../texts/texts.js', '../tools/check-shop.js', '../tools/copy-shop.js', '../hub.js', 'modules/merchants.js', 'modules/lots.js', 'modules/board.js', 'cards/cardpointe.js', 'past.js'];
 const START = 'practice/hub.js';
 /* @demo — reads a file as git stores it */
 const read = function (f) { return fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); };

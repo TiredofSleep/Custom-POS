@@ -236,8 +236,8 @@ function kitchen(view, station) {
   }); });
   return Array.from(out.values()).sort(function (a, b) { return a.at - b.at || (a.send < b.send ? -1 : 1); });
 }
-/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty) */
-function left(item, view) { if (!item || item.left == null) return null; let n = item.left; view.checks.forEach(function (c) { if (c.rung > item.leftAt) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > item.leftAt) n -= x.qty; }); }); return Math.max(0, n); }
+/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty). cut: the last one (facts/modules/past.js), when what was rung before it is put away */
+function left(item, view, cut) { if (!item || item.left == null) return null; const b = require('./past').since(cut, item); let n = b.left; view.checks.forEach(function (c) { if (c.rung > b.at) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > b.at) n -= x.qty; }); }); return Math.max(0, n); }
 
 /* @facts @fold @station — the checks kept up as facts come: a check hangs on its own facts alone, so a new one, a late one or one the hub refused has only its own check read
    again. Checks that lines went between are read together from then on (first: the one that stands for all of them). drop(fact) lets go of a refused one */

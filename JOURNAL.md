@@ -2725,3 +2725,16 @@ under the number the hub would have used, so it can never be there twice. On the
 A fourth reading went on where the third had stopped. A phone that sent a card to the hub before it was put back keeps saying so, on the next bill too, until somebody of the restaurant has seen it. When the old
 charge is found after part of the bill was paid in cash, the rest shows as too much and not as a tip. The register's warning goes once the payment is on the check, however it got there, and stays when the
 same copy is put back twice by hand. A hub that cannot save its new name takes no card until it can.
+
+**2026-12-30: old checks are put away.** Every screen kept every check there ever was, and so did the hub. With 200 checks a day, a year of them made the hub take 22 seconds to start and 1.8 GB of memory. Now the
+hub puts what ended more than five weeks ago into `past.db`, once a week, when nobody works. A check goes with everything it was made of (its cards, the guest's order, its tickets) or it stays, and what is
+open, owed or uncertain stays however old it is. The same year then starts in under two seconds, and the file of the old ones is a quarter of its size. What there should be on the shelf at the time of the cut is written
+down with it, so the kitchen's stock goes on from there. Reports ask the hub for the old weeks they need. A refund, or a word from a tablet that was away for two months, brings the whole check back first, so the
+hub judges it with all there is to know. The move is one step in both files or none, and the next start finishes one that was cut off. Proofs: `facts/test/past.test.js` and `tests/restaurant-past.js`.
+
+A second reading before it was published broke it on purpose, and these are the answers. A damaged `past.db` stops nothing but words about old checks: today's orders go on, `/v2/health` says it and whoever looks
+after the server is told every day. While `past.db` is missing or an older one nothing more is put away, so the right file still fits when it is put back. A tablet that was in a drawer for weeks never hears that a
+check was paid and put away, so it catches up before it shows anything, and says so when it cannot. A power cut while an old check is brought back leaves it in one place. After a restore the hub counts its cuts on from
+the copy, and the later word on a number stands. Old checks are found by both clocks, the tablet's and the order things happened in. Proofs: the same, and `tests/restaurant-away.js`.
+A third reading found that a tablet the hub had put checks away from twice did not catch up, that a missing file was answered with "nothing to let go of", and that a card for one of today's checks waited while the
+file was damaged. Now the hub says that it cannot, words about old checks wait whatever is wrong with the file, a card goes by its check, and the file is tried for writing before a cut is announced.

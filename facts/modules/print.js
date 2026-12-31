@@ -10,7 +10,7 @@
 
    What was printed is here and not only on that computer: another one can take its place in the middle of a night and prints nothing twice. */
 const { defineModule } = require('./define'), incfold = require('../core/incfold'), W = require('./paper');
-const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
+const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, WEEK = 7 * 86400000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
 /* @facts @validate — the small checks every fact here needs */
 const isId = function (v) { return typeof v === 'string' && /^[\w-]{1,64}$/.test(v) && !Object.prototype.hasOwnProperty.call(Object.prototype, v); }, text = function (v, max, empty) { return typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0); }, plain = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); }, yes = function (v) { return typeof v === 'boolean' ? null : 'that is yes or no'; };
 /* @facts @validate — a printer's own address in the restaurant's network, and nowhere else: the print hub sends whatever a printer is said to be at */
@@ -61,11 +61,12 @@ const INC = {
 /* @facts @fold @print — the same from a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 /* @facts @print @station @order — what one printer still has to print, oldest first (facts/modules/paper.js), each with old: too long ago to be cooked. What was sent before a printer had that station counts
-   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP */
+   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP.
+   A dish sent more than a week ago is none, whenever the hub heard of it: an old check that is brought back (facts/past.js) is not cooked again */
 function waits(v, p, checks, x, maybe) {
   if (!p.tickets) return []; const own = v.had.get(p.id) || new Map(), all = Array.from(v.had.values()), at = function (m, y) { return m[y.station] != null ? m[y.station] : m['']; }, before = function (y) { return earlier(p, y); }, any = function (k) { const h = all.find(function (m) { return m.has(k); }); return h && h.get(k); };
   const done = { get: function (k, y) { return own.get(k) || (before(y) && any(k)) || (y.off && maybe && maybe.get(k)) || undefined; }, has: function (k, y) { return own.has(k) || !!(before(y) && any(k)); } };
-  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
+  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && y.sentAt >= x.now - WEEK && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
 }
 const seen = new WeakMap();
 /* @facts @hub @print — the printers the hub knows, with this send's own facts on top. What was read once is not read again */

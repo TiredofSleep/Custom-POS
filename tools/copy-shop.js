@@ -6,19 +6,23 @@
    numbers: keep it private. A copy that holds many fewer orders than the last one is refused, unless a person adds --anyway. A copy on the same machine is not a backup until it is also somewhere else. */
 'use strict';
 const fs = require('fs'), path = require('path');
+/* @backup @audit — a file's size and its SHA-256 */
+function hash(p) { const h = require('crypto').createHash('sha256'), f = fs.openSync(p, 'r'), b = Buffer.alloc(1048576); let n = 0; try { for (let k; (k = fs.readSync(f, b, 0, b.length, null)) > 0;) { n += k; h.update(b.subarray(0, k)); } } finally { fs.closeSync(f); } return [n, h.digest('hex')]; }
 /* @backup @audit — each file of a folder with its size and its SHA-256: { 'blobs/x.jpg': [1234, 'ab…'] }. It goes into the copy as files.json, so that a damaged picture is noticed too */
-function list(dir, under) { const out = {}; fs.readdirSync(path.join(dir, under || '')).sort().forEach(function (n) { const name = under ? under + '/' + n : n, p = path.join(dir, name), s = fs.lstatSync(p); if (s.isDirectory()) { Object.assign(out, list(dir, name)); return; } if (!s.isFile() || /^(files|copy-made)\.json$|^facts\.db-/.test(name)) return; const h = require('crypto').createHash('sha256'), f = fs.openSync(p, 'r'), b = Buffer.alloc(1048576); try { for (let k; (k = fs.readSync(f, b, 0, b.length, null)) > 0;) h.update(b.subarray(0, k)); } finally { fs.closeSync(f); } out[name] = [s.size, h.digest('hex')]; }); return out; }
-/* @backup @fact — how many entries of the facts database a copy holds */
-function entriesOf(dir) { const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(path.join(dir, 'facts.db'), { readOnly: true }); try { return d.prepare('SELECT COUNT(*) n FROM events').get().n; } finally { d.close(); } }
+function list(dir, under) { const out = {}; fs.readdirSync(path.join(dir, under || '')).sort().forEach(function (n) { const name = under ? under + '/' + n : n, p = path.join(dir, name), s = fs.lstatSync(p); if (s.isDirectory()) { Object.assign(out, list(dir, name)); return; } if (!s.isFile() || /^(files|copy-made)\.json$|^(facts|past)\.db-/.test(name)) return; out[name] = hash(p); }); return out; }
+/* @backup @fact — how many entries a copy holds, the old checks of a restaurant (facts/past.js) too */
+function entriesOf(dir) { const old = require('../facts/past').read(path.join(dir, 'past.db')).n; const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(path.join(dir, 'facts.db'), { readOnly: true }); try { return d.prepare('SELECT COUNT(*) n FROM events').get().n + old; } finally { d.close(); } }
 /* @backup — what the newest good copy holds: { orders, customers, entries, name }, or null when there is none that can be read. A restaurant has no file of orders */
 function lastCopy(to) { for (const f of fs.existsSync(to) ? fs.readdirSync(to).filter(function (x) { return /^shop-[0-9TZ-]+$/.test(x); }).sort().reverse() : []) { try { const g = path.join(to, f, 'orders.json'), o = fs.existsSync(g) ? JSON.parse(fs.readFileSync(g, 'utf8')) : { records: [] }; if (Array.isArray(o.records)) return { orders: o.records.length, customers: (o.customers || []).length, entries: entriesOf(path.join(to, f)), name: f }; } catch (e) {} } return null; }
+/* @backup @storage — the old checks into a copy. They change once a week and only grow, so when the newest copy has the very same file, both share it on the disk. A server never writes to a shared one (facts/past.js, mine) */
+function oldChecks(from, part, to) { const f = path.join(from, 'past.db'), dest = path.join(part, 'past.db'); if (!fs.existsSync(f)) return; const was = lastCopy(to), g = was && path.join(to, was.name, 'past.db'); if (g && fs.existsSync(g) && fs.statSync(g).size === fs.statSync(f).size && hash(g)[1] === hash(f)[1]) try { fs.linkSync(g, dest); return; } catch (e) { /* this disk cannot: a file of its own */ } fs.copyFileSync(f, dest); }
 /* @backup @storage — copy one shop's folder through its open database and prove the copy opens; returns { dir, records }, or throws and leaves no half copy. hub: { data: where the orders file is, orders: how many the running server holds } */
 function copyShop(store, from, keep, at, anyway, hub) {
   const data = hub && hub.data || path.join(from, 'orders.json'), beside = path.dirname(data);   /* an older shop keeps its orders, pictures and log in another folder than the database */
   const { DatabaseSync } = require('node:sqlite'), to = path.join(from, 'copies'), name = 'shop-' + new Date(at || Date.now()).toISOString().replace(/[:.]/g, '-'), part = path.join(to, name + '.part'), dir = path.join(to, name);
   fs.mkdirSync(part, { recursive: true, mode: 0o700 });
   try {
-    store.copyTo(path.join(part, 'facts.db'));
+    store.copyTo(path.join(part, 'facts.db')); oldChecks(from, part, to);
     if (fs.existsSync(data)) fs.copyFileSync(data, path.join(part, 'orders.json')); if (fs.existsSync(path.join(from, 'texts.json'))) fs.copyFileSync(path.join(from, 'texts.json'), path.join(part, 'texts.json'));
     ['attention.json', 'set-aside.jsonl', 'gaps.json'].forEach(function (f) { if (fs.existsSync(path.join(beside, f))) fs.copyFileSync(path.join(beside, f), path.join(part, f)); });
     ['blobs', 'activity'].forEach(function (f) { if (fs.existsSync(path.join(beside, f))) fs.cpSync(path.join(beside, f), path.join(part, f), { recursive: true }); });

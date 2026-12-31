@@ -2784,7 +2784,7 @@ const CARDS = defineModule({
 module.exports = { CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, FRESH: FRESH };
 
 });
-def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./settings":"modules/settings.js","./cards":"modules/cards.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./settings":"modules/settings.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 /* @facts @module @order @money — A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every
    register and kitchen screen shares. This repo's own file. Two people may work on one check at once, on two screens, and both keep what they did.
 
@@ -3023,8 +3023,8 @@ function kitchen(view, station) {
   }); });
   return Array.from(out.values()).sort(function (a, b) { return a.at - b.at || (a.send < b.send ? -1 : 1); });
 }
-/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty) */
-function left(item, view) { if (!item || item.left == null) return null; let n = item.left; view.checks.forEach(function (c) { if (c.rung > item.leftAt) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > item.leftAt) n -= x.qty; }); }); return Math.max(0, n); }
+/* @inventory @order — how many of a menu item are left: what was said last, less what was rung since (null: plenty). cut: the last one (facts/modules/past.js), when what was rung before it is put away */
+function left(item, view, cut) { if (!item || item.left == null) return null; const b = require('./past').since(cut, item); let n = b.left; view.checks.forEach(function (c) { if (c.rung > b.at) c.lines.forEach(function (x) { if (x.item === item.item && !x.off && x.at > b.at) n -= x.qty; }); }); return Math.max(0, n); }
 
 /* @facts @fold @station — the checks kept up as facts come: a check hangs on its own facts alone, so a new one, a late one or one the hub refused has only its own check read
    again. Checks that lines went between are read together from then on (first: the one that stands for all of them). drop(fact) lets go of a refused one */
@@ -3531,6 +3531,43 @@ function test(name, x) { return [['h', 'Test'], ['mid', x.set.bizName || ''], ['
 module.exports = { gratuity: gratuity, title: title, label: label, money: money, hour: hour, ticket: ticket, due: due, bill: bill, slip: slip, test: test, DAY: DAY };
 
 });
+def("modules/past.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+'use strict';
+/* @facts @module @order @money @station — OLD CHECKS (facts/modules/past.js). A restaurant has few checks open at once and thousands that ended long ago. The hub puts the ones that ended more than five
+   weeks ago in a file of their own (facts/past.js), so that every screen starts and works as fast in its tenth year as in its first week. They are not gone: a report, a refund or a search brings them back.
+
+     past.cut     the hub: everything that ended before `at` is put away. shelf: how much of each thing there should be in the kitchen at that moment, and what it cost, since the sales it is worked
+                  out from are put away. left: how many of a counted dish were left then */
+const { defineModule } = require('./define'), incfold = require('../core/incfold');
+const AGG = 'past';
+/* @facts @validate — an id, as free as the menu's and the kitchen's own; a whole number; a thing with only these fields */
+const isId = function (v) { return typeof v === 'string' && v.length >= 1 && v.length <= 64; }, whole = function (v) { return Number.isSafeInteger(v); }, has = function (o, l) { return !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every(function (k) { return l.indexOf(k) >= 0; }); };
+/* @facts @validate — one cut */
+function vCut(p) {
+  if (!has(p, ['cut', 'at', 'shelf', 'left'])) return 'the payload is cut, at, shelf and left'; if (!whole(p.cut) || p.cut < 1) return 'cut is a number from 1 up'; if (!whole(p.at) || p.at <= 0) return 'at is a time';
+  if (!Array.isArray(p.shelf) || p.shelf.length > 5000 || !p.shelf.every(function (x) { return has(x, ['thing', 'on', 'counted', 'cents', 'micro']) && isId(x.thing) && (x.on === null || whole(x.on)) && whole(x.counted) && (x.cents == null) === (x.micro == null) && (x.cents == null || (whole(x.cents) && whole(x.micro) && x.micro > 0)); })) return 'shelf says what there should be of each thing';
+  return Array.isArray(p.left) && p.left.length <= 5000 && p.left.every(function (x) { return has(x, ['item', 'left']) && isId(x.item) && whole(x.left) && x.left >= 0; }) ? null : 'left says how many of a dish there were';
+}
+const INC = {
+  init: function () { return { cuts: new Map() }; },
+  /* @facts @fold — the latest word on a cut stands: a hub that was put back from a copy counts on from there, and a screen may know a cut that was lost with it */
+  step: function (s, e) { const p = e.payload, was = s.cuts.get(p.cut); if (!was || p.at > was.at) s.cuts.set(p.cut, { cut: p.cut, at: p.at, shelf: new Map(p.shelf.map(function (x) { return [x.thing, { on: x.on, counted: x.counted, cost: x.cents == null ? null : { cents: x.cents, micro: x.micro } }]; })), left: new Map(p.left.map(function (x) { return [x.item, x.left]; })) }); },
+  view: function (s) { const all = Array.from(s.cuts.values()), l = all.filter(function (x) { return !all.some(function (y) { return y.cut < x.cut && y.at > x.at; }); }).sort(function (a, b) { return a.cut - b.cut; }); return { cuts: l, last: l.length ? l[l.length - 1] : null }; }
+};
+/* @facts @fold — the cuts from their facts */
+function fold(events) { return incfold.foldVia(INC, events, AGG); }
+/* @facts @inventory @catalog — how many of a dish were left and when that was said: by a person, or at the last cut when what was sold since is partly put away */
+function since(cut, item) { return cut && item.leftAt < cut.at && cut.left.has(item.item) ? { left: cut.left.get(item.item), at: cut.at - 1 } : { left: item.left, at: item.leftAt }; }
+/* @facts @station @storage — a screen's own record without what the hub has put away. rows: one thing each, {ev}, {ack}, {unack} or {adopt}; ids: a set of them. What was not sent yet is in none of them */
+function idOf(row) { const x = row && (row.ev || row.ack || row.unack || row.adopt); return x ? x.id : null; }
+const PAST = defineModule({
+  name: 'past', version: 1, layer: 'operations', requires: ['staff', 'checks'],
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'when old checks were put away, and what the kitchen\'s stock was then' },
+  facts: { 'past.cut': { authority: 'hub-only', validate: vCut, doc: 'Checks that ended before a time are put away. payload {cut, at, shelf: [{thing, on, counted, cents?, micro?}], left: [{item, left}]}.' } }
+});
+module.exports = { PAST: PAST, AGG: AGG, INC: INC, fold: fold, since: since, idOf: idOf };
+
+});
 def("modules/print.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./paper":"modules/paper.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @facts @module @print @station — THE PRINTERS (facts/modules/print.js). All of them hang on one computer, the print hub (facts/print/): it takes in the shop's record like any screen, prints what is
@@ -3544,7 +3581,7 @@ def("modules/print.js", {"./define":"modules/define.js","../core/incfold":"core/
 
    What was printed is here and not only on that computer: another one can take its place in the middle of a night and prints nothing twice. */
 const { defineModule } = require('./define'), incfold = require('../core/incfold'), W = require('./paper');
-const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
+const AGG = 'print', KEEP = 2 * 86400000, OLD = 2 * 3600000, WEEK = 7 * 86400000, ASKS = ['bill', 'slip', 'ticket', 'test', 'drawer'];
 /* @facts @validate — the small checks every fact here needs */
 const isId = function (v) { return typeof v === 'string' && /^[\w-]{1,64}$/.test(v) && !Object.prototype.hasOwnProperty.call(Object.prototype, v); }, text = function (v, max, empty) { return typeof v === 'string' && v.length <= max && (empty || v.trim().length > 0); }, plain = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); }, yes = function (v) { return typeof v === 'boolean' ? null : 'that is yes or no'; };
 /* @facts @validate — a printer's own address in the restaurant's network, and nowhere else: the print hub sends whatever a printer is said to be at */
@@ -3595,11 +3632,12 @@ const INC = {
 /* @facts @fold @print — the same from a set of facts */
 function fold(events) { return incfold.foldVia(INC, events, AGG); }
 /* @facts @print @station @order — what one printer still has to print, oldest first (facts/modules/paper.js), each with old: too long ago to be cooked. What was sent before a printer had that station counts
-   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP */
+   too when no other printer printed it. maybe: dishes that may have come out (the print hub's own memory): one of those that is taken off gets a STOP.
+   A dish sent more than a week ago is none, whenever the hub heard of it: an old check that is brought back (facts/past.js) is not cooked again */
 function waits(v, p, checks, x, maybe) {
   if (!p.tickets) return []; const own = v.had.get(p.id) || new Map(), all = Array.from(v.had.values()), at = function (m, y) { return m[y.station] != null ? m[y.station] : m['']; }, before = function (y) { return earlier(p, y); }, any = function (k) { const h = all.find(function (m) { return m.has(k); }); return h && h.get(k); };
   const done = { get: function (k, y) { return own.get(k) || (before(y) && any(k)) || (y.off && maybe && maybe.get(k)) || undefined; }, has: function (k, y) { return own.has(k) || !!(before(y) && any(k)); } };
-  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
+  return W.due(checks, done, { since: function (y) { return y.heardAt >= x.now - KEEP / 2 && y.sentAt >= x.now - WEEK && (y.heardAt >= at(p.first, y) || waited(v, y)); }, mine: function (s) { return !p.tickets.length || p.tickets.indexOf(s) >= 0; } }, x).map(function (t) { return Object.assign(t, { old: !!t.page && t.at < x.now - OLD }); });
 }
 const seen = new WeakMap();
 /* @facts @hub @print — the printers the hub knows, with this send's own facts on top. What was read once is not read again */
@@ -4076,14 +4114,15 @@ function used(view, c) {
   c.lines.forEach(function (x) { if (!x.sentAt) return; uses(view, x.item, x.mods.map(function (m) { return m.name; }), x.sentAt).forEach(function (n, thing) { l.push({ thing: thing, at: x.sentAt, micro: n * x.qty }); }); }); kept.set(c, { n: view.edition, r: view.recipes, l: l }); return l;
 }
 /* @inventory @report @money — every thing's story, move by move. Map thing → {on: what there should be (null: not known), counted, cost: {cents, micro} or null, and for the time asked:
-   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once */
-function story(view, checks, from, to) {
-  const moves = new Map(), add = function (thing, m) { if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
+   got, gotCents, used, usedCents, waste, wasteCents, off (found at counts less what there should have been: below none is missing), offCents}. Cents here are not rounded: round a sum once.
+   o1.cut: a cut (facts/modules/past.js) to begin from, for the sales before it are put away; o1.end: nothing from then on */
+function story(view, checks, from, to, o1) {
+  const cut = o1 && o1.cut || null, end = o1 && o1.end || Infinity, moves = new Map(), price = new Map(), add = function (thing, m) { if (m.k === 'got' && m.cents) { const p = price.get(thing); if (!p || m.at < p.at) price.set(thing, m); } if (m.at >= end || (cut && m.at < cut.at)) return; if (!moves.has(thing)) moves.set(thing, []); moves.get(thing).push(m); };
   view.slips.forEach(function (s) { s.lines.forEach(function (l) { add(l.thing, { at: l.at || s.at, k: s.what, micro: l.micro, cents: l.cents }); }); }); checks.forEach(function (c) { used(view, c).forEach(function (u) { add(u.thing, { at: u.at, k: 'use', micro: u.micro }); }); });
-  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
+  const rank = { got: 0, use: 1, waste: 2, count: 3 }, out = new Map(); view.things.concat(cut ? Array.from(cut.shelf.keys(), function (k) { return { thing: k }; }) : []).forEach(function (t) { if (!moves.has(t.thing)) moves.set(t.thing, []); });
   moves.forEach(function (l, thing) {
     const o = { on: null, counted: 0, cost: null, got: 0, gotCents: 0, used: 0, usedCents: 0, waste: 0, wasteCents: 0, off: 0, offCents: 0 }; l.sort(function (a, b) { return a.at - b.at || rank[a.k] - rank[b.k]; });
-    const first = l.find(function (m) { return m.k === 'got' && m.cents; }); if (first) o.cost = { cents: first.cents, micro: first.micro };
+    const first = price.get(thing); if (first) o.cost = { cents: first.cents, micro: first.micro }; const b = cut && cut.shelf.get(thing); if (b) { o.on = b.on; o.counted = b.counted; if (b.cost) o.cost = b.cost; }
     l.forEach(function (m) {
       const now = m.at >= (from == null ? -Infinity : from) && m.at < (to == null ? Infinity : to); if (m.k === 'got' && m.cents) o.cost = { cents: m.cents, micro: m.micro }; const worth = function (n) { return o.cost ? n * o.cost.cents / o.cost.micro : 0; };
       if (m.k === 'count') { if (now && o.counted) { o.off += m.micro - o.on; o.offCents += worth(m.micro - o.on); } o.on = m.micro; o.counted = m.at; return; }
@@ -4384,7 +4423,7 @@ const TIPS = defineModule({
 module.exports = { TIPS: TIPS, fold: fold, AGG: AGG, vRule: vRule, vDay: vDay, share: share, has: has };
 
 });
-def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/settings":"modules/settings.js","./core/incfold":"core/incfold.js","crypto":"=crypto"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/settings":"modules/settings.js","./modules/past":"modules/past.js","./core/incfold":"core/incfold.js","crypto":"=crypto"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @hub @order — THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub. It may read the menu, send an order, and ask what became of its own. The hub believes nothing it is
    told but which dishes and which choices: names, prices, tax and what is sold out are the hub's own.
@@ -4392,18 +4431,18 @@ def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modul
      menu()              what is sold right now and whether orders are taken, as a guest may see it
      order(j, from)      one order. Sent twice under one id it is one. The total the guest saw goes along: when it is not the hub's, nothing is ordered and the guest sees the new prices
      state(id)           card (it is being checked), card-no (and why), waiting, no (and why), taken (how many minutes), ready. The id is the guest's own secret, so nobody can look at another's */
-const O = require('./modules/online'), M = require('./modules/menu'), C = require('./modules/checks'), S = require('./modules/settings'), { makeInc } = require('./core/incfold'), hash = require('crypto').createHash;
+const O = require('./modules/online'), M = require('./modules/menu'), C = require('./modules/checks'), S = require('./modules/settings'), OLD = require('./modules/past'), { makeInc } = require('./core/incfold'), hash = require('crypto').createHash;
 const NOCARD = 'Orders are paid online here, and that does not work right now. Please call.', MOST = 40, EACH = 20, TRIES = 80, SPAN = 600000, LATE = 1800000;   /* at most so many waiting at once, and so many from one address in ten minutes (and so many tries): a dining room shares one address. LATE: how long after it a second try of an order is still that order */
 /* @hub @order — opts: hub, write (the hub's own voice, facts/server.js), pay (the door for cards, facts/pay.js, when this hub has one), home (whether an address is the restaurant's own: all its guests share it) */
 function guestDoor(opts) {
-  const hub = opts.hub, sent = new Map(), tried = new Map(); let at = 0, list = null, menu, web, shop, checks, text = null, textAt = 0, had = null;
+  const hub = opts.hub, sent = new Map(), tried = new Map(); let at = 0, list = null, menu, web, shop, checks, old, text = null, textAt = 0, had = null;
   /* @hub — everything new since the last time. What a register wrote with no connection comes late and is put in its place, as on every other screen */
   function read() {
-    const all = hub.facts(); if (!list || (all !== list && all.length < at)) { at = 0; menu = makeInc(M.INC, M.AGG); web = makeInc(O.INC, O.AGG); shop = makeInc(S.INC, S.AGG); checks = C.live(); } list = all; if (all.length === at) return; const l = all.slice(at); at = all.length; text = null; checks.feed(l); menu.feed(l); web.feed(l); shop.feed(l);
+    const all = hub.facts(); if (!list || (all !== list && all.length < at)) { at = 0; menu = makeInc(M.INC, M.AGG); web = makeInc(O.INC, O.AGG); shop = makeInc(S.INC, S.AGG); old = makeInc(OLD.INC, OLD.AGG); checks = C.live(); } list = all; if (all.length === at) return; const l = all.slice(at); at = all.length; text = null; checks.feed(l); menu.feed(l); web.feed(l); shop.feed(l); old.feed(l);
   }
   /* @hub @inventory — how many are left of every dish that is counted, read off all checks once and kept until something changes: Map item → number */
   function left() {
-    const v = menu.view(), c = checks.view(); if (had && had.v === v && had.c === c) return had.n; const n = new Map(), from = new Map(); v.items.forEach(function (x) { if (x.left != null) { n.set(x.item, x.left); from.set(x.item, x.leftAt); } });
+    const v = menu.view(), c = checks.view(); if (had && had.v === v && had.c === c) return had.n; const n = new Map(), from = new Map(); v.items.forEach(function (x) { if (x.left != null) { const b = OLD.since(old.view().last, x); n.set(x.item, b.left); from.set(x.item, b.at); } });
     if (n.size) { const first = Math.min.apply(null, Array.from(from.values())); c.checks.forEach(function (k) { if (k.rung > first) k.lines.forEach(function (y) { if (n.has(y.item) && !y.off && y.at > from.get(y.item)) n.set(y.item, n.get(y.item) - y.qty); }); }); n.forEach(function (x, k) { n.set(k, Math.max(0, x)); }); } had = { v: v, c: c, n: n }; return n;
   }
   /* @hub @tax @error — the tax rate as a check keeps it; and a no with its words */
@@ -4535,13 +4574,13 @@ function payDoor(opts) {
 module.exports = { payDoor: payDoor };
 
 });
-def("practice/hub.js", {"../server":"server.js","../hub/hub":"hub/hub.js","./node":"practice/node.js","../cards/practice":"cards/practice.js","./shop":"practice/shop.js","./keep":"practice/keep.js","../modules/staff":"modules/staff.js","../modules/timeclock":"modules/timeclock.js","../modules/settings":"modules/settings.js","../modules/menu":"modules/menu.js","../modules/checks":"modules/checks.js","../modules/cards":"modules/cards.js","../modules/schedule":"modules/schedule.js","../modules/stock":"modules/stock.js","../modules/floor":"modules/floor.js","../modules/till":"modules/till.js","../modules/tips":"modules/tips.js","../modules/online":"modules/online.js","../modules/print":"modules/print.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("practice/hub.js", {"../server":"server.js","../hub/hub":"hub/hub.js","./node":"practice/node.js","../cards/practice":"cards/practice.js","./shop":"practice/shop.js","./keep":"practice/keep.js","../modules/staff":"modules/staff.js","../modules/timeclock":"modules/timeclock.js","../modules/settings":"modules/settings.js","../modules/menu":"modules/menu.js","../modules/checks":"modules/checks.js","../modules/cards":"modules/cards.js","../modules/schedule":"modules/schedule.js","../modules/stock":"modules/stock.js","../modules/floor":"modules/floor.js","../modules/till":"modules/till.js","../modules/tips":"modules/tips.js","../modules/online":"modules/online.js","../modules/print":"modules/print.js","../modules/past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @demo @hub — THE PRACTICE RESTAURANT'S HUB: facts/server.js as every restaurant runs it, inside the page (facts/practice/build.js). Its record is in this page's memory, and on this device only when
    whoever tries it said yes (facts/practice/keep.js). Cards are the practice reader's, texts go to the pretend phone beside the counter: nothing here leaves the browser */
 const { startHubServer } = require('../server'), { makeHub } = require('../hub/hub'), { crypto } = require('./node'), { practice } = require('../cards/practice'), shop = require('./shop'), keep = require('./keep');
 /* the modules a restaurant's hub runs */
-const MODULES = [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT];
+const MODULES = [require('../modules/staff').STAFF, require('../modules/timeclock').TIMECLOCK, require('../modules/settings').SETTINGS, require('../modules/menu').MENU, require('../modules/checks').CHECKS, require('../modules/cards').CARDS, require('../modules/schedule').SCHEDULE, require('../modules/stock').STOCK, require('../modules/floor').FLOOR, require('../modules/till').TILL, require('../modules/tips').TIPS, require('../modules/online').ONLINE, require('../modules/print').PRINT, require('../modules/past').PAST];
 /* @demo — letters nobody can guess */
 const secret = function () { return crypto.randomBytes(24).toString('hex'); };
 /* @demo @sms — texts that go nowhere: each is handed to `got`, which shows it on the pretend phone */
@@ -4738,7 +4777,7 @@ async function fill(hub, now) {
 module.exports = { fill: fill, PEOPLE: PEOPLE, NAME: NAME };
 
 });
-def("server.js", {"http":"=http","crypto":"=crypto","./hub/hub":"hub/hub.js","./hub/sqlite-store":"-hub/sqlite-store.js","path":"=path","fs":"=fs","./modules/define":"modules/define.js","../texts/texts":"-../texts/texts.js","./hub/pingrant":"hub/pingrant.js","./core/staff":"core/staff.js","./aggregates/timeclock":"aggregates/timeclock.js","./core/registry":"core/registry.js","../tools/check-shop":"-../tools/check-shop.js","./cards/desk":"cards/desk.js","./online":"online.js","./pay":"pay.js","../tools/copy-shop":"-../tools/copy-shop.js","./core/event":"core/event.js","./core/hlc":"core/hlc.js","../hub.js":"-../hub.js","./modules/merchants":"-modules/merchants.js","./modules/staff":"modules/staff.js","./modules/timeclock":"modules/timeclock.js","./modules/settings":"modules/settings.js","./modules/lots":"-modules/lots.js","./modules/board":"-modules/board.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/cards":"modules/cards.js","./modules/schedule":"modules/schedule.js","./modules/stock":"modules/stock.js","./modules/floor":"modules/floor.js","./modules/till":"modules/till.js","./modules/tips":"modules/tips.js","./modules/online":"modules/online.js","./modules/print":"modules/print.js","./cards/cardpointe":"-cards/cardpointe.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("server.js", {"http":"=http","crypto":"=crypto","./hub/hub":"hub/hub.js","./hub/sqlite-store":"-hub/sqlite-store.js","path":"=path","fs":"=fs","./modules/define":"modules/define.js","../texts/texts":"-../texts/texts.js","./hub/pingrant":"hub/pingrant.js","./core/staff":"core/staff.js","./aggregates/timeclock":"aggregates/timeclock.js","./core/registry":"core/registry.js","../tools/check-shop":"-../tools/check-shop.js","./past":"-past.js","./cards/desk":"cards/desk.js","./online":"online.js","./pay":"pay.js","../tools/copy-shop":"-../tools/copy-shop.js","./core/event":"core/event.js","./core/hlc":"core/hlc.js","../hub.js":"-../hub.js","./modules/merchants":"-modules/merchants.js","./modules/staff":"modules/staff.js","./modules/timeclock":"modules/timeclock.js","./modules/settings":"modules/settings.js","./modules/lots":"-modules/lots.js","./modules/board":"-modules/board.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/cards":"modules/cards.js","./modules/schedule":"modules/schedule.js","./modules/stock":"modules/stock.js","./modules/floor":"modules/floor.js","./modules/till":"modules/till.js","./modules/tips":"modules/tips.js","./modules/online":"modules/online.js","./modules/print":"modules/print.js","./modules/past":"modules/past.js","./cards/cardpointe":"-cards/cardpointe.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 
 /* @facts @hub — THE FACTS HUB ON THE WIRE: enrol a device, take its facts, hand out what is new, say it is alive. Nothing else.
    This repo's own file (not imported). The origin shop's hub server is ~134 KB with its cards, texts and e-mail behind it; that is
@@ -4794,7 +4833,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];
@@ -4852,23 +4891,26 @@ function startHubServer(opts) {
     const rel = path.relative(SERVED_ROOT, path.resolve(opts.db));   /* outside means a real parent step: a folder NAMED '..x' is inside (skeptic pass) */
     if (!(rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel))) return Promise.reject(new Error('with --with-blob the hub serves the app\'s folder, so its data must live outside it — for example --db ../custompos-hub-data/facts.db'));
   }
-  let store = null;
+  let store = null, old = null, gap = null;   /* old: the checks that were put away (facts/past.js), on a hub that runs that part */
   try {
+    if (opts.db && !opts.store && (opts.modules || []).some(function (m) { return m.name === 'past'; })) { old = require('./past').openPast(opts.db); try { gap = old.finish(); } catch (e) { if (!/locked|busy/i.test(e.message)) console.error('[old checks] ' + (e && e.stack || e)); } }   /* another hub has it open: said below. Anything else: the checks stay at hand, and it is tried again at the next start */
     if (opts.db && !opts.store) fs.mkdirSync(path.dirname(path.resolve(opts.db)), { recursive: true });   /* a fresh checkout has no data folder yet */
     store = opts.store || (opts.db ? openSqliteStore(opts.db) : null);
-  } catch (e) { return Promise.reject(e); }
+  } catch (e) { if (old) old.close(); return Promise.reject(e); }
   /* Stage 2: the modules this hub runs (opts.modules, each from defineModule). With them, ONE judge decides who may write what, and the
      hub checks PINs itself for the facts that need it (facts/modules/define.js, facts/hub/pingrant.js — the origin shop's). Without them, it
      admits any registered type. */
   const mods = opts.modules || [];
   /* @facts @hub — what the hub tells its operator (five wrong PINs for one person on one tablet, among others) */
-  const said = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); }, hubAlert = function (a) { if (opts.fromCopy && a && a.kind === 'store-rewound' && a.station === 'hub-services') return; said(a); };   /* it renews itself on a copy (renewed): who started it is told that once already, in words with a date (hub.js) */
+  const said = opts.notify || function (a) { console.error('[hub alert] ' + (a && (a.kind || a.type) || '') + ' ' + JSON.stringify(a).slice(0, 300)); }, hubAlert = function (a) { if (a && ((a.kind === 'reseeded' && /^the old checks /.test(a.note)) || (opts.fromCopy && a.kind === 'store-rewound' && a.station === 'hub-services'))) return; said(a); };   /* nothing to tell: an old check that is wanted again, and that it renews itself on a copy (renewed), for who started it is told that once already, in words with a date (hub.js) */
   let grants = null, A = null;
   try {
     if (mods.length) { grants = grantsFor({ secret: opts.grantSecret, dataDir: opts.dataDir || (opts.db ? path.dirname(path.resolve(opts.db)) : null), now: opts.now, alert: function (a) { hubAlert(a); } }); A = assemble(mods, { grantCheck: grants.verify }); }
-  } catch (e) { if (store && !opts.store) store.close(); return Promise.reject(e); }
+  } catch (e) { if (store && !opts.store) store.close(); if (old) old.close(); return Promise.reject(e); }
   const staffSource = mods.filter(function (m) { return typeof m.provides.staff === 'function'; })[0] || null;
   const hub = makeHub({ persist: store, authority: A ? A.judge : null, notify: hubAlert, now: opts.now, build: opts.build ? function () { return opts.build.hash; } : undefined });
+  /* @hub @storage @error — tells whoever looks after the server that the old checks are gone or damaged: at the start, when it is noticed, and every day until it is put right (runHub) */
+  let told = 0; const tellOld = function () { const t = old ? old.trouble() : ''; if (!t) { told = 0; return; } if (Date.now() - told < 86400000) return; told = Date.now(); hubAlert({ kind: 'old-checks-' + t, key: 'old-checks-' + t, note: 'the file with the old checks (past.db) ' + (t === 'missing' ? 'is not there, or it is an older one' : 'cannot be read or written') + '. Everything from the last five weeks is here, and work goes on. Until it is put right no more checks are put away. Put past.db back from the newest copy (docs/RESTAURANT-SERVER.md, Old checks)' }); }; tellOld();
   const texts = opts.texts || null, app = opts.app || null, code = appCode(adminKey);
   /* @facts @hub @permission — the enrolled device behind a request's x-custompos-token header, or null */
   const voice = voiceOf(hub), help = helpDesk(hub, voice);
@@ -4916,6 +4958,15 @@ function startHubServer(opts) {
     });
   }
 
+  /* @facts @hub @report @station — answers one question about the checks that were put away */
+  function pastDoor(req, res, j) {
+    const n = function (v) { return Number.isSafeInteger(v) && v >= 0; }; let a = null; if (old && old.trouble()) { tellOld(); send(res, 503, { refused: 'the old checks cannot be read now' }); return; }   /* never 'there is nothing': a screen that was away would take a check for open that was paid */
+    if (typeof j.find === 'string') a = { found: old && j.find.trim() ? old.find(j.find.trim().slice(0, 40)) : [] }; else if (typeof j.back === 'string') a = !old || old.meet(hub, j.back) ? { ok: true } : { refused: 'that did not work. Try again' };
+    else if (j.newest === true) a = { epoch: hub.epoch, cut: old ? old.done() : 0 }; else if (n(j.gone)) a = Object.assign({ epoch: hub.epoch }, old ? old.gone(j.epoch === hub.epoch ? j.gone : 0, function (id) { return hub.get([id]).length > 0; }) : { cut: 0, last: 0, ids: [] }); else if (n(j.from) && n(j.to)) a = old ? old.between(j.from, j.to, n(j.after) ? j.after : 0) : { facts: [], next: 0 };
+    if (!a) { send(res, 400, { refused: 'nobody knows what that asks for' }); return; }
+    const s = Buffer.from(JSON.stringify(a)); if (s.length < 20000 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { send(res, 200, a); return; } const z = require('./past').zip(s); res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Length': z.length }); res.end(z);
+  }
+
   /* @facts @hub @sms — a small web form (how Twilio calls back), as plain names and values */
   function readForm(req, res, then) {
     req.setTimeout(PREAUTH_MS, function () { req.destroy(); }); let t = '', over = false;
@@ -4955,7 +5006,7 @@ function startHubServer(opts) {
         let bad = !!(hub.persistError || hub.storeUnreadable);
         if (bad && typeof hub.retrySave === 'function') { try { hub.retrySave(); } catch (e) {} bad = !!(hub.persistError || hub.storeUnreadable); }
         const o = opts.wellbeing ? opts.wellbeing() : null, ill = bad || !!(o && !o.ok);   /* the shop's orders are half of it: a server that cannot save them is not well */
-        send(res, ill ? 503 : 200, { ok: !ill, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', orders: o ? (o.ok ? 'ok' : o.why) : undefined, app: opts.build ? opts.build.hash : undefined, version: opts.build ? opts.build.version : undefined, modules: mods.map(function (m) { return m.name; }) }); return;
+        send(res, ill ? 503 : 200, { ok: !ill, epoch: hub.epoch, head: hub.head, store: bad ? 'refusing writes' : 'ok', orders: o ? (o.ok ? 'ok' : o.why) : undefined, app: opts.build ? opts.build.hash : undefined, version: opts.build ? opts.build.version : undefined, past: old ? old.trouble() || undefined : undefined, modules: mods.map(function (m) { return m.name; }) }); return;
       }
       /* @hub @card — a guest pays a check by its link: the link is the only key, and tells nothing but that check */
       if (req.method === 'POST' && (url === '/v2/pay' || url === '/v2/pay-state')) { readJson(req, res, function (j) { try { send(res, 200, !paying ? (url === '/v2/pay' ? { refused: 'Cards cannot be taken here right now. Please pay at the restaurant.' } : { state: 'none' }) : url === '/v2/pay' ? paying.pay(j, require('./online').addressOf(req)) : paying.state(j)); } catch (e) { console.error('[pay] ' + String(e && e.stack || e).slice(0, 600)); send(res, 500, { refused: 'That did not work. Please pay at the restaurant.' }); } }); return; }
@@ -4980,6 +5031,11 @@ function startHubServer(opts) {
         });
         return;
       }
+      /* the checks that were put away: those of a time, one that is looked for, one that is wanted back, and what a screen may let go of */
+      if (req.method === 'POST' && url === '/v2/past') {
+        if (!deviceIn(req)) { refuse(req, res, 401, { refused: 'this device is not connected to the restaurant' }); return; }
+        readJson(req, res, function (j) { try { pastDoor(req, res, j); } catch (e) { console.error('[old checks] ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, { refused: 'the hub could not read the old checks' }); } }); return;
+      }
       /* a call for help is written by the server under its own clock: a phone whose clock is wrong is still heard. Sent twice it is one (the first under an id stands) */
       if (req.method === 'POST' && url === '/v2/help') {
         const dev = deviceIn(req); if (!dev) { refuse(req, res, 401, { refused: 'this device is not connected to the shop' }); return; }
@@ -4996,6 +5052,8 @@ function startHubServer(opts) {
                whole bundle is refused, and an empty send is how a tablet checks its name and token at Connect (pos.html factsConnect) */
             const dev = hub.allowedDevice(String((j && j.token) || ''));
             if (dev && j && typeof j.station === 'string' && j.station !== dev.station) { send(res, 200, { refused: 'this setup token belongs to a different device name — check the name the hub gave this device' }); return; }
+            let wait = null; if (old && dev && Array.isArray(j.events) && j.events.length <= 1000) { let met = true; try { met = old.meet(hub, j.events); } catch (e) { console.error('[old checks] ' + e.message); wait = old.waits(hub, j.events); tellOld(); } if (met && !wait && old.trouble()) wait = old.waits(hub, j.events); if (!met) { send(res, 200, { refused: 'storage: an old check could not be brought back. Retry' }); return; } }   /* a word about a check that was put away is judged with the whole check at hand */
+            if (wait && wait.size) { const r = hub.receive(Object.assign({}, j, { events: j.events.filter(function (e) { return !(e && wait.has(e.id)); }) })); if (r.eventAcks) wait.forEach(function (id) { r.eventAcks.push({ id: id, ok: false, reason: 'storage: the old checks cannot be read now, and this is about one of them. Retry' }); }); send(res, 200, r); if (desk) setImmediate(desk.tick); return; }   /* today goes on, whatever became of the old checks */
             send(res, 200, hub.receive(j)); if (desk) setImmediate(desk.tick); return;
           }
           /* the pull carries `at` (the fact the tablet holds at its cursor — how a hub restored from an older copy is caught and takes a
@@ -5017,7 +5075,7 @@ function startHubServer(opts) {
           if (url === '/v2/admin/stop') { if (!texts) { send(res, 503, { refused: 'this hub does not keep texts' }); return; } send(res, 200, texts.stopNumbers(Array.isArray(j.numbers) ? j.numbers : [])); return; }
           if (url === '/v2/admin/copy') {   /* only this program can copy its database: it holds the file locked */
             if (!store || !opts.db) { send(res, 503, { refused: 'there is no database to copy' }); return; }
-            try { const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14, null, j.anyway === true, opts.orders ? opts.orders() : null); if (opts.copied) opts.copied(c); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { hubAlert({ key: 'copy-failed', kind: e.kind || 'copy-failed', note: String(e.message) }); send(res, 500, { refused: String(e.message) }); }
+            try { if (old) old.done(); const c = require('../tools/copy-shop').copyShop(store, path.dirname(path.resolve(opts.db)), 14, null, j.anyway === true, opts.orders ? opts.orders() : null); if (opts.copied) opts.copied(c); send(res, 200, { ok: true, dir: c.dir, records: c.records }); } catch (e) { hubAlert({ key: 'copy-failed', kind: e.kind || 'copy-failed', note: String(e.message) }); send(res, 500, { refused: String(e.message) }); }
             return;
           }
           if (url === '/v2/admin/enroll') {
@@ -5040,14 +5098,27 @@ function startHubServer(opts) {
   server.headersTimeout = 10000;
   server.requestTimeout = 60000;
   return new Promise(function (resolve, reject) {
-    server.once('error', function (e) { if (store && !opts.store) store.close(); reject(e); });
+    server.once('error', function (e) { if (store && !opts.store) store.close(); if (old) old.close(); reject(e); });
     server.listen(opts.port || 0, opts.host || '127.0.0.1', function () {
       const host = opts.host || '127.0.0.1', port = server.address().port;
-      resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server,
+      resolve({ url: 'http://' + host + ':' + port, port: port, appPath: app ? '/app/' + code : null, hub: hub, store: store, server: server, old: old,
+        /* @hub @clock — when it is time, says that everything that ended before a day is put away. True: it is written down, and the move is done when this hub is closed and opened again (runHub) */
+        putAway: function (o) { tellOld(); const c = old && !old.trouble() && !hub.persistError ? require('./past').due(hub.facts(), Date.now(), o) : null; if (!c) return false; if (!old.ready()) { tellOld(); return false; } const r = voice([{ type: 'past.cut', key: 'past', payload: c }]); if (!r.ok) console.error('[old checks] not put away: ' + r.why); return r.ok; },
         /* @hub @shell — stop answering, and close the database only if this server opened it */
-        close: function () { if (renewing) clearInterval(renewing); return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); ok(); }); if (texts) texts.close(); if (desk) desk.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
+        close: function () { if (renewing) clearInterval(renewing); return new Promise(function (ok) { server.close(function () { if (store && !opts.store) store.close(); if (old) old.close(); ok(); }); if (texts) texts.close(); if (desk) desk.close(); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); }); } });
     });
   });
+}
+
+/* @facts @hub @clock @storage — a hub that puts its old checks away by itself: once a week, at a quiet moment, it closes, the checks are moved, and it opens again on the same address, a second or two later. What a
+   screen sends in between waits on that screen, as with any lost connection. make(first): the options for startHubServer. o: {look: how often to see whether it is time, in ms, and what facts/past.js due() takes}.
+   Gives {now: the server that runs, close} */
+async function runHub(make, o) {
+  const x = Object.assign({ look: 300000 }, o); let s = await startHubServer(make(true)), busy = null, closed = false;
+  /* @hub — closes and opens. An address that is still taken for a moment is asked for again; when it stays so, this program ends, and whatever watches it starts it afresh */
+  const again = async function () { const port = s.port; await s.close(); for (let i = 0; ; i++) { try { s = await startHubServer(Object.assign(make(false), { port: port })); return; } catch (e) { console.error('[old checks] the hub is not open again yet: ' + e.message); if (i > 20) { (x.stop || function () { process.exit(1); })(); return; } await new Promise(function (r) { setTimeout(r, 500); }); } } };
+  const see = function () { if (busy || closed) return; let go = false; try { go = s.putAway(x); } catch (e) { console.error('[old checks] ' + (e && e.stack || e)); } if (go) busy = again().then(function () { busy = null; console.log('old checks are put away · head ' + s.hub.head); }); };
+  const timer = setInterval(see, x.look); if (timer.unref) timer.unref(); return { now: function () { return s; }, see: function () { see(); return busy || Promise.resolve(); }, close: async function () { closed = true; clearInterval(timer); if (busy) await busy; await s.close(); } };
 }
 
 /* what a server without a card reader says of the cards it once asked for */
@@ -5075,7 +5146,7 @@ function helpDesk(hub, voice) {
 }
 /* @startup @backup @card — whether this hub was started from a copy a moment ago: the mark in the copy (hub.js takes it away), or, when it was started once more within five minutes, the one left here */
 function freshCopy(dir) { const mark = path.join(dir, 'copy-started'); if (fs.existsSync(path.join(dir, 'copy-made.json'))) { fs.writeFileSync(mark, ''); return true; } if (!fs.existsSync(mark)) return false; if (Math.abs(Date.now() - fs.statSync(mark).mtimeMs) < 300000) return true; fs.rmSync(mark); return false; }
-module.exports = { startHubServer: startHubServer, freshCopy: freshCopy, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
+module.exports = { runHub: runHub, startHubServer: startHubServer, freshCopy: freshCopy, readApp: readApp, appCode: appCode, MAX_BODY: MAX_BODY, PREAUTH_MAX: PREAUTH_MAX };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = function (n, d) { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
@@ -5102,11 +5173,11 @@ if (require.main === module) {
      three). Without them a hub would judge nobody (stage-2 review: the documented command ran with no rules at all, because only the
      tests passed modules) */
   const modules = office ? [require('./modules/merchants').MERCHANTS]
-    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT];
+    : [require('./modules/staff').STAFF, require('./modules/timeclock').TIMECLOCK, require('./modules/settings').SETTINGS, require('./modules/lots').LOTS, require('./modules/board').BOARD, require('./modules/menu').MENU, require('./modules/checks').CHECKS, require('./modules/cards').CARDS, require('./modules/schedule').SCHEDULE, require('./modules/stock').STOCK, require('./modules/floor').FLOOR, require('./modules/till').TILL, require('./modules/tips').TIPS, require('./modules/online').ONLINE, require('./modules/print').PRINT, require('./modules/past').PAST];
   const notify = function (a) { console.error('[hub alert] ' + (a && a.kind || '') + ' ' + JSON.stringify(a).slice(0, 300)); if (!fallback || !a) return; if (a.kind === 'store-recovered') return; fallback.notices.add(a); }; textsTell = notify;
   let cards = null; if (!office) try { cards = require('./cards/cardpointe').cardsFrom(process.env); if (cards) { console.log('card readers: ' + (cards.readers.map(function (r) { return r.name + (r.practice ? ' (practice: no card is charged)' : ''); }).join(', ') || 'none')); if (cards.online) console.log('cards on guests\' phones: on' + (cards.online.practice ? ' (practice: no card is charged)' : '')); } } catch (e) { stop(e.message); }
-  startHubServer({ fromCopy: fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts })
-    .then(function (s) { if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = s.hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
+  runHub(function (first) { return { fromCopy: first && fromCopy, cards: cards, build: build, db: db, port: +port, host: host, notify: notify, copied: fallback ? fallback.nightly : null, orders: fallback ? fallback.holds : null, wellbeing: fallback ? fallback.wellbeing : null, fallback: fallback ? fallback.handle : null, office: office, modules: modules, app: app, policy: policy, texts: texts && Object.assign({}, texts, { close: function () { return undefined; } }) }; })   /* the texts go on while the hub closes and opens again (runHub) */
+    .then(function (h) { const s = h.now(); if (fallback) setInterval(fallback.wellbeing, 600000).unref(); if (fallback && build) setInterval(function () { const w = h.now().hub.watch().stations; Object.keys(w).forEach(function (n) { const x = w[n], key = 'old-build:' + n; if (x.enrolled && x.oldBuild && Date.now() - x.lastSeen < 600000) fallback.notices.add({ key: key, kind: 'old-build', station: n }); else fallback.notices.done(key); }); }, 600000).unref();   /* a register that did not take the new version in 45 minutes is named to the owner */
       console.log((office ? 'office ' : '') + 'facts hub on ' + s.url + ' · epoch ' + s.hub.epoch + ' · head ' + s.hub.head); if (s.appPath) console.log('the shop\'s app: ' + (process.env.CUSTOMPOS_PUBLIC_URL || s.url).replace(/\/+$/, '') + s.appPath); })
     .catch(function (e) { console.error('the hub did not start: ' + e.message); process.exit(1); });
 }

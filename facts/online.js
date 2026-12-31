@@ -5,18 +5,18 @@
      menu()              what is sold right now and whether orders are taken, as a guest may see it
      order(j, from)      one order. Sent twice under one id it is one. The total the guest saw goes along: when it is not the hub's, nothing is ordered and the guest sees the new prices
      state(id)           card (it is being checked), card-no (and why), waiting, no (and why), taken (how many minutes), ready. The id is the guest's own secret, so nobody can look at another's */
-const O = require('./modules/online'), M = require('./modules/menu'), C = require('./modules/checks'), S = require('./modules/settings'), { makeInc } = require('./core/incfold'), hash = require('crypto').createHash;
+const O = require('./modules/online'), M = require('./modules/menu'), C = require('./modules/checks'), S = require('./modules/settings'), OLD = require('./modules/past'), { makeInc } = require('./core/incfold'), hash = require('crypto').createHash;
 const NOCARD = 'Orders are paid online here, and that does not work right now. Please call.', MOST = 40, EACH = 20, TRIES = 80, SPAN = 600000, LATE = 1800000;   /* at most so many waiting at once, and so many from one address in ten minutes (and so many tries): a dining room shares one address. LATE: how long after it a second try of an order is still that order */
 /* @hub @order — opts: hub, write (the hub's own voice, facts/server.js), pay (the door for cards, facts/pay.js, when this hub has one), home (whether an address is the restaurant's own: all its guests share it) */
 function guestDoor(opts) {
-  const hub = opts.hub, sent = new Map(), tried = new Map(); let at = 0, list = null, menu, web, shop, checks, text = null, textAt = 0, had = null;
+  const hub = opts.hub, sent = new Map(), tried = new Map(); let at = 0, list = null, menu, web, shop, checks, old, text = null, textAt = 0, had = null;
   /* @hub — everything new since the last time. What a register wrote with no connection comes late and is put in its place, as on every other screen */
   function read() {
-    const all = hub.facts(); if (!list || (all !== list && all.length < at)) { at = 0; menu = makeInc(M.INC, M.AGG); web = makeInc(O.INC, O.AGG); shop = makeInc(S.INC, S.AGG); checks = C.live(); } list = all; if (all.length === at) return; const l = all.slice(at); at = all.length; text = null; checks.feed(l); menu.feed(l); web.feed(l); shop.feed(l);
+    const all = hub.facts(); if (!list || (all !== list && all.length < at)) { at = 0; menu = makeInc(M.INC, M.AGG); web = makeInc(O.INC, O.AGG); shop = makeInc(S.INC, S.AGG); old = makeInc(OLD.INC, OLD.AGG); checks = C.live(); } list = all; if (all.length === at) return; const l = all.slice(at); at = all.length; text = null; checks.feed(l); menu.feed(l); web.feed(l); shop.feed(l); old.feed(l);
   }
   /* @hub @inventory — how many are left of every dish that is counted, read off all checks once and kept until something changes: Map item → number */
   function left() {
-    const v = menu.view(), c = checks.view(); if (had && had.v === v && had.c === c) return had.n; const n = new Map(), from = new Map(); v.items.forEach(function (x) { if (x.left != null) { n.set(x.item, x.left); from.set(x.item, x.leftAt); } });
+    const v = menu.view(), c = checks.view(); if (had && had.v === v && had.c === c) return had.n; const n = new Map(), from = new Map(); v.items.forEach(function (x) { if (x.left != null) { const b = OLD.since(old.view().last, x); n.set(x.item, b.left); from.set(x.item, b.at); } });
     if (n.size) { const first = Math.min.apply(null, Array.from(from.values())); c.checks.forEach(function (k) { if (k.rung > first) k.lines.forEach(function (y) { if (n.has(y.item) && !y.off && y.at > from.get(y.item)) n.set(y.item, n.get(y.item) - y.qty); }); }); n.forEach(function (x, k) { n.set(k, Math.max(0, x)); }); } had = { v: v, c: c, n: n }; return n;
   }
   /* @hub @tax @error — the tax rate as a check keeps it; and a no with its words */

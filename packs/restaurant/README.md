@@ -53,7 +53,7 @@ payments use your own card machine and write down what it said.
 - In the US a gratuity the guest did not choose is a service charge and counts as wages, not as a tip ([IRS](https://www.irs.gov/businesses/small-businesses-self-employed/tip-recordkeeping-and-reporting)). Whether sales tax is due on it depends on the state. There is a switch for that: ask your accountant.
 - Managers and owners keep their own tips and get nothing from the pool. Who else may share is up to the law where you are.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
-- Every screen keeps every check. After some months (about 40,000 checks) a screen takes ten seconds to open. That is on the list below.
+- A screen keeps five weeks of checks at hand, and every check that is still open or owed on. Once a week, when nobody has worked for half an hour, the hub puts the rest away in a file of its own. Nothing is lost: reports read it by themselves, and Older checks finds one by its number, name or table and brings it back for a refund or a copy of the receipt. A screen forgets them when it is loaded again, which it does by itself at the PIN pad. A kitchen screen that is never left is only as fast as the day it was opened: load it again now and then.
 
 ## What a shop can take cards with
 
@@ -68,7 +68,7 @@ through this program, and the card rules (PCI DSS) are about every program a num
 
 ## Next
 
-Trying a real card reader and real printers · trying cards online with a real card account · keeping only recent checks on each screen.
+Trying a real card reader and real printers · trying cards online with a real card account.
 
 ## Try it
 
@@ -119,6 +119,7 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
 | The office | `office.js` |
+| Old checks: put away, found, brought back | `past.js`; the rules `facts/modules/past.js`; the hub's part `facts/past.js` |
 | Who works when: the rules, the warnings, the first draft, what it costs | `facts/modules/schedule.js` |
 | The planner's week | `week.js` |
 | A person's own page and the clock | `me.js` |
@@ -129,4 +130,4 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js` and `stock-module.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js`, `stock-module.test.js` and `past.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
