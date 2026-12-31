@@ -2776,3 +2776,12 @@ to the number. A tick under one sentence became a yes to another. Each has a tes
 
 **2026-12-31: said plainly: built with AI, runs without it.** The home page, the product pages, the read-me and the guides say it now: Claude helped write the program, there is no AI in it, and it needs no AI account. It was looked up before it was written:
 nothing in the code calls one.
+
+**2026-12-31: the store writes e-mails.** Who gives an address gets one when the store has the order, and when it is ready or on its way; the store can get a note about each new one. The hub writes them from what it knows (`facts/news.js`) and hands them
+to a mail company of the store's own over SMTP (`mails/`), with encryption or not at all. Each has a key and goes out once; one that broke off in the middle is "nobody knows" and is not repeated; nothing a customer typed stands in one. The owner types the
+account in with `store.sh mail`, which tries it before it saves it. Found while testing: a letter could say "Paid" while the card was still being asked, so now it waits for the answer. Against a pretend mail company only: no letter has gone through a real one.
+
+A second reader tried to break it, three times. No letter was read by the wrong person, but several could have said what was no longer true: their words were fixed when the news came, and they went out hours later. Now the words are written when a letter's turn comes, and
+one that is not true any more is dropped. Waiting goes by a clock nobody can set, so a wrong date neither silences the store nor sends anything twice. One mailbox, and the orders nobody paid for, can only use up a part of the day's number. One address that
+is refused waits alone; a mail company that refuses everybody is told to the shop. A record that is lost or came back with a backup is begun anew, and what may have gone out is not said again. News that is days old is not news. Finished orders are not
+looked at again, which took a look with 8,000 orders from most of a second to a few thousandths. Left as it is: when something else is put on a sale after "it was taken off" went out, no further letter says so. Proofs: `facts/test/mail.test.js`, `tests/store-mail.js`, `tests/store-server.js`.

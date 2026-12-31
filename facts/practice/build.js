@@ -9,7 +9,7 @@ const FACTS = path.resolve(__dirname, '..'), ROOT = path.resolve(FACTS, '..');
 /* what Node gives, from facts/practice/node.js */
 const NODE = { crypto: 'crypto', http: 'http', path: 'path', fs: 'fs' };
 /* what a hub on a real computer has and this one must not: another card company, a disk, texts that really go out. It finds an empty box in their place, so using one is an error */
-const NOT = ['hub/sqlite-store.js', '../texts/texts.js', '../tools/check-shop.js', '../tools/copy-shop.js', '../hub.js', 'modules/merchants.js', 'modules/board.js', 'cards/cardpointe.js', 'past.js'];
+const NOT = ['hub/sqlite-store.js', '../texts/texts.js', '../mails/mails.js', '../tools/check-shop.js', '../tools/copy-shop.js', '../hub.js', 'modules/merchants.js', 'modules/board.js', 'cards/cardpointe.js', 'past.js'];
 /* the shops: the module each begins with, its pages, and what more it goes without */
 const SHOPS = [{ start: 'practice/hub.js', dir: 'packs/restaurant/', server: 'packs/restaurant/practice/server.js', first: '<script src="practice/screen.js" data-home="../../restaurant-demo.html"></script>\n', demo: 'restaurant-demo.html', not: ['modules/lots.js', 'modules/sale.js'], pages: { 'try.html': ['index.html', '<script>R.start();</script>'], 'try-order.html': ['order.html'], 'try-bill.html': ['bill.html'] } },
   { start: 'practice/auction.js', dir: 'packs/auction/house/', server: 'packs/auction/practice/server.js', first: '<script src="../../restaurant/practice/screen.js" data-home="../../../auction-demo.html"></script>\n', demo: 'auction-demo.html', not: [], pages: { 'try.html': ['index.html', '<script>R.start();</script>'] } },

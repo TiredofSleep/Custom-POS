@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 /* @proof @catalog — sets it up and hands over the kit of restaurant-kit.js with what a store needs: tab, shopper, order, left, sent, file */
-module.exports = function (name, fn) { require('./restaurant-kit').run(name, async (x) => {
+module.exports = function (name, fn, env) { require('./restaurant-kit').run(name, async (x) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'custompos-store-')); x.file = (n, t) => { const p = path.join(tmp, n); fs.writeFileSync(p, t); return p; }; x.sent = async (p) => { for (let i = 0; i < 100 && await p.evaluate(() => R.st.outbox().events.length); i++) await x.sleep(60); };
   const A = x.A = await x.screen('counter', 1280, 860); await A.fill('[name=biz]', 'Test Goods'); await A.fill('[name=name]', 'Ola'); await A.fill('[name=pin]', '4821'); await A.fill('[name=tax]', '10'); await A.click('button.go'); await x.see(A, 'header', 'Office');
   const salt = 'ab'.repeat(16), sam = { salt: salt, hash: await require('../../facts/core/staff').pinHash('6147', salt) };
@@ -15,4 +15,4 @@ module.exports = function (name, fn) { require('./restaurant-kit').run(name, asy
   x.shopper = async (w, where) => { const p = await (await A.context().browser().newContext({ viewport: { width: w || 390, height: 800 } })).newPage(); p.setDefaultTimeout(9000); p.on('console', (m) => { if (m.type() === 'error' && !(x.cut && /ERR_|Failed to load/.test(m.text()))) x.errors.push('shopper: ' + m.text() + ' ' + (m.location() || {}).url); }); p.on('pageerror', (e) => x.errors.push('shopper: ' + e.message)); await p.goto(x.url + (where || '/shop')); await p.waitForSelector('#page h1'); return p; };
   x.wants = async (p, item, n) => { await p.goto(x.url + '/shop/' + item); await p.waitForSelector('[data-do=add]'); for (let i = 1; i < (n || 1); i++) await p.click('[data-do=more1]'); await p.click('[data-do=add]'); await x.see(p, '#said', 'basket'); }; x.sends = async (p, who, by) => { await p.click('.basket'); await p.fill('[name=who]', who); await p.fill('[name=phone]', '555 010 0100'); await p.click(by === 'card' ? '#send button[value=card]' : '#send button:not([value])'); };
   await x.tab(A, 'counter'); await fn(x); fs.rmSync(tmp, { recursive: true, force: true });
-}, { CUSTOMPOS_KIND: 'store', CUSTOMPOS_READERS: 'practice', CUSTOMPOS_ONLINE_CARDS: 'on' }); };
+}, Object.assign({ CUSTOMPOS_KIND: 'store', CUSTOMPOS_READERS: 'practice', CUSTOMPOS_ONLINE_CARDS: 'on' }, env)); };

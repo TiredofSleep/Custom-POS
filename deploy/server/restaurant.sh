@@ -8,6 +8,7 @@
 #   bash deploy/server/restaurant.sh onsite [address] [time zone]     set up a computer in the building, at its address on your network
 #   bash deploy/server/restaurant.sh device "Front counter"      a link that connects one screen (--off "Front counter" turns it off). For you, in your own terminal
 #   bash deploy/server/restaurant.sh print-hub                   this computer also prints for every screen (on site only)
+#   bash deploy/server/store.sh mail                             a store's account at a mail company, asked for in your own terminal (mail off: no e-mails go out)
 #   bash deploy/server/restaurant.sh check                       is everything as it should be? Changes nothing
 #   bash deploy/server/restaurant.sh copy                        one checked copy of everything, now (it is also made each night)
 #   bash deploy/server/restaurant.sh away /media/stick           each night's copy goes there too, a USB stick for example
@@ -189,7 +190,7 @@ back() {
 main() {
 local cmd=${1:-} t A T to; [ $# = 0 ] || shift
 [ -n "$P" ] || [ "$(id -u)" = 0 ] || die "run this as root (put sudo in front)"
-case $cmd in rented|onsite|print-hub|copy|away|away-now|update|back|restore|forget) mkdir -p "$P/run"; one_at_a_time;; esac
+case $cmd in rented|onsite|print-hub|mail|copy|away|away-now|update|back|restore|forget) mkdir -p "$P/run"; one_at_a_time;; esac
 case $cmd in
 look) t=$(trouble); if [ -n "$t" ]; then say "This machine will not do:"; say "$t"; exit 1; fi; say "This machine will do. Its addresses: $(hostname -I)";;
 rented) A=${1:-}; [[ $A =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] && [[ ! $A =~ ^[0-9.]+$ ]] || die "give the web address, without https://"; shift; words "$@"
@@ -202,6 +203,10 @@ device) settings; if [ "${1:-}" = --print ]; then WORD=--print; shift; fi; [ $# 
   CUSTOMPOS_PUBLIC_URL=$CUSTOMPOS_PUBLIC_URL CUSTOMPOS_LOCAL_URL=$HERE "$NODE" "$APP/tools/add-device.js" "$@";;
 print-hub) settings; [ "${CUSTOMPOS_PLACE:-}" = onsite ] || die "the printers hang on a computer in the building, and this machine is not there. See docs/PRINTING.md"
   print_key || die "the print hub got no key"; print_service; systemctl enable -q $N-print; systemctl restart $N-print; sleep 3; systemctl is-active -q $N-print || { journalctl -u $N-print -n 10 --no-pager >&2; die "the print hub did not start"; }; key_ok || die "the server does not know the print hub"; say "This computer prints for every screen now. Add the printers in Office, Printers.";;
+mail) settings; [ "$KIND" = store ] || die "only a store sends e-mails so far"; [ -n "$P" ] || [ "${1:-}" = off ] || [ -t 0 ] || die "this asks for a password. Run it yourself, in your own terminal"
+  trap 'rm -f "$ENVF.before"' EXIT; (umask 077; cat "$ENVF" > "$ENVF.before"); if [ "${1:-}" = off ]; then set_in_env CUSTOMPOS_MAIL off; else "$NODE" "$APP/tools/mail-account.js" "$ENVF" || { rm -f "$ENVF.before"; die "nothing was changed"; }; fi
+  systemctl restart $N || true; if ! wait_up; then mv "$ENVF.before" "$ENVF"; systemctl restart $N || true; wait_up || true; die "the server did not start with that, so the settings are as they were"; fi; rm -f "$ENVF.before"
+  if [ "${1:-}" = off ]; then say "No e-mails go out any more."; else say "The server can send e-mails now. Go on in Office, Website, E-mails: say where answers go, and send one to yourselves."; fi;;
 check) check && say "EVERYTHING IS AS IT SHOULD BE" || { say "SOMETHING IS NOT RIGHT"; exit 1; };;
 copy) settings; copy_now || die "no copy was made"; say "copied and checked: $(newest)"; away_now || die "the copy is on this machine, but not at the other place";;
 away) [ -d "${1:-}" ] || die "there is no folder ${1:-}"; settings; T=$(cd "$1" && pwd); [[ $T != *$'\n'* ]] && [ ! -L "$T/.custompos-copies" ] || die "that place will not do"; "$NODE" "$TOOL" other-disk "$DATA" "$T" 2>/dev/null || say "NOTE: $T is on this machine's own disk. When that breaks, both are gone. A USB stick or another disk is safer; is it mounted?"; touch "$T/.custompos-copies"; echo "$T" > "$AWAY.new"; mv "$AWAY.new" "$AWAY"; systemctl enable -q --now $N-away.timer; away_now || die "nothing was copied to $T"; say "The copies hold guests' names and phone numbers: keep that place safe.";;
@@ -210,7 +215,7 @@ update) update "$@";;
 back) back;;
 restore) A=${1:-}; [ $# = 0 ] || shift; words "$@"; restore "$A";;
 forget) [[ ${1:-} =~ ^before-[0-9a-z-]+$ ]] && [ -d "$DATA/$1" ] || die "name one of: $(ls "$DATA" 2>/dev/null | grep '^before-' | tr '\n' ' ')"; rm -rf "${DATA:?}/$1"; say "$1 is gone.";;
-*) sed -n '2,21p' "$0"; exit 2;;
+*) sed -n '2,22p' "$0"; exit 2;;
 esac
 }
 main "$@"; exit

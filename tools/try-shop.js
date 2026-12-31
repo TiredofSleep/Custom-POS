@@ -17,7 +17,7 @@ async function device(name) { const r = await ask('/v2/admin/enroll', { station:
 (async function () {
   if (process.argv[2] === '--count') { const d = await device('try-counter'), r = await ask('/api/db', undefined, d, local); console.log(r.json.db.records.length); return; }
   say((await ask('/v2/health')).json.ok === true, 'the server answers at ' + hub);
-  for (const door of ['/api/db', '/api/health', '/v2/admin/watch', '/orders.json', '/texts.json', '/facts.db']) { const r = await ask(door); say(r.code >= 400, 'a stranger gets nothing from ' + door + ' (' + r.code + ')'); }
+  for (const door of ['/api/db', '/api/health', '/v2/admin/watch', '/orders.json', '/texts.json', '/mails.json', '/facts.db']) { const r = await ask(door); say(r.code >= 400, 'a stranger gets nothing from ' + door + ' (' + r.code + ')'); }
   const app = await ask('/app/' + appCode(key)); say(app.code === 200 && /Sample Cleaners/.test(app.text), 'the shop\'s app opens at its private address'); say((await ask('/app/' + '0'.repeat(32))).code === 404, 'and a guessed address finds nothing');
   const A = await device('try-front'), B = await device('try-back'), a = await ask('/api/numbers', { seq: 0 }, A), b = await ask('/api/numbers', { seq: 0 }, B);
   say(a.json.from > 0 && b.json.from > a.json.to, 'two devices get their own ticket numbers (' + a.json.from + ' and ' + b.json.from + ')');

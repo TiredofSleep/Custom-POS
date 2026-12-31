@@ -118,7 +118,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/lots.js`](../facts/modules/lots.js) | THE AUCTION LOTS MODULE: the lot list that every workstation shares, as facts | `@fact` `@module` `@auction` | 10 |
 | [`facts/modules/menu.js`](../facts/modules/menu.js) | THE RESTAURANT'S MENU, AND A STORE'S GOODS: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and kitchen screen reads | `@fact` `@module` `@catalog` | 16 |
 | [`facts/modules/merchants.js`](../facts/modules/merchants.js) | THE MERCHANTS MODULE: the office's merchant book (packs/auction/crm.html), as facts, so every office computer shares one book | `@fact` `@module` `@crm` | 12 |
-| [`facts/modules/online.js`](../facts/modules/online.js) | ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js) | `@fact` `@module` `@order` | 12 |
+| [`facts/modules/online.js`](../facts/modules/online.js) | ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js) | `@fact` `@module` `@order` | 14 |
 | [`facts/modules/paper.js`](../facts/modules/paper.js) | WHAT STANDS ON PAPER (facts/modules/paper.js): the kitchen's tickets, the bill, the slip to sign, and which tickets are still to print | `@fact` `@print` `@receipt` `@station` | 10 |
 | [`facts/modules/past.js`](../facts/modules/past.js) | OLD CHECKS (facts/modules/past.js) | `@fact` `@module` `@order` `@money` `@station` | 5 |
 | [`facts/modules/print.js`](../facts/modules/print.js) | THE PRINTERS (facts/modules/print.js) | `@fact` `@module` `@print` `@station` | 12 |
@@ -132,7 +132,8 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/modules/till.js`](../facts/modules/till.js) | THE CASH DRAWERS: what was put in at the start, what went in or out for another reason, and what was counted at the end (facts/modules/till.js) | `@fact` `@module` `@money` | 9 |
 | [`facts/modules/timeclock.js`](../facts/modules/timeclock.js) | THE TIME CLOCK MODULE: clock-ins and clock-outs every station shares, breaks, and the corrections a manager makes, as facts (docs/V2-MODULAR-IMPORT.md, Part 3's worked example) | `@fact` `@module` `@timeclock` | 20 |
 | [`facts/modules/tips.js`](../facts/modules/tips.js) | SHARING TIPS: which part of the tips a restaurant puts together, who gets how much of it, and each day's split once somebody closed it (facts/modules/tips.js) | `@fact` `@module` `@money` `@payroll` | 8 |
-| [`facts/online.js`](../facts/online.js) | THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub | `@hub` `@order` | 14 |
+| [`facts/news.js`](../facts/news.js) | WHAT A STORE'S E-MAILS SAY, AND WHEN (facts/news.js) | `@hub` `@order` `@customer` | 11 |
+| [`facts/online.js`](../facts/online.js) | THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub | `@hub` `@order` | 17 |
 | [`facts/past.js`](../facts/past.js) | WHERE OLD CHECKS GO (facts/past.js) | `@fact` `@hub` `@storage` `@money` | 21 |
 | [`facts/pay.js`](../facts/pay.js) | THE DOOR FOR A GUEST WHO PAYS (facts/pay.js): a link to one check, or a card with an order | `@hub` `@card` `@money` | 12 |
 | [`facts/practice/auction.js`](../facts/practice/auction.js) | THE PRACTICE AUCTION'S HUB: the modules an auction house's hub runs, with a sample sale on it (facts/practice/open.js, sale.js) | `@demo` `@hub` `@auction` |  |
@@ -140,7 +141,7 @@ Everything more than one computer shares. Files marked *imported* come from the 
 | [`facts/practice/hub.js`](../facts/practice/hub.js) | THE PRACTICE RESTAURANT'S HUB: the modules a restaurant's hub runs, with a sample restaurant on it (facts/practice/open.js, shop.js) | `@demo` `@hub` |  |
 | [`facts/practice/keep.js`](../facts/practice/keep.js) | A PRACTICE SHOP ON THIS DEVICE, only after somebody said yes: its record in the browser's own database, and one small mark that says it is there | `@demo` `@storage` `@permission` | 13 |
 | [`facts/practice/node.js`](../facts/practice/node.js) | what Node gives the hub's server, for a server that runs inside a web page (facts/practice/build.js): bytes, hashes, a web server that is only a function, and a disk that is not there | `@demo` `@hub` | 10 |
-| [`facts/practice/open.js`](../facts/practice/open.js) | THE HUB OF A PRACTICE SHOP: facts/server.js as every shop runs it, inside the page (facts/practice/build.js) | `@demo` `@hub` | 4 |
+| [`facts/practice/open.js`](../facts/practice/open.js) | THE HUB OF A PRACTICE SHOP: facts/server.js as every shop runs it, inside the page (facts/practice/build.js) | `@demo` `@hub` | 5 |
 | [`facts/practice/sale.js`](../facts/practice/sale.js) | THE SAMPLE AUCTION HOUSE: a made-up house, last week's sale that is all settled, and today's, half of it sold: some buyers have paid, some have not, and the rest of the lots wait for whoever tries it | `@demo` `@auction` `@catalog` | 1 |
 | [`facts/practice/shelf.js`](../facts/practice/shelf.js) | THE SAMPLE STORE: a made-up shop with goods in several sizes and colors, a team, a week behind it and orders from its website, so every page has something on it | `@demo` `@catalog` | 1 |
 | [`facts/practice/shop.js`](../facts/practice/shop.js) | THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it | `@demo` `@catalog` | 3 |
@@ -181,6 +182,15 @@ The shop's texts, sent by its server through its own Twilio account.
 |---|---|---|---|
 | [`texts/texts.js`](../texts/texts.js) | THE SHOP'S TEXTS: the hub sends them through the shop's own Twilio account, once each, and remembers what became of every one | `@sms` `@hub` `@port` | 26 |
 
+## E-mails to customers
+
+A store's e-mails about its orders, sent by its server through its own account at a mail company.
+
+| File | What it is for | Keywords | Functions |
+|---|---|---|---|
+| [`mails/mails.js`](../mails/mails.js) | THE SHOP'S E-MAILS (mails/mails.js): the hub sends them through the shop's own account at a mail company, once each, and remembers what became of every one | `@hub` `@port` `@customer` | 19 |
+| [`mails/smtp.js`](../mails/smtp.js) | ONE E-MAIL, HANDED TO THE SHOP'S MAIL COMPANY (mails/smtp.js): it writes the letter as mail programs read it, and speaks SMTP, which every mail company understands, so a shop is tied to none | `@hub` `@port` | 7 |
+
 ## The auction house
 
 Check-in, clerk, cashier, pick-up and office on sale day, on the house's own hub, with the restaurant's shell and money boxes.
@@ -215,12 +225,13 @@ Counter, website, online orders, returns, goods and office, on the store's own h
 | [`packs/store/import.js`](../packs/store/import.js) | A LIST OF GOODS BROUGHT IN (packs/store/import.js): a spreadsheet saved as CSV, or the list another store program gives out (Shopify, Square, WooCommerce and others) | `@import` `@catalog` `@screen` | 9 |
 | [`packs/store/index.html`](../packs/store/index.html) | a store on one page: the counter, orders from the website, past sales and returns, the goods and the office | `@catalog` `@screen` |  |
 | [`packs/store/kind.js`](../packs/store/kind.js) | what is a store's own on the page ground it shares with the restaurant (packs/restaurant/shop.js): its key on this device, its store, its name, its parts and its words (packs/store/kind.js) | `@catalog` `@station` |  |
+| [`packs/store/mail.js`](../packs/store/mail.js) | E-MAILS TO CUSTOMERS, on the staff's screens (packs/store/mail.js): whether they go out, to which of the store's own addresses the answers come, one to try it, and what became of the ones about an order | `@customer` `@settings` `@screen` | 2 |
 | [`packs/store/office.js`](../packs/store/office.js) | THE OFFICE OF A STORE (packs/store/office.js): the sums of the day, the website, prices for certain days, who works when, the team, printers and the store's own name and tax | `@screen` `@settings` `@report` | 1 |
 | [`packs/store/orders.js`](../packs/store/orders.js) | ORDERS FROM THE WEBSITE (packs/store/orders.js): who waits, what to take off the shelf for them, word to them that it is ready, and handing it over | `@order` `@screen` | 15 |
 | [`packs/store/practice/kind.js`](../packs/store/practice/kind.js) | the practice store (store-demo.html): its counter, the screen where online orders are got ready, and a customer's phone; the way of one order from start to finish, and its words, for the page around them… | `@demo` `@website` `@catalog` |  |
 | [`packs/store/ship.js`](../packs/store/ship.js) | SENDING ORDERS (packs/store/ship.js): the address and the slip for a parcel, that it is on its way and with which number, what sending costs and to which states, and the sales tax by the place it is owed to | `@order` `@customer` `@settings` `@tax` `@screen` | 7 |
 | [`packs/store/shop.html`](../packs/store/shop.html) | the store's public page: what there is, one thing by itself, the basket, and what became of an order (packs/store/shop.js) | `@catalog` `@order` `@screen` |  |
-| [`packs/store/shop.js`](../packs/store/shop.js) | the store's public page (packs/store/shop.js): look around, look at one thing, fill a basket, order it, and see what became of it | `@catalog` `@order` `@screen` | 37 |
+| [`packs/store/shop.js`](../packs/store/shop.js) | the store's public page (packs/store/shop.js): look around, look at one thing, fill a basket, order it, and see what became of it | `@catalog` `@order` `@screen` | 38 |
 | [`packs/store/sw.js`](../packs/store/sw.js) | the store's page without a connection: the same small program as the restaurant's (packs/restaurant/sw.js), with a copy of its own | `@startup` `@storage` `@station` |  |
 
 ## The auction pack: pages
@@ -361,6 +372,7 @@ Run by a person or by the build, never by a shop.
 | [`tools/gen-landing.js`](../tools/gen-landing.js) | writes the public page for each trade; add a trade to the list and run it again | `@website` `@seo` `@build` | 8 |
 | [`tools/import-facts.js`](../tools/import-facts.js) | brings the facts engine into facts/ from the private exporter's output, exactly as its manifest lists, and checks that facts/ still matches what was brought in. usage: node tools/import-facts.js &lt;export… | `@fact` `@import` | 8 |
 | [`tools/indexnow.js`](../tools/indexnow.js) | tell IndexNow search engines (Bing, Yandex, Seznam, Naver…) which pages changed, so they re-read them now instead of whenever they next crawl | `@seo` `@website` | 2 |
+| [`tools/mail-account.js`](../tools/mail-account.js) | A STORE'S ACCOUNT AT A MAIL COMPANY, asked for in the owner's own terminal ("bash deploy/server/store.sh mail"): the five things that company gives, tried at once, and written into the server's settings… | `@deploy` `@settings` `@customer` | 3 |
 | [`tools/parts.js`](../tools/parts.js) | the register and the builder in small pieces: src/pos/ joined in order is pos.html, src/builder/ is builder.html | `@build` `@docs` | 12 |
 | [`tools/persona-templates.wf.js`](../tools/persona-templates.wf.js) | an agent workflow that has invented shop owners each design a POS, then checks which designs are ready to be starter templates | `@template` `@builder` |  |
 | [`tools/restaurant-data.js`](../tools/restaurant-data.js) | THE RESTAURANT'S DATA FOLDER, when a copy goes in, out or away (tools/restaurant-data.js). deploy/server/restaurant.sh calls it | `@backup` `@storage` `@deploy` | 20 |
@@ -376,7 +388,7 @@ Run by a person or by the build, never by a shop.
 
 | Server | Addresses |
 |---|---|
-| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/good/…` · `/v2/health` · `/v2/help` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/past` · `/v2/pay` · `/v2/pay-state` · `/v2/photo` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
+| [`facts/server.js`](../facts/server.js) | `/api/attention` · `/api/crash` · `/api/db` · `/api/log` · `/app/…` · `/v2/admin/copy` · `/v2/admin/enroll` · `/v2/admin/stop` · `/v2/admin/watch` · `/v2/good/…` · `/v2/health` · `/v2/help` · `/v2/mail` · `/v2/menu` · `/v2/order` · `/v2/order-state` · `/v2/past` · `/v2/pay` · `/v2/pay-state` · `/v2/photo` · `/v2/pin-grant` · `/v2/pull` · `/v2/receive` · `/v2/text` · `/v2/text-status` · `/v2/twilio/reply` · `/v2/twilio/status` |
 | [`hub.js`](../hub.js) | `/api/attention` · `/api/blob/…` · `/api/crash` · `/api/db` · `/api/health` · `/api/log` · `/api/numbers` · `/api/verify` |
 | [`payments/pay-server.js`](../payments/pay-server.js) | `/charge` · `/health` · `/inquire/…` · `/refund` · `/terminal/charge` · `/terminal/connect` · `/tokenizer` · `/void` |
 
@@ -459,6 +471,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`loyalty-giftcards.js`](../tests/loyalty-giftcards.js) | a bought gift card and earned points come back when the customer is recalled, both pay down an order, and spent gift money is gone |
 |  | [`profile-recall.js`](../tests/profile-recall.js) | a returning customer is recalled by phone, and one tap adds their usual order again with the same provider |
 |  | [`shared-phone.js`](../tests/shared-phone.js) | two people who share one phone number stay two customers: the till asks who it is, each keeps their own account, points and orders, on every computer, through a file, a rename and the route |
+|  | [`store-mail.js`](../tests/store-mail.js) | A STORE THAT WRITES E-MAILS, ON REAL SCREENS (packs/store/mail.js, shop.js, orders.js; facts/news.js, mails/): the owner switches it on and tries it, a shopper gives an address, the letters arrive at a… |
 |  | [`winback.js`](../tests/winback.js) | the report lists regulars not seen for a long while, leaves out recent visitors, and one tap marks a lapsed one invited |
 | **demo** | [`auction-demo.js`](../tests/auction-demo.js) | the practice auction (auction-demo.html) as somebody finds it on the site: plain files, no server behind them |
 |  | [`repair-trade.js`](../tests/repair-trade.js) | a repair shop runs on the same engine by config alone: a battery skips diagnostics, a waiver gates the work, and the balance closes the ticket |
@@ -485,6 +498,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`facts/test/engine-laws.test.js`](../facts/test/engine-laws.test.js) | the engine's laws, one proof each: nothing dropped, one order everywhere, the hub decides |
 |  | [`facts/test/floor-module.test.js`](../facts/test/floor-module.test.js) | THE FLOOR AND THE CASH DRAWERS (facts/modules/floor.js, till.js) beside real checks (checks.js): the rules over real HTTP against facts/server.js, then the sums alone |
 |  | [`facts/test/lots-module.test.js`](../facts/test/lots-module.test.js) | THE AUCTION LOTS MODULE (facts/modules/lots.js), over real HTTP against facts/server.js: the gap the catalog's old sync had, and the two the shop's side raised before any real lot is written… |
+|  | [`facts/test/mail.test.js`](../facts/test/mail.test.js) | A STORE'S E-MAILS (mails/smtp.js, mails/mails.js, facts/news.js) against a pretend mail company with real encryption (tests/lib/pretend-post.js): each letter once and never to the wrong end, what happens… |
 |  | [`facts/test/merchants-module.test.js`](../facts/test/merchants-module.test.js) | THE MERCHANTS MODULE (facts/modules/merchants.js), over real HTTP against facts/server.js: two office computers keep one merchant book |
 |  | [`facts/test/modules.test.js`](../facts/test/modules.test.js) | THE MODULE CONTRACT (facts/modules/define.js): a manifest that breaks a law is refused when it is defined; a set of modules that does not close is refused when it is assembled; and the one judge the hub… |
 |  | [`facts/test/online-module.test.js`](../facts/test/online-module.test.js) | ORDERS FROM GUESTS' OWN PHONES (facts/online.js, facts/modules/online.js) over real HTTP against facts/server.js: a phone without a key reads the menu, orders, and asks what became of it |
@@ -552,6 +566,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`deposit-and-flags.js`](../tests/deposit-and-flags.js) | an allergy flag blocks completion until acknowledged, and an order with a deposit asks for exactly the rest at pickup before it closes |
 |  | [`fix-order.js`](../tests/fix-order.js) | A WRONG ORDER IS PUT RIGHT ON THE RECORD: voided with a reason and its money given back first, a wrong payment undone so the right one can be taken, or moved to the right customer; never erased, and the… |
 |  | [`lib/restaurant-kit.js`](../tests/lib/restaurant-kit.js) | what the restaurant's browser proofs share: a real hub, and screens connected to it with their own keys (tests/restaurant.js, tests/restaurant-hard.js) |
+|  | [`lib/ship-shop.js`](../tests/lib/ship-shop.js) | A STORE THAT SENDS ITS GOODS, over real HTTP against facts/server.js, with a card company made of paper and, when asked, a mail company too (for facts/test/ship.test.js and mail.test.js) |
 |  | [`restaurant-hard.js`](../tests/restaurant-hard.js) | THE RESTAURANT PAGE ON A HARD NIGHT (packs/restaurant/): what a second reviewer broke, each kept as a proof |
 |  | [`restaurant-move.js`](../tests/restaurant-move.js) | DISHES FROM ONE CHECK TO ANOTHER, ON REAL SCREENS (packs/restaurant/move.js): some onto a new check, all of them onto another table's, what the kitchen sees, and what cannot go. node tests/restaurant-move.js |
 |  | [`restaurant-night.js`](../tests/restaurant-night.js) | THE RESTAURANT PAGE AND ITS PEOPLE (packs/restaurant/), what a second reviewer broke, each kept as a proof |
@@ -574,6 +589,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`approvals.js`](../tests/approvals.js) | a refund stays blocked on a staff PIN and goes through on an owner PIN, and the audit log says who approved what |
 |  | [`managers-yes.js`](../tests/managers-yes.js) | A MANAGER'S YES: once the shop has an owner, a clerk alone cannot sell for nothing, give a discount, refund, charge a stranger's account, change settings or bring data in; five wrong PINs close the box; a… |
 |  | [`one-yes.js`](../tests/one-yes.js) | ONE YES IS FOR ONE THING: not for an order that was paid meanwhile, not for the next visit, not for five more of it, and nothing is written down as approved when nothing was done |
+| **port** | [`lib/pretend-post.js`](../tests/lib/pretend-post.js) | A PRETEND MAIL COMPANY for the tests: a real SMTP server on this machine, with encryption and a password, that keeps every letter and delivers none |
 | **portal** | [`board-tracker-modules.js`](../tests/board-tracker-modules.js) | the staff board shows where an order is while the customer tracker shows no prices, modifiers or station names; stations switch on their modules |
 | **price** | [`by-weight.js`](../tests/by-weight.js) | a by-weight item asks for the amount and rings unit price times weight rounded to the cent; a zero amount adds no line, fixed prices ring flat |
 |  | [`coupon.js`](../tests/coupon.js) | a coupon takes a percentage or flat amount off with tax recomputed on what is left; an unknown code changes nothing and clearing restores the price |

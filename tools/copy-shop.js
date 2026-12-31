@@ -26,7 +26,7 @@ function copyShop(store, from, keep, at, anyway, hub) {
   fs.mkdirSync(part, { recursive: true, mode: 0o700 });
   try {
     store.copyTo(path.join(part, 'facts.db')); oldChecks(from, part, to);
-    if (fs.existsSync(data)) fs.copyFileSync(data, path.join(part, 'orders.json')); if (fs.existsSync(path.join(from, 'texts.json'))) fs.copyFileSync(path.join(from, 'texts.json'), path.join(part, 'texts.json'));
+    if (fs.existsSync(data)) fs.copyFileSync(data, path.join(part, 'orders.json')); ['texts.json', 'mails.json'].forEach(function (f) { if (fs.existsSync(path.join(from, f))) fs.copyFileSync(path.join(from, f), path.join(part, f)); });
     ['attention.json', 'set-aside.jsonl', 'gaps.json'].forEach(function (f) { if (fs.existsSync(path.join(beside, f))) fs.copyFileSync(path.join(beside, f), path.join(part, f)); });
     pictures(beside, part, to); if (fs.existsSync(path.join(beside, 'activity'))) fs.cpSync(path.join(beside, 'activity'), path.join(part, 'activity'), { recursive: true });
     fs.writeFileSync(path.join(part, 'copy-made.json'), JSON.stringify({ at: at || Date.now() }));   /* a server started on this folder says that it is a copy */

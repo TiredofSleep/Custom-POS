@@ -48,6 +48,7 @@ const AREAS = [
   ['The facts engine', 'Everything more than one computer shares. Files marked *imported* come from the origin shop and are never edited here.', /^facts\/(?!test\/)/],
   ['The first hub, its backups and payments', 'The original sync hub (whole records) and the programs around it.', /^(hub|hub-replay|backup|backup-verify|check-invariants|hub-guard|hub-notices)\.js$|^payments\//],
   ['Texts to customers', 'The shop\'s texts, sent by its server through its own Twilio account.', /^texts\//],
+  ['E-mails to customers', 'A store\'s e-mails about its orders, sent by its server through its own account at a mail company.', /^mails\//],
   ['The auction house', 'Check-in, clerk, cashier, pick-up and office on sale day, on the house\'s own hub, with the restaurant\'s shell and money boxes.', /^packs\/auction\/(house|practice)\//],
   ['The store', 'Counter, website, online orders, returns, goods and office, on the store\'s own hub, with the restaurant\'s shell and money boxes.', /^packs\/store\//],
   ['The auction pack: pages', 'Open one in a browser; each works on its own.', /^packs\/auction\/.*\.html$/],

@@ -9,7 +9,7 @@ const text = h => h.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>
 /* @proof @website — what the words of the page must and must not say; every promise that is broken is named */
 function wrong(html) { const t = text(html), bad = [];
   if (!/a few dollars a month/.test(t)) bad.push('the cost'); if (!/AI coding helper/.test(t)) bad.push('who can set it up'); if (!/No store has sold with it yet/.test(t)) bad.push('that it is new'); if (!/compare the totals before you trust it/.test(t)) bad.push('try it first');
-  if (!/postage you buy where you do now/.test(t)) bad.push('shipping'); if (!/not with every shop's own/.test(t)) bad.push('lists'); if (!/has not charged a real card yet/.test(t)) bad.push('cards'); if (!/Nobody gets an e-mail/.test(t)) bad.push('e-mail'); if (!/no support line/.test(t)) bad.push('support'); if (!/Ask your accountant/.test(t)) bad.push('tax');
+  if (!/postage you buy where you do now/.test(t)) bad.push('shipping'); if (!/not with every shop's own/.test(t)) bad.push('lists'); if (!/has not charged a real card yet/.test(t)) bad.push('cards'); if (!/has not sent a real one yet/.test(t)) bad.push('e-mail'); if (!/no support line/.test(t)) bad.push('support'); if (!/Ask your accountant/.test(t)) bad.push('tax');
   if (/cardpointe|cardconnect|clover|per swipe|\d(\.\d+)? ?%/i.test(t)) bad.push('a processor or a rate'); return bad; }
 
 (async () => {
@@ -22,7 +22,7 @@ function wrong(html) { const t = text(html), bad = [];
   say(html.includes('href="' + DEMO + '"') && read('README.md').includes('docs/ONLINE-STORE.md') && html.includes('docs/ONLINE-STORE.md') && !!read('docs/ONLINE-STORE.md'), 'it leads to the practice store and to the guide');
   say(!wrong(html).length, 'it says what it costs, that it is new, who can set it up and what it cannot do, and names no processor or rate: ' + wrong(html).join(', '));
   const PLANTED = [['a few dollars a month', 'nothing', 'the cost'], ['AI coding helper', 'friend', 'who can set it up'], ['No store has sold with it yet', 'Many stores use it', 'that it is new'], ['compare the totals before you trust it', 'start at once', 'try it first'], ['postage you buy where you do now', 'fast shipping', 'shipping'],
-    ['not with every shop\'s own', 'and with every shop\'s own', 'lists'], ['has not charged a real card yet', 'charges cards', 'cards'], ['Nobody gets an e-mail', 'Everybody gets an e-mail', 'e-mail'], ['no support line', 'a support line', 'support'], ['Ask your accountant', 'We know', 'tax'], ['</footer>', 'Pay 2 % per swipe</footer>', 'a processor or a rate']];
+    ['not with every shop\'s own', 'and with every shop\'s own', 'lists'], ['has not charged a real card yet', 'charges cards', 'cards'], ['has not sent a real one yet', 'sends them', 'e-mail'], ['no support line', 'a support line', 'support'], ['Ask your accountant', 'We know', 'tax'], ['</footer>', 'Pay 2 % per swipe</footer>', 'a processor or a rate']];
   for (const [a, b, name] of PLANTED) say(html.includes(a) && wrong(html.split(a).join(b)).includes(name), '   control: broken on purpose (' + name + '), it is noticed');
   if (html) {
     const errors = [], b = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] }), p = await (await b.newContext({ viewport: { width: 360, height: 780 } })).newPage();

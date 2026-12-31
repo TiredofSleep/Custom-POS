@@ -31,8 +31,10 @@ function look() {
 }
 /* @demo @screen — a dot on a screen that is not in view */
 function mark(n) { if (!shown(n)) { dots[n] = true; tabs(); } }
+/* @demo @customer — an e-mail on the pretend phone, to be read there. It is shown as a mail program would: nothing in it runs */
+let letter = null; function post(m) { letter = m; $('billsay').textContent = 'New e-mail: “' + m.subject + '”'; $('billgo').textContent = 'Read it'; $('billgo').hidden = false; $('billbar').hidden = false; mark('Guest'); }
 /* @demo @card @sms — a bill for the pretend phone: from the code at the table, or as a text */
-function phone(link, words) { bill = link; $('billsay').textContent = words; $('billgo').hidden = false; $('billbar').hidden = false; mark('Guest'); }
+function phone(link, words) { bill = link; $('billsay').textContent = words; $('billgo').textContent = 'Open the bill'; letter = null; $('billgo').hidden = false; $('billbar').hidden = false; mark('Guest'); }
 
 /* ---------- the page ---------- */
 /* @demo @screen — the frame of a screen, when it was opened already */
@@ -81,7 +83,7 @@ function old() { if (!hub || stopped || !began || day(began) === day(Date.now())
 /* @demo @startup — opens the hub: new, or as it was kept */
 async function open(fresh) {
   let saved = null; if (!fresh && keep.has()) { try { saved = await keep.load(); kept = true; if (!saved) note('What was kept here is gone: the browser took it away. This is a new ' + K.place + ', and it is kept again.'); } catch (e) { broken = true; note('What was kept here cannot be read. This is a new ' + K.place + ', and it is not kept. Clear takes the old one away.'); } } mem = saved ? saved.more : {};
-  hub = await S.open(saved, { save: function (s) { last = s; if (kept) store(); }, text: function (t) { const m = /\/pay\/([\w-]+)/.exec(t.body); if (m) phone(m[1], 'New text: “' + t.body.split(': ')[0] + '”'); else if (K.guest) { $('billsay').textContent = 'New text: “' + t.body + '”'; $('billgo').hidden = true; $('billbar').hidden = false; mark('Guest'); } } }); from = hub.from; seen = 0; began = hub.facts().slice(0, from).reduce(function (m, e) { return Math.max(m, e.hlc.t); }, 0); keep.more(mem); if (kept) { last = hub.last(); await store(); } look(); if (saved) $('ask').hidden = true; old();
+  hub = await S.open(saved, { save: function (s) { last = s; if (kept) store(); }, text: function (t) { const m = /\/pay\/([\w-]+)/.exec(t.body); if (m) phone(m[1], 'New text: “' + t.body.split(': ')[0] + '”'); else if (K.guest) { $('billsay').textContent = 'New text: “' + t.body + '”'; $('billgo').hidden = true; $('billbar').hidden = false; mark('Guest'); } }, mail: $('mail') && post }); from = hub.from; seen = 0; began = hub.facts().slice(0, from).reduce(function (m, e) { return Math.max(m, e.hlc.t); }, 0); keep.more(mem); if (kept) { last = hub.last(); await store(); } look(); if (saved) $('ask').hidden = true; old();
 }
 /* @demo @hub — begins again with the sample, in new screens. A window that keeps nothing touches nothing that is kept */
 async function again() {
@@ -97,7 +99,7 @@ $('askyes').onclick = $('keep').onclick = yes; $('here').onclick = function () {
 $('stop').addEventListener('cancel', function (e) { e.preventDefault(); }); $('stop').addEventListener('close', function () { if (stopped) $('stop').showModal(); }); window.addEventListener('storage', bar);
 $('dayyes').onclick = $('again').onclick = function () { sure('Start over?', 'Your practice ' + K.things + ' go, and the ' + K.sample + ' comes back as it was.' + (kept ? ' It stays kept on this device.' : ''), 'Start over', again); };
 $('clear').onclick = function () { sure('Clear this device?', 'Everything this ' + K.place + ' kept in this browser is deleted, your yes too. You begin again with the ' + K.sample + '.', 'Clear it', async function () { kept = false; last = null; if (storing) await storing; await keep.clear(); mem = {}; await again(); }); };
-if (K.guest) { $('billgo').onclick = function () { go('Guest'); const f = frame('Guest'); f.src = 'about:blank'; setTimeout(function () { f.src = K.bill + bill; }, 0); $('billsay').textContent = 'The ' + (K.tab.Guest || 'Guest').toLowerCase() + '\'s bill'; $('billgo').hidden = true; $('menugo').hidden = false; };
+if (K.guest) { $('billgo').onclick = function () { if (letter) { $('mailhead').textContent = letter.subject; $('mailpage').srcdoc = letter.html; $('mail').showModal(); return; } go('Guest'); const f = frame('Guest'); f.src = 'about:blank'; setTimeout(function () { f.src = K.bill + bill; }, 0); $('billsay').textContent = 'The ' + (K.tab.Guest || 'Guest').toLowerCase() + '\'s bill'; $('billgo').hidden = true; $('menugo').hidden = false; };
 $('menugo').onclick = function () { frame('Guest').src = PAGES.Guest; $('billbar').hidden = $('menugo').hidden = true; }; }
 wide.addEventListener('change', layout); document.addEventListener('visibilitychange', async function () { if (document.hidden || !kept || stopped) return; try { if (await keep.taken()) stop(); } catch (e) { /* the next order says it */ } }); document.addEventListener('visibilitychange', function () { if (!document.hidden) old(); });
 /* somebody scanned a practice code with another phone: that order is on the device where it was made */

@@ -9,6 +9,6 @@ window.PracticeKind = { place: 'practice store', sample: 'sample store', things:
     { on: 'Counter', head: 'Take the money', words: 'Press Pay: cash, or the practice card reader. No card is charged.', did: function (e) { return e.type === 'check.pay'; } },
     { on: 'Guest', head: 'Order from a phone', words: 'On the customer\'s phone, put something in the basket and order it: to pick up, or to be sent.', did: function (e) { return e.type === 'web.order'; } },
     { on: 'Orders', head: 'Get it ready', words: 'In the Back room, open that order and press It is ready, or It is packed.', did: function (e) { return e.type === 'web.answer' && e.payload.ok === true; } },
-    { on: 'Orders', head: 'Hand it over', words: 'Open it again further down. Take the money if it is not paid, then Handed over, or It is sent.', did: function (e) { return e.type === 'web.out' || e.type === 'web.sent'; } },
+    { on: 'Orders', head: 'Hand it over', words: 'Open it again further down. Take the money if it is not paid, then Handed over, or It is sent. The customer gets an e-mail, if they gave an address.', did: function (e) { return e.type === 'web.out' || e.type === 'web.sent'; } },
     { on: 'Counter', head: 'Take something back', words: 'On the Counter press Sales, open one, and press Something comes back.', did: function (e) { return e.type === 'check.return'; } },
     { on: 'Counter', head: 'See what the day brought', words: 'Press Office. Your sales are there, and what came back.', did: null }] };

@@ -32,7 +32,7 @@ const FLOW = { flowId: 'online', label: 'Online', topology: 'linear', storage: '
     const link = (/the shop's app: (\S+)/.exec(out) || [])[1]; say(!!link && /\/app\/[0-9a-f]{32}$/.test(link), 'the server says where the shop\'s app is, at an address nobody can guess');
     const html = await (await fetch(link)).text(); say(/"Sudsy"/.test(html) && !/Secret Customer|5015550199/.test(html), 'the app is served, with the customer list taken out of it');
     say((await fetch(base + '/app/' + 'a'.repeat(32))).status === 404 && (await fetch(base + '/app/')).status === 404, 'a guessed address finds nothing');
-    for (const x of ['/api/db', '/api/db?since=0', '/api/health', '/texts.json', '/orders.json', '/v2/admin/watch', '/texts/texts.js']) { const r = await fetch(base + x); say(r.status >= 400, 'a stranger gets nothing from ' + x + ' (' + r.status + ')'); }
+    for (const x of ['/api/db', '/api/db?since=0', '/api/health', '/texts.json', '/mails.json', '/orders.json', '/v2/admin/watch', '/texts/texts.js', '/mails/mails.js']) { const r = await fetch(base + x); say(r.status >= 400, 'a stranger gets nothing from ' + x + ' (' + r.status + ')'); }
     say((await fetch(base + '/v2/text', { method: 'POST', body: JSON.stringify({ key: 'ready:x', kind: 'ready', to: '5015550142', body: 'hi' }) })).status === 401 && !got.length, 'a stranger cannot send a text');
     say((await fetch(base + '/v2/twilio/reply', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'From=%2B15015550142&Body=STOP' })).status === 403, 'nor pretend to be Twilio');
     /* the tool the guide uses to add a device prints a link that connects it */

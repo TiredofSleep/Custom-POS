@@ -72,10 +72,30 @@ address* saves typing), then **It is sent** with the tracking number: the custom
 
 The address is seen by your staff's screens alone. The customer's own page shows the town, so somebody who gets hold of the link does not learn where they live.
 
+## E-mails
+
+A customer who gives an e-mail address gets one when you have the order, and when it is ready or on its way, with the number to follow it. Also when you cannot fill it. You can get a note about every new order. Without this they still see
+all of it on the order's page.
+
+Your server sends them through **an account of your own at a mail company**; this program has none and takes no part of it. What you do:
+
+1. **Open an account.** Many rented servers may not use the usual ports for mail (25, 465 and 587); [DigitalOcean](https://docs.digitalocean.com/support/why-is-smtp-blocked/) blocks them. So pick a company that also offers 2525 or 2465, for example
+   [SMTP2GO](https://support.smtp2go.com/hc/en-gb/articles/223087627-SMTP-Settings), [Postmark](https://postmarkapp.com/developer/user-guide/send-email-with-smtp) or [Resend](https://resend.com/docs/send-with-smtp). Look at their prices yourself; we are paid by none of them.
+2. **Let them send for a name in front of your address**, like `mail.example.com`, not for `example.com` itself. The company shows you some records to **add** where your web address is managed. Change and delete nothing there: the e-mail you have now
+   depends on the records that are there.
+3. **In your own terminal on the server:** `bash deploy/server/store.sh mail`. It asks for what the company shows you, tries it, and saves it only when it works. The password goes nowhere else. `mail off` ends it.
+4. ***Office, Website, E-mails*:** your own address, where answers go. Then *Send one to us*, and look in the spam folder too.
+
+Each letter goes out once. When the mail company does not answer, it is tried again for a day; the order's box says what became of it, and when to call. If the line broke at the wrong moment, nobody knows whether it went out, and it is not sent twice. A letter holds
+nothing that a customer typed, so nobody can use your shop to send words of their own, and one address gets at most five "we have it" letters a day. 300 letters go out in a day at most (`CUSTOMPOS_MAILS_PER_DAY`), and orders without a card get half of them (all of yours, when everybody pays in the store: then set the number higher), so strangers cannot use up what your real customers need. After a backup was put back, nobody knows which letters went out since; none is sent twice, and the order's box says so. They are about an order and hold no advertising; keep it that way,
+because [advertising by e-mail has rules of its own](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business).
+
+It was tested against a pretend mail company that speaks the same language, encryption included. No letter has gone out through a real one yet.
+
 ## Every day
 
 1. An order rings on every screen that is not told to be quiet. **Online orders** shows what to take off the shelf.
-2. Put it aside with the name on it and press **It is ready**. The customer sees it on their page. With texting set up, whoever asked for a text gets one; the others are called.
+2. Put it aside with the name on it and press **It is ready**. The customer sees it on their page. Whoever gave an e-mail address, or asked for a text, gets that when you have set it up; call the others.
 3. They come: take the money if it is not paid, and it is handed over. **Not coming** puts it back on the shelf.
 
 **One count.** What is ordered online is off the shelf from that moment. When somebody brings the last one to the counter while it waits for an order, the register says for whom and asks. The counter goes on without internet, so a sale
@@ -91,4 +111,4 @@ size: bring the one back, sell the other one. A day that is over keeps its sums:
 
 ## What it does not do
 
-It buys no postage and does not work out shipping by weight, and it sends nothing abroad. It sends no e-mail. It has no gift cards, no store credit and no customer accounts. It knows no tax rates but those you type in, and files no taxes.
+It buys no postage and does not work out shipping by weight, and it sends nothing abroad. Its e-mails are about orders: no newsletters, and no receipts from the counter. It has no gift cards, no store credit and no customer accounts. It knows no tax rates but those you type in, and files no taxes.

@@ -16,7 +16,7 @@
      key-ok <file> <hub>            ends well when the hub knows the key in that file */
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const NAME = /^shop-[0-9TZ-]+$/, STAY = /^(copies|lost\+found|before-.*|incoming-.*|restore-plan\.json(\.new)?)$/, OURS = ['facts.db', 'facts.db-journal', 'past.db', 'past.db-journal', 'orders.json', 'texts.json', 'attention.json', 'set-aside.jsonl', 'gaps.json', 'blobs', 'activity', 'copy-made.json'], KEPT = 14, PLAN = 'restore-plan.json';
+const NAME = /^shop-[0-9TZ-]+$/, STAY = /^(copies|lost\+found|before-.*|incoming-.*|restore-plan\.json(\.new)?)$/, OURS = ['facts.db', 'facts.db-journal', 'past.db', 'past.db-journal', 'orders.json', 'texts.json', 'mails.json', 'attention.json', 'set-aside.jsonl', 'gaps.json', 'blobs', 'activity', 'copy-made.json'], KEPT = 14, PLAN = 'restore-plan.json';
 /* @error — ends with words for a person */
 function no(why) { const e = new Error(why); e.plain = true; throw e; }
 /* @storage — runs fn on an open facts database */
