@@ -4,7 +4,12 @@
 (function () {
 'use strict';
 const R = window.R; R.kept = false;
-if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function () { R.kept = true; }, function () { /* it works without */ }); });
+/* @startup @storage — has the page kept. When the line drops before the first copy is whole, it is tried again every ten seconds until there is one; a browser that does not allow it is not asked twice */
+function keep() {
+  const again = function () { setTimeout(keep, 10000); };
+  navigator.serviceWorker.register('sw.js').then(function (g) { const w = g.installing, look = function () { if (w.state === 'redundant' && !g.active) again(); }; if (w && !g.active) { w.addEventListener('statechange', look); look(); } }, function (e) { if (e instanceof TypeError) again(); /* it works without */ });
+}
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') window.addEventListener('load', function () { navigator.serviceWorker.ready.then(function () { R.kept = true; }, function () { /* never */ }); keep(); });
 /* @storage — asks the browser not to throw away this device's record when it runs out of room */
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { /* it may say no */ });
 /* @sync @clock — every answer of the hub: its time, and whether it refuses to let this screen read (a screen that has nothing to send learns it only from that) */

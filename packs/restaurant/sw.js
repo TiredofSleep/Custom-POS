@@ -23,7 +23,8 @@ async function open(e, got) {
   const had = await newest(), c = await (had ? Promise.race([got, new Promise(function (r) { setTimeout(r, WAIT, null); })]) : got) || had, page = c && await c.match(PAGE); if (!page) return fetch(e.request);
   from.set(e.resultingClientId, c); if (from.size > 20) from.delete(from.keys().next().value); return page;
 }
-self.addEventListener('install', function (e) { e.waitUntil(newestPage().then(function () { return self.skipWaiting(); })); });
+/* with nothing kept it is not there at all: the page asks again in a moment (offline.js), instead of taking an empty copy for a whole one */
+self.addEventListener('install', function (e) { e.waitUntil(newestPage().then(async function (c) { if (!c && !await newest()) throw new Error('nothing kept'); return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
 self.addEventListener('fetch', function (e) {
   const u = e.request.url.split(/[?#]/)[0], page = e.request.mode === 'navigate' && (u === PAGE || u === self.registration.scope); if (e.request.method !== 'GET' || !(page || (u.indexOf(self.location.origin + '/') === 0 && /\/[a-z]+\.js$/.test(u) && !/\/(sw|order)\.js$/.test(u)))) return;
