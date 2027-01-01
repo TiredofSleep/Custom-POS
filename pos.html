@@ -195,14 +195,14 @@ var CRASH = (function(){
 
 /* @template @settings @demo — the made-up shops that pos.html opens with when no shop is written into it, and the table that says which screen each station type opens (src/pos/02-demo-shops.js) */
 /* ===================================== THE FLOWS ===================================== */
-const CUSTOMPOS_VERSION = "0.76.11";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
+const CUSTOMPOS_VERSION = "0.76.12";   // raised by node tools/version.js whenever this file changes; the builder stamps it into downloads
 let FLOWS = {
-  // ===== FLAGSHIP DEMO — a COMPLETE restaurant, not a sample. Real menu, sales tax, food costs, staff on the
+  // ===== FLAGSHIP DEMO — a COMPLETE restaurant, not a sample. Burger Born is made up, as is its menu. Sales tax, food costs, staff on the
   // clock, a kitchen display, and a back office that runs the numbers down to net profit. This is what the
   // engine is FOR — the same depth that runs a real shop, configured for a burger joint. =====
-  burgerbarn: {
-    label:"Hamburger Barn (restaurant)", topology:"hub-and-spoke",
-    branding:{ name:"Hamburger Barn", brandColor:"#a3312a" },
+  burgerborn: {
+    label:"Burger Born (restaurant)", topology:"hub-and-spoke",
+    branding:{ name:"Burger Born", brandColor:"#a3312a" },
     endpoints:{
       customer:{persist:false},
       payment:{ tenders:["cash","card"], closeGate:"balanceLE0", tip:{presets:[15,18,20]}, split:true },
@@ -214,25 +214,25 @@ let FLOWS = {
     welcome:{ message:"Fresh off the grill — have a great shift! 🍔", specials:["Push the Blue Plate Special","Upsell a shake"] },
     catalog:[
       // ---- BURGERS → grill (food cost ~30%) ----
-      {id:"bubba",name:"Bubba Burger",price:13,cost:4.10,category:"burger",path:["grill"],
+      {id:"house",name:"Born Burger",price:13,cost:4.10,category:"burger",path:["grill"],
         modifiers:[{group:"Patty",required:true,options:[{name:"Single",price:0},{name:"Double",price:3}]}],
         addons:[{name:"Bacon",price:1.5},{name:"Extra cheese",price:1},{name:"Jalapeños",price:0.5},{name:"Grilled onions",price:0.5}],
         flags:["Allergy note"]},
       {id:"mushswiss",name:"Mushroom Swiss Burger",price:12.5,cost:3.85,category:"burger",path:["grill"],addons:[{name:"Bacon",price:1.5}]},
-      {id:"gouda",name:"Gouda Burger",price:12.5,cost:3.80,category:"burger",path:["grill"]},
-      {id:"chipotle",name:"Chipotle Burger",price:12.5,cost:3.80,category:"burger",path:["grill"]},
+      {id:"smokehouse",name:"Smokehouse Burger",price:12.5,cost:3.80,category:"burger",path:["grill"]},
+      {id:"spicy",name:"Spicy Pepper Burger",price:12.5,cost:3.80,category:"burger",path:["grill"]},
       {id:"cheeseburger",name:"Cheeseburger",price:9,cost:2.70,category:"burger",path:["grill"],
         modifiers:[{group:"Cheese",required:true,options:[{name:"American",price:0},{name:"Swiss",price:0},{name:"Cheddar",price:0},{name:"Pepper Jack",price:0}]}]},
-      {id:"cfs",name:"Chicken Fried Steak",price:13,cost:4.30,category:"plate",path:["grill"]},
+      {id:"hamsteak",name:"Hamburger Steak Plate",price:13,cost:4.30,category:"plate",path:["grill"]},
       {id:"grillchick",name:"Grilled Chicken Sandwich",price:10,cost:3.10,category:"sandwich",path:["grill"]},
       // ---- FRIED APPS & PLATES → fry ----
       {id:"onionrings",name:"Onion Rings",price:6,cost:1.60,category:"app",path:["fry"]},
       {id:"friedpickles",name:"Fried Pickles",price:6,cost:1.40,category:"app",path:["fry"]},
-      {id:"greenbeans",name:"Fried Green Beans",price:6,cost:1.55,category:"app",path:["fry"]},
-      {id:"cheesesticks",name:"Big Cheese Sticks",price:7,cost:2.10,category:"app",path:["fry"]},
+      {id:"sweetfries",name:"Sweet Potato Fries",price:6,cost:1.55,category:"app",path:["fry"]},
+      {id:"mozzsticks",name:"Mozzarella Sticks",price:7,cost:2.10,category:"app",path:["fry"]},
       {id:"friedmush",name:"Fried Mushrooms",price:6,cost:1.50,category:"app",path:["fry"]},
-      {id:"trio",name:"Big Teaser Trio",price:9,cost:2.90,category:"app",path:["fry"]},
-      {id:"catfish",name:"3-pc Catfish Plate",price:13,cost:4.50,category:"plate",path:["fry"]},
+      {id:"sampler",name:"Starter Sampler",price:9,cost:2.90,category:"app",path:["fry"]},
+      {id:"fishchips",name:"Fish & Chips",price:13,cost:4.50,category:"plate",path:["fry"]},
       {id:"fries",name:"Fries",price:3,cost:0.80,category:"side",path:["fry"]},
       // ---- SHAKES → shake bar ----
       {id:"shake",name:"Milkshake",price:5,cost:1.30,category:"shake",path:["shakes"],

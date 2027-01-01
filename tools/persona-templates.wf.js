@@ -42,7 +42,7 @@ RULES: every path[] id must be a station id that exists. Money is taken at centr
 customPrice:true items prompt for a price at ring time (good for by-weight/by-quote). ageRestricted gates a checkout ID check.
 Keep it REAL and minimal — only turn on what this business actually needs.`
 
-const EXISTING = 'retail, convenience, counter, foodtruck, market, mobile, bar, dispensary, cafe, cleaner, ozark, repair, salon, burgerbarn, bistro, blank'
+const EXISTING = 'retail, convenience, counter, foodtruck, market, mobile, bar, dispensary, cafe, cleaner, ozark, repair, salon, burgerborn, bistro, blank'
 
 const PERSONAS = [
   { seed:'bakery',      who:'the owner of a small neighborhood BAKERY who takes custom cake pre-orders (deposit + pickup day) and also sells pastries over the counter. Not very techy — wants it simple.' },

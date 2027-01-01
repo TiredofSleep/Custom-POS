@@ -171,7 +171,7 @@ holds the page's FAQ markup to its visible FAQ, checks every link, and guards it
 - ✅ **The builder** — [`builder.html`](builder.html): pick a trade, deep-configure clickable workstations & items,
   **download your POS** plus a generated **`CLAUDE.md`**. A [gallery of **24 starter templates**](docs/TEMPLATES.md)
   — retail, café, dry cleaner, repair, salon, bar, dispensary, bakery, butcher (by-weight), pizzeria, florist,
-  laundromat, tattoo studio, the real **Hamburger Barn**, a **full-service restaurant** with a floor plan, and
+  laundromat, tattoo studio, a made-up burger joint (**Burger Born**), a **full-service restaurant** with a floor plan, and
   more — each ships with its trade's features already on. Many were seeded by AI personas role-playing real
   owners; **contributing a new one is the easiest way to help.** Live preview.
 - ✅ **Switch wizard (bring your data)** — move off your current POS, self-serve. Paste or upload a CSV export

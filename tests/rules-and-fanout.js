@@ -31,9 +31,9 @@ const EXE = process.env.CHROMIUM_EXE || '/opt/pw-browsers/chromium-1194/chrome-l
   const muffinBtn = p.getByRole('button',{name:/^Muffin/});
   const muffin86 = (await muffinBtn.isDisabled()) && /86/.test(await T());
 
-  // Bar sees the configured Latte, money-blind (exact match — avoid substring-matching the "Hamburger Barn" flow)
+  // Bar sees the configured Latte, money-blind (exact match — avoid substring-matching the "Burger Born" flow)
   await p.getByText('change station').click();
-  await p.getByRole('button',{name:/^Bar/}).click();   // ^-anchored: matches the "Bar" station, not the "Hamburger Barn" flow
+  await p.getByRole('button',{name:/^Bar/}).click();   // ^-anchored: matches the "Bar" station, not the "Burger Born" flow
   const bar = await T();
   const barSeesMods = /Latte/.test(bar) && /Large/.test(bar) && /Oat milk/.test(bar) && !/\$\d/.test(bar);
 

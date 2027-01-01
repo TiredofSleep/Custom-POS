@@ -105,5 +105,5 @@
     welcome:{ message:"Make someone's day today ✂️", specials:["Ask about the color special"] },
     catalog:[ {id:"s1",name:"Haircut",price:35,category:"service",path:["chair"],performer:true}, {id:"s2",name:"Color",price:85,category:"service",path:["chair"],performer:true}, {id:"s3",name:"Product",price:22,category:"retail",path:[]} ],
     stations:[ {id:"desk",type:"central",label:"Front Desk",view:{money:true}}, {id:"chair",type:"production",label:"Chair",view:{money:false}}, {id:"book",type:"booking",label:"Appointments",view:{}}, {id:"clock",type:"timeclock",label:"Time Clock",view:{}}, {id:"sched",type:"schedule",label:"Schedule",view:{}}, {id:"office",type:"report",label:"Back Office",view:{money:true}} ] },
-  // A REAL restaurant template — the Hamburger Barn menu (Arkadelphia, AR). Public menu; prices are
+  // A restaurant template — Burger Born, a made-up burger joint with a made-up menu; prices are
   // sensible estimates the owner edits. One order fans out to the grill, the fry station, and the shake bar.

@@ -649,7 +649,7 @@ Each one runs alone (`node tests/<name>.js`); `node run-tests.js` runs everythin
 |  | [`tax-included.js`](../tests/tax-included.js) | tax inside the price never raises the total; checkout shows it as included and the report takes it out of net sales |
 |  | [`tax-receipt.js`](../tests/tax-receipt.js) | a discount lowers the base the tax is worked on, and the receipt shows the same subtotal, discount, tax and total that was paid |
 |  | [`tax-zone.js`](../tests/tax-zone.js) | an order is taxed at the shop's own rate until a delivery town is chosen, then at that town's, and switching back restores the shop's |
-| **template** | [`burgerbarn.js`](../tests/burgerbarn.js) | the burger restaurant template builds its real menu and one order fans out: the grill sees only the burger, the fryer only the rings |
+| **template** | [`burgerborn.js`](../tests/burgerborn.js) | the burger restaurant template builds its menu and one order fans out: the grill sees only the burger, the fryer only the rings |
 |  | [`ozark-grade.js`](../tests/ozark-grade.js) | a full-plant cleaner runs from config alone: tagged pieces, bagging, count-out, rack, a price-free tracker, delivery, and payment at the counter that closes the order |
 |  | [`templates.js`](../tests/templates.js) | every starter template in the builder boots through the engine with no console error, including while an item is tapped on its first register |
 | **timeclock** | [`breaks.js`](../tests/breaks.js) | the on-shift screen starts and ends breaks and shows live earnings, and a worker hours past the meal rule with no meal taken is reminded |

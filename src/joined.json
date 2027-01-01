@@ -1,6 +1,6 @@
 {
  "pos.html": {
-  "is": "3c94df2c32a994d2",
+  "is": "2927ad478acaadfb",
   "pieces": [
    "00-page.html",
    "01-crash-reporter.js",
@@ -51,7 +51,7 @@
   ]
  },
  "builder.html": {
-  "is": "52c13fd488071010",
+  "is": "61b49e16421e0f78",
   "pieces": [
    "00-page.html",
    "01-small-helpers.js",

@@ -29,7 +29,7 @@
 > auto bays, spa rooms per §"What Generalizes") or **course pacing** — both build on the existing station/KDS
 > primitives. Keep every piece a general primitive with per-vertical config.
 
-Handoff document for ClaudeCode to pick up when restaurant vertical work resumes. Captures design decisions and architectural direction for the restaurant template beyond what's currently in the burgerbarn config.
+Handoff document for ClaudeCode to pick up when restaurant vertical work resumes. Captures design decisions and architectural direction for the restaurant template beyond what's currently in the burger-joint template.
 
 Not implementation-ready. Design intent that needs to be turned into config schema, primitives, and UI as we build.
 
@@ -623,4 +623,4 @@ Before implementation begins:
 
 When starting implementation, start with the floor plan designer as isolated component. Get the visual editor right first. Then integrate with engine.
 
-Coordinate with Brayden on Burger Barn as testing partner. Some of this may be over-engineered for Burger Barn specifically (they may not need coursing rules if they're a burger place). Design generally, ship what Burger Barn needs first, expand as other restaurants adopt.
+Some of this may be over-engineered for a first small restaurant (they may not need coursing rules if they're a burger place). Design generally, ship what the first one needs, expand as other restaurants adopt.

@@ -448,16 +448,15 @@ its flags, whether a staffer performs it, its 86 limit — **modules that follow
 tenders, tips, deposits, loyalty, the order timer, and queue capacity sit up top. Add or remove stations and
 items; the flow diagram is clickable; and the generated `CLAUDE.md` describes whatever you actually built.
 
-Then: *"Ozark should be the dry-cleaner endpoint; the next one is the Hamburger Barn in Arkadelphia — grab that
-menu and make it more real."* So we did. The dry-cleaner template grew into a full plant — laundered shirts with
+Then the owner asked for the next one after the cleaner: a burger joint, with a menu that feels real. So we did. The dry-cleaner template grew into a full plant — laundered shirts with
 starch and damage/stain flags, slacks, suits, dresses, coats, comforters, wash-&-fold, alterations — flowing
 Front Counter → Detail/Tag → Assembly → Rack (with a real piece-count-in-vs-out QC checklist) past a status board
-and a customer tracker. And a **real burger joint**: the actual Hamburger Barn menu off Pine Street — the Bubba
-Burger, the Mushroom Swiss, the fried pickles and onion rings and Big Teaser Trio, catfish plates, milkshakes,
+and a customer tracker. And a **real burger joint**: Burger Born, with a house burger,
+the mushroom Swiss, fried pickles and onion rings, a sampler, milkshakes,
 and a Blue Plate special that 86s when it runs out — nineteen items that **fan out live to a Grill, a Fry Station,
 and a Shake Bar** with a Kitchen Display over the pass. We built it in the wizard and drove the actual generated
-POS: one ticket, and the burger showed up at the grill while the onion rings showed up at the fry station. A real
-Arkadelphia restaurant, running on the same engine as the cleaner and the salon, from a template you can edit and
+POS: one ticket, and the burger showed up at the grill while the onion rings showed up at the fry station. A
+restaurant, running on the same engine as the cleaner and the salon, from a template you can edit and
 own. Sixteen test suites, all green.
 
 ### The boring parts that actually run a business
@@ -572,7 +571,7 @@ up automatically once a menu passes a handful of items, or any time you flip on 
 letters and the tiles filter live; hit Enter and the first match rings up. And because a USB barcode scanner is
 really just a keyboard that types fast and presses Enter, the same box *is* the scanner integration: give an item
 a barcode/SKU, scan it, and it drops straight into the order — no driver, no hardware config, works on the
-nineteen-item Hamburger Barn menu and a nine-hundred-item market alike. The builder adds a *barcode scan* toggle
+nineteen-item Burger Born menu and a nine-hundred-item market alike. The builder adds a *barcode scan* toggle
 and a Barcode/SKU field on every item. Twenty-six suites, all green.
 
 ### Codes at the counter
@@ -627,7 +626,7 @@ they're made of the same stuff. Thirty-one suites, all green.
 All these capabilities were reachable in the builder, but a first-time owner shouldn't have to know to turn them
 on — the *template* should already think like their trade. So each starter grew into what that business actually
 runs on. **Retail** ships with stock counts, barcodes, a scan box, sales tax, discounts, split checks and an
-Office report. The **café** and the **Hamburger Barn** get an interactive Kitchen Display with bump and split
+Office report. The **café** and the **Burger Born** get an interactive Kitchen Display with bump and split
 checks. The **cleaner** and the **repair shop** get ready-texts, quotes, and a Z-report — the repair shop's
 estimates especially. The **salon** arrives with staff PINs and a clock-in welcome, an Appointments book, a Time
 Clock, and ready-texts. Pick a trade, type your name, hit build, and the POS you download already knows how your
@@ -2788,3 +2787,5 @@ looked at again, which took a look with 8,000 orders from most of a second to a 
 
 **2026-12-31: the first copy of the page is whole, or it is tried again.** A screen keeps its page so that it opens without a line. When the line dropped in the seconds in which the very first copy was being fetched, the screen counted as ready with nothing kept, until somebody opened the page anew
 with a line. Now nothing is called kept that is not, and it is tried again every ten seconds. GitHub's slow computer found it, in a test about something else, and it was looked into instead of only run again. Proof: `tests/restaurant-offline.js`.
+
+**2027-01-01: the sample burger joint has a made-up name.** It is Burger Born now, with dishes of its own, so that no real restaurant's name or menu stands in a demo. Whoever built a shop from it keeps what they have.
