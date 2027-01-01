@@ -2672,6 +2672,92 @@ function projectionsFor(src) {
 module.exports = { projectionsFor: projectionsFor, frozenCopy: frozenCopy };
 
 });
+def("modules/asks.js", {}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+/* @facts @catalog — WHAT IS ASKED WITH A DISH, AND WHEN IT IS SERVED (facts/modules/asks.js): the questions of an item read into one plain list, for the register, the guests' page and the hub alike.
+   This repo's own file.
+
+   A question is written on the item itself, or is a shared list many dishes ask (menu.list: the dressings once, for every salad). An answer may ask something more ("House salad" asks for the dressing) and
+   may be served only at certain hours. flat() makes of all that one list in the order it is asked: each question with its options, `if: [question, option]` where it is only asked after that answer, and `from` the shared list it is. What
+   somebody picked is then a list beside it, and a question that is not asked has nothing picked. */
+'use strict';
+const DEEP = 4, MANY = 40;
+/* @facts @validate — text up to max long; empty only where allowed */
+function text(v, max, mayBeEmpty) { return typeof v === 'string' && (mayBeEmpty || v.trim().length > 0) && v.length <= max; }
+/* @facts @validate — an id that can be a key: short, and none of the words an object already has */
+function isId(v) { return text(v, 64) && !/^(__proto__|constructor|prototype)$/.test(v); }
+/* @facts @validate @money — whole cents from zero up, never a dollar decimal */
+function isCents(v) { return Number.isSafeInteger(v) && v >= 0 && v <= 10000000; }
+/* @facts @validate — nothing on a fact that nobody declared */
+function only(p, names) { const x = Object.keys(p).filter(function (k) { return names.indexOf(k) < 0; }); return x.length ? '"' + x[0] + '" does not belong on this fact' : null; }
+/* @facts @validate @catalog — the options of a question: a name and whole cents each, what it asks next (a shared list) and when it is served */
+function options(v) {
+  if (!Array.isArray(v) || !v.length || v.length > 60) return 'a group has 1 to 60 options';
+  for (const o of v) { if (!o || typeof o !== 'object' || !text(o.name, 60) || !isCents(o.cents) || only(o, ['name', 'cents', 'ask', 'time'])) return 'an option is a name and whole cents'; if ((o.ask !== undefined && !isId(o.ask)) || (o.time !== undefined && !isId(o.time))) return 'what an option asks next, and when it is served, are names of a list and of hours'; }
+  return null;
+}
+/* @facts @validate @catalog — how many may be picked */
+function many(g) { return !Number.isInteger(g.min) || !Number.isInteger(g.max) || g.min < 0 || g.max < 1 || g.min > g.max || g.min > g.options.length ? 'min and max say how many may be picked' : null; }
+/* @facts @validate @catalog — an item's choices: groups like Patty or Extras, each with how many may be picked and its options, or the name of a shared list */
+function choices(v) {
+  if (!Array.isArray(v) || v.length > 20) return 'choices are up to 20 groups';
+  for (const g of v) {
+    if (g && typeof g === 'object' && g.list !== undefined) { if (!isId(g.list) || only(g, ['list'])) return 'a shared list is asked by its name alone'; continue; }
+    if (!g || typeof g !== 'object' || !text(g.name, 60) || only(g, ['name', 'min', 'max', 'options'])) return 'a group of choices has a name, how many (min, max) and its options'; const why = options(g.options) || many(g); if (why) return why;
+  }
+  return null;
+}
+/* @facts @catalog — a name as it is compared: small letters, no space around it */
+const same = function (n) { return String(n).trim().toLowerCase(); };
+/* @facts @catalog — an item's questions as they are asked now, in order. x: {lists, times, short}: the shared lists and the hours by their ids, and the names that ran out (small letters) */
+function flat(raw, x) {
+  const out = [];
+  const add = function (g, after, path) {
+    const from = g.list; if (g.list) { const l = x.lists.get(g.list); if (!l || l.gone || !l.options.length || path.indexOf(g.list) >= 0) return; path = path.concat(g.list); g = l; } if (out.length >= MANY) return;
+    const at = out.length, q = { name: g.name, min: g.min, max: g.max, options: g.options.map(function (o) { const y = { name: o.name, cents: o.cents }, t = o.time && x.times.get(o.time); if (x.short.has(same(o.name))) y.out = true; if (t && !t.gone) y.time = t; return y; }) }; if (after) q.if = after; if (from) q.from = from; out.push(q);
+    if (path.length < DEEP) g.options.forEach(function (o, i) { if (o.ask) add({ list: o.ask }, [at, i], path); });
+  };
+  raw.forEach(function (g) { add(g, null, []); }); return out;
+}
+/* @facts @order @catalog — which of the questions are asked, with what is picked so far: a list of yes and no beside them. picked(question, option) says whether it is */
+function asked(list, picked) { const on = []; list.forEach(function (g, k) { on.push(!g.if || (on[g.if[0]] && !!picked(g.if[0], g.if[1]))); }); return on; }
+/* @facts @order @catalog — how many must be picked of a question: what ran out cannot be, nor, with a moment given, what is not served then */
+function need(g, at) { return Math.min(g.min, g.options.filter(function (o) { return !o.out && (at === undefined || served(o.time, at)); }).length); }
+/* @facts @catalog — questions as they are written, read with the menu as it is (menu.js, view) */
+function flatBy(raw, view) { const of = function (l, k) { return new Map(l.map(function (x) { return [x[k], x]; })); }; return flat(raw, { lists: of(view.lists, 'list'), times: of(view.times, 'time'), short: new Map(view.short.map(function (x) { return [same(x.name), x]; })) }); }
+/* @facts @order @render — what is on a dish, and how it is wanted, in the cook's words. n: 1 no, 2 extra, 3 light, 4 on the side */
+function how(w, n) { return n === 4 ? w[0].toUpperCase() + w.slice(1) + ' on the side' : ['', 'No ', 'Extra ', 'Light '][n] + w; }
+
+const clocks = new Map();
+/* @clock @validate — what the clock on the wall of a place says at a moment, or null when there is no such place */
+function clockOf(tz) { if (!clocks.has(tz)) { let f = null; try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', weekday: 'short', hour: 'numeric', minute: 'numeric' }); } catch (e) { /* no such place */ } clocks.set(tz, f); } return clocks.get(tz); }
+/* @clock @validate — a minute of the day; the days of the week, 0 for Sunday, each once; a zone there is */
+function minute(v) { return Number.isInteger(v) && v >= 0 && v < 1440; }
+/* @clock @validate — see above */
+function days(v) { return Array.isArray(v) && v.length <= 7 && v.every(function (d, i) { return Number.isInteger(d) && d >= 0 && d <= 6 && v.indexOf(d) === i; }); }
+/* @clock @validate — see above */
+function zone(v) { return text(v, 60) && !!clockOf(v); }
+/* @clock — the day of the week and the minute of the day at a moment, in a zone; without one by this device's own clock */
+function wall(tz, at) { const f = tz ? clockOf(tz) : null, t = new Date(at), o = {}; if (!f) return { day: t.getDay(), minute: t.getHours() * 60 + t.getMinutes() }; f.formatToParts(t).forEach(function (x) { o[x.type] = x.value; }); return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday), minute: +o.hour * 60 + +o.minute }; }
+/* @clock @catalog — is {days, from, until, tz} on at a moment. Past midnight it still belongs to the evening it began */
+function isOn(d, at) { const w = wall(d.tz, at), m = w.minute, night = d.until <= d.from; return m >= d.from && (night || m < d.until) ? d.days.indexOf(w.day) >= 0 : night && m < d.until ? d.days.indexOf((w.day + 6) % 7) >= 0 : false; }
+/* @clock @catalog — are these hours on at a moment: one of their spans is. No hours at all: always */
+function served(t, at) { return !t || t.gone || !t.spans.length || t.spans.some(function (s) { return isOn({ days: t.days, from: s.from, until: s.until, tz: t.tz }, at); }); }
+/* @clock @render — a minute of the day as people say it: 11 am, 5:30 pm */
+function oclock(m) { const h = Math.floor(m / 60), r = m % 60; return (h % 12 || 12) + (r ? ':' + String(r).padStart(2, '0') : '') + (h < 12 ? ' am' : ' pm'); }
+/* @clock @identity — the last birthday that makes somebody so old on this day: whoever was born then or before is old enough. Born on the 29th of February, one is a year older on the 1st of March */
+function born(now, age) { const d = new Date(now.getFullYear() - age, now.getMonth(), now.getDate()); return d.getMonth() === now.getMonth() ? d : new Date(now.getFullYear() - age, now.getMonth() + 1, 0); }
+/* @clock @render — hours in words: "11 am to 2 pm and 5 pm to 10 pm", with the days when it is not every day */
+function hours(t) { const D = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']; return t.spans.map(function (s) { return oclock(s.from) + ' to ' + oclock(s.until); }).join(' and ') + (t.days.length === 7 ? '' : ', ' + t.days.slice().sort(function (a, b) { return a - b; }).map(function (d) { return D[d]; }).join(', ')); }
+
+/* @facts @validate @tax — taxes of their own on a thing, beside the sales tax: up to six, each once, with its rate in millionths (100000 is 10%) */
+function levies(v) { return Array.isArray(v) && v.length && v.length <= 6 && v.every(function (x, i) { return x && typeof x === 'object' && text(x.name, 40) && isPpm(x.ppm) && !only(x, ['name', 'ppm']) && v.findIndex(function (y) { return y.name === x.name; }) === i; }) ? null : 'levies are up to six taxes, each with a name and a rate'; }
+/* @facts @validate @tax — a rate above nothing and up to a half */
+function isPpm(v) { return Number.isInteger(v) && v > 0 && v <= 500000; }
+/* @facts @validate — are two values the same, in whatever order their parts are named: a fact that came over the wire names them in its own */
+function alike(a, b) { if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false; const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(function (n) { return Object.prototype.hasOwnProperty.call(b, n) && alike(a[n], b[n]); }); }
+module.exports = { alike: alike, born: born, levies: levies, isPpm: isPpm, text: text, isId: isId, isCents: isCents, only: only, options: options, many: many, choices: choices, flat: flat, asked: asked, need: need, flatBy: flatBy, how: how, same: same, clockOf: clockOf, minute: minute, days: days, zone: zone, isOn: isOn, served: served, oclock: oclock, hours: hours };
+
+});
 def("modules/cards.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./checks":"modules/checks.js","./menu":"modules/menu.js","./settings":"modules/settings.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @facts @module @card @money — CARD READERS: a screen asks for a card, and the hub, which alone talks to the reader, writes down every step of what came of it. A screen can be closed, a phone
@@ -2787,7 +2873,7 @@ function owing(held, web) { return Array.from(book(held).asks.values()).find(fun
 module.exports = { owing: owing, CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, FRESH: FRESH };
 
 });
-def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./settings":"modules/settings.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./asks":"modules/asks.js","./settings":"modules/settings.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 /* @facts @module @order @money — A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every
    register and kitchen screen shares. This repo's own file. Two people may work on one check at once, on two screens, and both keep what they did.
 
@@ -2817,7 +2903,7 @@ def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core
 const { defineModule } = require('./define');
 const incfold = require('../core/incfold');
 const hlc = require('../core/hlc');
-const { text, isId, isCents, only } = require('./menu'), { partyWhy, partyPart } = require('./settings');
+const { text, isId, isCents, only } = require('./menu'), { levies } = require('./asks'), { partyWhy, partyPart } = require('./settings');
 
 const AGG = 'checks', KINDS = ['dinein', 'counter', 'togo', 'drive', 'phone', 'delivery'], HOWS = ['cash', 'machine', 'reader'];
 /* @facts @validate — a list of ids: 1 to 200, none twice */
@@ -2850,9 +2936,11 @@ function vItem(p) {
   if (p.mods != null && !(Array.isArray(p.mods) && p.mods.length <= 60 && p.mods.every(function (m) { return m && typeof m === 'object' && text(m.name, 60) && isCents(m.cents) && !only(m, ['name', 'cents']); }))) return 'mods are names with whole cents';
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
   if (p.station != null && !text(p.station, 40, true)) return 'station is a short name'; if (p.note != null && !text(p.note, 420, true)) return 'the note is up to 420 characters';
-  if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no';
-  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'instead']);
+  if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no'; if (p.levies !== undefined) { const why = levies(p.levies); if (why) return why; }
+  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'levies', 'instead']);
 }
+/* @facts @validate @order @identity — somebody looked at an ID: for what age. Nothing of what stood on it */
+function vAge(p) { return !Number.isInteger(p.age) || p.age < 1 || p.age > 99 ? 'age is how old they must be' : only(p, ['id', 'by', 'age']); }
 /* @facts @validate @order — a fact about one line, and nothing more */
 function vLine(p) { return isId(p.line) ? only(p, ['id', 'by', 'line']) : 'line names the line'; }
 /* @facts @validate @order — a fact about several lines at once */
@@ -2936,7 +3024,7 @@ const RULES = {
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
-function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), moved: new Map(), deal: null, party: null, with: 0, said: null, stays: null, came: [], most: 0, n: 0, returns: new Map(), out: null }; }
+function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), moved: new Map(), deal: null, party: null, with: 0, said: null, stays: null, came: [], most: 0, n: 0, returns: new Map(), out: null, aged: null }; }
 /* what may change what came in of a gratuity: not a word to the kitchen, nor a tip */
 const MONEY = new Set(['check.open', 'check.item', 'check.drop', 'check.void', 'check.comp', 'check.deal', 'check.party', 'check.set', 'check.move', 'check.pay', 'check.refund', 'check.return']);
 /* @fact @fold @money @payroll — after a fact: what came in of the gratuity so far, by who served the table when the payment came in, and practice apart. Each payment holds as much of it as of the money it still
@@ -2954,9 +3042,10 @@ const INC = {
     const all = new Set([c]), on = function (l) { const k = where(function (id) { return s.checks.get(id); }, p.id, l), y = k && k.lines.get(l); if (y) { k.out = null; all.add(k); } return y; }, x = p.line != null ? (e.type === 'check.item' ? c.lines.get(p.line) : on(p.line)) : null, each = function (fn) { p.lines.forEach(function (l) { const y = on(l); if (y) fn(y); }); };
     if (e.type === 'check.open') { if (c.known) return; c.known = true; c.no = p.no; c.taxPpm = p.taxPpm; c.openedAt = e.at; c.openedBy = p.by; c.openedOn = String(e.station); c.server = p.by; c.party = p.party || null; c.with = (p.party && p.party.with) || 0; Object.assign(c, p.set); }
     else if (e.type === 'check.set') { const own = c.guests, off = c.party && c.party.with != null && p.set.guests != null; Object.assign(c, p.set); if (off) { c.with = p.set.guests; if (!own) c.guests = 0; } }
-    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
+    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, levies: p.levies ? p.levies.map(function (v) { return { name: v.name, ppm: v.ppm }; }) : [], by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
     else if (e.type === 'check.deal') c.deal = p.off ? null : { ppm: p.ppm || 0, cents: p.cents || 0, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.party') c.said = p.off ? null : { ppm: p.ppm, reason: p.reason, by: who, at: e.at };
+    else if (e.type === 'check.age') { if (!c.aged || c.aged.age < p.age) c.aged = { by: who, at: e.at, age: p.age }; }
     else if (e.type === 'check.hold') each(function (y) { y.held = !p.off; });
     else if (e.type === 'check.move') { let t = s.checks.get(p.to); if (!t) s.checks.set(p.to, t = blank(p.to)); t.out = null; t.n++; all.add(t); p.lines.forEach(function (l) { const y = c.lines.get(l); if (!y || y.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); y.n = t.n; if (y.seat && p.seats) y.seat = Math.min(100, y.seat + p.seats); t.lines.set(l, y); }); if (p.guests) t.guests = Math.min(500, t.guests + p.guests); }
     else if (e.type === 'check.send') each(function (y) { if (!y.sentAt && !y.off) { y.sentAt = e.at; y.heardAt = e.hubAt || e.at; y.sent = e.id; } });
@@ -2985,14 +3074,19 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 function lineCents(x) { return (x.cents + x.mods.reduce(function (n, m) { return n + m.cents; }, 0)) * x.qty; }
 /* @money @tax — the tax on an amount at a rate in millionths, rounded once, half a cent up */
 function taxOn(cents, ppm) { return Math.floor((cents * ppm + 500000) / 1000000); }
+/* @money @tax — the taxes of their own on some of these lines, each rounded once: [{name, ppm, on, cents}] by name. They are on what value(line) says, never on each other. A line keeps them as they were when it was rung */
+function levied(lines, value) {
+  const m = new Map(); lines.forEach(function (x) { (x.levies || []).forEach(function (v) { const k = v.name + ' ' + v.ppm, y = m.get(k); if (y) y.on += value(x); else m.set(k, { name: v.name, ppm: v.ppm, on: value(x), cents: 0 }); }); }); if (!m.size) return [];
+  const l = Array.from(m.values()); l.forEach(function (y) { y.cents = taxOn(y.on, y.ppm); }); return l.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.ppm - b.ppm; });
+}
 /* @money @order — what the lines that are paid for bring after the discount on the check: Map line → whole cents. The discount is shared out by price, so its cents add up and the tax is on what is
    really paid */
 function nets(c) { const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), full = sold.map(lineCents), all = full.reduce(function (n, x) { return n + x; }, 0), cut = !c.deal ? 0 : c.deal.ppm ? taxOn(all, c.deal.ppm) : Math.min(all, c.deal.cents), less = cut ? allot(cut, full) : null; return new Map(sold.map(function (x, i) { return [x.line, full[i] - (less ? less[i] : 0)]; })); }
 /* @money @tax @refund — what each return brought back, in whole cents: its part of what those lines came to after the discount, and of the tax. Each is what the sale comes to before it less what it comes to after it, so all of them
    together are never a cent more or less than the whole. A line taken off, or given away, brings nothing */
 function returned(c) {
-  if (!c.returns || !c.returns.length) return []; const net = nets(c), kept = new Map(), lines = c.lines.filter(function (x) { return net.has(x.line); }), worth = function () { let goods = 0, taxed = 0; lines.forEach(function (x) { const n = Math.round(net.get(x.line) * (x.qty - (kept.get(x.line) || 0)) / x.qty); goods += n; if (x.taxed) taxed += n; }); return { goods: goods, taxed: taxed, tax: taxOn(taxed, c.taxPpm) }; }; let was = worth();
-  return c.returns.map(function (r) { r.lines.forEach(function (l) { const x = c.lines.find(function (y) { return y.line === l.line; }); if (x) kept.set(l.line, Math.min(x.qty, (kept.get(l.line) || 0) + l.n)); }); const now = worth(), o = Object.assign({}, r, { goods: was.goods - now.goods, taxed: was.taxed - now.taxed, tax: was.tax - now.tax }); was = now; return o; });
+  if (!c.returns || !c.returns.length) return []; const net = nets(c), kept = new Map(), lines = c.lines.filter(function (x) { return net.has(x.line); }), here = function (x) { return Math.round(net.get(x.line) * (x.qty - (kept.get(x.line) || 0)) / x.qty); }, worth = function () { let goods = 0, taxed = 0; lines.forEach(function (x) { const n = here(x); goods += n; if (x.taxed) taxed += n; }); const more = levied(lines, here); return { goods: goods, taxed: taxed, levies: more, tax: more.reduce(function (n, v) { return n + v.cents; }, taxOn(taxed, c.taxPpm)) }; }; let was = worth();
+  return c.returns.map(function (r) { r.lines.forEach(function (l) { const x = c.lines.find(function (y) { return y.line === l.line; }); if (x) kept.set(l.line, Math.min(x.qty, (kept.get(l.line) || 0) + l.n)); }); const now = worth(), o = Object.assign({}, r, { goods: was.goods - now.goods, taxed: was.taxed - now.taxed, tax: was.tax - now.tax, levies: was.levies.map(function (v, i) { return { name: v.name, ppm: v.ppm, on: v.on - now.levies[i].on, cents: v.cents - now.levies[i].cents }; }) }); was = now; return o; });
 }
 /* @money @order — how many they are at the table: the guests of this check. One that dishes were taken off to knows it as `with`, also when somebody puts it right there: its guests stay 0, so the day and a later join count nobody twice */
 function partyOf(c) { return Math.max(c.guests || 0, c.with || 0); }
@@ -3006,16 +3100,16 @@ function partyGoes(c) { if (!c.party) return null; const n = partyOf(c), ppm = c
 function partyStamp(c) { return c.party ? { party: c.stays != null ? c.stays : byRule(c) } : {}; }
 /* @money @payroll — what came in of the gratuity: [{who, cents, at, practice}], less than nothing when it went out again */
 function partyIn(c) { return c.came; }
-/* @money @order @tax — what a check comes to: goods (after the discount), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax, total, paid, due, over (owed back to the guest), tips, refunds, and its state:
+/* @money @order @tax — what a check comes to: goods (after the discount), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax (all of it: salesTax, and the levies some lines have), total, paid, due, over (owed back to the guest), tips, refunds, and its state:
    open, settled (paid or given away, everything sent), or gone (nothing was ever sold on it) */
 function sums(c) {
   const live = c.lines.filter(function (x) { return !x.off; }), sold = live.filter(function (x) { return !x.comp; }), add = function (l, f) { return l.reduce(function (n, x) { return n + f(x); }, 0); }, net = nets(c), paidFor = function (x) { return net.get(x.line); }, full = add(sold, lineCents);
-  const taxOf = function (l, all) { return taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l, paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(sold, paidFor), grat = gratOf(sold), tax = taxOf(sold, true), total = goods + grat + tax;
+  const more = levied(sold, paidFor), cents = function (v) { return v.cents; }, taxOf = function (l, all) { return add(levied(l, paidFor), cents) + taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l, paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(sold, paidFor), grat = gratOf(sold), tax = taxOf(sold, true), total = goods + grat + tax;
   /* what was forgiven was forgiven for the food of that moment, by the order of the facts, because two clocks may differ: never more than what is left of it on the check */
   const forgiven = c.refunds.filter(function (r) { return r.forgive; }).sort(function (a, b) { return a.n && b.n ? a.n - b.n : a.at - b.at; }).reduce(function (n, r) { return Math.min(n + r.forgive, worth(sold.filter(function (x) { return x.n && r.n ? x.n < r.n : x.at <= r.at; }))); }, 0), returns = returned(c), brought = add(returns, function (r) { return r.goods + r.tax; }), owed = Math.max(0, total - forgiven - brought);
   const back = add(c.refunds, function (r) { return r.cents; }), paid = add(c.pays, function (p) { return p.cents; }) - back, due = Math.max(0, owed - paid), extra = Math.max(0, paid - owed);
   const gone = (c.gone || (c.moved && c.moved.size > 0)) && !live.length && !c.pays.length, done = live.length > 0 || c.pays.length > 0;
-  return { returns: returns, brought: brought, goods: goods, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
+  return { returns: returns, brought: brought, goods: goods, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, salesTax: tax - add(more, cents), levies: more, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
     unsent: live.filter(function (x) { return !x.sentAt; }).length, state: gone ? 'gone' : done && !due && !extra && live.every(function (x) { return x.sentAt; }) ? 'settled' : 'open' };
 }
 /* @money — shares an amount out by weight in whole cents: always adds up to the amount, the odd cents to the largest remainders */
@@ -3027,9 +3121,9 @@ function allot(cents, weights) {
 /* @money @order — the check by seat: what each seat owes. Food for the whole table is shared evenly, and the seats add up to the check's total to the cent */
 function bySeat(c) {
   const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), seats = Array.from(new Set(sold.map(function (x) { return x.seat; }).filter(Boolean))).sort(function (a, b) { return a - b; }), n = seats.length; if (!n) return [];
-  const of = function (taxedOnly) { const l = sold.filter(function (x) { return !taxedOnly || x.taxed; }), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
-  const goods = allot(c.sums.goods, of(false)), grat = allot(c.sums.grat, of(false)), gratTax = allot(c.sums.gratTax, of(false)), tax = allot(c.sums.tax - c.sums.gratTax, of(true)), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
-  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + grat[i] + gratTax[i] + tax[i]; return { seat: s, total: total, paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
+  const every = function () { return true; }, of = function (fits) { const l = sold.filter(fits), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
+  const goods = allot(c.sums.goods, of(every)), grat = allot(c.sums.grat, of(every)), gratTax = allot(c.sums.gratTax, of(every)), taxes = [allot(c.sums.salesTax - c.sums.gratTax, of(function (x) { return x.taxed; }))].concat(c.sums.levies.map(function (v) { return allot(v.cents, of(function (x) { return (x.levies || []).some(function (y) { return y.name === v.name && y.ppm === v.ppm; }); })); })), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
+  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + grat[i] + gratTax[i] + taxes.reduce(function (n, t) { return n + t[i]; }, 0); return { seat: s, total: total, paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
 }
 /* @order @station — what a kitchen screen shows for one station (none: all of them): one ticket per send, oldest first, with what still has to be made. A line taken
    off after it was sent stays on, marked, until the cook has seen it and bumped it */
@@ -3075,7 +3169,8 @@ const CHECKS = defineModule({
   facts: {
     'check.open': Object.assign({ validate: on(vOpen, true), doc: 'A check begins. payload {id, by, no, taxPpm, set: {kind, table?, name?, guests?, server?}, party?: {steps: [{guests, ppm}], taxed, with?}}.' }, by),
     'check.set': Object.assign({ validate: on(vSet, true), doc: 'A check changed. payload {id, by, set: {kind?, table?, name?, guests?, server?, gone?}}.' }, by),
-    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, instead?}.' }, by),
+    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, levies?: [{name, ppm}], instead?}.' }, by),
+    'check.age': Object.assign({ validate: on(vAge, true), doc: 'Somebody looked at the guest\'s ID. payload {id, by, age}. No birth date is kept.' }, by),
     'check.drop': Object.assign({ validate: on(vLine, true), rule: RULES.drop, doc: 'A line taken off before the kitchen had it. payload {id, by, line}.' }, by),
     'check.send': Object.assign({ validate: on(vLines, true), doc: 'Lines sent to the kitchen. payload {id, by, lines}.' }, by),
     'check.bump': Object.assign({ validate: on(vLines, true), doc: 'Lines made. payload {id, by, lines}.' }, by),
@@ -3095,7 +3190,7 @@ const CHECKS = defineModule({
   views: { checks: fold }
 });
 
-module.exports = { CHECKS: CHECKS, hasPay: hasPay, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };
+module.exports = { CHECKS: CHECKS, levied: levied, hasPay: hasPay, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };
 
 });
 def("modules/define.js", {"../core/registry":"core/registry.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
@@ -3328,7 +3423,7 @@ const FLOOR = defineModule({
 module.exports = { FLOOR: FLOOR, fold: fold, AGG: AGG, taken: taken, WIDE: WIDE, HIGH: HIGH, SHAPES: SHAPES };
 
 });
-def("modules/menu.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("modules/menu.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./asks":"modules/asks.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 /* @facts @module @catalog — THE RESTAURANT'S MENU, AND A STORE'S GOODS: what is sold, for how much, with which choices, and which kitchen station makes it, as facts every register and
    kitchen screen reads. This repo's own file.
 
@@ -3339,6 +3434,11 @@ def("modules/menu.js", {"./define":"modules/define.js","../core/incfold":"core/i
      menu.add   more of it came in, or some broke or was brought back (`n`, less than nothing takes away). It counts on from what menu.out said; where nobody counts it changes nothing.
                 Two people who add at once both count, which two who each say how many there are would not.
 
+     menu.list  answers many dishes ask for, kept once: the dressings, the sides. A dish asks for one by its id, and an answer may ask for another (facts/modules/asks.js).
+     menu.time  hours something is served, like a baked potato from 5: for a dish or for one answer. Guests cannot order it outside of them; somebody working is asked.
+     menu.tax   a tax of its own beside the sales tax, like one on mixed drinks: its rate and the parts of the menu it is on. It needs the "settings" right. A line takes it along as it was when it was rung.
+     menu.short an answer that ran out, by its name, wherever it is asked. Anybody working may say it.
+
      menu.deal  a price for certain hours: so much off some parts of the menu, on these days, from and until. It needs the "prices" right too.
 
    Money is whole cents. An item's price is copied onto each order when it is rung (facts/modules/checks.js), so a new price never changes an old check. */
@@ -3346,33 +3446,19 @@ def("modules/menu.js", {"./define":"modules/define.js","../core/incfold":"core/i
 const { defineModule } = require('./define');
 const incfold = require('../core/incfold');
 
-const AGG = 'menu', MAX_CENTS = 10000000;
-/* @facts @validate — text up to max long; empty only where allowed */
-function text(v, max, mayBeEmpty) { return typeof v === 'string' && (mayBeEmpty || v.trim().length > 0) && v.length <= max; }
-/* @facts @validate — an id that can be a key: short, and none of the words an object already has */
-function isId(v) { return text(v, 64) && !/^(__proto__|constructor|prototype)$/.test(v); }
-/* @facts @validate @money — whole cents from zero up, never a dollar decimal */
-function isCents(v) { return Number.isSafeInteger(v) && v >= 0 && v <= MAX_CENTS; }
-/* @facts @validate — nothing on a fact that nobody declared */
-function only(p, names) { const x = Object.keys(p).filter(function (k) { return names.indexOf(k) < 0; }); return x.length ? '"' + x[0] + '" does not belong on this fact' : null; }
-/* @facts @validate @catalog — an item's choices: groups like Patty or Extras, each with how many may be picked and its options */
-function choices(v) {
-  if (!Array.isArray(v) || v.length > 20) return 'choices are up to 20 groups';
-  for (const g of v) {
-    if (!g || typeof g !== 'object' || !text(g.name, 60) || only(g, ['name', 'min', 'max', 'options'])) return 'a group of choices has a name, how many (min, max) and its options';
-    if (!Array.isArray(g.options) || !g.options.length || g.options.length > 60) return 'a group has 1 to 60 options';
-    if (!Number.isInteger(g.min) || !Number.isInteger(g.max) || g.min < 0 || g.max < 1 || g.min > g.max || g.min > g.options.length) return 'min and max say how many may be picked';
-    for (const o of g.options) if (!o || typeof o !== 'object' || !text(o.name, 60) || !isCents(o.cents) || only(o, ['name', 'cents'])) return 'an option is a name and whole cents';
-  }
-  return null;
-}
+const A = require('./asks'), text = A.text, isId = A.isId, isCents = A.isCents, only = A.only, clockOf = A.clockOf, isOn = A.isOn;
+
+const AGG = 'menu';
 /* each part of an item and what it may be: null when it is fine, or what is wrong with it. This may only widen after a release (a fact is kept for good) */
 const FIELDS = {
   name: function (v) { return text(v, 80) ? null : 'the name is 1 to 80 characters'; },
   cents: function (v) { return isCents(v) ? null : 'the price is whole cents'; },
   category: function (v) { return text(v, 40, true) ? null : 'the category is a short name'; },
   station: function (v) { return text(v, 40, true) ? null : 'the station is a short name (empty: handed over at the counter)'; },
-  choices: choices,
+  choices: A.choices,
+  on: function (v) { return Array.isArray(v) && v.length <= 24 && v.every(function (x, i) { return text(x, 40) && v.indexOf(x) === i; }) ? null : 'what is on it is up to 24 short names'; },
+  age: function (v) { return Number.isInteger(v) && v >= 0 && v <= 99 ? null : 'age is how old a guest must be, 0 for anybody'; },
+  time: function (v) { return v === '' || isId(v) ? null : 'time names the hours it is served'; },
   taxed: function (v) { return typeof v === 'boolean' ? null : 'taxed is yes or no'; },
   sort: function (v) { return Number.isInteger(v) && Math.abs(v) <= 100000 ? null : 'sort is a whole number'; },
   about: function (v) { return text(v, 200, true) ? null : 'what it is, in up to 200 characters'; },
@@ -3394,17 +3480,25 @@ function vSet(p) {
   for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(FIELDS, k)) return '"' + k + '" is not part of a menu item'; const why = FIELDS[k](s[k]); if (why) return why; }
   return only(p, ['item', 'set']);
 }
-const clocks = new Map();
-/* @clock @validate — what the clock on the wall of a place says at a moment, or null when there is no such place */
-function clockOf(tz) { if (!clocks.has(tz)) { let f = null; try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', weekday: 'short', hour: 'numeric', minute: 'numeric' }); } catch (e) { /* no such place */ } clocks.set(tz, f); } return clocks.get(tz); }
 /* each part of a price for certain hours. from and until are minutes after midnight where the restaurant is (tz), whatever a screen is set to; until before from: it goes on past midnight */
 const DEAL = {
   name: function (v) { return text(v, 60) ? null : 'the name is up to 60 characters'; }, ppm: function (v) { return Number.isInteger(v) && v >= 0 && v <= 1000000 ? null : 'the part off is in millionths'; }, cents: function (v) { return isCents(v) ? null : 'so much off is whole cents'; },
-  categories: function (v) { return Array.isArray(v) && v.length <= 60 && v.every(function (x) { return text(x, 40, true); }) ? null : 'the parts of the menu are a list of names'; }, days: function (v) { return Array.isArray(v) && v.length <= 7 && v.every(function (d, i) { return Number.isInteger(d) && d >= 0 && d <= 6 && v.indexOf(d) === i; }) ? null : 'days are 0 (Sunday) to 6'; },
-  from: function (v) { return Number.isInteger(v) && v >= 0 && v < 1440 ? null : 'from is a minute of the day'; }, until: function (v) { return Number.isInteger(v) && v >= 0 && v < 1440 ? null : 'until is a minute of the day'; }, tz: function (v) { return text(v, 60) && clockOf(v) ? null : 'the time zone is one like America/Chicago'; }, gone: function (v) { return typeof v === 'boolean' ? null : 'gone is yes or no'; }
+  categories: function (v) { return Array.isArray(v) && v.length <= 60 && v.every(function (x) { return text(x, 40, true); }) ? null : 'the parts of the menu are a list of names'; }, days: function (v) { return A.days(v) ? null : 'days are 0 (Sunday) to 6'; },
+  from: function (v) { return A.minute(v) ? null : 'from is a minute of the day'; }, until: function (v) { return A.minute(v) ? null : 'until is a minute of the day'; }, tz: function (v) { return A.zone(v) ? null : 'the time zone is one like America/Chicago'; }, gone: function (v) { return typeof v === 'boolean' ? null : 'gone is yes or no'; }
 };
-/* @facts @validate @catalog — a menu.deal's shape: known parts only, each well formed */
-function vDeal(p) { if (!isId(p.deal)) return 'deal names it'; const s = p.set; if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length) return 'set lists what changed'; for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(DEAL, k)) return '"' + k + '" is not part of a price for certain hours'; const why = DEAL[k](s[k]); if (why) return why; } return only(p, ['deal', 'set']); }
+/* @facts @validate @catalog — the shape of a fact that changes a thing of the menu part by part: key names it, and set has known parts only, each well formed */
+function parts(key, known, what) { return function (p) { if (!isId(p[key])) return key + ' names it'; const s = p.set; if (!s || typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).length) return 'set lists what changed'; for (const k of Object.keys(s)) { if (!Object.prototype.hasOwnProperty.call(known, k)) return '"' + k + '" is not part of ' + what; const why = known[k](s[k]); if (why) return why; } return only(p, [key, 'set']); }; }
+const vDeal = parts('deal', DEAL, 'a price for certain hours');
+/* each part of a shared list of answers, and of the hours something is served */
+const LIST = { name: function (v) { return text(v, 60) ? null : 'the name is up to 60 characters'; }, min: function (v) { return Number.isInteger(v) && v >= 0 && v <= 60 ? null : 'min says how many must be picked'; }, max: function (v) { return Number.isInteger(v) && v >= 1 && v <= 60 ? null : 'max says how many may be picked'; }, options: A.options, gone: DEAL.gone };
+const TIME = { name: LIST.name, days: DEAL.days, spans: function (v) { return Array.isArray(v) && v.length <= 6 && v.every(function (x) { return x && typeof x === 'object' && A.minute(x.from) && A.minute(x.until) && x.from !== x.until && !only(x, ['from', 'until']); }) ? null : 'the hours are from and until, in minutes of the day'; }, tz: DEAL.tz, gone: DEAL.gone };
+/* @facts @validate @catalog — see parts; a list says how many may be picked and of what together, so that no fact leaves it half */
+function vList(p) { const why = parts('list', LIST, 'a shared list')(p); if (why) return why; const s = p.set, n = ['min', 'max', 'options'].filter(function (k) { return s[k] !== undefined; }).length; return n && n < 3 ? 'min, max and options go together' : n ? A.many(s) : null; }
+/* each part of a tax of its own: its name, its rate in millionths, and the parts of the menu it is on */
+const TAX = { name: function (v) { return text(v, 40) ? null : 'the name is up to 40 characters'; }, ppm: function (v) { return A.isPpm(v) ? null : 'ppm is the rate in millionths'; }, categories: DEAL.categories, gone: DEAL.gone }, vTax = parts('tax', TAX, 'a tax of its own');
+const vTime = parts('time', TIME, 'the hours something is served');
+/* @facts @validate @inventory — a menu.short's shape: the answer that ran out everywhere, by its name, and who says so; off: it is back */
+function vShort(p) { return !text(p.name, 60) ? 'name is the answer that ran out' : !isId(p.by) ? 'by names who says so' : p.off !== undefined && p.off !== true ? 'off is yes, or not there' : only(p, ['name', 'by', 'off']); }
 /* @facts @validate @inventory — a menu.out's shape: the item, how many are left, and who says so */
 function vOut(p) {
   if (!isId(p.item)) return 'item names the item'; if (!isId(p.by)) return 'by names who says so';
@@ -3414,24 +3508,31 @@ function vOut(p) {
 function vAdd(p) { return !isId(p.item) ? 'item names the item' : !isId(p.by) ? 'by names who says so' : !Number.isInteger(p.n) || !p.n || Math.abs(p.n) > 100000 ? 'n is how many more or less' : p.why !== undefined && !text(p.why, 80, true) ? 'why is up to 80 characters' : only(p, ['item', 'n', 'by', 'why']); }
 
 const INC = {
-  init: function () { return { items: new Map(), deals: new Map() }; },
+  init: function () { return { items: new Map(), deals: new Map(), lists: new Map(), times: new Map(), short: new Map(), taxes: new Map() }; },
   /* @fact @fold @catalog — one fact onto the menu */
   step: function (s, e) {
-    const p = e.payload; if (e.type === 'menu.deal') { s.deals.set(p.deal, Object.assign({ deal: p.deal, name: '', ppm: 0, cents: 0, categories: [], days: [], from: 0, until: 0, tz: '', gone: false }, s.deals.get(p.deal), JSON.parse(JSON.stringify(p.set)))); return; } let x = s.items.get(p.item);
-    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], taxed: true, sort: 0, about: '', online: true, gone: false, left: null, leftAt: 0, got: 0, photos: [], code: '', long: '', low: 0, of: '', title: '', kind: '', send: true, sendCents: 0 });   /* got: how many came in since somebody said how many there are; they are in left already */
+    const p = e.payload, take = function (m, id, blank) { m.set(id, Object.assign(blank, m.get(id), JSON.parse(JSON.stringify(p.set)))); };
+    if (e.type === 'menu.list') { take(s.lists, p.list, { list: p.list, name: '', min: 0, max: 1, options: [], gone: false }); return; } if (e.type === 'menu.time') { take(s.times, p.time, { time: p.time, name: '', days: [0, 1, 2, 3, 4, 5, 6], spans: [], tz: '', gone: false }); return; }
+    if (e.type === 'menu.tax') { take(s.taxes, p.tax, { tax: p.tax, name: '', ppm: 0, categories: [], gone: false }); return; } if (e.type === 'menu.short') { if (p.off) s.short.delete(A.same(p.name)); else s.short.set(A.same(p.name), { name: p.name.trim(), by: p.by, at: e.at }); return; }
+    if (e.type === 'menu.deal') { s.deals.set(p.deal, Object.assign({ deal: p.deal, name: '', ppm: 0, cents: 0, categories: [], days: [], from: 0, until: 0, tz: '', gone: false }, s.deals.get(p.deal), JSON.parse(JSON.stringify(p.set)))); return; } let x = s.items.get(p.item);
+    if (!x) s.items.set(p.item, x = { item: p.item, name: '', cents: 0, category: '', station: '', choices: [], on: [], time: '', age: 0, taxed: true, sort: 0, about: '', online: true, gone: false, left: null, leftAt: 0, got: 0, photos: [], code: '', long: '', low: 0, of: '', title: '', kind: '', send: true, sendCents: 0 });   /* got: how many came in since somebody said how many there are; they are in left already */
     if (e.type === 'menu.set') Object.keys(FIELDS).forEach(function (k) { if (p.set[k] !== undefined) x[k] = JSON.parse(JSON.stringify(p.set[k])); });
     else if (e.type === 'menu.out') { x.left = p.left; x.leftAt = e.at; x.got = 0; }
     else if (e.type === 'menu.add' && x.left !== null) { x.left += p.n; x.got += p.n; }
   },
-  /* @facts @fold @catalog — byId (every item ever), items (on the menu now, in the order they are shown) and categories */
+  /* @facts @fold @catalog — byId (every item ever), items (on the menu now, in the order they are shown) and categories; lists, times and short: the shared lists, the hours things are served, and the answers that
+     ran out. An item's choices are all of its questions in one plain list (asks.js); raw is how they were written, and served its hours */
   view: function (s) {
-    const items = Array.from(s.items.values()).filter(function (x) { return !x.gone && x.name; }).sort(function (a, b) { return a.sort - b.sort || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }), cats = [];
+    const deep = function (x) { return s.short.size ? x.choices.length : x.choices.some(function (g) { return g.list || g.options.some(function (o) { return o.ask || o.time; }); }); }; let byId = null;
+    s.items.forEach(function (x, id) { const t = x.time && s.times.get(x.time), d = deep(x); if (!(t && !t.gone) && !d) return; if (!byId) byId = new Map(s.items); const y = Object.assign({}, x); if (d) { y.raw = x.choices; y.choices = A.flat(x.choices, s); } if (t && !t.gone) y.served = t; byId.set(id, y); }); if (!byId) byId = s.items;
+    const items = Array.from(byId.values()).filter(function (x) { return !x.gone && x.name; }).sort(function (a, b) { return a.sort - b.sort || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }), cats = [];
     items.forEach(function (x) { if (cats.indexOf(x.category) < 0) cats.push(x.category); });
-    return { byId: s.items, items: items, categories: cats, deals: Array.from(s.deals.values()).filter(function (d) { return !d.gone && d.name; }).sort(function (a, b) { return a.from - b.from || (a.name < b.name ? -1 : 1); }) };
+    const live = function (m) { return Array.from(m.values()).filter(function (x) { return !x.gone && x.name; }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }); };
+    return { byId: byId, items: items, categories: cats, lists: live(s.lists), times: live(s.times), taxes: live(s.taxes).filter(function (t) { return t.ppm; }), short: Array.from(s.short.values()), deals: Array.from(s.deals.values()).filter(function (d) { return !d.gone && d.name; }).sort(function (a, b) { return a.from - b.from || (a.name < b.name ? -1 : 1); }) };
   }
 };
-/* @clock @catalog — is a price for certain hours on at a moment, by the clock of the restaurant. Past midnight it still belongs to the evening it began */
-function isOn(d, at) { const f = d.tz ? clockOf(d.tz) : null, t = new Date(at), o = {}; if (f) f.formatToParts(t).forEach(function (x) { o[x.type] = x.value; }); const m = f ? +o.hour * 60 + +o.minute : t.getHours() * 60 + t.getMinutes(), day = f ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday) : t.getDay(), night = d.until <= d.from; return m >= d.from && (night || m < d.until) ? d.days.indexOf(day) >= 0 : night && m < d.until ? d.days.indexOf((day + 6) % 7) >= 0 : false; }
+/* @money @tax @catalog — the taxes of their own on an item, as a line of a check takes them along: [{name, ppm}] */
+function levies(view, item) { const l = []; view.taxes.forEach(function (t) { if (t.categories.indexOf(item.category) >= 0 && l.length < 6 && !l.some(function (x) { return x.name === t.name; })) l.push({ name: t.name, ppm: t.ppm }); }); return l; }
 /* @money @catalog — what an item costs at a moment: {cents, deal}. The best price for the guest counts, one at a time, never below nothing */
 function priceAt(view, item, at) { let best = { cents: item.cents, deal: null }; view.deals.forEach(function (d) { if (d.categories.indexOf(item.category) < 0 || !isOn(d, at)) return; const off = d.ppm ? Math.floor((item.cents * d.ppm + 500000) / 1000000) : d.cents, n = Math.max(0, item.cents - off); if (n < best.cents) best = { cents: n, deal: d }; }); return best; }
 /* @facts @fold @catalog — the menu over a set of facts */
@@ -3441,18 +3542,22 @@ const MENU = defineModule({
   name: 'menu', version: 1, layer: 'operations', requires: ['staff'],
   aggregate: { name: AGG, fold: fold, inc: INC, doc: 'the menu, field by field, latest wins per field; sold out or how many are left' },
   facts: {
-    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, taxed?, sort?, about?, online?, photos?, code?, long?, low?, of?, title?, kind?, send?, sendCents?, gone?}}.' },
+    'menu.set': { authority: 'needs:prices', pin: true, validate: vSet, doc: 'A menu item added or changed. payload {item, set: {name?, cents?, category?, station?, choices?, on?, time?, age?, taxed?, sort?, about?, online?, photos?, code?, long?, low?, of?, title?, kind?, send?, sendCents?, gone?}}.' },
     'menu.deal': { authority: 'needs:prices', pin: true, validate: vDeal, doc: 'A price for certain hours. payload {deal, set: {name?, ppm?, cents?, categories?, days?, from?, until?, tz?, gone?}}.' },
+    'menu.list': { authority: 'needs:prices', pin: true, validate: vList, doc: 'A list of answers many dishes ask for. payload {list, set: {name?, min?, max?, options?, gone?}}; an option is {name, cents, ask?, time?}.' },
+    'menu.time': { authority: 'needs:prices', pin: true, validate: vTime, doc: 'Hours something is served. payload {time, set: {name?, days?, spans?: [{from, until}], tz?, gone?}}.' },
+    'menu.tax': { authority: 'needs:settings', pin: true, validate: vTax, doc: 'A tax of its own on some parts of the menu, beside the sales tax. payload {tax, set: {name?, ppm?, categories?, gone?}}; ppm in millionths.' },
+    'menu.short': { authority: 'self', self: 'by', validate: vShort, doc: 'An answer that ran out, for every dish that asks for it, by its name. payload {name, by, off?}.' },
     'menu.out': { authority: 'self', self: 'by', validate: vOut, doc: 'Sold out, or how many are left. payload {item, left, by}.' },
     'menu.add': { authority: 'self', self: 'by', validate: vAdd, doc: 'More of it came in, or less. payload {item, n, by, why?}.' }
   },
   views: { menu: fold }
 });
 
-module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, FIELDS: Object.keys(FIELDS), isPhoto: isPhoto, text: text, isId: isId, isCents: isCents, only: only };
+module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, levies: levies, FIELDS: Object.keys(FIELDS), isPhoto: isPhoto, text: text, isId: isId, isCents: isCents, only: only };
 
 });
-def("modules/online.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./menu":"modules/menu.js","./ship":"modules/ship.js","./cards":"modules/cards.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("modules/online.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./menu":"modules/menu.js","./asks":"modules/asks.js","./ship":"modules/ship.js","./cards":"modules/cards.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @facts @module @order — ORDERS FROM A GUEST'S OWN PHONE: from home for pick-up, or at a table through its code (facts/modules/online.js). The guest has no key to the shop, so the hub checks and
    prices what they send and writes it down itself (facts/online.js). It goes on a check, and to the kitchen, only when somebody working says yes.
@@ -3464,7 +3569,7 @@ def("modules/online.js", {"./define":"modules/define.js","../core/incfold":"core
      web.answer   yes, with how many minutes and the check it goes on; or no, and why. The first answer stands
      web.out      it was handed over at the counter, once: a store's orders lie there for days
      web.sent     it was given to the mail: with whom, and the number to follow it by. Said again when that number was typed wrong. What sending costs and its tax is ship.js; on the order it is a line of its own (FEE) */
-const { defineModule } = require('./define'), incfold = require('../core/incfold'), M = require('./menu'), SHIP = require('./ship');
+const { defineModule } = require('./define'), incfold = require('../core/incfold'), M = require('./menu'), A = require('./asks'), SHIP = require('./ship');
 const AGG = 'online', FEE = 'ship-fee', text = M.text, only = M.only, DAY = 86400000;
 /* @facts @validate — an id made of letters, digits and dashes only */
 const isId = function (v) { return M.isId(v) && /^[\w-]+$/.test(v); }, minutes = function (v) { return Number.isInteger(v) && v >= 1 && v <= 600; }, minute = function (v) { return Number.isInteger(v) && v >= 0 && v < 1440; };
@@ -3488,7 +3593,7 @@ function vOrder(p) {
   if (!isId(p.order)) return 'order names it'; if (!text(p.name, 60)) return 'a name is needed'; if (!text(p.phone, 30, true)) return 'the phone number is short'; if (!text(p.table, 20, true)) return 'the table is a short name'; if (!text(p.note, 200, true)) return 'the note is up to 200 characters';
   if (typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (typeof p.mark !== 'string' || !/^[0-9a-f]{16}$/.test(p.mark)) return 'mark tells two orders apart';
   if (!M.isCents(p.total)) return 'the total is whole cents'; if (p.check != null && !isId(p.check)) return 'check names where it goes'; if (p.taxPpm != null && !(Number.isSafeInteger(p.taxPpm) && p.taxPpm >= 0 && p.taxPpm <= 1000000)) return 'the tax is a rate in millionths'; if (p.tip != null && !(M.isCents(p.tip) && p.check != null)) return 'a tip is whole cents, and goes with a card'; if (!Array.isArray(p.lines) || !p.lines.length || p.lines.filter(function (x) { return !(x && x.item === FEE); }).length > 60 || p.lines.length > 61) return 'an order has 1 to 60 dishes';
-  for (const x of p.lines) if (!x || typeof x !== 'object' || !isId(x.line) || !M.isId(x.item) || !text(x.name, 80) || !M.isCents(x.cents) || !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 99 || !text(x.station, 40, true) || !text(x.note, 200, true) || typeof x.allergy !== 'boolean' || typeof x.taxed !== 'boolean' || !Array.isArray(x.mods) || x.mods.length > 60 || !x.mods.every(function (m) { return m && text(m.name, 60) && M.isCents(m.cents) && !only(m, ['name', 'cents']); }) || only(x, ['line', 'item', 'name', 'cents', 'qty', 'station', 'note', 'allergy', 'taxed', 'mods'])) return 'a dish is not right';
+  for (const x of p.lines) if (!x || typeof x !== 'object' || !isId(x.line) || !M.isId(x.item) || !text(x.name, 80) || !M.isCents(x.cents) || !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 99 || !text(x.station, 40, true) || !text(x.note, 200, true) || typeof x.allergy !== 'boolean' || typeof x.taxed !== 'boolean' || !Array.isArray(x.mods) || x.mods.length > 60 || !x.mods.every(function (m) { return m && text(m.name, 60) && M.isCents(m.cents) && !only(m, ['name', 'cents']); }) || (x.levies !== undefined && A.levies(x.levies)) || only(x, ['line', 'item', 'name', 'cents', 'qty', 'station', 'note', 'allergy', 'taxed', 'levies', 'mods'])) return 'a dish is not right';
   if (p.text !== undefined && p.text !== true) return 'text says that they want to be texted'; if (p.mail !== undefined && !isMail(p.mail)) return 'mail is an e-mail address'; if (p.ship !== undefined) { const why = SHIP.vTo(p.ship); if (why) return why; } return only(p, ['mail', 'ship', 'order', 'name', 'phone', 'table', 'note', 'allergy', 'mark', 'total', 'lines', 'check', 'tip', 'taxPpm', 'text']);
 }
 /* @facts @validate @order — yes with minutes and a check, or no with a reason */
@@ -3574,7 +3679,7 @@ function due(checks, done, o, x) {
 function bill(c, x) {
   const s = c.sums, set = x.set, l = [['h', set.bizName || 'Receipt']], r = function (a, b, big) { l.push(['r', a, b, big]); }; if (set.receiptTop) set.receiptTop.split('\n').forEach(function (t) { l.push(['mid', t]); }); l.push(['mid', '#' + c.no + ', ' + title(c)], ['mid', new Date(c.openedAt).toLocaleDateString('en-US') + ' ' + x.hour(c.openedAt) + ', ' + x.name(c.server)], ['hr']);
   c.lines.filter(function (y) { return !y.off; }).forEach(function (y) { r(y.qty + ' ' + y.name, y.comp ? '0.00' : (C.lineCents(y) / 100).toFixed(2)); y.mods.forEach(function (m) { l.push(['in', m.name + (m.cents ? ' ' + money(m.cents) : '')]); }); }); l.push(['hr']);
-  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Subtotal', money(s.goods)); if (s.grat) r(gratuity(c), money(s.grat)); r('Tax', money(s.tax)); r('Total', money(s.total), true);
+  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Subtotal', money(s.goods)); if (s.grat) r(gratuity(c), money(s.grat)); if (s.levies.length) { r('Sales tax', money(s.salesTax)); s.levies.forEach(function (v) { r(v.name + ', ' + +(v.ppm / 10000).toFixed(4) + '%', money(v.cents)); }); } else r('Tax', money(s.tax)); r('Total', money(s.total), true);
   s.returns.forEach(function (b) { b.lines.forEach(function (y) { const z = c.lines.find(function (w) { return w.line === y.line; }); r('Brought back: ' + y.n + ' ' + (z ? z.name : ''), ''); }); r('  less, with its tax', money(-b.goods - b.tax)); });
   c.pays.forEach(function (p) { r((p.how === 'cash' ? 'Cash' : p.how === 'reader' ? x.card(p.pay) : 'Card') + (p.practice ? ', NO REAL MONEY' : ''), money(p.cents)); if (p.tip) r('  and a tip', money(p.tip)); }); c.refunds.forEach(function (y) { r('Given back', money(-y.cents - y.tip)); }); if (s.over) r('Owed back to you', money(s.over), true); else if (s.paid || !s.due) r('Left to pay', money(s.due), true);
   if (s.due && s.grat) l.push(['hr'], ['mid', 'The gratuity is in the total.']); else if (s.due && (set.tipPresets || []).length) { l.push(['hr'], ['mid', 'If you want to leave a tip']); set.tipPresets.slice(0, 4).forEach(function (t) { r(t + '%', money(Math.round(s.due * t / 100))); }); } l.push(['mid', 'Thank you']); return l;
@@ -4600,7 +4705,7 @@ function newsDesk(opts) {
 module.exports = { newsDesk: newsDesk, letter: letter, due: due };
 
 });
-def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modules/menu.js","./modules/checks":"modules/checks.js","./modules/settings":"modules/settings.js","./modules/past":"modules/past.js","./core/incfold":"core/incfold.js","crypto":"=crypto"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modules/menu.js","./modules/asks":"modules/asks.js","./modules/checks":"modules/checks.js","./modules/settings":"modules/settings.js","./modules/past":"modules/past.js","./core/incfold":"core/incfold.js","crypto":"=crypto"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @hub @order — THE DOOR FOR GUESTS (facts/online.js): what a phone with no key may ask the hub. It may read the menu, send an order, and ask what became of its own. The hub believes nothing it is
    told but which dishes and which choices: names, prices, tax and what is sold out are the hub's own.
@@ -4609,7 +4714,7 @@ def("online.js", {"./modules/online":"modules/online.js","./modules/menu":"modul
      good(id)            one thing a store sells, with its long words; null when it is not on the website
      order(j, from)      one order. Sent twice under one id it is one. The total the guest saw goes along: when it is not the hub's, nothing is ordered and the guest sees the new prices
      state(id)           card (it is being checked), card-no (and why), waiting, no (and why), taken (how many minutes), ready, done (handed over). The id is the guest's own secret, so nobody can look at another's */
-const O = require('./modules/online'), M = require('./modules/menu'), C = require('./modules/checks'), S = require('./modules/settings'), OLD = require('./modules/past'), { makeInc } = require('./core/incfold'), SHIP = O.SHIP, hash = require('crypto').createHash;
+const O = require('./modules/online'), M = require('./modules/menu'), A = require('./modules/asks'), C = require('./modules/checks'), S = require('./modules/settings'), OLD = require('./modules/past'), { makeInc } = require('./core/incfold'), SHIP = O.SHIP, hash = require('crypto').createHash;
 const NOCARD = 'Orders are paid online here, and that does not work right now. Please call.', DAY = 86400000, MOST = 40, EACH = 20, TRIES = 80, SPAN = 600000, LATE = 1800000, HOLD = { things: 60, phone: 3, from: 5 };   /* at most so many waiting at once, and so many from one address in ten minutes (and so many tries): a dining room shares one address. LATE: how long after it a second try of an order is still that order */
 /* @hub @order — opts: hub, write (the hub's own voice, facts/server.js), pay (the door for cards, facts/pay.js, when this hub has one), home (whether an address is the restaurant's own: all its guests share it), texts and mails (whether this shop sends texts, and e-mails), store (it is a store: there is no kitchen, and what is kept for a guest
    lies on the shelf until somebody puts it aside) */
@@ -4631,8 +4736,10 @@ function guestDoor(opts) {
   /* @hub @catalog — what a guest may see of the menu */
   function show() {
     read(); const now = Date.now(); if (text && now - textAt < 5000) return text; const v = menu.view(), w = web.view(), set = shop.view().set, n = left(), k = kept(w, now), card = w.set.pay !== 'here' && opts.pay ? opts.pay.offer() : null, why = shut(w, now) || (w.set.pay === 'first' && !card ? NOCARD : null); textAt = now;
-    return (text = { name: set.bizName || (store ? 'Store' : 'Restaurant'), top: set.receiptTop || '', open: !why, why: why || '', minutes: w.set.minutes, words: w.set.words, card: card ? Object.assign({ first: w.set.pay === 'first' }, card) : null, taxPpm: ppm(), text: store && opts.texts ? O.ASK : undefined, mail: mailing(w) || undefined, ship: store ? sends(w) && offer(w.set.ship) : undefined, items: w.set.on ? v.items.filter(function (x) { return x.online !== false; }).map(function (x) { return Object.assign({ item: x.item, name: x.name, about: x.about || '', category: x.category, cents: M.priceAt(v, x, now).cents, was: x.cents, taxed: x.taxed !== false, choices: x.choices, left: n.has(x.item) ? Math.max(0, n.get(x.item) - (k.get(x.item) || 0)) : null }, store ? { photos: x.photos, title: x.title || x.name, kind: x.kind, of: x.of, send: x.send, more: x.sendCents } : {}); }) : [] });
+    return (text = { name: set.bizName || (store ? 'Store' : 'Restaurant'), top: set.receiptTop || '', open: !why, why: why || '', minutes: w.set.minutes, words: w.set.words, card: card ? Object.assign({ first: w.set.pay === 'first' }, card) : null, taxPpm: ppm(), text: store && opts.texts ? O.ASK : undefined, mail: mailing(w) || undefined, ship: store ? sends(w) && offer(w.set.ship) : undefined, items: w.set.on ? v.items.filter(function (x) { return x.online !== false; }).map(function (x) { return Object.assign({ item: x.item, name: x.name, about: x.about || '', category: x.category, cents: M.priceAt(v, x, now).cents, was: x.cents, taxed: x.taxed !== false, choices: x.choices.map(function (q) { return asks(q, now); }), on: x.on.length && !store ? x.on : undefined, age: x.age || undefined, levies: M.levies(v, x).length ? M.levies(v, x) : undefined, when: A.served(x.served, now) ? undefined : A.hours(x.served), left: n.has(x.item) ? Math.max(0, n.get(x.item) - (k.get(x.item) || 0)) : null }, store ? { photos: x.photos, title: x.title || x.name, kind: x.kind, of: x.of, send: x.send, more: x.sendCents } : {}); }) : [] });
   }
+  /* @hub @catalog — one question of a dish as a guest may see it: what ran out, and when an answer is served that is not served now */
+  function asks(q, now) { return { name: q.name, min: A.need(q, now), max: q.max, if: q.if, options: q.options.map(function (o) { return { name: o.name, cents: o.cents, out: o.out, when: A.served(o.time, now) ? undefined : A.hours(o.time) }; }) }; }
   /* @hub @customer — whether customers get e-mails about their orders here: the hub can send them, and the store wants it */
   const mailing = function (w) { return store && !!opts.mails && w.set.mail.on; };
   /* @hub @order @card — how this store sends its orders, or null: what is sent is paid by card first, so without cards online nothing is */
@@ -4650,15 +4757,18 @@ function guestDoor(opts) {
   function dish(x, k, id, v, much, had, now) {
     if (!x || typeof x !== 'object' || !Number.isInteger(x.qty) || x.qty < 1 || x.qty > 99) return no('It needs how many.'); const i = typeof x.item === 'string' ? v.byId.get(x.item) : null; if (!i || i.gone || !i.name || i.online === false) return no('Something in the order is not sold any more.', { again: true });
     const left = much.has(i.item) ? much.get(i.item) : null, n = (had.get(i.item) || 0) + x.qty; had.set(i.item, n); if (left !== null && left < n) return no(left - n + x.qty > 0 ? 'Only ' + (left - n + x.qty) + ' left of: ' + i.name : 'Sold out: ' + i.name, { again: true });
-    const picks = Array.isArray(x.picks) ? x.picks : [], mods = []; if (picks.length !== i.choices.length) return no((store ? 'That changed.' : 'The menu changed.') + ' Pick ' + i.name + ' again.', { again: true });
-    for (let g = 0; g < picks.length; g++) { const p = picks[g], q = i.choices[g]; if (!Array.isArray(p) || p.length < q.min || p.length > q.max || new Set(p).size !== p.length || !p.every(function (o) { return Number.isInteger(o) && o >= 0 && o < q.options.length; })) return no('Pick ' + i.name + ' again: ' + q.name, { again: true }); p.slice().sort(function (a, b) { return a - b; }).forEach(function (o) { mods.push({ name: q.options[o].name, cents: q.options[o].cents }); }); }
+    if (!A.served(i.served, now)) return no(i.name + ' is served ' + A.hours(i.served) + '.', { again: true }); const anew = function () { return no((store ? 'That changed.' : 'The menu changed.') + ' Pick ' + i.name + ' again.', { again: true }); };
+    const picks = Array.isArray(x.picks) ? x.picks : [], mods = []; if (picks.length !== i.choices.length) return anew(); const on = A.asked(i.choices, function (g, o) { return Array.isArray(picks[g]) && picks[g].indexOf(o) >= 0; });
+    for (let g = 0; g < picks.length; g++) { const p = picks[g], q = i.choices[g]; if (!Array.isArray(p) || p.length < (on[g] ? A.need(q, now) : 0) || p.length > (on[g] ? q.max : 0) || new Set(p).size !== p.length || !p.every(function (o) { return Number.isInteger(o) && o >= 0 && o < q.options.length; })) return no('Pick ' + i.name + ' again: ' + q.name, { again: true }); const gone = p.map(function (o) { return q.options[o]; }).find(function (o) { return o.out || !A.served(o.time, now); }); if (gone) return no(gone.out ? 'Sold out: ' + gone.name : gone.name + ' is served ' + A.hours(gone.time) + '.', { again: true }); p.slice().sort(function (a, b) { return a - b; }).forEach(function (o) { mods.push({ name: q.options[o].name, cents: q.options[o].cents }); }); }
+    if (x.names !== undefined && JSON.stringify(x.names) !== JSON.stringify(mods.map(function (m) { return m.name; }))) return anew();   /* the places in a list moved while the guest was reading: a number must not become another answer */
+    const off = x.off == null ? [] : x.off; if (!Array.isArray(off) || off.some(function (w, k) { return typeof w !== 'string' || i.on.indexOf(w) < 0 || off.indexOf(w) !== k; })) return anew(); off.forEach(function (w) { mods.push({ name: A.how(w, 1), cents: 0 }); });
     if (mods.length > 60) return no('That is too many choices on one dish.'); const note = x.note == null ? '' : x.note; if (!M.text(note, 200, true)) return no('A note is up to 200 characters.');
-    return { line: 'w' + hash('sha256').update(id).digest('hex').slice(0, 20) + '-' + k, item: i.item, name: i.name, cents: M.priceAt(v, i, now).cents, qty: x.qty, station: i.station, note: note.trim(), allergy: x.allergy === true && note.trim() !== '', taxed: i.taxed !== false, mods: mods };
+    return Object.assign({ line: 'w' + hash('sha256').update(id).digest('hex').slice(0, 20) + '-' + k, item: i.item, name: i.name, cents: M.priceAt(v, i, now).cents, qty: x.qty, station: i.station, note: note.trim(), allergy: x.allergy === true && note.trim() !== '', taxed: i.taxed !== false, mods: mods }, M.levies(v, i).length ? { levies: M.levies(v, i) } : {});
   }
   /* @hub @permission — whether an address has done something too often in the last ten minutes; and that it did it once more */
   const recent = function (m, from, now) { return (m.get(from) || []).filter(function (t) { return t > now - SPAN && t <= now; }); }, count = function (m, from, l, now) { l.push(now); m.set(from, l); if (m.size > 5000) m.forEach(function (x, k) { if (!x.some(function (t) { return t > now - SPAN; })) m.delete(k); }); };
   /* @hub @order — what tells two orders apart: everything the guest picked and wrote */
-  function markOf(j) { const s = function (v) { return typeof v === 'string' ? v.trim() : ''; }; return hash('sha256').update(JSON.stringify([s(j.name), s(j.phone), s(j.table), s(j.note), j.allergy === true, (Array.isArray(j.lines) ? j.lines : []).map(function (x) { return x && [x.item, x.qty, x.picks, s(x.note), x.allergy === true]; })].concat(j.ship == null ? [] : [j.ship], j.mail ? ['mail ' + s(j.mail)] : []))).digest('hex').slice(0, 16); }
+  function markOf(j) { const s = function (v) { return typeof v === 'string' ? v.trim() : ''; }; return hash('sha256').update(JSON.stringify([s(j.name), s(j.phone), s(j.table), s(j.note), j.allergy === true, (Array.isArray(j.lines) ? j.lines : []).map(function (x) { return x && [x.item, x.qty, x.picks, s(x.note), x.allergy === true].concat(Array.isArray(x.off) && x.off.length ? [x.off] : []); })].concat(j.ship == null ? [] : [j.ship], j.mail ? ['mail ' + s(j.mail)] : []))).digest('hex').slice(0, 16); }
   /* @hub @order @inventory — orders whose dishes are not on a check yet but may still be: they wait for an answer, or their card is being checked, or somebody just said yes. {at, lines} each */
   function coming(w, now) { const v = checks.view(), cards = w.orders.filter(function (o) { const k = !o.answer && o.check && !o.paid && o.at > now - LATE && opts.pay ? opts.pay.ask(o.order) : null; return k && k.state !== 'paid' && k.state !== 'no'; }); return O.aside(w, v, now).concat(cards); }
   /* @hub @order @inventory @permission — an order nobody paid for keeps things off the shelf for days, and the name on it may be made up: so there is an end to what one of them, one phone and one address may keep before somebody here has looked at it. The words, or '' */
@@ -4777,7 +4887,7 @@ function payDoor(opts) {
   /* @hub @card @money — see above */
   function state(j) {
     const f = find(j.id), set = opts.set(), a = isTry(j.try) ? desk.view().byId.get(j.try) : null; const mine = a && a.link === j.id ? { try: said(a) } : {}; if (!f.c) return Object.assign({ epoch: opts.epoch(), state: f.state }, f.state === 'over' ? mine : {}); const c = f.c, o = offer(), paid = c.pays.reduce(function (n, p) { return n + p.cents + p.tip; }, 0) - c.refunds.reduce(function (n, r) { return n + r.cents + r.tip; }, 0);
-    return Object.assign({ epoch: opts.epoch(), state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Your bill', place: place, top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && /^sale_/.test(c.id) ? { tips: null } : o && c.sums.grat && o.tips ? { tips: [] } : {});   /* nobody tips an auction's cashier */
+    return Object.assign({ epoch: opts.epoch(), state: !c.pays.length && c.lines.every(function (x) { return x.off; }) ? 'empty' : c.sums.due <= 0 ? 'paid' : o ? 'open' : 'off', name: set.bizName || 'Your bill', place: place, top: set.receiptTop || '', no: c.no, table: c.table || '', due: Math.max(0, c.sums.due), total: c.sums.total, tax: c.sums.tax, taxes: c.sums.levies.length ? [{ name: 'Sales tax', cents: c.sums.salesTax }].concat(c.sums.levies.map(function (v) { return { name: v.name, cents: v.cents }; })) : undefined, grat: c.sums.grat || undefined, gratWords: c.sums.grat ? P.gratuity(c) : undefined, off: c.sums.dealt, paid: paid, lines: c.lines.filter(function (x) { return !x.off; }).map(function (x) { return { qty: x.qty, name: x.name, cents: x.comp ? 0 : C.lineCents(x), more: x.mods.map(function (m) { return m.name; }).join(', ') }; }) }, mine, o || {}, o && /^sale_/.test(c.id) ? { tips: null } : o && c.sums.grat && o.tips ? { tips: [] } : {});   /* nobody tips an auction's cashier */
   }
   return { offer: offer, card: card, begin: begin, pay: pay, state: state, said: said, ask: function (id) { return desk ? desk.view().byId.get(id) || null : null; } };
 }
@@ -4931,23 +5041,26 @@ return { open: open, keep: keep, people: kind.shop.PEOPLE, name: kind.shop.NAME 
 module.exports = { practiceShop: practiceShop };
 
 });
-def("practice/shop.js", {"../modules/checks":"modules/checks.js","./write":"practice/write.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
+def("practice/shop.js", {"../modules/checks":"modules/checks.js","../modules/asks":"modules/asks.js","./write":"practice/write.js"}, function (module, exports, require, process, Buffer, setImmediate, __dirname) {
 'use strict';
 /* @demo @catalog — THE SAMPLE RESTAURANT: a made-up place with a menu, tables, a team, a week behind it and three orders on the floor now, so every page has something on it. No name, dish or price here is a
    real restaurant's. It is written as facts, like everything else (facts/practice/hub.js) */
-const CH = require('../modules/checks'), { write, dice, team, lock } = require('./write');
+const CH = require('../modules/checks'), A = require('../modules/asks'), { write, dice, team, lock } = require('./write');
 const NAME = 'Sample Street Kitchen', MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, TAX = 82500, PARTY = { steps: [{ guests: 6, ppm: 180000 }, { guests: 10, ppm: 200000 }], taxed: false };
 /* the team. Their PINs stand on the sign-in page of the practice restaurant, and are for nothing else */
 const PEOPLE = team([['maya', 'Maya', 'owner', '1111', '', 0], ['rosa', 'Rosa', 'manager', '2222', 'manager', 24], ['leo', 'Leo', 'staff', '3333', 'server', 9], ['sam', 'Sam', 'staff', '4444', 'server', 9], ['nina', 'Nina', 'staff', '5555', 'cook', 18.5], ['theo', 'Theo', 'staff', '6666', 'cook', 17]]);
 /* @demo @catalog — a group of choices: its options with their prices in cents */
 const pick = function (name, min, max, o) { return { name: name, min: min, max: max, options: Object.keys(o).map(function (k) { return { name: k, cents: o[k] }; }) }; };
-const COOK = pick('Cooked', 1, 1, { Rare: 0, Medium: 0, 'Well done': 0 }), CHEESE = pick('Cheese', 0, 1, { Cheddar: 100, Swiss: 100, 'Blue cheese': 150 }), SIDE = pick('Side', 1, 1, { Fries: 0, 'Side salad': 0, 'Onion rings': 200 }), LEAVE = pick('Leave out', 0, 3, { 'No onion': 0, 'No tomato': 0, 'No sauce': 0 }), EXTRA = pick('Extras', 0, 3, { Bacon: 200, 'Fried egg': 150, 'Extra patty': 400 }), ADD = pick('Add', 0, 1, { Chicken: 400, Shrimp: 600 });
+const COOK = pick('Cooked', 1, 1, { Rare: 0, Medium: 0, 'Well done': 0 }), CHEESE = pick('Cheese', 0, 1, { Cheddar: 100, Swiss: 100, 'Blue cheese': 150 }), SIDE = { list: 'sides' }, DRESS = { list: 'dressings' }, ON = ['lettuce', 'tomato', 'onion', 'sauce'], EXTRA = pick('Extras', 0, 3, { Bacon: 200, 'Fried egg': 150, 'Extra patty': 400 }), ADD = pick('Add', 0, 1, { Chicken: 400, Shrimp: 600 });
+/* what many dishes ask, written once: the side salad asks for its dressing, and the baked potato is an evening dish */
+const LISTS = { dressings: pick('Dressing', 1, 1, { Ranch: 0, 'Lemon and oil': 0, 'Blue cheese dressing': 50 }), sides: pick('Side', 1, 1, { Fries: 0, 'Side salad': 0, 'Onion rings': 200, 'Baked potato': 0 }) }; LISTS.sides.options[1].ask = 'dressings'; LISTS.sides.options[3].time = 'evening';
+const EVENING = { name: 'Evening', days: [0, 1, 2, 3, 4, 5, 6], spans: [{ from: 1020, until: 1320 }] }, MIXED = { name: 'Mixed drink tax', ppm: 100000 };
 const MENU = [['fries', 'Loaded Fries', 850, 'Starters', 'Fry', 'Cheese, bacon and green onion'], ['knots', 'Garlic Knots', 600, 'Starters', 'Fry', 'Six, with red sauce'], ['soup', 'Tomato Soup', 550, 'Starters', 'Cold', 'With toast'],
-  ['burger', 'House Burger', 1250, 'Burgers', 'Grill', 'Half a pound, lettuce, tomato and house sauce', [COOK, CHEESE, EXTRA, LEAVE, SIDE]], ['mushroom', 'Mushroom Burger', 1375, 'Burgers', 'Grill', 'Swiss and grilled mushrooms', [COOK, EXTRA, LEAVE, SIDE]], ['garden', 'Garden Burger', 1200, 'Burgers', 'Grill', 'Black bean patty', [CHEESE, LEAVE, SIDE]],
-  ['chicken', 'Grilled Chicken Sandwich', 1225, 'Sandwiches', 'Grill', 'Pesto on toasted bread', [CHEESE, LEAVE, SIDE]], ['fish', 'Crispy Fish Sandwich', 1350, 'Sandwiches', 'Fry', 'Slaw and tartar sauce', [LEAVE, SIDE]],
-  ['chopped', 'Chopped Salad', 1050, 'Salads', 'Cold', 'Everything small, lemon dressing', [ADD]], ['caesar', 'Caesar Salad', 975, 'Salads', 'Cold', '', [ADD]], ['steak', 'Steak Plate', 2200, 'Mains', 'Grill', 'Ten ounces, with butter and herbs', [COOK, SIDE]], ['shrimp', 'Shrimp Basket', 1650, 'Mains', 'Fry', 'A dozen, with lemon', [SIDE]], ['pasta', 'Pasta of the Day', 1425, 'Mains', 'Cold', ''],
+  ['burger', 'House Burger', 1250, 'Burgers', 'Grill', 'Half a pound, lettuce, tomato and house sauce', [COOK, CHEESE, EXTRA, SIDE], true, { on: ON }], ['mushroom', 'Mushroom Burger', 1375, 'Burgers', 'Grill', 'Swiss and grilled mushrooms', [COOK, EXTRA, SIDE], true, { on: ON }], ['garden', 'Garden Burger', 1200, 'Burgers', 'Grill', 'Black bean patty', [CHEESE, SIDE], true, { on: ON }],
+  ['chicken', 'Grilled Chicken Sandwich', 1225, 'Sandwiches', 'Grill', 'Pesto on toasted bread', [CHEESE, SIDE], true, { on: ['lettuce', 'tomato', 'onion', 'pesto'] }], ['fish', 'Crispy Fish Sandwich', 1350, 'Sandwiches', 'Fry', 'Slaw and tartar sauce', [SIDE], true, { on: ['slaw', 'tartar sauce'] }],
+  ['chopped', 'Chopped Salad', 1050, 'Salads', 'Cold', 'Everything small', [DRESS, ADD]], ['caesar', 'Caesar Salad', 975, 'Salads', 'Cold', '', [ADD]], ['steak', 'Steak Plate', 2200, 'Mains', 'Grill', 'Ten ounces, with butter and herbs', [COOK, SIDE]], ['shrimp', 'Shrimp Basket', 1650, 'Mains', 'Fry', 'A dozen, with lemon', [SIDE]], ['pasta', 'Pasta of the Day', 1425, 'Mains', 'Cold', ''],
   ['toastie', 'Kids Grilled Cheese', 650, 'Kids', 'Grill', 'With fruit'], ['brownie', 'Warm Brownie', 625, 'Desserts', 'Cold', 'With ice cream'], ['pie', 'Lemon Pie', 575, 'Desserts', 'Cold', ''],
-  ['soda', 'Soda', 275, 'Drinks', '', 'Free refills', [pick('Kind', 1, 1, { Cola: 0, 'Diet cola': 0, 'Lemon-lime': 0, 'Root beer': 0 })]], ['tea', 'Iced Tea', 275, 'Drinks', '', '', [pick('Kind', 1, 1, { Sweet: 0, Unsweet: 0 })]], ['lemonade', 'Lemonade', 350, 'Drinks', '', 'Made here'], ['coffee', 'Coffee', 250, 'Drinks', '', ''], ['beer', 'Draft Beer', 600, 'Drinks', 'Bar', '', null, false]];
+  ['soda', 'Soda', 275, 'Drinks', '', 'Free refills', [pick('Kind', 1, 1, { Cola: 0, 'Diet cola': 0, 'Lemon-lime': 0, 'Root beer': 0 })]], ['tea', 'Iced Tea', 275, 'Drinks', '', '', [pick('Kind', 1, 1, { Sweet: 0, Unsweet: 0 })]], ['lemonade', 'Lemonade', 350, 'Drinks', '', 'Made here'], ['coffee', 'Coffee', 250, 'Drinks', '', ''], ['beer', 'Draft Beer', 600, 'Beer', 'Bar', '', null, false, { age: 21 }], ['marg', 'House Margarita', 950, 'Cocktails', 'Bar', '', [pick('Rim', 1, 1, { Salt: 0, 'No salt': 0 })], false, { age: 21 }]];
 /* what stands on the shelf: name, unit, one pack, when it is low, how many there should be, what one costs in cents, from whom */
 const SHELF = [['patty', 'Beef patties', 'each', 'case', 40, 60, 160, 210, 'Farm Table Foods'], ['bun', 'Burger buns', 'each', 'bag', 12, 48, 144, 45, 'Corner Bakery'], ['potato', 'Fries, frozen', 'lb', 'case', 30, 30, 90, 120, 'Farm Table Foods'], ['cheddar', 'Cheddar slices', 'each', 'pack', 120, 100, 240, 14, 'Farm Table Foods'], ['breast', 'Chicken breasts', 'each', 'case', 24, 24, 72, 195, 'Farm Table Foods'], ['prawn', 'Shrimp', 'lb', 'bag', 5, 8, 25, 890, 'Harbor Fish'], ['filet', 'Fish filets', 'each', 'case', 24, 15, 48, 230, 'Harbor Fish'], ['greens', 'Salad greens', 'lb', 'case', 10, 6, 20, 310, 'Green Valley'], ['ribeye', 'Steaks, 10 oz', 'each', 'case', 12, 8, 24, 780, 'Farm Table Foods'], ['cola', 'Soda syrup', 'gal', 'box', 5, 3, 10, 1450, 'City Drinks']];
 const RECIPES = [['burger', '', { patty: 1, bun: 1 }], ['burger', 'Extra patty', { patty: 1 }], ['burger', 'Cheddar', { cheddar: 1 }], ['burger', 'Fries', { potato: 0.4 }], ['mushroom', '', { patty: 1, bun: 1 }], ['mushroom', 'Fries', { potato: 0.4 }], ['fries', '', { potato: 0.8, cheddar: 2 }], ['chicken', '', { breast: 1, bun: 1 }], ['chicken', 'Fries', { potato: 0.4 }], ['fish', '', { filet: 1, bun: 1 }], ['fish', 'Fries', { potato: 0.4 }], ['chopped', '', { greens: 0.4 }], ['caesar', '', { greens: 0.35 }], ['steak', '', { ribeye: 1 }], ['steak', 'Fries', { potato: 0.4 }], ['shrimp', '', { prawn: 0.5 }], ['shrimp', 'Fries', { potato: 0.4 }], ['soda', '', { cola: 0.02 }]];
@@ -4964,7 +5077,8 @@ async function fill(hub, now) {
   PEOPLE.forEach(function (p) { if (p.rate) add(first, 'pay.rate', { empId: p.id, cents: Math.round(p.rate * 100), from: first }); });
   add(first, 'settings.set', { set: { bizName: NAME, receiptTop: 'A practice restaurant', taxRate: TAX / 1000000, tipPresets: [15, 18, 20], partyTips: PARTY } }); add(first, 'tips.rule', { give: 20, points: [{ job: 'cook', n: 1 }] });
   add(first, 'web.set', { set: { on: true, minutes: 20, words: 'This is a practice restaurant. Nothing you order here is real.', hours: [0, 1, 2, 3, 4, 5, 6].map(function () { return [0, 0]; }), tz: tz, pay: 'may' } });
-  MENU.forEach(function (m, i) { add(first, 'menu.set', { item: m[0], set: { name: m[1], cents: m[2], category: m[3], station: m[4], about: m[5] || '', choices: m[6] || [], taxed: true, sort: i, online: m[7] !== false } }); });
+  add(first, 'menu.time', { time: 'evening', set: Object.assign({ tz: tz }, EVENING) }); Object.keys(LISTS).forEach(function (k) { add(first, 'menu.list', { list: k, set: LISTS[k] }); }); add(first, 'menu.tax', { tax: 'mixed', set: { name: MIXED.name, ppm: MIXED.ppm, categories: ['Cocktails'] } });
+  MENU.forEach(function (m, i) { add(first, 'menu.set', { item: m[0], set: Object.assign({ name: m[1], cents: m[2], category: m[3], station: m[4], about: m[5] || '', choices: m[6] || [], taxed: true, sort: i, online: m[7] !== false }, m[8]) }); });
   TABLES.forEach(function (t, i) { add(first, 'table.set', { table: 't' + (i + 1), set: { name: t[0], seats: t[1], shape: t[2], x: t[3], y: t[4], room: '' } }); });
   SHELF.forEach(function (x) { add(first, 'stock.set', { thing: x[0], set: { name: x[1], unit: x[2], pack: { name: x[3], micro: micro(x[4]) }, low: micro(x[5]), par: micro(x[6]), vendor: x[8] } }); }); RECIPES.forEach(function (r) { add(first, 'stock.recipe', Object.assign({ item: r[0], uses: Object.keys(r[2]).map(function (k) { return { thing: k, micro: micro(r[2][k]) }; }) }, r[1] ? { mod: r[1] } : {})); });
   add(first + HOUR, 'stock.count', { count: id('count'), by: 'rosa', lines: SHELF.map(function (x) { return { thing: x[0], micro: micro(Math.round(x[6] * 0.6)) }; }) }, 'rosa');
@@ -4977,20 +5091,20 @@ async function fill(hub, now) {
   shifts.forEach(function (s) { const late = roll(12) * MIN; if (s.from + late > now - 10 * MIN) return; add(s.from + late, 'clock.in', { empId: s.who, at: s.from + late }, s.who); const out = s.to + roll(15) * MIN; if (out < now - 5 * MIN) add(out, 'clock.out', { empId: s.who, at: out }, s.who); });
   /* @demo @order — one order from its first word to how far it is: o {at, who, station, kind, table, name, guests, dishes, made, paid} */
   const order = function (o) {
-    const c = id('check'), k = day(Math.round((day(0) - new Date(o.at - 4 * HOUR).setHours(0, 0, 0, 0)) / DAY)) + o.station, no = (o.station === 'Counter' ? 'A' : 'B') + (nos[k] = (nos[k] || 0) + 1), by = o.who, lines = [], mine = [], put = function (at, type, p) { mine.push(add(at, type, Object.assign({ id: c, by: by }, p), by, o.station)); }; let at = o.at;
+    const c = id('check'), k = day(Math.round((day(0) - new Date(o.at - 4 * HOUR).setHours(0, 0, 0, 0)) / DAY)) + o.station, no = (o.station === 'Counter' ? 'A' : 'B') + (nos[k] = (nos[k] || 0) + 1), by = o.who, lines = [], mine = [], put = function (at, type, p) { mine.push(add(at, type, Object.assign({ id: c, by: by }, p), by, o.station)); }; let at = o.at, looked = false;
     put(at, 'check.open', { no: no, taxPpm: TAX, party: PARTY, set: Object.assign({ kind: o.kind, server: by }, o.table ? { table: o.table, guests: o.guests } : {}, o.name ? { name: o.name } : {}) });
-    o.dishes.forEach(function (d, i) { const m = MENU.find(function (x) { return x[0] === d[0]; }), mods = []; (m[6] || []).forEach(function (g) { const say = (d[1] || []).filter(function (w) { return g.options.some(function (x) { return x.name === w; }); }); (say.length ? say : g.min ? [g.options[roll(g.options.length)].name] : []).forEach(function (w) { mods.push(g.options.find(function (x) { return x.name === w; })); }); }); const l = 'l' + (i + 1); at += 9000; put(at, 'check.item', Object.assign({ line: l, item: m[0], name: m[1], cents: m[2], qty: d[2] || 1, mods: mods, station: m[4], taxed: true }, o.guests > 1 ? { seat: i % o.guests + 1 } : {})); lines.push([l, m[4]]); });
+    o.dishes.forEach(function (d, i) { const m = MENU.find(function (x) { return x[0] === d[0]; }), mods = [], had = [], asks = A.flat(m[6] || [], { lists: new Map(Object.keys(LISTS).map(function (k) { return [k, LISTS[k]]; })), times: new Map(), short: new Map() }); asks.forEach(function (g, k) { had[k] = []; if (!A.asked(asks, function (q, o) { return (had[q] || []).indexOf(o) >= 0; })[k]) return; const say = (d[1] || []).filter(function (w) { return g.options.some(function (x) { return x.name === w; }); }); (say.length ? say : g.min ? [g.options[roll(Math.min(3, g.options.length))].name] : []).forEach(function (w) { const n = g.options.findIndex(function (x) { return x.name === w; }); had[k].push(n); mods.push({ name: w, cents: g.options[n].cents }); }); }); ((m[8] || {}).on || []).forEach(function (w) { if ((d[1] || []).indexOf(A.how(w, 1)) >= 0) mods.push({ name: A.how(w, 1), cents: 0 }); }); if (m[8] && m[8].age && !looked) { looked = true; put(at, 'check.age', { age: m[8].age }); } const l = 'l' + (i + 1); at += 9000; put(at, 'check.item', Object.assign({ line: l, item: m[0], name: m[1], cents: m[2], qty: d[2] || 1, mods: mods, station: m[4], taxed: true }, m[3] === 'Cocktails' ? { levies: [MIXED] } : {}, o.guests > 1 ? { seat: i % o.guests + 1 } : {})); lines.push([l, m[4]]); });
     at += 20000; put(at, 'check.send', { lines: lines.map(function (l) { return l[0]; }) }); const cook = lines.filter(function (l) { return l[1]; }).map(function (l) { return l[0]; }); if (o.made && cook.length) { const x = add(at + o.made * MIN, 'check.bump', { id: c, by: 'nina', lines: cook }, 'nina', 'Kitchen'); mine.push(x); }
     if (o.paid) { const due = CH.fold(mine.map(function (x, i) { return { id: 'x/' + i, type: x.type, aggregate: CH.AGG, key: c, payload: x.p, at: x.at, station: x.station, actor: x.who, hlc: { t: x.at, c: i, id: x.station } }; })).byId.get(c).sums.due, tip = o.guests >= 6 || (o.kind === 'counter' && roll(3)) ? 0 : Math.round(due * (14 + roll(9)) / 100 / 25) * 25, cash = roll(4) === 0; put(o.at + o.paid * MIN, 'check.pay', Object.assign({ pay: id('pay'), how: cash ? 'cash' : 'machine', cents: due, tip: tip }, cash ? { given: Math.ceil((due + tip) / 500) * 500 } : {})); }
   };
   /* @demo @order — something to eat for so many people */
-  const eat = function (g) { const food = MENU.filter(function (m) { return ['Drinks', 'Desserts', 'Starters', 'Kids'].indexOf(m[3]) < 0; }), drink = MENU.filter(function (m) { return m[3] === 'Drinks'; }), more = MENU.filter(function (m) { return m[3] === 'Starters' || m[3] === 'Desserts'; }), out = []; for (let i = 0; i < g; i++) { out.push([food[roll(food.length)][0]]); if (roll(5)) out.push([drink[roll(drink.length)][0]]); } if (!roll(3)) out.push([more[roll(more.length)][0]]); return out; };
+  const eat = function (g) { const food = MENU.filter(function (m) { return ['Drinks', 'Beer', 'Cocktails', 'Desserts', 'Starters', 'Kids'].indexOf(m[3]) < 0; }), drink = MENU.filter(function (m) { return ['Drinks', 'Beer', 'Cocktails'].indexOf(m[3]) >= 0; }), more = MENU.filter(function (m) { return m[3] === 'Starters' || m[3] === 'Desserts'; }), out = []; for (let i = 0; i < g; i++) { out.push([food[roll(food.length)][0]]); if (roll(5)) out.push([drink[roll(drink.length)][0]]); } if (!roll(3)) out.push([more[roll(more.length)][0]]); return out; };
   const some = function (at) { const t = roll(4), g = t ? 1 + roll(4) : 1, who = ['leo', 'sam'][roll(2)]; order(t ? { at: at, who: who, station: 'Handheld', kind: 'dinein', table: String(1 + roll(8)), guests: g, dishes: eat(g), made: 8 + roll(9), paid: 35 + roll(30) } : { at: at, who: 'rosa', station: 'Counter', kind: ['counter', 'togo', 'phone'][roll(3)], name: ['Ana', 'Ben', 'Chris', 'Dee', 'Eli', 'Fay'][roll(6)], dishes: eat(1 + roll(2)), made: 7 + roll(8), paid: 12 + roll(6) }); };
   for (let b = 7; b >= 1; b--) { const many = 9 + roll(6), at = []; for (let i = 0; i < many; i++) at.push(clock(b, (roll(2) ? 11.25 : 17) + roll(170) / 60)); at.sort(function (x, y) { return x - y; }).forEach(some); }
   const today = Math.max(day(0) + 4 * HOUR + 5 * MIN, now - 5 * HOUR), room = now - 75 * MIN - today, drawer = add(Math.max(today - 5 * MIN, day(0) + 4 * HOUR + MIN), 'till.open', { till: id('till'), by: 'rosa', at: 'Counter', cents: 20000 }, 'rosa'); if (drawer.at > now - MIN) drawer.at = now - MIN; for (let i = 0; i < 6 && room > 0; i++) some(today + Math.round(room * (i + 0.5) / 6));
   const ago = function (m) { return Math.max(now - m * MIN, day(0) + 4 * HOUR + 2 * MIN); };
   order({ at: ago(28), who: 'leo', station: 'Handheld', kind: 'dinein', table: '4', guests: 2, dishes: [['burger', ['Medium', 'Cheddar', 'Fries']], ['caesar', ['Chicken']], ['tea', ['Sweet']], ['lemonade']], made: 11 });
-  order({ at: ago(7), who: 'sam', station: 'Handheld', kind: 'dinein', table: '7', guests: 3, dishes: [['steak', ['Medium', 'Side salad']], ['shrimp', ['Fries']], ['garden', ['Swiss', 'Onion rings']], ['soda', ['Cola'], 2]] });
+  order({ at: ago(7), who: 'sam', station: 'Handheld', kind: 'dinein', table: '7', guests: 3, dishes: [['steak', ['Medium', 'Side salad', 'Ranch']], ['shrimp', ['Fries']], ['garden', ['Swiss', 'Onion rings']], ['soda', ['Cola'], 2]] });
   order({ at: ago(3), who: 'rosa', station: 'Counter', kind: 'togo', name: 'Jordan', dishes: [['chicken', ['Cheddar', 'No onion', 'Fries']], ['knots']] });
   order({ at: clock(1, 18.5), who: 'sam', station: 'Handheld', kind: 'dinein', table: '8', guests: 8, dishes: eat(8), made: 16, paid: 80 });   /* a birthday last night: the gratuity of a large party is on it */
   add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Kim', guests: 3, at: now + 10 * MIN, state: 'waiting' } }, 'rosa'); const eve = clock(0, 19); add(ago(4), 'guest.set', { guest: id('guest'), by: 'rosa', set: { name: 'Alvarez', guests: 5, at: eve > now + HOUR ? eve : eve + DAY, state: 'booked', note: 'Birthday' } }, 'rosa');
@@ -5078,7 +5192,7 @@ const MAX_CONN = 256;               /* connections at once (a small shop has a h
 const registry = require('./core/registry');
 const SERVED_ROOT = path.resolve(__dirname, '..');   /* the folder the repo's hub.js serves when mounted (--with-blob) */
 /* what the mounted hub.js may answer here: its shared records and the app's own files — nothing else under the folder (stage-2 review) */
-const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past|typing)\.js)|packs\/auction\/(?:feemath|hibid)\.js|packs\/auction\/house\/(?:index\.html|(?:engine|kind|ground|books|checkin|clerk|cashier|door|sheets|sellers|lots|office|sw)\.js)|packs\/store\/(?:(?:index|shop)\.html|(?:engine|kind|counter|orders|ship|mail|goods|import|back|office|shop|address|sw)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
+const FALLBACK_OK = /^\/(?:api\/[A-Za-z0-9_\/-]*|api\/blob\/[0-9a-f]{64}\.[a-z0-9]{1,8}|pos\.html|builder\.html|index\.html|facts\.bundle\.js|packs\/restaurant\/(?:(?:index|order|bill|practice-card)\.html|(?:engine|shop|register|pay|kitchen|me|office|week|reader|floor|day|deals|lists|bring|taxes|paper|move|party|tips|hours|online|qr|order|offline|sw|amounts|shelf|intake|recipes|slips|printers|bill|cardform|link|typed|past|typing)\.js)|packs\/auction\/(?:feemath|hibid)\.js|packs\/auction\/house\/(?:index\.html|(?:engine|kind|ground|books|checkin|clerk|cashier|door|sheets|sellers|lots|office|sw)\.js)|packs\/store\/(?:(?:index|shop)\.html|(?:engine|kind|counter|orders|ship|mail|goods|import|back|office|shop|address|sw)\.js)|favicon\.ico)?$/;   /* api/blob/<sha256>.<ext>: a record's image, exactly as hub.js names it */
 /* @facts @hub @crm — the office screens and what they load, by the exact address each answers at: the only files an --office hub serves */
 const OFFICE_FILES = ['packs/auction/crm.html', 'packs/auction/pipeline.html', 'packs/auction/reconcile.html', 'packs/shared/book.js', 'packs/shared/crm.js',
   'packs/shared/pipeline.js', 'packs/shared/reconcile.js', 'packs/shared/office.js', 'facts.bundle.js'];

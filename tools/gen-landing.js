@@ -22,7 +22,7 @@ const TRADES = [
       ['Tips pooled fairly','Split by hours worked and transparent to the whole team.'],
       ['Close with confidence','Z-report, labor %, and a cash-drawer count every night.']],
     demo:{ href:'restaurant-demo.html', line:'Busy place, many screens? We are building a bigger one for you:', big:'Try the practice restaurant', h2:'A bigger system, for a busy restaurant',
-      p:['What you download here is one simple file. We are also building a second, larger restaurant POS: counter, server\'s phone, kitchen screen, guest\'s phone and office, all sharing one live record on a small server of your own. Guests can order and pay from their phones, and it has a floor plan, staff schedule, stock, recipes and tip sharing.',
+      p:['What you download here is one simple file. We are also building a second, larger restaurant POS: counter, server\'s phone, kitchen screen, guest\'s phone and office, all sharing one live record on a small server of your own. Guests can order and pay from their phones, and it has a floor plan, staff schedule, stock, recipes and tip sharing. Your menu comes in from a text or a spreadsheet, and drinks can have a tax and an ID check of their own.',
         'Try the whole thing in your browser, with a made-up restaurant. No sign-up and no card. It is still being built, and no real card reader has been tried with it yet.'] } },
   { slug:'retail', tmpl:'retail', name:'Retail Store', h1:'Retail POS',
     title:'Free Retail POS Software',

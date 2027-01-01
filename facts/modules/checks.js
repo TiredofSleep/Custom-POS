@@ -27,7 +27,7 @@
 const { defineModule } = require('./define');
 const incfold = require('../core/incfold');
 const hlc = require('../core/hlc');
-const { text, isId, isCents, only } = require('./menu'), { partyWhy, partyPart } = require('./settings');
+const { text, isId, isCents, only } = require('./menu'), { levies } = require('./asks'), { partyWhy, partyPart } = require('./settings');
 
 const AGG = 'checks', KINDS = ['dinein', 'counter', 'togo', 'drive', 'phone', 'delivery'], HOWS = ['cash', 'machine', 'reader'];
 /* @facts @validate — a list of ids: 1 to 200, none twice */
@@ -60,9 +60,11 @@ function vItem(p) {
   if (p.mods != null && !(Array.isArray(p.mods) && p.mods.length <= 60 && p.mods.every(function (m) { return m && typeof m === 'object' && text(m.name, 60) && isCents(m.cents) && !only(m, ['name', 'cents']); }))) return 'mods are names with whole cents';
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
   if (p.station != null && !text(p.station, 40, true)) return 'station is a short name'; if (p.note != null && !text(p.note, 420, true)) return 'the note is up to 420 characters';
-  if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no';
-  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'instead']);
+  if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no'; if (p.levies !== undefined) { const why = levies(p.levies); if (why) return why; }
+  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'levies', 'instead']);
 }
+/* @facts @validate @order @identity — somebody looked at an ID: for what age. Nothing of what stood on it */
+function vAge(p) { return !Number.isInteger(p.age) || p.age < 1 || p.age > 99 ? 'age is how old they must be' : only(p, ['id', 'by', 'age']); }
 /* @facts @validate @order — a fact about one line, and nothing more */
 function vLine(p) { return isId(p.line) ? only(p, ['id', 'by', 'line']) : 'line names the line'; }
 /* @facts @validate @order — a fact about several lines at once */
@@ -146,7 +148,7 @@ const RULES = {
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
-function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), moved: new Map(), deal: null, party: null, with: 0, said: null, stays: null, came: [], most: 0, n: 0, returns: new Map(), out: null }; }
+function blank(id) { return { id: id, no: '', taxPpm: 0, kind: 'counter', table: '', name: '', guests: 0, server: null, gone: false, openedAt: 0, openedBy: null, known: false, openedOn: '', lines: new Map(), pays: new Map(), refunds: new Map(), moved: new Map(), deal: null, party: null, with: 0, said: null, stays: null, came: [], most: 0, n: 0, returns: new Map(), out: null, aged: null }; }
 /* what may change what came in of a gratuity: not a word to the kitchen, nor a tip */
 const MONEY = new Set(['check.open', 'check.item', 'check.drop', 'check.void', 'check.comp', 'check.deal', 'check.party', 'check.set', 'check.move', 'check.pay', 'check.refund', 'check.return']);
 /* @fact @fold @money @payroll — after a fact: what came in of the gratuity so far, by who served the table when the payment came in, and practice apart. Each payment holds as much of it as of the money it still
@@ -164,9 +166,10 @@ const INC = {
     const all = new Set([c]), on = function (l) { const k = where(function (id) { return s.checks.get(id); }, p.id, l), y = k && k.lines.get(l); if (y) { k.out = null; all.add(k); } return y; }, x = p.line != null ? (e.type === 'check.item' ? c.lines.get(p.line) : on(p.line)) : null, each = function (fn) { p.lines.forEach(function (l) { const y = on(l); if (y) fn(y); }); };
     if (e.type === 'check.open') { if (c.known) return; c.known = true; c.no = p.no; c.taxPpm = p.taxPpm; c.openedAt = e.at; c.openedBy = p.by; c.openedOn = String(e.station); c.server = p.by; c.party = p.party || null; c.with = (p.party && p.party.with) || 0; Object.assign(c, p.set); }
     else if (e.type === 'check.set') { const own = c.guests, off = c.party && c.party.with != null && p.set.guests != null; Object.assign(c, p.set); if (off) { c.with = p.set.guests; if (!own) c.guests = 0; } }
-    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
+    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, levies: p.levies ? p.levies.map(function (v) { return { name: v.name, ppm: v.ppm }; }) : [], by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
     else if (e.type === 'check.deal') c.deal = p.off ? null : { ppm: p.ppm || 0, cents: p.cents || 0, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.party') c.said = p.off ? null : { ppm: p.ppm, reason: p.reason, by: who, at: e.at };
+    else if (e.type === 'check.age') { if (!c.aged || c.aged.age < p.age) c.aged = { by: who, at: e.at, age: p.age }; }
     else if (e.type === 'check.hold') each(function (y) { y.held = !p.off; });
     else if (e.type === 'check.move') { let t = s.checks.get(p.to); if (!t) s.checks.set(p.to, t = blank(p.to)); t.out = null; t.n++; all.add(t); p.lines.forEach(function (l) { const y = c.lines.get(l); if (!y || y.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); y.n = t.n; if (y.seat && p.seats) y.seat = Math.min(100, y.seat + p.seats); t.lines.set(l, y); }); if (p.guests) t.guests = Math.min(500, t.guests + p.guests); }
     else if (e.type === 'check.send') each(function (y) { if (!y.sentAt && !y.off) { y.sentAt = e.at; y.heardAt = e.hubAt || e.at; y.sent = e.id; } });
@@ -195,14 +198,19 @@ function fold(events) { return incfold.foldVia(INC, events, AGG); }
 function lineCents(x) { return (x.cents + x.mods.reduce(function (n, m) { return n + m.cents; }, 0)) * x.qty; }
 /* @money @tax — the tax on an amount at a rate in millionths, rounded once, half a cent up */
 function taxOn(cents, ppm) { return Math.floor((cents * ppm + 500000) / 1000000); }
+/* @money @tax — the taxes of their own on some of these lines, each rounded once: [{name, ppm, on, cents}] by name. They are on what value(line) says, never on each other. A line keeps them as they were when it was rung */
+function levied(lines, value) {
+  const m = new Map(); lines.forEach(function (x) { (x.levies || []).forEach(function (v) { const k = v.name + ' ' + v.ppm, y = m.get(k); if (y) y.on += value(x); else m.set(k, { name: v.name, ppm: v.ppm, on: value(x), cents: 0 }); }); }); if (!m.size) return [];
+  const l = Array.from(m.values()); l.forEach(function (y) { y.cents = taxOn(y.on, y.ppm); }); return l.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.ppm - b.ppm; });
+}
 /* @money @order — what the lines that are paid for bring after the discount on the check: Map line → whole cents. The discount is shared out by price, so its cents add up and the tax is on what is
    really paid */
 function nets(c) { const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), full = sold.map(lineCents), all = full.reduce(function (n, x) { return n + x; }, 0), cut = !c.deal ? 0 : c.deal.ppm ? taxOn(all, c.deal.ppm) : Math.min(all, c.deal.cents), less = cut ? allot(cut, full) : null; return new Map(sold.map(function (x, i) { return [x.line, full[i] - (less ? less[i] : 0)]; })); }
 /* @money @tax @refund — what each return brought back, in whole cents: its part of what those lines came to after the discount, and of the tax. Each is what the sale comes to before it less what it comes to after it, so all of them
    together are never a cent more or less than the whole. A line taken off, or given away, brings nothing */
 function returned(c) {
-  if (!c.returns || !c.returns.length) return []; const net = nets(c), kept = new Map(), lines = c.lines.filter(function (x) { return net.has(x.line); }), worth = function () { let goods = 0, taxed = 0; lines.forEach(function (x) { const n = Math.round(net.get(x.line) * (x.qty - (kept.get(x.line) || 0)) / x.qty); goods += n; if (x.taxed) taxed += n; }); return { goods: goods, taxed: taxed, tax: taxOn(taxed, c.taxPpm) }; }; let was = worth();
-  return c.returns.map(function (r) { r.lines.forEach(function (l) { const x = c.lines.find(function (y) { return y.line === l.line; }); if (x) kept.set(l.line, Math.min(x.qty, (kept.get(l.line) || 0) + l.n)); }); const now = worth(), o = Object.assign({}, r, { goods: was.goods - now.goods, taxed: was.taxed - now.taxed, tax: was.tax - now.tax }); was = now; return o; });
+  if (!c.returns || !c.returns.length) return []; const net = nets(c), kept = new Map(), lines = c.lines.filter(function (x) { return net.has(x.line); }), here = function (x) { return Math.round(net.get(x.line) * (x.qty - (kept.get(x.line) || 0)) / x.qty); }, worth = function () { let goods = 0, taxed = 0; lines.forEach(function (x) { const n = here(x); goods += n; if (x.taxed) taxed += n; }); const more = levied(lines, here); return { goods: goods, taxed: taxed, levies: more, tax: more.reduce(function (n, v) { return n + v.cents; }, taxOn(taxed, c.taxPpm)) }; }; let was = worth();
+  return c.returns.map(function (r) { r.lines.forEach(function (l) { const x = c.lines.find(function (y) { return y.line === l.line; }); if (x) kept.set(l.line, Math.min(x.qty, (kept.get(l.line) || 0) + l.n)); }); const now = worth(), o = Object.assign({}, r, { goods: was.goods - now.goods, taxed: was.taxed - now.taxed, tax: was.tax - now.tax, levies: was.levies.map(function (v, i) { return { name: v.name, ppm: v.ppm, on: v.on - now.levies[i].on, cents: v.cents - now.levies[i].cents }; }) }); was = now; return o; });
 }
 /* @money @order — how many they are at the table: the guests of this check. One that dishes were taken off to knows it as `with`, also when somebody puts it right there: its guests stay 0, so the day and a later join count nobody twice */
 function partyOf(c) { return Math.max(c.guests || 0, c.with || 0); }
@@ -216,16 +224,16 @@ function partyGoes(c) { if (!c.party) return null; const n = partyOf(c), ppm = c
 function partyStamp(c) { return c.party ? { party: c.stays != null ? c.stays : byRule(c) } : {}; }
 /* @money @payroll — what came in of the gratuity: [{who, cents, at, practice}], less than nothing when it went out again */
 function partyIn(c) { return c.came; }
-/* @money @order @tax — what a check comes to: goods (after the discount), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax, total, paid, due, over (owed back to the guest), tips, refunds, and its state:
+/* @money @order @tax — what a check comes to: goods (after the discount), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax (all of it: salesTax, and the levies some lines have), total, paid, due, over (owed back to the guest), tips, refunds, and its state:
    open, settled (paid or given away, everything sent), or gone (nothing was ever sold on it) */
 function sums(c) {
   const live = c.lines.filter(function (x) { return !x.off; }), sold = live.filter(function (x) { return !x.comp; }), add = function (l, f) { return l.reduce(function (n, x) { return n + f(x); }, 0); }, net = nets(c), paidFor = function (x) { return net.get(x.line); }, full = add(sold, lineCents);
-  const taxOf = function (l, all) { return taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l, paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(sold, paidFor), grat = gratOf(sold), tax = taxOf(sold, true), total = goods + grat + tax;
+  const more = levied(sold, paidFor), cents = function (v) { return v.cents; }, taxOf = function (l, all) { return add(levied(l, paidFor), cents) + taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l, paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(sold, paidFor), grat = gratOf(sold), tax = taxOf(sold, true), total = goods + grat + tax;
   /* what was forgiven was forgiven for the food of that moment, by the order of the facts, because two clocks may differ: never more than what is left of it on the check */
   const forgiven = c.refunds.filter(function (r) { return r.forgive; }).sort(function (a, b) { return a.n && b.n ? a.n - b.n : a.at - b.at; }).reduce(function (n, r) { return Math.min(n + r.forgive, worth(sold.filter(function (x) { return x.n && r.n ? x.n < r.n : x.at <= r.at; }))); }, 0), returns = returned(c), brought = add(returns, function (r) { return r.goods + r.tax; }), owed = Math.max(0, total - forgiven - brought);
   const back = add(c.refunds, function (r) { return r.cents; }), paid = add(c.pays, function (p) { return p.cents; }) - back, due = Math.max(0, owed - paid), extra = Math.max(0, paid - owed);
   const gone = (c.gone || (c.moved && c.moved.size > 0)) && !live.length && !c.pays.length, done = live.length > 0 || c.pays.length > 0;
-  return { returns: returns, brought: brought, goods: goods, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
+  return { returns: returns, brought: brought, goods: goods, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, salesTax: tax - add(more, cents), levies: more, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
     unsent: live.filter(function (x) { return !x.sentAt; }).length, state: gone ? 'gone' : done && !due && !extra && live.every(function (x) { return x.sentAt; }) ? 'settled' : 'open' };
 }
 /* @money — shares an amount out by weight in whole cents: always adds up to the amount, the odd cents to the largest remainders */
@@ -237,9 +245,9 @@ function allot(cents, weights) {
 /* @money @order — the check by seat: what each seat owes. Food for the whole table is shared evenly, and the seats add up to the check's total to the cent */
 function bySeat(c) {
   const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), seats = Array.from(new Set(sold.map(function (x) { return x.seat; }).filter(Boolean))).sort(function (a, b) { return a - b; }), n = seats.length; if (!n) return [];
-  const of = function (taxedOnly) { const l = sold.filter(function (x) { return !taxedOnly || x.taxed; }), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
-  const goods = allot(c.sums.goods, of(false)), grat = allot(c.sums.grat, of(false)), gratTax = allot(c.sums.gratTax, of(false)), tax = allot(c.sums.tax - c.sums.gratTax, of(true)), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
-  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + grat[i] + gratTax[i] + tax[i]; return { seat: s, total: total, paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
+  const every = function () { return true; }, of = function (fits) { const l = sold.filter(fits), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
+  const goods = allot(c.sums.goods, of(every)), grat = allot(c.sums.grat, of(every)), gratTax = allot(c.sums.gratTax, of(every)), taxes = [allot(c.sums.salesTax - c.sums.gratTax, of(function (x) { return x.taxed; }))].concat(c.sums.levies.map(function (v) { return allot(v.cents, of(function (x) { return (x.levies || []).some(function (y) { return y.name === v.name && y.ppm === v.ppm; }); })); })), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
+  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + grat[i] + gratTax[i] + taxes.reduce(function (n, t) { return n + t[i]; }, 0); return { seat: s, total: total, paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
 }
 /* @order @station — what a kitchen screen shows for one station (none: all of them): one ticket per send, oldest first, with what still has to be made. A line taken
    off after it was sent stays on, marked, until the cook has seen it and bumped it */
@@ -285,7 +293,8 @@ const CHECKS = defineModule({
   facts: {
     'check.open': Object.assign({ validate: on(vOpen, true), doc: 'A check begins. payload {id, by, no, taxPpm, set: {kind, table?, name?, guests?, server?}, party?: {steps: [{guests, ppm}], taxed, with?}}.' }, by),
     'check.set': Object.assign({ validate: on(vSet, true), doc: 'A check changed. payload {id, by, set: {kind?, table?, name?, guests?, server?, gone?}}.' }, by),
-    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, instead?}.' }, by),
+    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, levies?: [{name, ppm}], instead?}.' }, by),
+    'check.age': Object.assign({ validate: on(vAge, true), doc: 'Somebody looked at the guest\'s ID. payload {id, by, age}. No birth date is kept.' }, by),
     'check.drop': Object.assign({ validate: on(vLine, true), rule: RULES.drop, doc: 'A line taken off before the kitchen had it. payload {id, by, line}.' }, by),
     'check.send': Object.assign({ validate: on(vLines, true), doc: 'Lines sent to the kitchen. payload {id, by, lines}.' }, by),
     'check.bump': Object.assign({ validate: on(vLines, true), doc: 'Lines made. payload {id, by, lines}.' }, by),
@@ -305,4 +314,4 @@ const CHECKS = defineModule({
   views: { checks: fold }
 });
 
-module.exports = { CHECKS: CHECKS, hasPay: hasPay, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };
+module.exports = { CHECKS: CHECKS, levied: levied, hasPay: hasPay, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };

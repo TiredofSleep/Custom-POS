@@ -2789,3 +2789,8 @@ looked at again, which took a look with 8,000 orders from most of a second to a 
 with a line. Now nothing is called kept that is not, and it is tried again every ten seconds. GitHub's slow computer found it, in a test about something else, and it was looked into instead of only run again. Proof: `tests/restaurant-offline.js`.
 
 **2027-01-01: the sample burger joint has a made-up name.** It is Burger Born now, with dishes of its own, so that no real restaurant's name or menu stands in a demo. Whoever built a shop from it keeps what they have.
+
+**2027-01-01: a real restaurant's menu fits.** The restaurant's menu held short lists of choices, and a menu of seventy dishes needs more. Lists many dishes ask for are written once; a question can follow an answer; dishes and sides have hours; what is on a dish is left out with one tap; what ran out is
+said once and is gone everywhere. A whole menu comes in from text or a spreadsheet, is shown before it counts, and goes out the same way. Beside the sales tax there can be others, on parts of the menu, as many states want on mixed drinks: a line takes them along as they were when it was rung, so a new
+rate never changes an old check, and by seat whoever had the drink pays for it. Drinks can ask for a look at the ID, and nothing that stood on it is kept. Left as it is: prices with the tax already in them, and a tax by dish instead of by part of the menu. Proofs: `facts/test/menu-module.test.js`,
+`facts/test/taxes.test.js`, `tests/restaurant-menu.js`, `tests/restaurant-taxes.js`.

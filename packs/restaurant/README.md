@@ -16,6 +16,10 @@ payments use your own card machine and write down what it said.
 - **Card first, tip after:** the card is only held, the slip is printed, and somebody types the tips in later. A manager takes all of them at once, or the hub does it at an hour you set.
 - **Tables:** a map you draw by dragging, one for each room. Colors show who sits, eats and has waited long. A waiting list, and tables booked ahead.
 - **Prices:** a discount on a whole check, and prices for certain hours, like happy hour.
+- **The menu:** sides or dressings that many dishes ask for are written once. A question can follow an answer: the salad asks for its dressing, the fries do not. A dish or a side can be for certain hours. What is on a dish can be left out, made extra or put on the side with one tap. When the kitchen runs out of something, anybody says so once and it is gone everywhere, online too, until somebody says it is back.
+- **Bringing a menu in:** paste it as text or open a spreadsheet file in Office, Menu. You see what would change before anything does. It comes out again the same way.
+- **Other taxes:** one more on mixed drinks, or a city's on prepared food: the rate and the parts of the menu it is on. Each has its own line on the bill and in the day's sales.
+- **ID check:** a drink marked 21 and over asks the server to look at the ID, once for each check, and shows the day to compare with. Only who looked is kept, nothing that stood on the ID.
 - **Courses:** hold a line for later, then send the rest.
 - **Cash drawers:** begin one, take money out or put it in, count it. Who counts is not told what should be there. Cash that is in no drawer is named, with the register and the person.
 - **Paper:** bills and receipts, and kitchen tickets that print by themselves on a device beside a printer, with a STOP slip when a dish is taken off and a NOW slip when a table moves while it cooks.
@@ -48,6 +52,8 @@ payments use your own card machine and write down what it said.
 - A new rate of pay asks from which day it counts. Hours before that day keep the old one.
 - Without a print hub, automatic kitchen tickets need a browser that prints without asking: start Chrome with `--kiosk-printing` on that device.
 - Online orders need the hub on an address guests can reach, with HTTPS. The guest's page is `/order`, and `/order/12` for table 12. A guest's name and phone number stay in the restaurant's own record, like the rest of an order.
+- Which taxes you owe, and on what, is a question for your accountant: states and cities differ. Each tax is on the price, never on another tax. A drink keeps the rate it was rung with. A tax goes by the part of the menu, so beer that is taxed otherwise than mixed drinks needs a part of its own. Prices with the tax already in them are not built.
+- When a part of the menu gets another name, a tax that was on it is on nothing, and Office says so in red. Tick the new name there.
 - The gratuity of a large party is on the food and drink after a discount, before tax. A new rule is for new checks. Paid is paid: what the guest was shown stays when somebody corrects the number of guests later, and only a manager changes it. It belongs to whoever served the table when the money came in. A table nobody counted is asked about before its bill is printed or paid. An order that was paid online when it was sent has none.
 - Two different parties joined by mistake and taken apart again: check the guests on both. The bills are right, but the new check's guests are not in the day's count.
 - In the US a gratuity the guest did not choose is a service charge and counts as wages, not as a tip ([IRS](https://www.irs.gov/businesses/small-businesses-self-employed/tip-recordkeeping-and-reporting)). Whether sales tax is due on it depends on the state. There is a switch for that: ask your accountant.
@@ -116,6 +122,9 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Online orders | the guest's page `order.html` and `order.js`; ours `online.js` and `qr.js`; the rules `facts/modules/online.js`; the door `facts/online.js` |
 | Paying on the guest's phone | the guest's page `bill.html` and `bill.js`; the card in both guest pages `cardform.js`; ours `link.js`; a card typed in at the register `typed.js`; the door `facts/pay.js`; the pretend field `practice-card.html` |
 | Discounts, prices for certain hours | `deals.js` |
+| Lists many dishes ask, when something is served, what ran out | `lists.js`; the rules `facts/modules/asks.js` |
+| A whole menu from text or a spreadsheet, and out again | `bring.js`; how it is read `facts/modules/menutext.js` |
+| Taxes beside the sales tax, the look at an ID | `taxes.js`; what they come to is in `facts/modules/checks.js` (`levied`) |
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
 | The office | `office.js` |
@@ -130,4 +139,4 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js`, `stock-module.test.js` and `past.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `menu-module.test.js`, `taxes.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js`, `stock-module.test.js` and `past.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js`, `tests/restaurant-menu.js`, `tests/restaurant-taxes.js` and `tests/restaurant-names.js`.

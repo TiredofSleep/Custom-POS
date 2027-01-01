@@ -37,6 +37,20 @@ H.testAsync('the menu for guests, and an order the hub prices itself: what a pho
   });
 });
 
+H.testAsync('a question after an answer, what ran out, when it is served, and what is left off: the hub holds a guest to all of it', async function () {
+  await shop(async function (x) {
+    const now = new Date(), m = now.getUTCHours() * 60 + now.getUTCMinutes(), at = function (d) { return (m + d + 1440) % 1440; }, every = [0, 1, 2, 3, 4, 5, 6];
+    await x.put('web.set', { set: { on: true } }); await x.put('menu.time', { time: 'now', set: { name: 'Now', days: every, spans: [{ from: at(-60), until: at(60) }], tz: 'UTC' } }); await x.put('menu.time', { time: 'later', set: { name: 'Later', days: every, spans: [{ from: at(120), until: at(180) }], tz: 'UTC' } });
+    await x.put('menu.list', { list: 'dress', set: { name: 'Dressing', min: 1, max: 1, options: [{ name: 'Ranch', cents: 0 }, { name: 'Blue', cents: 50 }] } });
+    await x.put('menu.set', { item: 'plate', set: { name: 'Plate', cents: 1000, category: 'Food', station: 'grill', time: 'now', on: ['onion', 'tomato'], choices: [{ name: 'Side', min: 1, max: 1, options: [{ name: 'Chips', cents: 0 }, { name: 'Salad', cents: 100, ask: 'dress' }, { name: 'Potato', cents: 0, time: 'later' }] }] } }); await x.put('menu.set', { item: 'late', set: { name: 'Late', cents: 500, category: 'Food', time: 'later' } });
+    const tax = function (n) { return n + Math.floor((n * 82500 + 500000) / 1000000); }, go = function (picks, cents, more) { return x.order(make({ total: tax(cents), lines: [Object.assign({ item: 'plate', qty: 1, picks: picks }, more)] })); }, menu = (await x.menu()).items, p = menu.find(function (i) { return i.item === 'plate'; });
+    H.deepEq([p.choices[1].if, p.on, p.when, !!p.choices[0].options[2].when, !!menu.find(function (i) { return i.item === 'late'; }).when], [[0, 1], ['onion', 'tomato'], undefined, true, true], 'the page is told all of it'); H.ok(JSON.stringify(p).indexOf('"dress"') < 0 && JSON.stringify(p).indexOf('UTC') < 0, 'and nothing it has no use for');
+    for (const b of [[[[1], []], 1100], [[[0], [0]], 1000], [[[2], []], 1000], [[[0], []], 1000, { off: ['cheese'] }], [[[0], []], 1000, { off: ['onion', 'onion'] }], [[[0], []], 1000, { off: 'onion' }], [[[1], [0]], 1100, { names: ['Salad', 'Blue'] }]]) { const r = await go(b[0], b[1], b[2]); H.ok(r.refused && r.again, JSON.stringify(b) + ' ' + JSON.stringify(r)); }
+    H.ok(/Potato is served/.test((await go([[2], []], 1000)).refused)); H.ok(/Late is served/.test((await x.order(make({ total: tax(500), lines: [{ item: 'late', qty: 1, picks: [] }] }))).refused)); H.ok((await go([[1], [1]], 1150, { off: ['onion'], names: ['Salad', 'Blue'] })).ok, 'control: the right one is taken'); const l = x.orders().slice(-1)[0].payload.lines[0]; H.deepEq(l.mods.map(function (o) { return o.name + o.cents; }), ['Salad100', 'Blue50', 'No onion0']);
+    await x.put('menu.short', { name: 'blue', by: 'own' }); H.ok(/Sold out: Blue/.test((await go([[1], [1]], 1150)).refused)); H.ok((await go([[1], [0]], 1100)).ok); await x.put('menu.short', { name: 'Ranch', by: 'own' }); H.ok((await go([[1], []], 1100)).ok, 'all of them ran out: nothing can be asked for'); await x.put('menu.short', { name: 'Blue', by: 'own', off: true }); H.ok((await go([[1], [1]], 1150)).ok, 'control: it is back');
+  });
+});
+
 H.testAsync('what a phone may not send', async function () {
   await shop(async function (x) {
     await x.put('web.set', { set: { on: true } }); const tea = function (o, l) { return make(Object.assign({ total: 271, lines: [Object.assign({ item: 'tea', qty: 1, picks: [] }, l)] }, o)); }, burger = function (picks) { return make({ total: 973, lines: [{ item: 'burger', qty: 1, picks: picks }] }); };
