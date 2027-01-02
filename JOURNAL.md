@@ -2794,3 +2794,10 @@ with a line. Now nothing is called kept that is not, and it is tried again every
 said once and is gone everywhere. A whole menu comes in from text or a spreadsheet, is shown before it counts, and goes out the same way. Beside the sales tax there can be others, on parts of the menu, as many states want on mixed drinks: a line takes them along as they were when it was rung, so a new
 rate never changes an old check, and by seat whoever had the drink pays for it. Drinks can ask for a look at the ID, and nothing that stood on it is kept. Left as it is: prices with the tax already in them, and a tax by dish instead of by part of the menu. Proofs: `facts/test/menu-module.test.js`,
 `facts/test/taxes.test.js`, `tests/restaurant-menu.js`, `tests/restaurant-taxes.js`.
+
+**2027-01-01: gift cards for the restaurant.** What is on a gift card is the guest's money until it is spent: selling one is no sale of food, has no tax, and no discount or gratuity touches it. The hub looks at every card before it takes one, so two registers never spend the same dollar, and a
+payment and what comes off the card go together or not at all. The same for money back onto a card. The number is money, so it is in no fact: a card is found by a slow sum of its number and shown by its last four places. Cards stay at hand for good, also when the check they were bought on was
+put away years ago. The cards of another system come in from its list, and a second time adds nothing twice. Left as it is: no gift cards on the guest's own phone yet, none in the store, and a new number prints only on the printer of the screen that made it, as no other computer may know it.
+A second reader went over it before it went out. From that: money given back is on no card, and the money for a card somebody has goes back only after its sale is undone; a new number outlives a locked screen; what comes off a card and its payment leave in one send; a tip is a part of the food alone;
+and old facts that come home late, after a hub was put back to an older copy, are not asked again what was due back then. Proofs:
+`facts/test/gifts.test.js`, `tests/restaurant-gifts.js`, `tests/restaurant-pay.js`.

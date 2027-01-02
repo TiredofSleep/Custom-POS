@@ -18,6 +18,8 @@ function keysOf(e) {
   else if (/^web\.(order|paid|answer|out|sent)$/.test(e.type)) { put('o', p.order); put('c', p.check); } else if (e.type === 'guest.set') put('g', p.guest);
   return l.length ? l : null;
 }
+/* @facts @hub @money — the same for what just came in: a word about a gift card stays at hand for good, and its check must be there too when it is judged (facts/modules/gifts.js) */
+function aboutOf(e) { return keysOf(e) || (e.aggregate === 'gifts' && e.payload && e.payload.check ? ['c:' + e.payload.check] : null); }
 /* @facts @clock — when a fact was written, or when the hub heard it, whichever is later */
 function heard(e) { return Math.max(e.at || 0, e.hubAt || 0); }
 /* @facts @order @card @print — what ended before a time: {groups: [{facts, keys, checks}], loose: facts about no check that nobody needs any more} */
@@ -104,7 +106,7 @@ function openPast(dbFile) {
   }
   /* @hub @order @money @storage — brings back what these facts, or one check by its id, are about: into facts.db first, then out of past.db */
   function meet(hub, about) {
-    if (!look()) return true; const ks = new Set(); if (typeof about === 'string') { const r = q.check.get(about); if (r) ks.add(r.k); } else about.forEach(function (e) { let l = null; try { l = e && e.payload && typeof e.payload === 'object' ? keysOf(e) : null; } catch (x) { return; } (l || []).forEach(function (x) { const r = q.key.get(x); if (r) ks.add(r.k); }); });
+    if (!look()) return true; const ks = new Set(); if (typeof about === 'string') { const r = q.check.get(about); if (r) ks.add(r.k); } else about.forEach(function (e) { let l = null; try { l = e && e.payload && typeof e.payload === 'object' ? aboutOf(e) : null; } catch (x) { return; } (l || []).forEach(function (x) { const r = q.key.get(x); if (r) ks.add(r.k); }); });
     if (!ks.size) return true; const was = q.meta.get('back'), left = list(was && was.v).filter(function (k) { return !ks.has(k); }); q.mark.run(left.concat(Array.from(ks)).join(','));   /* said first: the power may go between the two files */
     for (const k of ks) { const l = open1(q.one.get(k).body), r = hub.reseed(l, { by: 'the old checks' }); if (r.refused || r.rejected.length || r.admitted + r.held !== l.length) return false; }
     try { db.exec('BEGIN IMMEDIATE'); try { ks.forEach(function (k) { q.drop.forEach(function (s) { s.run(k); }); }); q.mark.run(left.join(',')); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } bad = ''; } catch (e) { fail(e); } gone = null; return true;   /* it is at hand, so it can be judged; the next start takes it out of past.db */
@@ -125,7 +127,7 @@ function openPast(dbFile) {
     meet: function (hub, about) { try { return meet(hub, about); } catch (e) { fail(e); throw e; } },
     /* @hub @order @money @card @error — a delivery while past.db cannot be used: which of its facts are about a check that is not at hand and does not begin in it. Those wait on their screen; everything else goes on. A word about a card goes by its check, for the number of the card is new */
     waits: function (hub, events) {
-      const have = new Set(), l = events.map(function (e) { try { return e && e.payload && typeof e.payload === 'object' ? keysOf(e) : null; } catch (x) { return null; } }); if (!l.some(Boolean)) return new Set(); hub.facts().forEach(function (e) { (keysOf(e) || []).forEach(function (k) { have.add(k); }); });
+      const have = new Set(), l = events.map(function (e) { try { return e && e.payload && typeof e.payload === 'object' ? aboutOf(e) : null; } catch (x) { return null; } }); if (!l.some(Boolean)) return new Set(); hub.facts().forEach(function (e) { (keysOf(e) || []).forEach(function (k) { have.add(k); }); });
       events.forEach(function (e, i) { if (l[i] && BEGINS.test(e.type)) l[i].forEach(function (k) { have.add(k); }); }); const of = function (e, k) { const c = e.aggregate === CARD.AGG ? k.filter(function (x) { return x.indexOf('c:') === 0; }) : k.slice(0, 1); return c.length ? c : k; }; return new Set(events.filter(function (e, i) { return l[i] && !of(e, l[i]).some(function (k) { return have.has(k); }); }).map(function (e) { return e.id; }));
     },
     /* @backup @storage — the file as it is. The hub is one program and does one thing at a time, so nothing is half written while it is copied */

@@ -84,10 +84,12 @@ function askRule(p, who, staff, e, held) {
 }
 /* @facts @hub @card — whether a card is being charged for a check at this moment, by the hub's own list (facts/modules/checks.js asks before dishes leave a check) */
 function charging(held, check) { return Array.from(book(held).asks.values()).some(function (a) { return a.kind === 'pay' && a.check === check && open(a); }); }
+/* @facts @hub @card @refund — how much of a check is on its way back to cards at this moment, or nobody knows yet whether it went */
+function goingBack(held, check) { return Array.from(book(held).asks.values()).reduce(function (n, a) { return a.kind === 'back' && a.check === check && open(a) ? n + a.cents : n; }, 0); }
 /* @facts @card — a card that was held and is on its way to being taken: nobody knows yet what came of it */
 function taking(a) { return onHold(a) && (a.took === 'sent' || a.took === 'unknown'); }
 /* @facts @hub @card @refund — why money cannot go back to a card now. How much is left of the payment is checked where the checks are: the hub's card desk (facts/cards/desk.js) */
-function backRule(p, who, staff, e, held) { const s = book(held), l = Array.from(s.asks.values()), paid = l.find(function (a) { return a.kind === 'pay' && a.pay === p.pay && a.check === p.check && a.state === 'paid'; }); return s.asks.has(p.ask) ? 'that was asked already' : e.at - Date.now() > FRESH ? 'the clock of this screen is ahead of the hub\'s. Set it right, then ask again' : Date.now() - e.at > FRESH ? null : !paid ? 'that payment did not come in on this reader' : taking(paid) ? 'that card is being taken at this moment. Try again in a minute' : l.some(function (a) { return a.kind === 'back' && a.pay === p.pay && open(a); }) ? 'something is being given back on that payment already. Wait for its end' : null; }
+function backRule(p, who, staff, e, held) { const s = book(held), l = Array.from(s.asks.values()), paid = l.find(function (a) { return a.kind === 'pay' && a.pay === p.pay && a.check === p.check && a.state === 'paid'; }); return s.asks.has(p.ask) ? 'that was asked already' : e.at - Date.now() > FRESH ? 'the clock of this screen is ahead of the hub\'s. Set it right, then ask again' : Date.now() - e.at > FRESH ? null : !paid ? 'that payment did not come in on this reader' : taking(paid) ? 'that card is being taken at this moment. Try again in a minute' : l.some(function (a) { return a.kind === 'back' && a.pay === p.pay && open(a); }) ? 'something is being given back on that payment already. Wait for its end' : require('./checks').onCard(held, p.check, p.cents, p.forgive); }
 
 const own = { authority: 'self', self: 'by' }, hub = { authority: 'hub-only' };
 const CARDS = defineModule({
@@ -109,4 +111,4 @@ const CARDS = defineModule({
 });
 /* @facts @card @order — the held card of an online order that did not give its money when it was asked for, or nobody knows: then nothing may be sent for it. null when there is none */
 function owing(held, web) { return Array.from(book(held).asks.values()).find(function (a) { return a.web === web && onHold(a) && (a.took === 'no' || a.took === 'unknown'); }) || null; }
-module.exports = { owing: owing, CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, FRESH: FRESH };
+module.exports = { owing: owing, CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, goingBack: goingBack, FRESH: FRESH };

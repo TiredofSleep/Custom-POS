@@ -47,6 +47,4 @@ function give(why, who) {
   R.acts.givenow = function (d) { const now = R.now(), x = now && ways(now).find(function (y) { return y.p.pay === d.pay; }); if (!x || !now.sums.over) { R.shut(); return; } const n = Math.min(now.sums.over, x.left), go = function (w, p) { R.holding = p.id; R.giveBack({ id: now.id, pay: x.p.pay, how: x.p.how, left: x.left, tip: 0, over: now.sums.over, had: x.had }, n, 0, w, 0, p); }; if (who) go(why, who); else R.boss('void', 'Give back ' + R.money(n), function (p) { go(now.returns.length ? now.returns[now.returns.length - 1].reason : 'Paid too much', p); }); };
 }
 R.acts.giveover = function () { if (!R.online) { R.tell('There is no connection to the hub, and money back needs it.', true); return; } give(); };
-/* @permission — when the box goes away, so does the PIN it was held for */
-const shut = R.shut; R.shut = function () { shut(); if (R.holding) { R.holding = null; R.forget(); } }; R.acts.shut = R.shut;
 })();

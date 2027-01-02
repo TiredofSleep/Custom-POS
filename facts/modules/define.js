@@ -161,7 +161,14 @@ function assemble(mods, opts) {
     if (why) return why;
     /* the module's own extra rule: it may only refuse more — and a rule that throws refuses THIS fact only (closed, never open; never the
        whole send, which would wedge the tablet resending it) */
-    if (r.rule) { try { why = r.rule(p, who, staff, e, held); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
+    const ask = function (h) { try { return r.rule(p, who, staff, e, h); } catch (x) { return 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } }; let late = null;
+    if (r.rule) {
+      why = ask(held);
+      /* again: the station says that a hub had taken this fact before (refused.js, once). So this hub was put back to an older copy, and may hear it after what came later: the rule is asked once more, and does not ask
+         what was due just then. Only where that makes the difference, and a person is told each time */
+      if (why && bundle && Array.isArray(bundle.again) && bundle.again.indexOf(e.id) >= 0 && !ask(Object.assign({}, held, { again: true }))) { late = { key: 'again:' + e.id, kind: 'again', station: e.station, note: 'Station ' + e.station + ' gave back a ' + e.type + ' which this hub had lost (put back to an older copy?). It was taken, though by now the hub would say: ' + said(refusal(why, r, e)) + '. Compare that day\'s checks.' }; why = null; }
+      if (why) return refusal(why, r, e);
+    }
     /* the PIN the hub checked: the send's grant for this person, judged as the origin shop's hub judges it (hub/authority.js) — signed by
        this hub, for this tablet and this person, for a fact done before it ended, and sent within its grace; and earned with the PIN this
        person has NOW (who: a changed PIN or an inactive person ends every pass made before — the shop's df9fc814) */
@@ -178,7 +185,7 @@ function assemble(mods, opts) {
       const a = alertOf(told, r, e);
       if (a) return { alert: a };
     }
-    return null;
+    return late ? { alert: late } : null;
   }
   return { rules: rules, pinChecked: pinChecked, judge: judge, config: config, modules: mods.map(function (m) { return m.name; }) };
 }

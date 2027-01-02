@@ -16,9 +16,9 @@ function next() {
   setTimeout(function () { css.remove(); document.body.classList.remove('slip'); el.innerHTML = ''; busy = false; next(); look(); }, 300);
 }
 /* @print @render — a page of rows (facts/modules/paper.js) for the browser. The print hub makes the same page of the same rows */
-R.page = function (rows) { return rows.map(function (r) { const t = esc(r[1] || ''), b = r[2] ? '<b>' + t + '</b>' : t; return r[0] === 'h' ? '<h1>' + t + '</h1>' : r[0] === 'mid' ? '<p class="mid">' + b + '</p>' : r[0] === 'hr' ? '<hr>' : r[0] === 'r' ? '<div class="r' + (r[3] ? ' big' : '') + '"><span>' + t + '</span><span>' + esc(r[2]) + '</span></div>' : r[0] === 'p' ? '<p>' + (t || '&nbsp;') + '</p>' : '<div class="' + r[0] + '">' + (r[0] === 'in' ? b : t) + '</div>'; }).join(''); };
+R.page = function (rows) { return rows.map(function (r) { const t = esc(r[1] || ''), b = r[2] ? '<b>' + t + '</b>' : t; return r[0] === 'h' ? '<h1>' + t + '</h1>' : r[0] === 'mid' ? '<p class="mid">' + b + '</p>' : r[0] === 'qr' ? '<div style="width:38mm;margin:2mm auto">' + R.qr(r[1]) + '</div>' : r[0] === 'hr' ? '<hr>' : r[0] === 'r' ? '<div class="r' + (r[3] ? ' big' : '') + '"><span>' + t + '</span><span>' + esc(r[2]) + '</span></div>' : r[0] === 'p' ? '<p>' + (t || '&nbsp;') + '</p>' : '<div class="' + r[0] + '">' + (r[0] === 'in' ? b : t) + '</div>'; }).join(''); };
 /* @print @render — what a page needs to know about the shop */
-R.about = function () { return { set: R.set(), now: Date.now(), hour: R.hour, name: R.name, card: R.cardWords }; };
+R.about = function () { return { set: R.set(), now: Date.now(), hour: R.hour, name: R.name, card: R.cardWords, gift: function (pay) { return R.F.gifts ? W.giftWords(R.view('gifts'), pay) : 'Gift card'; } }; };
 R.receipt = function (c) { return R.page(W.bill(c, R.about())); };
 R.acts.paper = function (d) { const c = R.checks().byId.get((d && d.id) || R.ui.check); if (c && R.counted(c, function () { R.acts.paper(d); })) R.printOut('bill', { check: c.id }, [W.bill(c, R.about())]); };
 

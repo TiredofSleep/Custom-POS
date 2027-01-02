@@ -21,11 +21,12 @@ function list(text, save) {
   return { has: function (id) { return m.has(id); }, why: function (id) { return m.has(id) ? m.get(id).why : null; }, all: function () { return Array.from(m.values()); },
     add: function (id, why) { if (!m.has(id)) { m.set(id, { id: id, why: String(why || 'the hub did not say why'), seen: false }); keep(); } }, see: function (id) { const x = m.get(id); if (x && !x.seen) { x.seen = true; keep(); } } };
 }
-/* @facts @station @sync — a transport that offers each fact until the hub has answered it, and not after a no: the station is given the same answer again */
+/* @facts @station @sync — a transport that offers each fact until the hub has answered it, and not after a no: the station is given the same answer again. again: which of these facts a hub had taken before (modules/define.js) */
 function once(send, no, taken, wait) {
   return function (bundle) {
     const why = new Map(); bundle.events.forEach(function (e) { const w = no.has(e.id) ? no.why(e.id) : wait ? wait(e) : null; if (w) why.set(e.id, w); }); const held = bundle.events.filter(function (e) { return why.has(e.id); }), b = held.length ? Object.assign({}, bundle, { events: bundle.events.filter(function (e) { return !why.has(e.id); }) }) : bundle;
-    return Promise.resolve(send(b)).then(function (r) {
+    const had = taken ? b.events.filter(function (e) { return taken(e.id); }).map(function (e) { return e.id; }) : [], out = had.length ? Object.assign({}, b, { again: had }) : b;
+    return Promise.resolve(send(out)).then(function (r) {
       if (!r || !Array.isArray(r.eventAcks)) return r; r.eventAcks.forEach(function (a) { if (a && !a.ok && typeof a.id === 'string' && !LATER.test(String(a.reason || '')) && !(taken && taken(a.id))) no.add(a.id, a.reason); });
       return held.length ? Object.assign({}, r, { eventAcks: r.eventAcks.concat(held.map(function (e) { return { id: e.id, ok: false, reason: why.get(e.id) }; })) }) : r;
     });

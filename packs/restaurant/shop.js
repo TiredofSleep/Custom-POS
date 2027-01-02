@@ -50,19 +50,21 @@ R.taxPpm = function () { return Math.round((R.set().taxRate || 0) * 1000000); };
    is written down whatever the clock says, and the hub judges it later */
 R.clockOff = function () { const m = Math.round((R.skew || 0) / 60000); return Math.abs(R.skew || 0) <= 300000 ? '' : 'The clock of this screen or of the hub is wrong: this one is ' + Math.abs(m) + ' minutes ' + (m > 0 ? 'ahead' : 'behind') + '. Set the time, then go on.'; };
 /* @fact @validate — writes one fact in a person's name, at once on this device, and sends it: the fact. False, with words on the screen, when it makes no sense */
-R.put = function (type, p, actor) { const who = actor || R.who; let e; if (R.online && R.clockOff()) { R.tell(R.clockOff(), true); return false; } try { e = R.st.record(type, p.id || p.item || p.empId || 'shop', p, { actor: who ? who.id : null }); } catch (e) { R.tell(e.message, true); return false; } R.draw(); clearTimeout(R.drawT); R.drawT = setTimeout(R.draw, 700); return e; };
+R.put = function (type, p, actor, wait) { const who = actor || R.who; let e; if (R.online && R.clockOff()) { R.tell(R.clockOff(), true); return false; } try { e = R.st.record(type, p.id || p.item || p.empId || 'shop', p, { actor: who ? who.id : null, defer: !!wait }); } catch (e) { R.tell(e.message, true); return false; } R.draw(); clearTimeout(R.drawT); R.drawT = setTimeout(R.draw, 700); return e; };
 /* @fact @screen — many facts, and the page drawn once. fn answers false to stop */
 R.many = function (list, fn) { R.hold = true; try { return list.every(function (x) { return fn(x) !== false; }); } finally { R.hold = false; R.draw(); } };
 /* @fact @hub — the same, and waits for the hub's word: true taken, false refused, null no answer. For what must not be done twice, like money handed back */
-R.sure = async function (type, p, actor) { const e = R.put(type, p, actor); if (!e) return false; for (let i = 0; i < 160; i++) { const x = R.st.log.get(e.id); if (x && x.pos) return true; if (R.no.has(e.id)) return false; if (i % 40 === 39) R.sync(); await new Promise(function (r) { setTimeout(r, 50); }); } return null; };
+R.sure = async function (type, p, actor) { const e = R.put(type, p, actor); return e ? R.told(e) : false; };
+/* @fact @hub — the hub's word about a fact that is written already */
+R.told = async function (e) { for (let i = 0; i < 160; i++) { const x = R.st.log.get(e.id); if (x && x.pos) return true; if (R.no.has(e.id)) return false; if (i % 40 === 39) R.sync(); await new Promise(function (r) { setTimeout(r, 50); }); } return null; };
 /* @fact @order — the same, for a fact a person writes about their own work */
-R.mine = function (type, p) { return R.put(type, Object.assign({ by: R.who.id }, p)); };
+R.mine = function (type, p, wait) { return R.put(type, Object.assign({ by: R.who.id }, p), null, wait); };
 /* @sync — sends what waits and takes in what is new */
 R.sync = async function () { if (!R.st || R.busy) return; R.busy = true; const was = R.online; try { R.st.tick(); } catch (e) {} try { const r = await F.sync.homeAsync(R.st, R.remote); R.online = !!(r && r.pull && r.pull.ok); R.whole = R.online && !r.pull.more; } catch (e) { R.online = false; } R.busy = false; if (was !== R.online || R.st.log.all().length !== R.seen) R.draw(); };
 /* @employee @permission — a PIN checked by the hub, so that what needs one is taken. True, or why not */
 R.pass = async function (person, pin) { try { const r = await fetch(R.cfg.hub + '/v2/pin-grant', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(8000), body: JSON.stringify({ token: R.st.accessToken, empId: person.id, pin: pin }) }).then(function (x) { return x.json(); }); if (r.grant) { R.passes[person.id] = r.grant; R.sync(); return true; } return r.refused || 'the hub did not take that PIN'; } catch (e) { return 'the hub cannot be reached, and this needs it'; } };
 /* @employee @permission @sync — why a fact is not sent yet: it needs a PIN the hub checked, and that person has not given theirs since this page opened. Nothing is lost: it goes when they do */
-R.unsure = function (e) { const m = [F.checks.CHECKS, F.menu.MENU, F.schedule.SCHEDULE, F.stock.STOCK, F.cards.CARDS, F.floor.FLOOR, F.till.TILL, F.tips.TIPS, F.online.ONLINE, F.print.PRINT, F.staff.STAFF, F.settings.SETTINGS, F.clock.TIMECLOCK].concat(O.modules || []).find(function (x) { return x && x.rules && x.rules[e.type]; }), g = R.passes[e.actor], p = m && m.rules[e.type].pin && e.actor != null && R.view('staff').byId.get(String(e.actor)); return p && p.active !== false && !(g && g.exp > Date.now()) ? 'it goes when ' + p.name + ' types their PIN here again' : null; };
+R.unsure = function (e) { const m = [F.checks.CHECKS, F.menu.MENU, F.schedule.SCHEDULE, F.stock.STOCK, F.cards.CARDS, F.floor.FLOOR, F.till.TILL, F.tips.TIPS, F.online.ONLINE, F.print.PRINT, F.gifts.GIFTS, F.staff.STAFF, F.settings.SETTINGS, F.clock.TIMECLOCK].concat(O.modules || []).find(function (x) { return x && x.rules && x.rules[e.type]; }), g = R.passes[e.actor], p = m && m.rules[e.type].pin && e.actor != null && R.view('staff').byId.get(String(e.actor)); return p && p.active !== false && !(g && g.exp > Date.now()) ? 'it goes when ' + p.name + ' types their PIN here again' : null; };
 /* @employee @permission — asks for the PIN of somebody who may do this, then does it in their name. Nobody else's screen or sign-in changes, and Cancel means no */
 R.boss = function (right, why, then) {
   R.box('<h1>' + R.esc(why) + '</h1><p class="soft">The PIN of somebody who may do this.</p><form data-form="boss"><input id="bossPin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN"><p id="bossSay" class="alert" role="alert"></p><div class="row"><button type="button" data-do="shut">Cancel</button><button class="go grow">Go on</button></div></form>');
@@ -71,7 +73,7 @@ R.boss = function (right, why, then) {
     try { const p = await F.staff.empByPin(pin, R.team()); if (!p) { say('That is nobody\'s PIN.'); return; } if (!R.can(p, right)) { say(p.name + ' may not do this.'); return; } const ok = await R.pass(p, pin); if (R.boxNo !== mine) { R.forget(); return; } if (ok !== true) { say(ok); return; } R.shut(); then(p); R.forget(); } finally { asking = false; } };
 };
 
-/* @employee @permission — lets go of every PIN pass but the signed-in person's, once nothing of theirs still waits to be sent. R.holding: whose pass is still needed for the next step of one thing (packs/store/back.js) */
+/* @employee @permission — lets go of every PIN pass but the signed-in person's, once nothing of theirs still waits to be sent. R.holding: whose pass is still needed for the next step of one thing (packs/store/back.js, packs/restaurant/giftlist.js). It is let go of when the box goes away */
 R.forget = async function () { await R.settle(); const waits = new Set(R.st.outbox().events.map(function (e) { return String(e.actor); })); Object.keys(R.passes).forEach(function (id) { if (!(R.who && R.who.id === id) && !waits.has(id) && R.holding !== id) delete R.passes[id]; }); };
 
 /* ---------- drawing ---------- */
@@ -81,7 +83,7 @@ R.calm = function (el, cls, ms) { el.classList.add(cls); clearTimeout(el.calmT);
 R.box = function (html, same) { const b = document.getElementById('box'); b.innerHTML = '<div class="sheet">' + html + '<p id="boxSay" class="alert" role="alert"></p></div>'; b.classList.add('up'); if (!same) { R.boxNo++; R.calm(b.firstChild, 'fresh'); } };
 R.boxNo = 0;
 /* @screen — takes the box away */
-R.shut = function () { R.boxNo++; R.pay = null; const b = document.getElementById('box'); if (b.classList.contains('up')) R.calm(document.getElementById('app'), 'calm', 300); b.classList.remove('up'); b.innerHTML = ''; R.pick = null; };
+R.shut = function () { R.boxNo++; R.pay = null; const b = document.getElementById('box'); if (b.classList.contains('up')) R.calm(document.getElementById('app'), 'calm', 300); b.classList.remove('up'); b.innerHTML = ''; R.pick = null; if (R.holding) { R.holding = null; R.forget(); } };
 /* @screen @error — one line of words at the top */
 R.tell = function (t, bad) { const x = document.getElementById('boxSay'); if (x && bad) x.textContent = t; R.said = t; R.saidBad = !!bad; clearTimeout(R.saidT); R.saidT = setTimeout(function () { R.said = ''; R.draw(); }, 6000); R.draw(); };
 /* @screen @sync @error — what is wrong, said until it is not: no hub, or something the hub did not take */

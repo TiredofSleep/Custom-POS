@@ -33,7 +33,7 @@ async function look() {
 }
 /* @card @screen — the card, and one press */
 function pay() {
-  note = ''; const due = s.due; if (s.try) { s.try = null; keep(''); } close = window.cardForm(over, { field: s.field, practice: s.practice, tips: s.tips, had: s.grat ? s.gratWords : '', cents: due, tip: tryId && sent ? sent.tip : null, shut: function () { close = tell = null; draw(); }, go: async function (card, tip, say) {
+  note = ''; const due = s.due; if (s.try) { s.try = null; keep(''); } close = window.cardForm(over, { field: s.field, practice: s.practice, tips: s.tips, had: s.grat ? s.gratWords : '', cents: due, on: s.tipOn, tip: tryId && sent ? sent.tip : null, shut: function () { close = tell = null; draw(); }, go: async function (card, tip, say) {
     const again = !!tryId; if (!tryId) keep(Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return b.toString(16).padStart(2, '0'); }).join(''), tip); const r = await ask('/v2/pay', { id: id, try: tryId, due: due, tip: tip, card: card, again: again, epoch: sent ? sent.epoch : '' }); if (r && r.wait) { say(r.refused, true); return; }   /* the number stays */
     if (r && r.ok) { tell = say; look(); return; } if (r) { keep(''); if (r.again) { close(); close = tell = null; note = r.refused; look(); return; } say(r.refused || 'That did not work.'); return; }
     const j = await ask('/v2/pay-state', { id: id, try: tryId }); if (j && j.try) { s = j; tell = say; look(); return; } say('No answer. Look at your connection and press Pay again: it is the same payment and goes only once.', true);   /* the same number goes along with the next press */

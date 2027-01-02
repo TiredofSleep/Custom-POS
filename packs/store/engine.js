@@ -3070,7 +3070,14 @@ function assemble(mods, opts) {
     if (why) return why;
     /* the module's own extra rule: it may only refuse more — and a rule that throws refuses THIS fact only (closed, never open; never the
        whole send, which would wedge the tablet resending it) */
-    if (r.rule) { try { why = r.rule(p, who, staff, e, held); } catch (x) { why = 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } if (why) return refusal(why, r, e); }
+    const ask = function (h) { try { return r.rule(p, who, staff, e, h); } catch (x) { return 'the ' + r.module + ' module\'s rule failed on this ' + e.type; } }; let late = null;
+    if (r.rule) {
+      why = ask(held);
+      /* again: the station says that a hub had taken this fact before (refused.js, once). So this hub was put back to an older copy, and may hear it after what came later: the rule is asked once more, and does not ask
+         what was due just then. Only where that makes the difference, and a person is told each time */
+      if (why && bundle && Array.isArray(bundle.again) && bundle.again.indexOf(e.id) >= 0 && !ask(Object.assign({}, held, { again: true }))) { late = { key: 'again:' + e.id, kind: 'again', station: e.station, note: 'Station ' + e.station + ' gave back a ' + e.type + ' which this hub had lost (put back to an older copy?). It was taken, though by now the hub would say: ' + said(refusal(why, r, e)) + '. Compare that day\'s checks.' }; why = null; }
+      if (why) return refusal(why, r, e);
+    }
     /* the PIN the hub checked: the send's grant for this person, judged as the origin shop's hub judges it (hub/authority.js) — signed by
        this hub, for this tablet and this person, for a fact done before it ended, and sent within its grace; and earned with the PIN this
        person has NOW (who: a changed PIN or an inactive person ends every pass made before — the shop's df9fc814) */
@@ -3087,7 +3094,7 @@ function assemble(mods, opts) {
       const a = alertOf(told, r, e);
       if (a) return { alert: a };
     }
-    return null;
+    return late ? { alert: late } : null;
   }
   return { rules: rules, pinChecked: pinChecked, judge: judge, config: config, modules: mods.map(function (m) { return m.name; }) };
 }
@@ -4146,7 +4153,7 @@ const MENU = defineModule({
 module.exports = { MENU: MENU, fold: fold, AGG: AGG, INC: INC, clockOf: clockOf, isOn: isOn, priceAt: priceAt, levies: levies, FIELDS: Object.keys(FIELDS), isPhoto: isPhoto, text: text, isId: isId, isCents: isCents, only: only };
 
 });
-__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./asks":"modules/asks.js","./settings":"modules/settings.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require) {
+__def("modules/checks.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","../core/hlc":"core/hlc.js","./menu":"modules/menu.js","./asks":"modules/asks.js","./settings":"modules/settings.js","./gifts":"modules/gifts.js","./cards":"modules/cards.js","./past":"modules/past.js"}, function (module, exports, require) {
 /* @facts @module @order @money — A RESTAURANT'S CHECKS: every table, counter and to-go order, what the kitchen has to make, and what was paid, as facts every
    register and kitchen screen shares. This repo's own file. Two people may work on one check at once, on two screens, and both keep what they did.
 
@@ -4178,7 +4185,7 @@ const incfold = require('../core/incfold');
 const hlc = require('../core/hlc');
 const { text, isId, isCents, only } = require('./menu'), { levies } = require('./asks'), { partyWhy, partyPart } = require('./settings');
 
-const AGG = 'checks', KINDS = ['dinein', 'counter', 'togo', 'drive', 'phone', 'delivery'], HOWS = ['cash', 'machine', 'reader'];
+const AGG = 'checks', KINDS = ['dinein', 'counter', 'togo', 'drive', 'phone', 'delivery'], HOWS = ['cash', 'machine', 'reader', 'gift'];
 /* @facts @validate — a list of ids: 1 to 200, none twice */
 function ids(v) { return Array.isArray(v) && v.length > 0 && v.length <= 200 && v.every(isId) && new Set(v).size === v.length; }
 /* what may be said about a check itself */
@@ -4210,7 +4217,8 @@ function vItem(p) {
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
   if (p.station != null && !text(p.station, 40, true)) return 'station is a short name'; if (p.note != null && !text(p.note, 420, true)) return 'the note is up to 420 characters';
   if (p.instead != null && (!isId(p.instead) || p.instead === p.line)) return 'instead names the line it replaces'; if (p.allergy != null && typeof p.allergy !== 'boolean') return 'allergy is yes or no'; if (p.taxed != null && typeof p.taxed !== 'boolean') return 'taxed is yes or no'; if (p.levies !== undefined) { const why = levies(p.levies); if (why) return why; }
-  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'levies', 'instead']);
+  if (p.gift !== undefined && (p.gift !== true || p.qty !== 1 || p.taxed !== false || p.cents < 100 || p.cents > 200000 || p.levies || p.station || (p.mods && p.mods.length))) return 'a gift card is one, from $1 to $2,000, with no tax and nothing on it';
+  return only(p, ['id', 'by', 'line', 'item', 'name', 'cents', 'qty', 'mods', 'seat', 'station', 'note', 'allergy', 'taxed', 'levies', 'gift', 'instead']);
 }
 /* @facts @validate @order @identity — somebody looked at an ID: for what age. Nothing of what stood on it */
 function vAge(p) { return !Number.isInteger(p.age) || p.age < 1 || p.age > 99 ? 'age is how old they must be' : only(p, ['id', 'by', 'age']); }
@@ -4234,7 +4242,7 @@ function vPay(p) {
   if (!isCents(p.cents) || !isCents(p.tip) || p.cents + p.tip < 1) return 'cents and tip are whole cents, and not both nothing';
   if (p.seat != null && !(Number.isInteger(p.seat) && p.seat >= 1 && p.seat <= 100)) return 'seat is a number from 1';
   if (p.given != null && (p.how !== 'cash' || !isCents(p.given) || p.given < p.cents + p.tip)) return 'given is the cash handed over: at least what was paid';
-  if (p.practice != null && (p.practice !== true || p.how !== 'reader')) return 'practice is said of a practice reader only'; if (p.hold != null && (p.hold !== true || p.how !== 'reader')) return 'hold is said of a card on a reader only'; if (p.party !== undefined && !partyPart(p.party)) return 'party is the gratuity the guest was shown';
+  if (p.practice != null && (p.practice !== true || (p.how !== 'reader' && p.how !== 'gift'))) return 'practice is said of a practice reader only, or of a gift card that was bought with it'; if (p.hold != null && (p.hold !== true || p.how !== 'reader')) return 'hold is said of a card on a reader only'; if (p.party !== undefined && !partyPart(p.party)) return 'party is the gratuity the guest was shown';
   return only(p, ['id', 'by', 'pay', 'how', 'cents', 'tip', 'seat', 'given', 'practice', 'hold', 'party']);
 }
 /* @facts @validate — the tip on one payment, as it stands now */
@@ -4258,7 +4266,7 @@ function where(get, id, line) { let c = get(id); for (let n = 0; c && c.moved.ha
 /* @facts @hub @order — one admitted fact into the hub's own short list, kept check by check. get(id) gives a check, or nothing; put(id) one that may be written to */
 function note(get, put, e) {
   const p = e.payload, c = put(p.id), at = function (l) { const k = where(put, p.id, l); return k && k.lines.get(l); }, y = c.pays.get(p.pay);
-  if (e.type === 'check.item') { if (!c.lines.has(p.line) && !c.moved.has(p.line)) c.lines.set(p.line, { sent: false, off: false, went: null, qty: p.qty, back: 0 }); const o = c.lines.get(p.instead); if (o) o.off = true; }
+  if (e.type === 'check.item') { if (!c.lines.has(p.line) && !c.moved.has(p.line)) c.lines.set(p.line, { sent: false, off: false, went: null, qty: p.qty, back: 0, gift: p.gift === true, cents: p.cents }); const o = c.lines.get(p.instead); if (o) o.off = true; }
   else if (e.type === 'check.drop' || e.type === 'check.void') { const x = at(p.line); if (x) x.off = true; }
   else if (e.type === 'check.send') p.lines.forEach(function (l) { const x = at(l); if (x) x.sent = true; });
   else if (e.type === 'check.move') p.lines.forEach(function (l) { const t = put(p.to), x = c.lines.get(l); if (!x || x.off || t.lines.has(l)) return; c.lines.delete(l); c.moved.set(l, p.to); t.moved.delete(l); t.lines.set(l, x); x.went = e.hlc; });
@@ -4282,18 +4290,29 @@ function bookOf(held) {
 }
 /* @facts @hub @money — whether the hub has a payment under that number on a check */
 function hasPay(held, id, pay) { return book(held, id).pays.has(pay); }
+/* @money @refund — how much of a check can be left unpaid for good when money goes back: food and its tax, and no gift card */
+function leaves(c) { return Math.max(0, c.sums.total - c.sums.gifts - c.sums.forgiven); }
+/* @facts @hub @refund @card — why so much cannot go back to the guest: it would leave less than what is on the gift cards of this check that somebody has in their hand, or a gift card would be given away. null when it can */
+function onCard(held, id, cents, forgive) {
+  const c = book(held, id), G = require('./gifts'); let some = false, need = 0, left = -cents; c.lines.forEach(function (x, l) { if (x.gift && !x.off) { some = true; if (G.handed(held, l)) need += x.cents; } }); if (!some) return null;
+  if (need && cents) { c.pays.forEach(function (y) { left += y.cents - y.backCents; }); if (left - require('./cards').goingBack(held, id) < need) return 'that is the money for a gift card that was handed out. Tap the gift card on the check and undo its sale first'; }
+  return forgive && forgive > leaves(G.checkOf(held, id)) ? 'a gift card is not given away. Take it off the check first, and then give its money back' : null;
+}
 /* what each fact may not do, though its shape is right: null, or why not */
 const RULES = {
-  move: function (p, who, staff, e, held) { const get = bookOf(held), c = get(p.id), t = get(p.to); return !c || !t ? 'there is no such check' : c.pays.size ? 'somebody paid on that check already: take the rest of the money there' : require('./cards').charging(held, p.id) ? 'a card is being charged for that check at this moment. Wait until that is over' : p.lines.some(function (l) { const x = c.lines.get(l); return !x || x.off || (x.went && hlc.compare(e.hlc, x.went) < 0); }) ? 'somebody took one of those off, or moved it, already' : p.lines.some(function (l) { return t.lines.has(l); }) ? 'one of those is there already' : null; },
+  move: function (p, who, staff, e, held) { const get = bookOf(held), c = get(p.id), t = get(p.to); return !c || !t ? 'there is no such check' : c.pays.size ? 'somebody paid on that check already: take the rest of the money there' : require('./cards').charging(held, p.id) ? 'a card is being charged for that check at this moment. Wait until that is over' : p.lines.some(function (l) { const x = c.lines.get(l); return !x || x.off || (x.went && hlc.compare(e.hlc, x.went) < 0); }) ? 'somebody took one of those off, or moved it, already' : p.lines.some(function (l) { return t.lines.has(l); }) ? 'one of those is there already' : p.lines.some(function (l) { return c.lines.get(l).gift; }) && Array.from(t.pays.values()).some(function (y) { return y.how === 'gift' && y.backCents < y.cents; }) ? 'a gift card does not pay for a gift card' : null; },
   party: function (p, who, staff, e, held) { return require('./cards').charging(held, p.id) ? 'a card is being charged for that check at this moment. Wait until that is over' : null; },
-  item: function (p, who, staff, e, held) { const c = book(held, p.id), l = c.lines, x = l.get(p.instead); return l.has(p.line) || c.moved.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
-  drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : null; },
-  pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : null; },
-  tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' && !x.hold ? 'that tip was charged with the card: it cannot be changed here' : x.taken ? 'that card was taken already, so its tip is final' : x.hold && x.backCents >= x.cents ? 'that payment was given back' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
-  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : p.had != null && p.had !== x.backCents + x.backTip ? 'somebody gave money back on that payment a moment ago. Look at it again' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : null; },
+  item: function (p, who, staff, e, held) { const c = book(held, p.id), l = c.lines, x = l.get(p.instead); return p.gift && Array.from(c.pays.values()).some(function (y) { return y.how === 'gift' && y.backCents < y.cents; }) ? 'a gift card does not pay for a gift card' : l.has(p.line) || c.moved.has(p.line) ? 'that line is on the check already' : p.instead == null ? null : !x ? 'the line it replaces is not on the check' : x.gift ? 'take the gift card off, and ring the other thing by itself' : x.sent ? 'the kitchen has that already: a manager takes it off' : x.off ? 'somebody took that line off already' : null; },
+  drop: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.sent ? 'the kitchen has that already: a manager takes it off' : x && x.gift ? RULES.void(p, who, staff, e, held) : null; },
+  /* @order @permission @money — a gift card somebody has in their hand stays on its check until what it put on the card is off again (facts/modules/gifts.js). One is never given away here */
+  void: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.gift && require('./gifts').handed(held, p.line) ? 'that gift card was handed out: take what is on it off first' : null; },
+  comp: function (p, who, staff, e, held) { const c = where(bookOf(held), p.id, p.line), x = c && c.lines.get(p.line); return x && x.gift && !p.off ? 'a gift card is not given away on a check: a manager puts something on one under Office, Gift cards' : null; },
+  pay: function (p, who, staff, e, held) { return book(held, p.id).pays.has(p.pay) ? 'that payment is written down already' : p.how === 'reader' ? 'only the hub knows what a card reader said' : p.how === 'gift' ? require('./gifts').payNo(held, p) : null; },
+  tip: function (p, who, staff, e, held) { const x = book(held, p.id).pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'gift' ? 'that tip came off the gift card: it cannot be changed here' : x.how === 'reader' && !x.hold ? 'that tip was charged with the card: it cannot be changed here' : x.taken ? 'that card was taken already, so its tip is final' : x.hold && x.backCents >= x.cents ? 'that payment was given back' : p.tip < x.backTip ? 'part of that tip was given back already' : x.by === String(who.id) || staff.isOwner(who) || staff.can(who, 'adjust') ? null : 'only the person who took that payment, or a manager, changes its tip'; },
+  refund: function (p, who, staff, e, held) { const b = book(held, p.id), x = b.pays.get(p.pay); return !x ? 'there is no such payment' : x.how === 'reader' ? 'that goes back to the card, through the reader\'s own company' : b.backs.has(p.refund) ? 'that refund is written down already' : p.had != null && p.had !== x.backCents + x.backTip ? 'somebody gave money back on that payment a moment ago. Look at it again' : x.backCents + p.cents > x.cents || x.backTip + p.tip > x.tip ? 'that is more than is left of that payment' : !held.again && onCard(held, p.id, p.cents, p.forgive) || (x.how === 'gift' ? require('./gifts').backNo(held, p) : null); },
   /* @refund @validate — what a person brings back must have been sold on this sale, and not have come back already */
   back: function (p, who, staff, e, held) { const b = book(held, p.id); let had = 0; b.lines.forEach(function (x) { had += x.back; }); if (b.rets.has(p.ret)) return 'that is written down already'; if (require('./cards').charging(held, p.id)) return 'a card is being charged for that check at this moment. Wait until that is over';
-    for (const l of p.lines) { const x = b.lines.get(l.line); if (!x || x.off) return 'that is not on this sale'; if (!x.sent) return 'that was never sold: take it off instead'; } return p.had !== had ? 'somebody wrote down a return on this sale a moment ago. Look at it again' : p.lines.some(function (l) { const x = b.lines.get(l.line); return x.back + l.n > x.qty; }) ? 'that is more than was sold' : null; }
+    for (const l of p.lines) { const x = b.lines.get(l.line); if (!x || x.off) return 'that is not on this sale'; if (!x.sent) return 'that was never sold: take it off instead'; if (x.gift) return 'a gift card is not brought back like goods: a manager undoes its sale'; } return p.had !== had ? 'somebody wrote down a return on this sale a moment ago. Look at it again' : p.lines.some(function (l) { const x = b.lines.get(l.line); return x.back + l.n > x.qty; }) ? 'that is more than was sold' : null; }
 };
 
 /* @facts @fold @order — a check nothing is known of yet */
@@ -4315,7 +4334,7 @@ const INC = {
     const all = new Set([c]), on = function (l) { const k = where(function (id) { return s.checks.get(id); }, p.id, l), y = k && k.lines.get(l); if (y) { k.out = null; all.add(k); } return y; }, x = p.line != null ? (e.type === 'check.item' ? c.lines.get(p.line) : on(p.line)) : null, each = function (fn) { p.lines.forEach(function (l) { const y = on(l); if (y) fn(y); }); };
     if (e.type === 'check.open') { if (c.known) return; c.known = true; c.no = p.no; c.taxPpm = p.taxPpm; c.openedAt = e.at; c.openedBy = p.by; c.openedOn = String(e.station); c.server = p.by; c.party = p.party || null; c.with = (p.party && p.party.with) || 0; Object.assign(c, p.set); }
     else if (e.type === 'check.set') { const own = c.guests, off = c.party && c.party.with != null && p.set.guests != null; Object.assign(c, p.set); if (off) { c.with = p.set.guests; if (!own) c.guests = 0; } }
-    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, levies: p.levies ? p.levies.map(function (v) { return { name: v.name, ppm: v.ppm }; }) : [], by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
+    else if (e.type === 'check.item') { if (!x && c.moved.has(p.line)) return; if (!x) c.lines.set(p.line, { line: p.line, item: p.item, name: p.name, cents: p.cents, qty: p.qty, mods: (p.mods || []).map(function (m) { return { name: m.name, cents: m.cents }; }), seat: p.seat || null, station: p.station || '', note: p.note || '', allergy: !!p.allergy, taxed: p.taxed !== false, levies: p.levies ? p.levies.map(function (v) { return { name: v.name, ppm: v.ppm }; }) : [], gift: p.gift === true, by: p.by, at: e.at, n: c.n, sentAt: 0, sent: null, madeAt: 0, off: null, comp: null, held: false }); const o = c.lines.get(p.instead); if (o && !x) c.lines.get(p.line).held = o.held; if (o && !o.off) o.off = { by: who, at: e.at, reason: '' }; }
     else if (e.type === 'check.deal') c.deal = p.off ? null : { ppm: p.ppm || 0, cents: p.cents || 0, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.party') c.said = p.off ? null : { ppm: p.ppm, reason: p.reason, by: who, at: e.at };
     else if (e.type === 'check.age') { if (!c.aged || c.aged.age < p.age) c.aged = { by: who, at: e.at, age: p.age }; }
@@ -4352,9 +4371,11 @@ function levied(lines, value) {
   const m = new Map(); lines.forEach(function (x) { (x.levies || []).forEach(function (v) { const k = v.name + ' ' + v.ppm, y = m.get(k); if (y) y.on += value(x); else m.set(k, { name: v.name, ppm: v.ppm, on: value(x), cents: 0 }); }); }); if (!m.size) return [];
   const l = Array.from(m.values()); l.forEach(function (y) { y.cents = taxOn(y.on, y.ppm); }); return l.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.ppm - b.ppm; });
 }
+/* @money @order — whether a line is something that is sold, and not a gift card */
+const food = function (x) { return !x.gift; };
 /* @money @order — what the lines that are paid for bring after the discount on the check: Map line → whole cents. The discount is shared out by price, so its cents add up and the tax is on what is
-   really paid */
-function nets(c) { const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), full = sold.map(lineCents), all = full.reduce(function (n, x) { return n + x; }, 0), cut = !c.deal ? 0 : c.deal.ppm ? taxOn(all, c.deal.ppm) : Math.min(all, c.deal.cents), less = cut ? allot(cut, full) : null; return new Map(sold.map(function (x, i) { return [x.line, full[i] - (less ? less[i] : 0)]; })); }
+   really paid. A gift card is no food: it costs what goes on it, whatever the discount */
+function nets(c) { const every = c.lines.filter(function (x) { return !x.off && !x.comp; }), sold = every.filter(food), full = sold.map(lineCents), all = full.reduce(function (n, x) { return n + x; }, 0), cut = !c.deal ? 0 : c.deal.ppm ? taxOn(all, c.deal.ppm) : Math.min(all, c.deal.cents), less = cut ? allot(cut, full) : null; const m = new Map(sold.map(function (x, i) { return [x.line, full[i] - (less ? less[i] : 0)]; })); if (every.length !== sold.length) every.forEach(function (x) { if (x.gift) m.set(x.line, lineCents(x)); }); return m; }
 /* @money @tax @refund — what each return brought back, in whole cents: its part of what those lines came to after the discount, and of the tax. Each is what the sale comes to before it less what it comes to after it, so all of them
    together are never a cent more or less than the whole. A line taken off, or given away, brings nothing */
 function returned(c) {
@@ -4373,17 +4394,17 @@ function partyGoes(c) { if (!c.party) return null; const n = partyOf(c), ppm = c
 function partyStamp(c) { return c.party ? { party: c.stays != null ? c.stays : byRule(c) } : {}; }
 /* @money @payroll — what came in of the gratuity: [{who, cents, at, practice}], less than nothing when it went out again */
 function partyIn(c) { return c.came; }
-/* @money @order @tax — what a check comes to: goods (after the discount), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax (all of it: salesTax, and the levies some lines have), total, paid, due, over (owed back to the guest), tips, refunds, and its state:
+/* @money @order @tax — what a check comes to: goods (after the discount), gifts (gift cards bought with it: money for later, in no sum of food), dealt (the discount), grat (the gratuity of a large party, on the goods) and gratPpm (its part), tax (all of it: salesTax, and the levies some lines have), total, paid, due, over (owed back to the guest), tips, refunds, and its state:
    open, settled (paid or given away, everything sent), or gone (nothing was ever sold on it) */
 function sums(c) {
-  const live = c.lines.filter(function (x) { return !x.off; }), sold = live.filter(function (x) { return !x.comp; }), add = function (l, f) { return l.reduce(function (n, x) { return n + f(x); }, 0); }, net = nets(c), paidFor = function (x) { return net.get(x.line); }, full = add(sold, lineCents);
-  const more = levied(sold, paidFor), cents = function (v) { return v.cents; }, taxOf = function (l, all) { return add(levied(l, paidFor), cents) + taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l, paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(sold, paidFor), grat = gratOf(sold), tax = taxOf(sold, true), total = goods + grat + tax;
+  const live = c.lines.filter(function (x) { return !x.off; }), sold = live.filter(function (x) { return !x.comp; }), add = function (l, f) { return l.reduce(function (n, x) { return n + f(x); }, 0); }, net = nets(c), paidFor = function (x) { return net.get(x.line); }, dishes = sold.filter(food), full = add(dishes, lineCents);
+  const more = levied(sold, paidFor), cents = function (v) { return v.cents; }, taxOf = function (l, all) { return add(levied(l, paidFor), cents) + taxOn(add(l.filter(function (x) { return x.taxed; }), paidFor) + (all && c.party && c.party.taxed ? gratOf(l) : 0), c.taxPpm); }, ppm = partyPpm(c), gratOf = function (l) { return taxOn(add(l.filter(food), paidFor), ppm); }, worth = function (l) { return add(l, paidFor) + gratOf(l) + taxOf(l, true); }, goods = add(dishes, paidFor), gifts = add(sold, paidFor) - goods, grat = gratOf(sold), tax = taxOf(sold, true), total = goods + gifts + grat + tax;
   /* what was forgiven was forgiven for the food of that moment, by the order of the facts, because two clocks may differ: never more than what is left of it on the check */
-  const forgiven = c.refunds.filter(function (r) { return r.forgive; }).sort(function (a, b) { return a.n && b.n ? a.n - b.n : a.at - b.at; }).reduce(function (n, r) { return Math.min(n + r.forgive, worth(sold.filter(function (x) { return x.n && r.n ? x.n < r.n : x.at <= r.at; }))); }, 0), returns = returned(c), brought = add(returns, function (r) { return r.goods + r.tax; }), owed = Math.max(0, total - forgiven - brought);
+  const forgiven = c.refunds.filter(function (r) { return r.forgive; }).sort(function (a, b) { return a.n && b.n ? a.n - b.n : a.at - b.at; }).reduce(function (n, r) { return Math.min(n + r.forgive, worth(dishes.filter(function (x) { return x.n && r.n ? x.n < r.n : x.at <= r.at; }))); }, 0), returns = returned(c), brought = add(returns, function (r) { return r.goods + r.tax; }), owed = Math.max(0, total - forgiven - brought);
   const back = add(c.refunds, function (r) { return r.cents; }), paid = add(c.pays, function (p) { return p.cents; }) - back, due = Math.max(0, owed - paid), extra = Math.max(0, paid - owed);
   const gone = (c.gone || (c.moved && c.moved.size > 0)) && !live.length && !c.pays.length, done = live.length > 0 || c.pays.length > 0;
-  return { returns: returns, brought: brought, goods: goods, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - full, tax: tax, salesTax: tax - add(more, cents), levies: more, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
-    unsent: live.filter(function (x) { return !x.sentAt; }).length, state: gone ? 'gone' : done && !due && !extra && live.every(function (x) { return x.sentAt; }) ? 'settled' : 'open' };
+  return { returns: returns, brought: brought, goods: goods, gifts: gifts, grat: grat, gratPpm: ppm, gratTax: tax - taxOf(sold), dealt: full - goods, comped: add(live, lineCents) - add(sold, lineCents), tax: tax, salesTax: tax - add(more, cents), levies: more, total: total, paid: paid, due: due, over: extra, forgiven: forgiven, tip: add(c.pays, function (p) { return p.tip; }) - add(c.refunds, function (r) { return r.tip; }), refunded: back,
+    unsent: live.filter(function (x) { return !x.gift && !x.sentAt; }).length, state: gone ? 'gone' : done && !due && !extra && live.every(function (x) { return x.sentAt || x.gift; }) ? 'settled' : 'open' };
 }
 /* @money — shares an amount out by weight in whole cents: always adds up to the amount, the odd cents to the largest remainders */
 function allot(cents, weights) {
@@ -4394,10 +4415,12 @@ function allot(cents, weights) {
 /* @money @order — the check by seat: what each seat owes. Food for the whole table is shared evenly, and the seats add up to the check's total to the cent */
 function bySeat(c) {
   const sold = c.lines.filter(function (x) { return !x.off && !x.comp; }), seats = Array.from(new Set(sold.map(function (x) { return x.seat; }).filter(Boolean))).sort(function (a, b) { return a - b; }), n = seats.length; if (!n) return [];
-  const every = function () { return true; }, of = function (fits) { const l = sold.filter(fits), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
-  const goods = allot(c.sums.goods, of(every)), grat = allot(c.sums.grat, of(every)), gratTax = allot(c.sums.gratTax, of(every)), taxes = [allot(c.sums.salesTax - c.sums.gratTax, of(function (x) { return x.taxed; }))].concat(c.sums.levies.map(function (v) { return allot(v.cents, of(function (x) { return (x.levies || []).some(function (y) { return y.name === v.name && y.ppm === v.ppm; }); })); })), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
-  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + grat[i] + gratTax[i] + taxes.reduce(function (n, t) { return n + t[i]; }, 0); return { seat: s, total: total, paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
+  const of = function (fits) { const l = sold.filter(fits), shared = l.reduce(function (t, x) { return t + (x.seat ? 0 : lineCents(x)); }, 0); return seats.map(function (s) { return l.reduce(function (t, x) { return t + (x.seat === s ? lineCents(x) * n : 0); }, 0) + shared; }); };
+  const goods = allot(c.sums.goods, of(food)), gifts = allot(c.sums.gifts, of(function (x) { return x.gift; })), grat = allot(c.sums.grat, of(food)), gratTax = allot(c.sums.gratTax, of(food)), taxes = [allot(c.sums.salesTax - c.sums.gratTax, of(function (x) { return x.taxed; }))].concat(c.sums.levies.map(function (v) { return allot(v.cents, of(function (x) { return (x.levies || []).some(function (y) { return y.name === v.name && y.ppm === v.ppm; }); })); })), spared = allot(c.sums.forgiven, c.refunds.map(function (r) { return r.forgive; })), back = function (p) { return c.refunds.reduce(function (t, r, i) { return t + (r.pay === p.pay ? r.cents - spared[i] : 0); }, 0); };
+  return seats.map(function (s, i) { const paid = c.pays.reduce(function (t, p) { return t + (p.seat === s ? p.cents - back(p) : 0); }, 0), total = goods[i] + gifts[i] + grat[i] + gratTax[i] + taxes.reduce(function (n, t) { return n + t[i]; }, 0); return { seat: s, total: total, gifts: gifts[i], paid: paid, due: Math.min(c.sums.due, Math.max(0, total - paid)) }; });
 }
+/* @money @order — what a tip on so much money is a part of: a gift card on the check is not served by anybody, so its money does not count. seat: the one seat this money is for */
+function tipOn(c, cents, seat) { if (!c.sums.gifts) return cents; const s = seat ? bySeat(c).find(function (x) { return x.seat === seat; }) : c.sums; return s && s.total ? Math.round(cents * (1 - s.gifts / s.total)) : cents; }
 /* @order @station — what a kitchen screen shows for one station (none: all of them): one ticket per send, oldest first, with what still has to be made. A line taken
    off after it was sent stays on, marked, until the cook has seen it and bumped it */
 function kitchen(view, station) {
@@ -4442,17 +4465,17 @@ const CHECKS = defineModule({
   facts: {
     'check.open': Object.assign({ validate: on(vOpen, true), doc: 'A check begins. payload {id, by, no, taxPpm, set: {kind, table?, name?, guests?, server?}, party?: {steps: [{guests, ppm}], taxed, with?}}.' }, by),
     'check.set': Object.assign({ validate: on(vSet, true), doc: 'A check changed. payload {id, by, set: {kind?, table?, name?, guests?, server?, gone?}}.' }, by),
-    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, levies?: [{name, ppm}], instead?}.' }, by),
+    'check.item': Object.assign({ validate: on(vItem, true), rule: RULES.item, doc: 'A line as it was rung. payload {id, by, line, item, name, cents, qty, mods?, seat?, station?, note?, allergy?, taxed?, levies?: [{name, ppm}], gift?, instead?}. gift: the line is a gift card (facts/modules/gifts.js).' }, by),
     'check.age': Object.assign({ validate: on(vAge, true), doc: 'Somebody looked at the guest\'s ID. payload {id, by, age}. No birth date is kept.' }, by),
     'check.drop': Object.assign({ validate: on(vLine, true), rule: RULES.drop, doc: 'A line taken off before the kitchen had it. payload {id, by, line}.' }, by),
     'check.send': Object.assign({ validate: on(vLines, true), doc: 'Lines sent to the kitchen. payload {id, by, lines}.' }, by),
     'check.bump': Object.assign({ validate: on(vLines, true), doc: 'Lines made. payload {id, by, lines}.' }, by),
     'check.recall': Object.assign({ validate: on(vLines, true), doc: 'Lines bumped by mistake. payload {id, by, lines}.' }, by),
-    'check.pay': Object.assign({ validate: on(vPay, true), rule: RULES.pay, doc: 'Money that came in. payload {id, by, pay, how, cents, tip, seat?, given?, hold?, party?}. hold: the card is only held, and taken with its tip later.' }, by),
+    'check.pay': Object.assign({ validate: on(vPay, true), rule: RULES.pay, doc: 'Money that came in. payload {id, by, pay, how, cents, tip, seat?, given?, hold?, party?}. hold: the card is only held, and taken with its tip later. how gift: only right after the gift.use with the same number.' }, by),
     'check.tip': Object.assign({ validate: on(vTip, true), rule: RULES.tip, doc: 'The tip on one payment. payload {id, by, pay, tip}.' }, by),
     'check.take': { authority: 'hub-only', validate: on(vTake), doc: 'The hub takes a card that was held, so its tip is final. payload {id, pay, off?}.' },
-    'check.void': Object.assign({ validate: on(vWhy), doc: 'A line taken off after the kitchen had it. payload {id, line, reason}.' }, boss('void')),
-    'check.comp': Object.assign({ validate: on(vWhy), doc: 'A line given away, or not after all. payload {id, line, reason, off?}.' }, boss('adjust')),
+    'check.void': Object.assign({ validate: on(vWhy), rule: RULES.void, doc: 'A line taken off after the kitchen had it. payload {id, line, reason}.' }, boss('void')),
+    'check.comp': Object.assign({ validate: on(vWhy), rule: RULES.comp, doc: 'A line given away, or not after all. payload {id, line, reason, off?}.' }, boss('adjust')),
     'check.deal': Object.assign({ validate: on(vDeal), doc: 'A discount on the whole check, or none after all. payload {id, ppm or cents, reason} or {id, off}.' }, boss('adjust')),
     'check.party': Object.assign({ validate: on(vParty), rule: RULES.party, doc: 'The gratuity of a large party as a manager wants it on this check, or as the rule says. payload {id, ppm, reason} or {id, off}.' }, boss('adjust')),
     'check.hold': Object.assign({ validate: on(vHold, true), doc: 'Lines that wait for the next course, or not any more. payload {id, by, lines, off?}.' }, by),
@@ -4463,7 +4486,7 @@ const CHECKS = defineModule({
   views: { checks: fold }
 });
 
-module.exports = { CHECKS: CHECKS, levied: levied, hasPay: hasPay, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };
+module.exports = { CHECKS: CHECKS, levied: levied, hasPay: hasPay, onCard: onCard, leaves: leaves, fold: fold, AGG: AGG, KINDS: KINDS, HOWS: HOWS, lineCents: lineCents, nets: nets, taxOn: taxOn, sums: sums, allot: allot, bySeat: bySeat, tipOn: tipOn, partyOf: partyOf, partyPpm: partyPpm, byRule: byRule, partyGoes: partyGoes, partyStamp: partyStamp, partyIn: partyIn, kitchen: kitchen, left: left, lefts: lefts, moves: moves, live: live };
 
 });
 __def("modules/refused.js", {}, function (module, exports, require) {
@@ -4490,11 +4513,12 @@ function list(text, save) {
   return { has: function (id) { return m.has(id); }, why: function (id) { return m.has(id) ? m.get(id).why : null; }, all: function () { return Array.from(m.values()); },
     add: function (id, why) { if (!m.has(id)) { m.set(id, { id: id, why: String(why || 'the hub did not say why'), seen: false }); keep(); } }, see: function (id) { const x = m.get(id); if (x && !x.seen) { x.seen = true; keep(); } } };
 }
-/* @facts @station @sync — a transport that offers each fact until the hub has answered it, and not after a no: the station is given the same answer again */
+/* @facts @station @sync — a transport that offers each fact until the hub has answered it, and not after a no: the station is given the same answer again. again: which of these facts a hub had taken before (modules/define.js) */
 function once(send, no, taken, wait) {
   return function (bundle) {
     const why = new Map(); bundle.events.forEach(function (e) { const w = no.has(e.id) ? no.why(e.id) : wait ? wait(e) : null; if (w) why.set(e.id, w); }); const held = bundle.events.filter(function (e) { return why.has(e.id); }), b = held.length ? Object.assign({}, bundle, { events: bundle.events.filter(function (e) { return !why.has(e.id); }) }) : bundle;
-    return Promise.resolve(send(b)).then(function (r) {
+    const had = taken ? b.events.filter(function (e) { return taken(e.id); }).map(function (e) { return e.id; }) : [], out = had.length ? Object.assign({}, b, { again: had }) : b;
+    return Promise.resolve(send(out)).then(function (r) {
       if (!r || !Array.isArray(r.eventAcks)) return r; r.eventAcks.forEach(function (a) { if (a && !a.ok && typeof a.id === 'string' && !LATER.test(String(a.reason || '')) && !(taken && taken(a.id))) no.add(a.id, a.reason); });
       return held.length ? Object.assign({}, r, { eventAcks: r.eventAcks.concat(held.map(function (e) { return { id: e.id, ok: false, reason: why.get(e.id) }; })) }) : r;
     });
@@ -4912,10 +4936,12 @@ function askRule(p, who, staff, e, held) {
 }
 /* @facts @hub @card — whether a card is being charged for a check at this moment, by the hub's own list (facts/modules/checks.js asks before dishes leave a check) */
 function charging(held, check) { return Array.from(book(held).asks.values()).some(function (a) { return a.kind === 'pay' && a.check === check && open(a); }); }
+/* @facts @hub @card @refund — how much of a check is on its way back to cards at this moment, or nobody knows yet whether it went */
+function goingBack(held, check) { return Array.from(book(held).asks.values()).reduce(function (n, a) { return a.kind === 'back' && a.check === check && open(a) ? n + a.cents : n; }, 0); }
 /* @facts @card — a card that was held and is on its way to being taken: nobody knows yet what came of it */
 function taking(a) { return onHold(a) && (a.took === 'sent' || a.took === 'unknown'); }
 /* @facts @hub @card @refund — why money cannot go back to a card now. How much is left of the payment is checked where the checks are: the hub's card desk (facts/cards/desk.js) */
-function backRule(p, who, staff, e, held) { const s = book(held), l = Array.from(s.asks.values()), paid = l.find(function (a) { return a.kind === 'pay' && a.pay === p.pay && a.check === p.check && a.state === 'paid'; }); return s.asks.has(p.ask) ? 'that was asked already' : e.at - Date.now() > FRESH ? 'the clock of this screen is ahead of the hub\'s. Set it right, then ask again' : Date.now() - e.at > FRESH ? null : !paid ? 'that payment did not come in on this reader' : taking(paid) ? 'that card is being taken at this moment. Try again in a minute' : l.some(function (a) { return a.kind === 'back' && a.pay === p.pay && open(a); }) ? 'something is being given back on that payment already. Wait for its end' : null; }
+function backRule(p, who, staff, e, held) { const s = book(held), l = Array.from(s.asks.values()), paid = l.find(function (a) { return a.kind === 'pay' && a.pay === p.pay && a.check === p.check && a.state === 'paid'; }); return s.asks.has(p.ask) ? 'that was asked already' : e.at - Date.now() > FRESH ? 'the clock of this screen is ahead of the hub\'s. Set it right, then ask again' : Date.now() - e.at > FRESH ? null : !paid ? 'that payment did not come in on this reader' : taking(paid) ? 'that card is being taken at this moment. Try again in a minute' : l.some(function (a) { return a.kind === 'back' && a.pay === p.pay && open(a); }) ? 'something is being given back on that payment already. Wait for its end' : require('./checks').onCard(held, p.check, p.cents, p.forgive); }
 
 const own = { authority: 'self', self: 'by' }, hub = { authority: 'hub-only' };
 const CARDS = defineModule({
@@ -4937,7 +4963,7 @@ const CARDS = defineModule({
 });
 /* @facts @card @order — the held card of an online order that did not give its money when it was asked for, or nobody knows: then nothing may be sent for it. null when there is none */
 function owing(held, web) { return Array.from(book(held).asks.values()).find(function (a) { return a.web === web && onHold(a) && (a.took === 'no' || a.took === 'unknown'); }) || null; }
-module.exports = { owing: owing, CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, FRESH: FRESH };
+module.exports = { owing: owing, CARDS: CARDS, fold: fold, AGG: AGG, INC: INC, open: open, onHold: onHold, charging: charging, goingBack: goingBack, FRESH: FRESH };
 
 });
 __def("modules/floor.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js"}, function (module, exports, require) {
@@ -5267,23 +5293,27 @@ function due(checks, done, o, x) {
   went.forEach(function (t) { more.push({ at: x.now, keys: t.keys, page: ticket(t.c, t.lines, x.now, x, 'NOW ' + title(t.c), t.was, Math.min.apply(null, t.lines.map(function (y) { return y.sentAt; }))) }); });
   return Array.from(out.values()).map(function (t) { return { at: t.at, keys: t.keys, page: t.lines.length ? ticket(t.c, t.lines, t.at, x) : null }; }).concat(more).sort(function (a, b) { return a.at - b.at; });
 }
+/* @facts @print @receipt @card — a payment with a gift card in words, with what was left on the card when it was made: that stays true on a copy printed a year later */
+function giftWords(v, pay) { const u = v.uses.get(pay), c = u && v.byId.get(u.gift), at = c ? c.log.findIndex(function (y) { return y.kind === 'use' && y.pay === pay; }) : -1; return at < 0 ? 'Gift card' : 'Gift card ' + c.last + ', ' + money(c.log.slice(0, at + 1).reduce(function (n, y) { return n + y.cents; }, 0)) + ' left'; }
 /* @facts @print @receipt @money — a check on paper: the bill while something is due, with what a tip comes to, and the receipt afterwards */
 function bill(c, x) {
   const s = c.sums, set = x.set, l = [['h', set.bizName || 'Receipt']], r = function (a, b, big) { l.push(['r', a, b, big]); }; if (set.receiptTop) set.receiptTop.split('\n').forEach(function (t) { l.push(['mid', t]); }); l.push(['mid', '#' + c.no + ', ' + title(c)], ['mid', new Date(c.openedAt).toLocaleDateString('en-US') + ' ' + x.hour(c.openedAt) + ', ' + x.name(c.server)], ['hr']);
   c.lines.filter(function (y) { return !y.off; }).forEach(function (y) { r(y.qty + ' ' + y.name, y.comp ? '0.00' : (C.lineCents(y) / 100).toFixed(2)); y.mods.forEach(function (m) { l.push(['in', m.name + (m.cents ? ' ' + money(m.cents) : '')]); }); }); l.push(['hr']);
-  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Subtotal', money(s.goods)); if (s.grat) r(gratuity(c), money(s.grat)); if (s.levies.length) { r('Sales tax', money(s.salesTax)); s.levies.forEach(function (v) { r(v.name + ', ' + +(v.ppm / 10000).toFixed(4) + '%', money(v.cents)); }); } else r('Tax', money(s.tax)); r('Total', money(s.total), true);
+  if (s.dealt) { r('Before the discount', money(s.goods + s.dealt)); r('Discount', money(-s.dealt)); } r('Subtotal', money(s.goods)); if (s.grat) r(gratuity(c), money(s.grat)); if (s.gifts) r('Gift card, no tax', money(s.gifts)); if (s.levies.length) { r('Sales tax', money(s.salesTax)); s.levies.forEach(function (v) { r(v.name + ', ' + +(v.ppm / 10000).toFixed(4) + '%', money(v.cents)); }); } else r('Tax', money(s.tax)); r('Total', money(s.total), true);
   s.returns.forEach(function (b) { b.lines.forEach(function (y) { const z = c.lines.find(function (w) { return w.line === y.line; }); r('Brought back: ' + y.n + ' ' + (z ? z.name : ''), ''); }); r('  less, with its tax', money(-b.goods - b.tax)); });
-  c.pays.forEach(function (p) { r((p.how === 'cash' ? 'Cash' : p.how === 'reader' ? x.card(p.pay) : 'Card') + (p.practice ? ', NO REAL MONEY' : ''), money(p.cents)); if (p.tip) r('  and a tip', money(p.tip)); }); c.refunds.forEach(function (y) { r('Given back', money(-y.cents - y.tip)); }); if (s.over) r('Owed back to you', money(s.over), true); else if (s.paid || !s.due) r('Left to pay', money(s.due), true);
-  if (s.due && s.grat) l.push(['hr'], ['mid', 'The gratuity is in the total.']); else if (s.due && (set.tipPresets || []).length) { l.push(['hr'], ['mid', 'If you want to leave a tip']); set.tipPresets.slice(0, 4).forEach(function (t) { r(t + '%', money(Math.round(s.due * t / 100))); }); } l.push(['mid', 'Thank you']); return l;
+  c.pays.forEach(function (p) { r((p.how === 'cash' ? 'Cash' : p.how === 'reader' ? x.card(p.pay) : p.how === 'gift' ? x.gift(p.pay) : 'Card') + (p.practice ? ', NO REAL MONEY' : ''), money(p.cents)); if (p.tip) r('  and a tip', money(p.tip)); }); c.refunds.forEach(function (y) { r('Given back', money(-y.cents - y.tip)); }); if (s.over) r('Owed back to you', money(s.over), true); else if (s.paid || !s.due) r('Left to pay', money(s.due), true);
+  if (s.due && s.grat) l.push(['hr'], ['mid', 'The gratuity is in the total.']); else if (C.tipOn(c, s.due) && (set.tipPresets || []).length) { l.push(['hr'], ['mid', 'If you want to leave a tip']); set.tipPresets.slice(0, 4).forEach(function (t) { r(t + '%', money(Math.round(C.tipOn(c, s.due) * t / 100))); }); } l.push(['mid', 'Thank you']); return l;
 }
 /* @facts @print @receipt @card — the slip to sign after a card was held: a line for the tip and one for the total. guest: the copy that goes with the guest */
 function slip(c, p, guest, x) {
   const blank = '$ __________', l = [['h', x.set.bizName || 'Restaurant'], ['mid', label(c)], ['mid', new Date(p.at).toLocaleDateString('en-US') + ' ' + x.hour(p.at) + ', ' + x.name(p.by)], ['mid', x.card(p.pay)]]; if (p.practice) l.push(['mid', 'PRACTICE: NO REAL MONEY', true]); l.push(['hr'], ['r', 'Amount', money(p.cents), true], ['p', ''], ['r', c.sums.grat ? 'More tip' : 'Tip', blank, true], ['p', ''], ['r', 'Total', blank, true]);
-  if (c.sums.grat) l.push(['p', ''], ['mid', 'A gratuity of ' + c.sums.gratPpm / 10000 + '% is in the amount.']); else (x.set.tipPresets || []).slice(0, 4).forEach(function (t, i) { if (!i) l.push(['p', '']); l.push(['mid', t + '% is ' + money(Math.round(p.cents * t / 100))]); }); if (!guest) l.push(['p', ''], ['p', ''], ['p', 'X ____________________________']); l.push(['mid', guest ? 'Your copy. Thank you' : 'Sign this one and leave it here']); return l;
+  if (c.sums.grat) l.push(['p', ''], ['mid', 'A gratuity of ' + c.sums.gratPpm / 10000 + '% is in the amount.']); else if (C.tipOn(c, p.cents, p.seat)) (x.set.tipPresets || []).slice(0, 4).forEach(function (t, i) { if (!i) l.push(['p', '']); l.push(['mid', t + '% is ' + money(Math.round(C.tipOn(c, p.cents, p.seat) * t / 100))]); }); if (!guest) l.push(['p', ''], ['p', ''], ['p', 'X ____________________________']); l.push(['mid', guest ? 'Your copy. Thank you' : 'Sign this one and leave it here']); return l;
 }
+/* @facts @print @card — a gift card on paper, to hand out: its number in fours and as a square code, and what is on it */
+function gift(number, cents, x) { return [['h', x.set.bizName || 'Gift card'], ['mid', 'GIFT CARD', true], ['p', ''], ['mid', money(cents), true], ['p', ''], ['mid', number], ['qr', number.replace(/ /g, '')], ['mid', 'Bring this with you. Whoever has the number can spend it, so keep it like cash.'], ['mid', 'It has no end date and no fees. ' + new Date(x.now).toLocaleDateString('en-US')]]; }
 /* @facts @print — a page that only shows that a printer works */
 function test(name, x) { return [['h', 'Test'], ['mid', x.set.bizName || ''], ['mid', name || ''], ['mid', x.hour(x.now)], ['r', 'Left', 'right'], ['dish', '1 Big'], ['mid', 'This printer works.']]; }
-module.exports = { gratuity: gratuity, title: title, label: label, money: money, hour: hour, ticket: ticket, due: due, bill: bill, slip: slip, test: test, DAY: DAY };
+module.exports = { giftWords: giftWords, gratuity: gratuity, title: title, label: label, money: money, hour: hour, ticket: ticket, due: due, bill: bill, slip: slip, gift: gift, test: test, DAY: DAY };
 
 });
 __def("modules/print.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./paper":"modules/paper.js"}, function (module, exports, require) {
@@ -5411,5 +5441,142 @@ const PAST = defineModule({
 module.exports = { PAST: PAST, AGG: AGG, INC: INC, fold: fold, since: since, idOf: idOf };
 
 });
-G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), board: __load("modules/board.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js"), goods: __load("modules/goods.js"), asks: __load("modules/asks.js"), menutext: __load("modules/menutext.js"), past: __load("modules/past.js"), paper: __load("modules/paper.js"), print: __load("modules/print.js"), online: __load("modules/online.js"), tips: __load("modules/tips.js"), floor: __load("modules/floor.js"), till: __load("modules/till.js"), cards: __load("modules/cards.js"), stock: __load("modules/stock.js"), schedule: __load("modules/schedule.js"), menu: __load("modules/menu.js"), checks: __load("modules/checks.js"), refused: __load("modules/refused.js") };
+__def("modules/gifts.js", {"./define":"modules/define.js","../core/incfold":"core/incfold.js","./checks":"modules/checks.js","../core/staff":"core/staff.js","./cards":"modules/cards.js"}, function (module, exports, require) {
+'use strict';
+/* @facts @module @money @card — GIFT CARDS (facts/modules/gifts.js). What is on a gift card is the guest's money, which the restaurant holds until it is spent: selling one is not a sale, has no tax, and counts
+   in no sum of food and drink. It is a sale on the day the guest eats.
+
+     gift.load    a card is handed out: a line on a check that was paid, and the number it stands for from now on. Handed out again with the same number, a card gets more on it
+     gift.use     so much of a card pays a check. The hub looks at what is on it, so two registers never spend the same dollar. The check's own payment (check.pay, how: gift) is taken only beside it
+     gift.back    a payment goes back onto its card. The check's own refund (check.refund) is taken only beside it
+     gift.off     a card's sale is undone: what the line put on it comes off, so the line can be taken off the check
+     gift.add     a manager puts something on a card, or takes it off: for a guest who was let down, or to set a mistake right
+     gift.move    a lost card: all that is on it goes to a new number, and the old one is worth nothing
+     gift.bring   the cards of the system there was before, with what is on each
+
+   THE NUMBER OF A CARD IS MONEY: whoever knows it can spend it. So it is never written down here. What is kept is a slow sum of it (idOf), by which it is found again when somebody brings it, and its last four
+   places. A card has no end and no fees.
+   These facts stay at hand for good: a check is put away after five weeks (facts/past.js), and what is on a card must still be known in ten years. So nothing here is worked out from a check. */
+const { defineModule } = require('./define'), incfold = require('../core/incfold'), C = require('./checks'), K = require('../core/staff');
+const AGG = 'gifts', MOST = 200000, LEAST = 100, BIG = 1000000, MANY = 1000, SALT = 'c05705b19c8d4f2ea6f0676966746361', ROUNDS = 20000, LONG = 14;   /* LONG: fewer places than this can be worked out from the sum. MOST: at once onto one card, $2,000. BIG: on one that is brought in */
+/* @facts @validate — the small checks every fact here needs */
+const isId = function (v) { return typeof v === 'string' && /^[\w-]{1,64}$/.test(v); }, isGift = function (v) { return typeof v === 'string' && /^[0-9a-f]{32}$/.test(v); }, isLast = function (v) { return typeof v === 'string' && /^[0-9A-Z]{4}$/.test(v); }, whole = function (v, most) { return Number.isSafeInteger(v) && v >= 0 && v <= most; }, text = function (v) { return typeof v === 'string' && v.length <= 200 && v.trim().length > 0; };
+const WHY = { id: 'an id names it', gift: 'gift is the sum of a card\'s number, never the number', last: 'last is the last four places of the number', cents: 'it is whole cents, and something', tip: 'the tip is whole cents', practice: 'practice is true, or left out', why: 'say why', had: 'had is whole cents', more: 'it is whole cents, up to $2,000 more or less' };
+const IS = { id: isId, gift: isGift, last: isLast, cents: function (v) { return whole(v, 1e7) && v > 0; }, tip: function (v) { return whole(v, 1e7); }, practice: function (v) { return v === undefined || v === true; }, why: text, had: function (v) { return whole(v, 2e7); }, more: function (v) { return Number.isSafeInteger(v) && v !== 0 && Math.abs(v) <= MOST; } };
+/* @facts @validate — a payload with only these fields, each of its kind */
+function shape(kinds, also) { return function (p) { if (!p || typeof p !== 'object' || Array.isArray(p)) return 'the payload is an object'; for (const k of Object.keys(kinds)) if (!IS[kinds[k]](p[k])) return k + ': ' + WHY[kinds[k]]; const x = Object.keys(p).find(function (k) { return !kinds[k]; }); return x ? 'nobody knows what ' + x + ' is' : also ? also(p) : null; }; }
+/* @facts @validate @import — a list of cards, each once */
+function vBring(p) { if (!p || typeof p !== 'object' || Array.isArray(p)) return 'the payload is an object'; if (!isId(p.bring)) return 'bring names this list'; if (Object.keys(p).length !== 2 || !Array.isArray(p.cards) || !p.cards.length || p.cards.length > MANY) return 'cards is a list of up to ' + MANY; const at = new Set(); for (const c of p.cards) { if (!c || typeof c !== 'object' || Object.keys(c).sort().join() !== 'cents,gift,last' || !isGift(c.gift) || !isLast(c.last) || !whole(c.cents, BIG) || !c.cents) return 'each card is its sum, its last four places, and what is on it, up to $10,000'; if (at.has(c.gift)) return 'a card is in the list twice'; at.add(c.gift); } return null; }
+
+const INC = {
+  init: function () { return { cards: new Map(), to: new Map(), from: new Map(), lines: new Map(), uses: new Map(), done: new Set(), n: 0 }; },
+  /* @facts @fold @money — one fact onto its card. Each counts once by its own name, whatever order they come in */
+  step: function (s, e) {
+    const p = e.payload, who = e.actor == null ? null : String(e.actor), once = function (k) { if (s.done.has(k)) return false; s.done.add(k); return true; }; s.n++;
+    const card = function (id, last) { let c = s.cards.get(id); if (!c) s.cards.set(id, c = { gift: id, last: last || '', practice: false, log: [] }); if (last) c.last = last; return c; }, log = function (c, kind, cents, more) { c.log.push(Object.assign({ kind: kind, cents: cents, at: e.at, by: who, check: p.check || null, why: p.why || '' }, more)); };
+    if (e.type === 'gift.load') { if (!once('load ' + p.load)) return; const c = card(p.gift, p.last); if (p.practice) c.practice = true; log(c, 'load', p.cents, { line: p.line }); s.lines.set(p.line, { gift: p.gift, last: p.last, cents: p.cents, load: p.load, practice: !!p.practice }); }
+    else if (e.type === 'gift.off') { const l = s.lines.get(p.line); if (!l || l.load !== p.load || !once('off ' + p.load)) return; s.lines.delete(p.line); log(card(l.gift), 'off', -l.cents); }
+    else if (e.type === 'gift.use') { if (!once('use ' + p.pay)) return; log(card(p.gift), 'use', -(p.cents + p.tip), { tip: p.tip, pay: p.pay }); s.uses.set(p.pay, { pay: p.pay, gift: p.gift, check: p.check, cents: p.cents, tip: p.tip, practice: !!p.practice, backs: new Map() }); }
+    else if (e.type === 'gift.back') { const u = s.uses.get(p.pay); if (!u || !once('back ' + p.refund)) return; u.backs.set(p.refund, { cents: p.cents, tip: p.tip }); log(card(u.gift), 'back', p.cents + p.tip); }
+    else if (e.type === 'gift.add') { if (once('add ' + p.add)) log(card(p.gift, p.last), 'add', p.cents); }
+    else if (e.type === 'gift.move') { if (s.to.has(p.gift)) return; s.to.set(p.gift, p.to); s.from.set(p.to, (s.from.get(p.to) || []).concat(p.gift)); const c = card(p.to, p.last), o = card(p.gift); if (o.practice) c.practice = true; log(c, 'move', 0, { from: o.last }); }
+    else if (e.type === 'gift.bring') { if (once('bring ' + p.bring)) p.cards.forEach(function (x) { log(card(x.gift, x.last), 'bring', x.cents); }); }
+  },
+  /* @facts @fold @money — cards (each that can be spent, with what is on it and all that happened to it), byId (also by a number that was replaced: then the card it is now, and gone: true), lines (which line of a check is on which card), uses (by payment), owed: what is on all of
+     them together, without practice */
+  view: function (s) {
+    const cards = [], by = new Map(); let owed = 0; s.cards.forEach(function (c, id) { if (s.to.has(id)) return; const o = one(s, id); cards.push(o); by.set(id, o); if (!o.practice) owed += o.cents; });
+    s.to.forEach(function (x, id) { by.set(id, one(s, id)); }); return { cards: cards, byId: by, lines: s.lines, uses: s.uses, owed: owed, n: s.n };
+  }
+};
+/* @facts @fold @money — one card with all that came to it, also from the cards it took the place of. A number that was replaced gives the card it is now, and gone: true. Nothing for a number nobody has */
+function one(s, id) {
+  let top = id; for (let i = 0; s.to.has(top) && i < 1000; i++) top = s.to.get(top); const own = s.cards.get(top); if (!own) return undefined; const all = [top]; for (let i = 0; i < all.length && all.length < 1000; i++) all.push.apply(all, s.from.get(all[i]) || []);
+  const log = all.length === 1 ? own.log.slice() : [].concat.apply([], all.map(function (k) { return s.cards.get(k).log; })).sort(function (a, b) { return a.at - b.at; }), o = { gift: top, last: own.last, practice: own.practice, cents: log.reduce(function (n, x) { return n + x.cents; }, 0), at: log.length ? log[0].at : 0, lately: log.length ? log[log.length - 1].at : 0, log: log }; if (top !== id) o.gone = true; return o;
+}
+/* @facts @fold @money — the cards from their facts */
+function fold(events) { return incfold.foldVia(INC, events, AGG); }
+
+/* ---------- what the hub looks at before it takes one ---------- */
+const seen = new WeakMap(), stage = new WeakMap();
+/* @facts @hub @money — a copy of what is known, to go on from without touching it */
+function copy(s) { const m = function (x, f) { return new Map(Array.from(x, function (kv) { return [kv[0], f(kv[1])]; })); }; return { cards: m(s.cards, function (c) { return Object.assign({}, c, { log: c.log.slice() }); }), to: new Map(s.to), from: new Map(s.from), lines: new Map(s.lines), uses: m(s.uses, function (u) { return Object.assign({}, u, { backs: new Map(u.backs) }); }), done: new Set(s.done), n: s.n }; }
+/* @facts @hub @money — the cards as the hub knows them, with this send's own facts on top: {get(id): a card, lines, uses, done}. Every fact is read once: what the hub holds, and then each of this send */
+function known(held) {
+  const ours = function (e) { return e.aggregate === AGG; }; let b = seen.get(held.master); if (!b || held.master.length < b.n) seen.set(held.master, b = { n: 0, s: INC.init() }); for (; b.n < held.master.length; b.n++) if (ours(held.master[b.n])) INC.step(b.s, held.master[b.n]); let s = b.s;
+  if (held.staged.some(ours)) { let k = stage.get(held.staged); if (!k || k.b !== b || k.at !== b.n || k.n > held.staged.length) stage.set(held.staged, k = { b: b, at: b.n, n: 0, s: copy(b.s) }); for (; k.n < held.staged.length; k.n++) if (ours(held.staged[k.n])) INC.step(k.s, held.staged[k.n]); s = k.s; }
+  return { get: function (id) { return one(s, id); }, lines: s.lines, uses: s.uses, done: s.done };
+}
+/* @facts @hub @order — one check as the hub knows it at this moment, with its sums: read from its own facts, and those of every check lines came from */
+function checkOf(held, id) { const all = held.master.concat(held.staged).filter(function (e) { return e.aggregate === C.AGG; }), ids = new Set([id]); for (let n = -1; n !== ids.size;) { n = ids.size; all.forEach(function (e) { if (e.type === 'check.move' && (ids.has(e.payload.id) || ids.has(e.payload.to))) { ids.add(e.payload.id); ids.add(e.payload.to); } }); } return C.fold(all.filter(function (e) { return ids.has(e.payload.id) || ids.has(e.payload.to); })).byId.get(id) || null; }
+/* @money — cents as people write them */
+const usd = function (n) { return '$' + Math.floor(n / 100) + '.' + String(n % 100).padStart(2, '0'); };
+/* @facts @money — whether money of practice is in what was paid on a check, and did not go back */
+function toy(c) { return c.pays.some(function (p) { return p.practice && c.refunds.reduce(function (n, r) { return r.pay === p.pay ? n - r.cents - r.tip : n; }, p.cents + p.tip) > 0; }); }
+/* @facts @money — why no gift card of a check is handed out now: null when it is paid for. Money that is owed back to the guest may still be there */
+function unpaid(c) { return !c.pays.length || c.sums.due || c.sums.paid < c.sums.gifts ? 'the check is not paid' : null; }
+/* @facts @money — what of a payment with a gift card did not go back yet: {cents, tip, had} */
+function left(u) { const o = { cents: u.cents, tip: u.tip, had: 0 }; u.backs.forEach(function (b) { o.cents -= b.cents; o.tip -= b.tip; o.had += b.cents + b.tip; }); return o; }
+const NO = 'there is no gift card with that number', OLD = 'that card was replaced by a new one';
+const RULES = {
+  load: function (p, who, staff, e, held) { const v = known(held), c = checkOf(held, p.check), x = c && c.lines.find(function (y) { return y.line === p.line; }), g = v.get(p.gift); return !x || !x.gift || x.off ? 'there is no such gift card on that check' : v.lines.has(p.line) ? 'that gift card was handed out already' : x.cents !== p.cents ? 'that is not what was paid for it' : v.done.has('load ' + p.load) ? 'that is written down already' : (held.again ? c.pays.reduce(function (n, y) { return n + y.cents; }, 0) < c.sums.gifts && 'the check is not paid' : unpaid(c) || (c.sums.paid - require('./cards').goingBack(held, p.check) < c.sums.gifts ? 'the money for it is on its way back to a card at this moment. Wait until that is over' : null)) || ( toy(c) !== !!p.practice ? 'practice money and real money do not go together' : g && g.gone ? OLD : g && g.practice !== !!p.practice ? 'that card has ' + (g.practice ? 'practice' : 'real') + ' money on it' : null); },
+  use: function (p, who, staff, e, held) { const v = known(held), g = v.get(p.gift), c = checkOf(held, p.check); return !g ? NO : g.gone ? OLD : v.uses.has(p.pay) || C.hasPay(held, p.check, p.pay) ? 'that payment is written down already' : g.practice !== !!p.practice ? 'that card has ' + (g.practice ? 'practice' : 'real') + ' money on it' : g.cents < p.cents + p.tip ? 'only ' + usd(g.cents) + ' is on that card' : !c ? 'there is no such check' : c.lines.some(function (x) { return x.gift && !x.off; }) ? 'a gift card does not pay for a gift card' : !held.again && c.sums.due < p.cents ? 'somebody took a payment a moment ago: ' + usd(c.sums.due) + ' is left to pay' : require('./cards').charging(held, p.check) ? 'a card is being charged for that check at this moment. Wait until that is over' : null; },
+  back: function (p, who, staff, e, held) { const u = known(held).uses.get(p.pay), l = u && left(u); return !u || u.check !== p.check || !C.hasPay(held, p.check, p.pay) ? 'there is no such payment' : u.backs.has(p.refund) ? 'that refund is written down already' : p.had !== l.had ? 'somebody gave money back on that payment a moment ago. Look at it again' : p.cents > l.cents || p.tip > l.tip ? 'that is more than is left of that payment' : null; },
+  off: function (p, who, staff, e, held) { const v = known(held), l = v.lines.get(p.line), g = l && v.get(l.gift); return !l || l.load !== p.load ? 'that gift card was not handed out' : g.cents < l.cents ? 'some of it was spent: only ' + usd(Math.max(0, g.cents)) + ' is on that card' : null; },
+  add: function (p, who, staff, e, held) { const v = known(held), g = v.get(p.gift); return v.done.has('add ' + p.add) ? 'that is written down already' : !g ? (p.cents < 0 ? NO : null) : g.gone ? OLD : g.practice ? 'that card has practice money on it' : g.cents + p.cents < 0 ? 'only ' + usd(g.cents) + ' is on that card' : null; },
+  move: function (p, who, staff, e, held) { const v = known(held), g = v.get(p.gift); return !g ? NO : g.gone ? OLD : !!v.get(p.to) ? 'the new number is a gift card already' : null; },
+  bring: function (p, who, staff, e, held) { const v = known(held), n = p.cards.filter(function (c) { return !!v.get(c.gift); }).length; return v.done.has('bring ' + p.bring) ? 'that list was brought in already' : n ? n + ' of these cards are here already' : null; }
+};
+/* @facts @hub @money — why the check's own payment with a gift card cannot be: it goes only with what came off the card, to the cent */
+function payNo(held, p) { const u = known(held).uses.get(p.pay); return u && u.check === p.id && u.cents === p.cents && u.tip === p.tip && u.practice === !!p.practice ? null : 'nothing came off a gift card for that payment'; }
+/* @facts @hub @refund — the same for a refund on the check: it goes only with what went back onto the card */
+function backNo(held, p) { const u = known(held).uses.get(p.pay), b = u && u.check === p.id && u.backs.get(p.refund); return b && b.cents === p.cents && b.tip === p.tip ? null : 'nothing went back onto the gift card for that refund'; }
+/* @facts @hub @order — whether a line of a check is a gift card that somebody has in their hand */
+function handed(held, line) { return known(held).lines.has(line); }
+
+/* ---------- the number ---------- */
+/* @card @parse — a number as it was typed, scanned or swiped: capital letters and digits without spaces or dashes. Empty when it is none: fewer than eight places could be guessed */
+function clean(t) { const s = String(t == null ? '' : t).trim(), m = /^%?[^;]*;(\d{8,32})=?[^?]*\?/.exec(s), n = (m ? m[1] : s).replace(/[\s-]/g, '').toUpperCase(); return /^[0-9A-Z]{8,32}$/.test(n) ? n : ''; }
+/* @card @validate — the check digit of payment cards, and ours */
+function luhn(n) { let sum = 0; for (let i = 0; i < n.length; i++) { let d = +n[n.length - 1 - i]; if (i % 2) { d *= 2; if (d > 9) d -= 9; } sum += d; } return sum % 10 === 0; }
+/* @card — whether a number is one of a credit or debit card: those have no place here, and nothing of them is kept */
+function bank(n) { return /^(4\d{12}(\d{3}){0,2}|5[1-5]\d{14}|2(22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720)\d{12}|3[47]\d{13}|3[0689]\d{12}|35\d{14}|6(011|5\d\d|4[4-9]\d)\d{12})$/.test(n) && luhn(n); }
+/* @card @identity — a new number nobody can guess: sixteen digits, the first a 9, as no credit card has, the last a check digit */
+function make(random) { const r = random || function (b) { return globalThis.crypto.getRandomValues(b); }; let n = '9'; while (n.length < 15) { const b = r(new Uint8Array(24)); for (let i = 0; i < b.length && n.length < 15; i++) if (b[i] < 250) n += b[i] % 10; } return n + '0123456789'.split('').find(function (d) { return luhn(n + d); }); }
+/* @card @render — a number in fours, to read out or type */
+function shown(n) { return n.replace(/(.{4})(?=.)/g, '$1 '); }
+/* @card @identity — the slow sum a card is kept under. Everybody's hub makes the same one, so the card is found by its number alone */
+async function idOf(n) { return (await K.pinHash(n, SALT, ROUNDS)).slice(0, 32); }
+/* @card @identity — the same at once, where there is no waiting (the practice restaurant's sample days, the proofs) */
+function idNow(n) { return K.pinHashSync(n, SALT, ROUNDS).slice(0, 32); }
+/* @card @import @parse — cards out of a spreadsheet saved as CSV, or pasted: {cards: [{number, cents}], bad: [words], shop: words when the list itself looks wrong}. The columns are found by their names, or else by what is in them */
+function readList(t) {
+  const rows = String(t || '').replace(String.fromCharCode(0xFEFF), '').split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) { const out = [], by = l.indexOf('\t') >= 0 ? '\t' : l.indexOf(',') >= 0 || l.indexOf(';') < 0 ? ',' : ';'; let cell = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (ch === '"') { if (q && l[i + 1] === '"') { cell += '"'; i++; } else q = !q; } else if (ch === by && !q) { out.push(cell.trim()); cell = ''; } else cell += ch; } out.push(cell.trim()); return out; }), bad = [], cards = [], at = new Map();
+  const num = function (x) { return clean(String(x || '').replace(/^[='"]+|["']+$/g, '')); }, money = function (x) { const m = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})(?:\.(\d{1,2}))?$/.exec(String(x || '').trim()); return m ? +m[1].replace(/,/g, '') * 100 + +((m[2] || '') + '00').slice(0, 2) : null; }; if (!rows.length) return { cards: [], bad: [], shop: '' };
+  let head = rows[0].map(function (x) { return x.toLowerCase(); }), a = head.findIndex(function (x) { return /^(gift )?(card )?(number|no\.?|#|code)$|card (number|code|#|no)/.test(x); }), b = head.findIndex(function (x) { return /balance|remaining|left/.test(x); }); if (b < 0) b = head.findIndex(function (x) { return /amount|value/.test(x); }); const named = a >= 0 && b >= 0;
+  if (!named) { const body = rows.find(function (r) { return r.some(num) && r.some(function (x) { return money(x) !== null; }); }); a = body ? body.findIndex(function (x) { return num(x) && (x.replace(/\D/g, '').length >= 8); }) : -1; b = body ? body.findIndex(function (x, i) { return i !== a && money(x) !== null; }) : -1; }
+  if (a < 0 || b < 0) return { cards: [], bad: [], shop: 'No column with card numbers and one with what is on them was found. The first line should name them: Card number, Balance.' };
+  rows.forEach(function (r, i) { if (named && !i) return; const n = num(r[a]), m = money(r[b]), w = 'Line ' + (i + 1) + ': '; if (!named && !i && !n && m === null) return; if (/^\d(\.\d+)?E\+?\d+$/i.test(r[a] || '')) { bad.push(w + 'the spreadsheet shortened the number. Make that column text, then save it again.'); return; } if (!n) { bad.push(w + (r[a] ? 'that number has fewer than 8 places, or something else in it.' : 'no number.')); return; } if (m === null) { bad.push(w + 'what is on it is not an amount.'); return; } if (!m) return; if (m > BIG) { bad.push(w + 'more than $10,000 is not taken.'); return; } if (at.has(n)) { bad.push(w + 'the same card as in line ' + at.get(n) + '.'); return; } at.set(n, i + 1); cards.push({ number: n, cents: m }); });
+  const long = cards.filter(function (c) { return /^\d{16,}$/.test(c.number); }); return { cards: cards, bad: bad, shop: long.length >= 5 && long.every(function (c) { return /0$/.test(c.number); }) ? 'Every number ends in 0. A spreadsheet does that to long numbers: it forgets the last places. Make that column text when you open the file, or paste the file as it came.' : '' };
+}
+
+/* @facts @permission — what needs a manager's right, and their PIN */
+const boss = function (right) { return { authority: 'needs:' + right, pin: true }; }, own = { authority: 'self', self: 'by' };
+const GIFTS = defineModule({
+  name: 'gifts', version: 1, layer: 'operations', requires: ['staff', 'checks', 'cards'],
+  aggregate: { name: AGG, fold: fold, inc: INC, doc: 'gift cards: what was put on each and what was spent' },
+  facts: {
+    'gift.load': Object.assign({ validate: shape({ gift: 'gift', last: 'last', load: 'id', by: 'id', check: 'id', line: 'id', cents: 'cents', practice: 'practice' }), rule: RULES.load, doc: 'A gift card that was paid for is handed out. payload {gift, last, load, by, check, line, cents, practice?}. gift: the sum of its number, never the number.' }, own),
+    'gift.use': Object.assign({ validate: shape({ gift: 'gift', pay: 'id', by: 'id', check: 'id', cents: 'cents', tip: 'tip', practice: 'practice' }), rule: RULES.use, doc: 'So much of a card pays a check. payload {gift, pay, by, check, cents, tip, practice?}. The check.pay with the same number goes right after it.' }, own),
+    'gift.back': Object.assign({ validate: shape({ pay: 'id', refund: 'id', check: 'id', cents: 'tip', tip: 'tip', had: 'had' }, function (p) { return p.cents + p.tip ? null : 'something goes back'; }), rule: RULES.back, doc: 'A payment goes back onto its card. payload {pay, refund, check, cents, tip, had}. The check.refund with the same number goes right after it.' }, boss('void')),
+    'gift.off': Object.assign({ validate: shape({ line: 'id', load: 'id', why: 'why' }), rule: RULES.off, doc: 'The sale of a card is undone. payload {line, load, why}.' }, boss('void')),
+    'gift.add': Object.assign({ validate: shape({ gift: 'gift', last: 'last', add: 'id', cents: 'more', why: 'why' }), rule: RULES.add, doc: 'A manager puts something on a card, or takes it off. payload {gift, last, add, cents, why}. cents: less than nothing takes it off.' }, boss('adjust')),
+    'gift.move': Object.assign({ validate: shape({ gift: 'gift', to: 'gift', last: 'last', why: 'why' }, function (p) { return p.gift === p.to ? 'the new number is another one' : null; }), rule: RULES.move, doc: 'All that is on a card goes to a new number. payload {gift, to, last, why}.' }, boss('adjust')),
+    'gift.bring': Object.assign({ validate: vBring, rule: RULES.bring, doc: 'The cards of the system there was before. payload {bring, cards: [{gift, last, cents}]}.' }, boss('settings'))
+  }
+});
+module.exports = { GIFTS: GIFTS, AGG: AGG, INC: INC, fold: fold, MOST: MOST, LEAST: LEAST, MANY: MANY, LONG: LONG, left: left, toy: toy, unpaid: unpaid, checkOf: checkOf, payNo: payNo, backNo: backNo, handed: handed, clean: clean, bank: bank, make: make, shown: shown, idOf: idOf, idNow: idNow, readList: readList };
+
+});
+G.CustomPOSFacts = { station: __load("core/station.js"), sync: __load("sync/sync.js"), http: __load("sync/http.js"), browserStore: __load("store/browser.js"), registry: __load("core/registry.js"), event: __load("core/event.js"), hlc: __load("core/hlc.js"), incfold: __load("core/incfold.js"), log: __load("core/log.js"), timeclock: __load("aggregates/timeclock.js"), modules: __load("modules/define.js"), staff: __load("modules/staff.js"), clock: __load("modules/timeclock.js"), settings: __load("modules/settings.js"), board: __load("modules/board.js"), lots: __load("modules/lots.js"), merchants: __load("modules/merchants.js"), record: __load("station/record.js"), views: __load("station/views.js"), goods: __load("modules/goods.js"), gifts: __load("modules/gifts.js"), asks: __load("modules/asks.js"), menutext: __load("modules/menutext.js"), past: __load("modules/past.js"), paper: __load("modules/paper.js"), print: __load("modules/print.js"), online: __load("modules/online.js"), tips: __load("modules/tips.js"), floor: __load("modules/floor.js"), till: __load("modules/till.js"), cards: __load("modules/cards.js"), stock: __load("modules/stock.js"), schedule: __load("modules/schedule.js"), menu: __load("modules/menu.js"), checks: __load("modules/checks.js"), refused: __load("modules/refused.js") };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -20,6 +20,7 @@ payments use your own card machine and write down what it said.
 - **Bringing a menu in:** paste it as text or open a spreadsheet file in Office, Menu. You see what would change before anything does. It comes out again the same way.
 - **Other taxes:** one more on mixed drinks, or a city's on prepared food: the rate and the parts of the menu it is on. Each has its own line on the bill and in the day's sales.
 - **ID check:** a drink marked 21 and over asks the server to look at the ID, once for each check, and shows the day to compare with. Only who looked is kept, nothing that stood on the ID.
+- **Gift cards:** sold on a check and handed out once it is paid, on paper with a number the register makes up, or with the number on a plastic card you have. Any register takes them, for a part or all of a check and the tip. They never end and have no fees. A lost card gets a new number. The cards of your old system come in from its list, with what is on each. See below.
 - **Courses:** hold a line for later, then send the rest.
 - **Cash drawers:** begin one, take money out or put it in, count it. Who counts is not told what should be there. Cash that is in no drawer is named, with the register and the person.
 - **Paper:** bills and receipts, and kitchen tickets that print by themselves on a device beside a printer, with a STOP slip when a dish is taken off and a NOW slip when a table moves while it cooks.
@@ -60,6 +61,18 @@ payments use your own card machine and write down what it said.
 - Managers and owners keep their own tips and get nothing from the pool. Who else may share is up to the law where you are.
 - A screen signs out after five minutes, except in the kitchen. Leaving the kitchen page asks for a PIN.
 - A screen keeps five weeks of checks at hand, and every check that is still open or owed on. Once a week, when nobody has worked for half an hour, the hub puts the rest away in a file of its own. Nothing is lost: reports read it by themselves, and Older checks finds one by its number, name or table and brings it back for a refund or a copy of the receipt. A screen forgets them when it is loaded again, which it does by itself at the PIN pad. A kitchen screen that is never left is only as fast as the day it was opened: load it again now and then.
+
+## Gift cards
+
+- **What is on a card is money you owe.** It is no sale until it is spent, and has no sales tax when you sell it. Office, Gift cards, says how much it is altogether. Ask your accountant how to book it, and what your state says about cards nobody spends.
+- **The number is the money.** Whoever knows it can spend it. It is shown while you hand the card out, until you press that the guest has it, and never again: nobody can look it up, we and you included. If the screen was locked in between, the page of all checks asks about it. When a printed card goes wrong, or a guest loses one, a manager gives it a new number in Office, Gift cards.
+- **Your own plastic cards** work with any scanner that types, or by hand. Order them with long numbers in no order: when one ends in 0001 and the next in 0002, a dishonest guest can guess them.
+- **Money back for a card somebody has:** undo its sale first. Tap the gift card on the check, then give the money back. One that nobody has yet is taken off the check first. "Leave it" is for food, never for a gift card.
+- **Short numbers.** Printed cards with fewer than 14 places can be worked out by somebody who gets a copy of your records, and spent. The register says so. Give such a guest a new number when they come in.
+- **Tips** are worked out of the food, not of a gift card on the same check.
+- **The hub has to answer.** With no connection no gift card is sold or taken, or the same dollar could be spent twice.
+- **From another system:** download its list of cards with what is on each, after closing time, and bring it in under Office, Gift cards. In Toast it is the report Gift Card Balances. Compare the sum before you say yes, and stop taking cards in the old system.
+- **Wrong card sold:** tap it on the check, and a manager undoes the sale. That works while nothing of it was spent.
 
 ## What a shop can take cards with
 
@@ -125,6 +138,8 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Lists many dishes ask, when something is served, what ran out | `lists.js`; the rules `facts/modules/asks.js` |
 | A whole menu from text or a spreadsheet, and out again | `bring.js`; how it is read `facts/modules/menutext.js` |
 | Taxes beside the sales tax, the look at an ID | `taxes.js`; what they come to is in `facts/modules/checks.js` (`levied`) |
+| Gift cards: selling, handing out, paying with one | `gifts.js`; the rules `facts/modules/gifts.js` |
+| Gift cards in the office: what is owed, a lost card, the old system's cards | `giftlist.js` |
 | The day, the week, cash drawers | `day.js`, with `facts/modules/till.js` |
 | The kitchen screen | `kitchen.js` |
 | The office | `office.js` |
@@ -139,4 +154,4 @@ For a real restaurant, put it on a server of its own, rented or in the building.
 | Connecting, signing in, drawing | `shop.js` |
 | What happens after the hub says no | `facts/modules/refused.js` |
 
-Checks: `node facts/test/checks-module.test.js`, `menu-module.test.js`, `taxes.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js`, `stock-module.test.js` and `past.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js`, `tests/restaurant-menu.js`, `tests/restaurant-taxes.js` and `tests/restaurant-names.js`.
+Checks: `node facts/test/checks-module.test.js`, `menu-module.test.js`, `taxes.test.js`, `gifts.test.js`, `cards-module.test.js`, `floor-module.test.js`, `tips-module.test.js`, `online-module.test.js`, `pay.test.js`, `print.test.js`, `schedule-module.test.js`, `stock-module.test.js` and `past.test.js`, then `tests/restaurant.js`, `tests/restaurant-hard.js`, `tests/restaurant-night.js`, `tests/restaurant-week.js`, `tests/restaurant-shifts.js`, `tests/restaurant-stock.js`, `tests/restaurant-shelf.js`, `tests/restaurant-cards.js`, `tests/restaurant-party.js`, `tests/restaurant-typed.js`, `tests/restaurant-pay.js`, `tests/restaurant-server.js`, `tests/restaurant-slips.js`, `tests/restaurant-printers.js`, `tests/restaurant-floor.js`, `tests/restaurant-deals.js`, `tests/restaurant-menu.js`, `tests/restaurant-taxes.js`, `tests/restaurant-gifts.js` and `tests/restaurant-names.js`.
